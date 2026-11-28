@@ -8,6 +8,9 @@
  * `LearnTopic` and add it to `EXTRA_TOPICS` below.
  */
 import type { EvidenceGrade } from '../training';
+import { LEARN_SENTICS } from '../sentics/info';
+import { LADDER_INFO } from '../polyvagal/labels';
+import { EVIDENCE_WORDS, HEART_INFO } from '../heart-training/info';
 
 export interface LearnTopic {
   id: string;
@@ -26,6 +29,7 @@ export const EVIDENCE_GRADE_TEXT: Record<EvidenceGrade, string> = {
   C: 'Grade C: weak or mixed evidence',
   'C-D': 'Grade C to D: very weak',
   D: 'Grade D: exploratory, no good evidence of a benefit yet',
+  F: 'Frontier: our own or very new idea, explored openly with the chance level beside it',
 };
 
 export const EVIDENCE_GRADES_INTRO =
@@ -83,4 +87,20 @@ export const CHILD_CALIBRATION_NOTE =
  * Topics contributed by other parts of the app (for example the calm ladder's science notes).
  * Add a `LearnTopic` here; the Learn screen lists every entry.
  */
-export const EXTRA_TOPICS: LearnTopic[] = [];
+export const EXTRA_TOPICS: LearnTopic[] = [
+  LEARN_SENTICS,
+  {
+    id: 'calm-ladder',
+    title: LADDER_INFO.title,
+    blurb: 'How the calm ladder reads your heart, breath and brain, and where polyvagal science stands.',
+    paragraphs: [LADDER_INFO.howItReads, LADDER_INFO.science],
+    sources: ['Porges 2007', 'Grossman et al. 2026'],
+  },
+  {
+    id: 'heart-readings',
+    title: 'Heart readings',
+    blurb: 'How each heart reading is measured and how strong the evidence behind it is.',
+    paragraphs: HEART_INFO.map((e) => `${e.title}. ${e.what} ${e.how} ${EVIDENCE_WORDS[e.evidence]}: ${e.evidenceText}`),
+    sources: [...new Set(HEART_INFO.flatMap((e) => e.sources))],
+  },
+];
