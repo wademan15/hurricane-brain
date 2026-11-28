@@ -1,10 +1,16 @@
 /**
- * "Good to go" for the headband fit: every channel the engine reports must stay usable for a
- * number of seconds in a row. Time is the engine's own frame time. A frame with an unusable
+ * "Good to go" for the headband fit: every channel the engine reports must stay usable, and
+ * relaxed enough (muscle level `emg_db` at or under the fit check's limit), for a number of
+ * seconds in a row. Time is the engine's own frame time. A frame with an unusable or tense
  * channel starts the count again; so does a gap in the frames. Nothing is assumed in between.
+ *
+ * Also here: the pulse sensor's quality for the fit screen, the in-session contact watch
+ * (a sensor unusable for longer than a set time), and the low-battery level. Pure step
+ * functions over frames, plus thin hooks that subscribe to the frame hub.
  */
 import { useEffect, useRef, useState } from 'react';
-import type { SlowFrame } from '../../engine/frames';
+import type { ChannelQuality, HeartFrame, Measured, SlowFrame } from '../../engine/frames';
+import { heartExtras } from '../../mind/heartExtras';
 import { useServices } from './app';
 
 export interface FitHold {
@@ -24,32 +30,125 @@ export function allUsable(slow: SlowFrame | null | undefined): boolean {
   return !!slow && slow.quality.length > 0 && slow.quality.every((q) => q.usable);
 }
 
-export function stepFitHold(prev: FitHold, slow: SlowFrame): FitHold {
+/**
+ * Muscle check of one channel. A muscle level that was not measured (null) does not fail the
+ * check, because some headsets cannot pass the muscle band; the screen says "muscle not measured".
+ */
+export function muscleOk(q: ChannelQuality, maxEmgDb: number): boolean {
+  return q.emg_db === null || !Number.isFinite(q.emg_db) || q.emg_db <= maxEmgDb;
+}
+
+/** Every channel usable and relaxed enough. */
+export function fitGood(slow: SlowFrame | null | undefined, maxEmgDb = Infinity): boolean {
+  return allUsable(slow) && (slow as SlowFrame).quality.every((q) => muscleOk(q, maxEmgDb));
+}
+
+export function stepFitHold(prev: FitHold, slow: SlowFrame, maxEmgDb = Infinity): FitHold {
   if (prev.lastT !== null && slow.t < prev.lastT) return prev;
   const gap = prev.lastT !== null && slow.t - prev.lastT > FIT_GAP_S;
-  if (!allUsable(slow)) return { goodSinceT: null, goodForS: 0, lastT: slow.t };
+  if (!fitGood(slow, maxEmgDb)) return { goodSinceT: null, goodForS: 0, lastT: slow.t };
   const since = prev.goodSinceT === null || gap ? slow.t : prev.goodSinceT;
   return { goodSinceT: since, goodForS: slow.t - since, lastT: slow.t };
 }
 
-/** Follows the hub's slow frames; also returns the latest slow frame for display. */
-export function useFitHold(requiredS: number): { slow: SlowFrame | null; hold: FitHold; good: boolean } {
+/** The pulse sensor as the fit screen shows it. */
+export interface PulseView {
+  source: HeartFrame['source'];
+  /** 0..1 from package A's `ppg_quality`, or null (with the reason) when not measured or not provided yet. */
+  quality: Measured;
+}
+
+/** Null when no heart frame from a pulse stream exists. */
+export function pulseView(heart: HeartFrame | null | undefined): PulseView | null {
+  if (!heart) return null;
+  const q = heartExtras(heart).ppg_quality;
+  if (heart.source !== 'headset_ppg' && !q) return null;
+  return { source: heart.source, quality: q ?? { v: null, se: null, why: 'not_available' } };
+}
+
+/** Follows the hub's slow frames; also returns the latest slow frame for display, and the pulse sensor. */
+export function useFitHold(requiredS: number, maxEmgDb = Infinity): { slow: SlowFrame | null; hold: FitHold; good: boolean; pulse: PulseView | null } {
   const { controller } = useServices();
   const [slow, setSlow] = useState<SlowFrame | null>(controller.hub.latest().slow);
+  const [pulse, setPulse] = useState<PulseView | null>(() => pulseView(controller.hub.latest().heart));
   const holdRef = useRef<FitHold>(NO_HOLD);
   const [hold, setHold] = useState<FitHold>(NO_HOLD);
   useEffect(() => {
+    holdRef.current = NO_HOLD;
     const first = controller.hub.latest().slow;
-    if (first) {
-      holdRef.current = stepFitHold(NO_HOLD, first);
-      setHold(holdRef.current);
-    }
+    if (first) holdRef.current = stepFitHold(NO_HOLD, first, maxEmgDb);
+    setHold(holdRef.current);
     return controller.hub.subscribe((f) => {
+      if (f.kind === 'heart') {
+        setPulse(pulseView(f));
+        return;
+      }
       if (f.kind !== 'slow') return;
-      holdRef.current = stepFitHold(holdRef.current, f);
+      holdRef.current = stepFitHold(holdRef.current, f, maxEmgDb);
       setSlow(f);
       setHold(holdRef.current);
     });
-  }, [controller]);
-  return { slow, hold, good: hold.goodSinceT !== null && hold.goodForS >= requiredS };
+  }, [controller, maxEmgDb]);
+  return { slow, hold, good: hold.goodSinceT !== null && hold.goodForS >= requiredS, pulse };
+}
+
+// ---- in-session contact watch ----------------------------------------------------------------
+
+export interface ContactWatch {
+  /** Frame time each channel became unusable, while it stays unusable. */
+  badSince: Record<string, number>;
+  /** Channels unusable for at least the limit, in the engine's order. */
+  lost: string[];
+  lastT: number | null;
+}
+
+export const NO_CONTACT_WATCH: ContactWatch = { badSince: {}, lost: [], lastT: null };
+
+/**
+ * One slow frame of the contact watch. A channel counts as lost after `lossS` seconds of frame
+ * time unusable in a row; it is no longer lost on its first usable frame. A gap in the frames
+ * longer than FIT_GAP_S starts every count again (nothing is assumed about the gap).
+ */
+export function stepContactWatch(prev: ContactWatch, slow: SlowFrame, lossS: number): ContactWatch {
+  if (prev.lastT !== null && slow.t < prev.lastT) return prev;
+  const gap = prev.lastT !== null && slow.t - prev.lastT > FIT_GAP_S;
+  const badSince: Record<string, number> = {};
+  const lost: string[] = [];
+  for (const q of slow.quality) {
+    if (q.usable) continue;
+    const since = !gap && prev.badSince[q.name] !== undefined ? prev.badSince[q.name] : slow.t;
+    badSince[q.name] = since;
+    if (slow.t - since >= lossS) lost.push(q.name);
+  }
+  return { badSince, lost, lastT: slow.t };
+}
+
+/** Sensors that have lost contact during the session (empty when all is well). */
+export function useContactWatch(lossS: number, active: boolean): string[] {
+  const { controller } = useServices();
+  const ref = useRef<ContactWatch>(NO_CONTACT_WATCH);
+  const [lost, setLost] = useState<string[]>([]);
+  useEffect(() => {
+    ref.current = NO_CONTACT_WATCH;
+    setLost([]);
+    if (!active) return;
+    return controller.hub.subscribe((f) => {
+      if (f.kind !== 'slow') return;
+      const next = stepContactWatch(ref.current, f, lossS);
+      const changed = next.lost.join() !== ref.current.lost.join();
+      ref.current = next;
+      if (changed) setLost(next.lost);
+    });
+  }, [controller, lossS, active]);
+  return lost;
+}
+
+// ---- battery -----------------------------------------------------------------------------------
+
+/** 'low' at or below the setting, 'critical' at or below half of it, null when fine or not reported. */
+export function batteryLevel(percent: number | null | undefined, lowPct: number): 'low' | 'critical' | null {
+  if (percent === null || percent === undefined || !Number.isFinite(percent)) return null;
+  if (percent <= lowPct / 2) return 'critical';
+  if (percent <= lowPct) return 'low';
+  return null;
 }

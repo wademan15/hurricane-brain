@@ -3,8 +3,9 @@
  * `MemoryBackend` has the same behaviour for tests (values are structured-cloned on the way in
  * and out, as IndexedDB does).
  */
-export type StoreName = 'recordings' | 'recordingMeta' | 'sessions' | 'profiles' | 'settings';
-export const STORE_NAMES: StoreName[] = ['recordings', 'recordingMeta', 'sessions', 'profiles', 'settings'];
+export type StoreName = 'recordings' | 'recordingMeta' | 'sessions' | 'profiles' | 'settings' | 'results';
+/** `results` (per-session results records, app/src/results) was added in database version 2. */
+export const STORE_NAMES: StoreName[] = ['recordings', 'recordingMeta', 'sessions', 'profiles', 'settings', 'results'];
 
 export interface KvBackend {
   get<T>(store: StoreName, key: string): Promise<T | undefined>;
@@ -49,7 +50,7 @@ export class MemoryBackend implements KvBackend {
 }
 
 const DB_NAME = 'hurricane-brain';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

@@ -15,6 +15,9 @@ import { summarizeSignal, fmtDuration } from '../measured';
 import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings } from '../state/app';
 import { isChild, profileIaf, simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
+import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
+import { SessionResultsView } from '../components/ResultsView';
+import { batteryLevel, useContactWatch } from '../state/fit';
 
 type Panel = 'none' | 'spectrum' | 'details' | 'signal';
 
@@ -127,6 +130,7 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
         {f.record ? <BlockTable record={f.record} /> : <p className="dim">A free session has no blocks. Its per-second measures and cascade events are in History.</p>}
         {st.notice ? <Note tone="warn">{st.notice}</Note> : null}
       </Card>
+      {f.results ? <SessionResultsView results={f.results} onReflect={f.stored ? (v) => void controller.submitReflection(v) : undefined} /> : null}
       {f.stored && f.journalOpen ? (
         <Card>
           <JournalForm nowIso={() => new Date().toISOString()} onSave={(j) => void controller.submitJournal(j)} onSkip={() => void controller.submitJournal(null)} />
@@ -168,6 +172,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const replay = st.replay;
   const fin = st.finished;
   useWakeLock(!!s && settings.keepScreenOn);
+  const lostContact = useContactWatch(settings.fitCheck.contactLossS, !!s);
   const running = !!s || !!replay;
   const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running);
 
@@ -282,6 +287,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           </div>
         </div>
       ) : null}
+      {s?.mind && settings.mind.enabled ? <MindStatus mind={s.mind} showNumbers={showNumbers || ap.readouts === 'full'} /> : null}
+      {s?.mind?.result && s.mind.result.status !== 'off' && s.elapsedS - (s.mind.result.tEnd - s.tStart) < 30
+        ? <Note>{calibrationLines(s.mind).join(' ')}</Note> : null}
+      {s ? <SessionNotices lost={lostContact} battery={batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct)} batteryPct={st.muse.battery} /> : null}
       {reconnecting ? <Note tone="warn">Reconnecting to the device ({museState.text}). Values show as not measured until data returns.</Note> : null}
       {s?.checkFit ? (
         <Note tone="warn">

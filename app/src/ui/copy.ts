@@ -177,3 +177,69 @@ export const CHILD_LINES = {
   fading: 'It was lining up a moment ago and is easing off now.',
   quiet: 'That is normal. Keep breathing slowly and keep going.',
 } as const;
+
+// ---- Mind index, calibration minute, sturdier fit check, results (headset features B and E) ----
+
+/** Plain names of the calibration measures. */
+export const CAL_MEASURE_WORDS: Record<string, string> = {
+  mind: 'mind index level',
+  alpha: 'alpha rhythm',
+  theta: 'theta rhythm',
+  beta: 'beta activity',
+  emg: 'muscle tension',
+  hr: 'heart rate',
+  breath: 'breathing rate',
+  movement: 'movement',
+};
+
+export const MIND_ZONE_WORDS: Record<'calm' | 'neutral' | 'active', string> = { calm: 'Calm', neutral: 'Neutral', active: 'Active' };
+
+export const CALIBRATION_COPY = {
+  title: 'Calibrating',
+  running: (leftS: number) => `Let your mind wander for ${leftS} more seconds. This sets today's own reference.`,
+  extended: 'The signal was unsettled, so the calibration is running a little longer.',
+  doneToday: "Calibration done. Calm and active are measured against today's reference.",
+  doneProfile: "Today's calibration did not get enough clean signal, so your stored Discovery reference is used instead.",
+  doneNone: 'There was not enough clean signal to set a reference, and there is no stored one yet, so calm and active are not measured in this session.',
+  off: 'No calibration for this kind of session. Calm and active use your stored Discovery reference when there is one.',
+  same: 'Today looks like your usual level.',
+  differs: (measure: string, direction: 'higher' | 'lower') =>
+    `Your ${measure} is ${direction} than your usual level from Discovery today. That is fine: today's level is used as the reference, so the session adapts to how you are now.`,
+  frontier:
+    "Frontier: comparing each session's calibration with your Discovery baseline over many days may show how your resting state moves with sleep, time of day and practice. It is a reading, not a diagnosis.",
+};
+
+export const MIND_COPY = {
+  heading: 'Mind',
+  what: 'Calm, neutral and active are measured against your own calibration: alpha above background going up, and beta and muscle going down, reads as calmer. It is a reading of these measures, not of thoughts.',
+  notMeasured: 'Not measured right now',
+  recoveries: 'Recoveries (active back to calm)',
+  rewards: 'Rewards for sustained calm',
+};
+
+export const FIT_COPY = {
+  tense: (db: string, limit: number) => `Muscle tension is high (${db}, the limit is ${limit} dB). Unclench the jaw, soften the forehead.`,
+  muscleNotMeasured: 'muscle not measured',
+  pulseTitle: 'Pulse sensor',
+  pulseNone: 'The pulse sensor quality is not reported yet.',
+  pulseGood: 'The pulse is readable.',
+  pulsePoor: 'The pulse is hard to read. Keep the head still, and make sure the forehead sensor sits flat on the skin.',
+  required: 'The fit check is required before sessions (Settings). Start becomes available once the signal is good.',
+  contactLost: (names: string[]) =>
+    `${names.join(' and ')} ${names.length > 1 ? 'have' : 'has'} lost contact for a while. When you are ready, press the band gently into place. Calm and active pause until the signal returns.`,
+  batteryLow: (pct: number) => `The headset battery is at ${pct}%. A long session may not finish; consider charging first.`,
+  batteryCritical: (pct: number) => `The headset battery is at ${pct}%. It may switch off soon.`,
+  childSuggests: 'Suggested for children: a good fit matters even more with smaller heads and more movement.',
+};
+
+export const RESULTS_COPY = {
+  title: 'Results',
+  refreshedQ: 'How refreshed do you feel?',
+  refreshedLo: 'stressed',
+  refreshedMid: 'neutral',
+  refreshedHi: 'calm',
+  notMeasured: 'not measured in this session',
+  stillWhat: 'Still: from the headset movement sensor.',
+  harmonyWhat: 'Breath harmony: how closely your measured breathing followed the guide. Low under 50%, medium 50 to 90%, high 90% and up.',
+  heartWhat: 'Heart rate from the headset pulse sensor (or a chest strap), per second.',
+};

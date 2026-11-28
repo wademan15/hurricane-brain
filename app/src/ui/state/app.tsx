@@ -8,6 +8,7 @@ import { createEngineClient } from '../../engine';
 import { createStorage, type Appearance, type AppSettings, type Storage } from '../../storage';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
+import { withHistory } from '../../results';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -44,6 +45,14 @@ export async function createServices(storage: Storage = createStorage()): Promis
       sessionJournal: async (sessionId, journal) => {
         const p = profile.get();
         if (p) await profile.put(profileWithJournal(p, sessionId, journal));
+      },
+      saveResults: async (r) => {
+        const full = withHistory(r, await storage.listResults(r.profileId));
+        await storage.saveResults(full);
+        return full;
+      },
+      saveReflection: async (sessionId, r) => {
+        await storage.saveReflection(sessionId, r);
       },
     },
   });

@@ -29,13 +29,13 @@ export function useStarter(navigate: (to: string) => void) {
   );
   const begin = useCallback(
     async (p: PendingStart) => {
-      const coach = settings.fitCoaching && usesHeadset(p) && st.muse.state !== 'none' && !st.link?.heartOnly;
+      const coach = (settings.fitCoaching || settings.fitCheck.required) && usesHeadset(p) && st.muse.state !== 'none' && !st.link?.heartOnly;
       if (coach) {
         pending.replace(p);
         navigate('ready');
       } else await startNow(p);
     },
-    [settings.fitCoaching, st.muse.state, st.link?.heartOnly, pending, navigate, startNow],
+    [settings.fitCoaching, settings.fitCheck.required, st.muse.state, st.link?.heartOnly, pending, navigate, startNow],
   );
   return { begin, startNow };
 }

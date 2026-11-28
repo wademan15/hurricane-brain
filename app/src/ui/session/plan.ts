@@ -7,6 +7,7 @@ import {
   bestStrategy, deriveSeed, getProgram, planDiscoverySession, planProbeOrder,
   type BaselineSummary, type CheckIn, type InstantiateOptions, type Posture, type RunnerOptions, type UserProfile, type VarValue,
 } from '../../training';
+import type { MindConfig, SessionType } from '../../mind';
 
 export interface ProgramRequest {
   programId: string;
@@ -27,6 +28,14 @@ export interface SessionSpec {
   instantiate: InstantiateOptions | null;
   /** Everything the runner needs except frames. JSON-safe. */
   runner: RunnerOptions | null;
+  /**
+   * The calibration minute and mind index config (app/src/mind), fixed at session start from the
+   * settings and the profile's Discovery baselines. Stored with the spec so a replay is identical.
+   * Absent in recordings made before it existed (a replay then uses the defaults).
+   */
+  mind?: MindConfig | null;
+  /** Session type for the per-type calibration switch; absent means free or program by `kind`. */
+  sessionType?: SessionType | null;
 }
 
 function resolveState(state: string, values: Record<string, VarValue>): string {

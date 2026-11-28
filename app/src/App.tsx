@@ -8,6 +8,7 @@ import { Home } from './ui/screens/Home';
 import { Onboarding } from './ui/screens/Onboarding';
 import { Profiles } from './ui/screens/Profiles';
 import { Ready } from './ui/screens/Ready';
+import { Results } from './ui/screens/Results';
 import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Settings } from './ui/screens/Settings';
@@ -27,7 +28,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
-  ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session',
+  ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
 export function App() {
@@ -126,6 +127,9 @@ export function App() {
       break;
     case 'settings':
       screen = <Settings />;
+      break;
+    case 'results':
+      screen = path[1] ? <Results id={path[1]} navigate={navigate} /> : <HistoryList navigate={navigate} />;
       break;
     default:
       screen = <Home navigate={navigate} />;

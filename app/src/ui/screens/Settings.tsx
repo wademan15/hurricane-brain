@@ -6,6 +6,7 @@ import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRI
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { fmtBytes } from '../measured';
+import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
 import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
 
@@ -346,6 +347,8 @@ function SettingsBody() {
         <h3>The engine</h3>
         <EngineParams />
       </Card>
+
+      <CalibrationMindSettings />
 
       <StreamSettings />
 
