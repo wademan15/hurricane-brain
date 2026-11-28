@@ -2065,7 +2065,11 @@ impl Engine {
             let enter = enter.map(|e| e.max(p.state_min_evidence));
             let exit = enter.map(|e| e - p.state_hysteresis);
             let stat = sc.stat[ci];
-            self.states[ci].update_dwell(t, stat.ok(), enter, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
+            // With no usable channel at this moment there is no current evidence: a state may not
+            // start (an integrated statistic alone must not switch one on while the signal is lost),
+            // and one that is on starts its exit dwell.
+            let stat_now = if self.chans.iter().any(|c| c.usable) { stat.ok() } else { None };
+            self.states[ci].update_dwell(t, stat_now, enter, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
             let sm = &self.states[ci];
             st.push(AlignedState {
                 target,

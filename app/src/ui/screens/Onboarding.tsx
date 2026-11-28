@@ -109,7 +109,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <ul>{GENERAL_SAFETY.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
             <Card>
-              <h2>Does any of this apply?</h2>
               <ProfileForm value={person} onChange={setPerson} withIdentity={false} />
             </Card>
             <Card>

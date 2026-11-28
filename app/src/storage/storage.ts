@@ -92,8 +92,9 @@ export class Storage {
 
   // ---- recordings ---------------------------------------------------------------------------
   async saveRecording(meta: RecordingMeta, bytes: Uint8Array): Promise<void> {
-    await this.kv.put('recordings', meta.id, bytes);
-    await this.kv.put('recordingMeta', meta.id, { ...meta, bytes: bytes.length });
+    // Both writes start at once: a page that is closing (reload, Android stopping a hidden tab)
+    // may get only one turn of the event loop, and the second of two chained writes would be lost.
+    await Promise.all([this.kv.put('recordings', meta.id, bytes), this.kv.put('recordingMeta', meta.id, { ...meta, bytes: bytes.length })]);
   }
   async listRecordings(): Promise<RecordingMeta[]> {
     const all = await this.kv.getAll<RecordingMeta>('recordingMeta');

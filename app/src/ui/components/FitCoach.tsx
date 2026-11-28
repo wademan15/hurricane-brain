@@ -49,8 +49,8 @@ export function fixesFor(q: ChannelQuality): string[] {
 }
 
 export function FitCoach({
-  slow, hold, requiredS, good, smallHead,
-}: { slow: SlowFrame | null; hold: FitHold; requiredS: number; good: boolean; smallHead: boolean }) {
+  slow, hold, requiredS, good, smallHead, lost = false,
+}: { slow: SlowFrame | null; hold: FitHold; requiredS: number; good: boolean; smallHead: boolean; lost?: boolean }) {
   const byName = Object.fromEntries((slow?.quality ?? []).map((q) => [q.name, q.usable]));
   const waiting = !slow || slow.quality.length === 0;
   const progress = good ? 1 : Math.min(1, hold.goodForS / Math.max(1, requiredS));
@@ -61,10 +61,12 @@ export function FitCoach({
           <HeadDiagram usable={byName} />
           <div style={{ flex: 1, minWidth: 220 }}>
             <h2 data-testid="fit-state">
-              {good ? 'Good to go' : waiting ? 'Waiting for the first signal' : hold.goodSinceT !== null ? 'Hold still, almost there' : 'Some sensors need attention'}
+              {good ? 'Good to go' : waiting && lost ? 'The signal stopped' : waiting ? 'Waiting for the first signal' : hold.goodSinceT !== null ? 'Hold still, almost there' : 'Some sensors need attention'}
             </h2>
             <p className="dim" aria-live="polite">
-              {waiting
+              {waiting && lost
+                ? 'Nothing is arriving from the headset. Check it is switched on and close by. It reconnects by itself.'
+                : waiting
                 ? 'Nothing is measured yet. It takes a few seconds after the headset connects.'
                 : good
                   ? 'Every sensor has been usable for long enough.'
@@ -89,12 +91,14 @@ export function FitCoach({
                   </strong>
                   <Badge tone={q.usable ? 'ok' : 'bad'}>{q.usable ? 'usable' : 'not usable'}</Badge>
                 </div>
-                {!q.usable ? <div className="small">{reasonPlain(q.why)}.</div> : null}
-                {fixes.map((f) => <div className="small" key={f}>{f}</div>)}
-                <div className="small dim">
+                {/* The most important fix or two; a wall of tips loses a newcomer. */}
+                {fixes.slice(0, 2).map((f) => <div className="small" key={f}>{f}</div>)}
+                <details className="small dim">
+                  <summary>Numbers</summary>
+                  {!q.usable ? <div>{reasonPlain(q.why)}.</div> : null}
                   Clean {Math.round(q.clean_fraction * 100)}% · noise level <Num v={q.sd_uv} unit="uV" /> · muscle <Num v={q.emg_db} unit="dB" />
                   {q.artifacts.length ? ` · seen: ${q.artifacts.join(', ')}` : ''}
-                </div>
+                </details>
               </div>
             </div>
           );

@@ -246,7 +246,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     await page.screenshot({ path: OUT + `${tag}-22-live-mid-replay.png` });
     await axe(page, `${tag} live, standard view`);
     const mid = await page.innerText('[data-testid=live-session]');
-    check(`${tag}: live screen shows golden ratio, octave and chance side by side`, /Golden ratio alignment/.test(mid) && /Octave alignment/.test(mid) && /Chance \(same procedure\)/.test(mid));
+    check(`${tag}: live screen shows golden ratio, octave and chance side by side`, /Golden ratio alignment/.test(mid) && /Octave alignment/.test(mid) && /What random rhythms score/.test(mid));
     const sides = await page.evaluate(() => ['cell-phi', 'cell-oct', 'cell-chance'].map((id) => { const r = document.querySelector(`[data-testid=${id}]`).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.left)]; }));
     check(`${tag}: the three cells share one row`, sides.every((s) => Math.abs(s[0] - sides[0][0]) <= 2), JSON.stringify(sides));
     check(`${tag}: the three states are pinned in a strip with the signal state`, /Golden ratio/.test(await page.locator('.live-strip').innerText()) && /Both at once/.test(await page.locator('.live-strip').innerText()) && /Signal/.test(await page.locator('.live-strip').innerText()));

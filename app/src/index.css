@@ -21,18 +21,21 @@ small, .small { font-size: 0.85rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* layout */
-.app { display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr auto; height: 100%; }
+.app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; height: 100%; }
 .app-main { overflow-y: auto; overflow-x: hidden; padding: 20px var(--gutter) 32px; -webkit-overflow-scrolling: touch; }
 .app-main-inner { max-width: var(--content-w); margin: 0 auto; }
-.nav { display: flex; background: var(--surface); border-top: 1px solid var(--border); height: var(--nav-h); }
-.nav a { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--dim); text-decoration: none; font-size: 0.72rem; min-width: 0; }
+.nav { display: flex; background: var(--surface); border-top: 1px solid var(--border); height: var(--nav-h); overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+/* Ten places do not fit a phone's width: each keeps a readable size and the bar scrolls sideways. */
+.nav a { flex: 1 0 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--dim); text-decoration: none; font-size: 0.72rem; min-width: 0; }
 .nav a[aria-current='page'] { color: var(--accent); }
 .nav svg { width: 24px; height: 24px; }
 .brand { display: none; }
-@media (max-width: 380px) { .nav a { font-size: 0.62rem; } }
+@media (max-width: 380px) { .nav a { font-size: 0.66rem; } }
+.nav a span { white-space: nowrap; }
 @media (min-width: 900px) {
   .app { grid-template-columns: var(--sidebar-w) 1fr; grid-template-rows: 1fr; }
-  .nav { order: -1; flex-direction: column; height: auto; border-top: 0; border-right: 1px solid var(--border); padding: 16px 12px; gap: 4px; }
+  .nav { order: -1; flex-direction: column; height: auto; overflow-x: visible; border-top: 0; border-right: 1px solid var(--border); padding: 16px 12px; gap: 4px; }
   .nav a { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; height: 48px; border-radius: var(--radius-md); font-size: 1rem; }
   .nav a[aria-current='page'] { background: var(--surface-2); }
   .brand { display: block; font-weight: 700; font-size: 1.1rem; padding: 6px 14px 18px; letter-spacing: 0.01em; }

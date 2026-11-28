@@ -102,7 +102,7 @@ export function AlignmentTrio({ live, words = false, driver = 'a' }: { live: Liv
       <AlignCell kind="phi" c={phi} live={live} words={words} driver={driver} />
       <AlignCell kind="oct" c={oct} live={live} words={words} driver={driver} />
       <div className="cellbox chance" data-testid="cell-chance">
-        <div className="k">Chance (same procedure)</div>
+        <div className="k">What random rhythms score</div>
         <div className="v chance-v">
           <ChanceLines c={phi} live={live} target="Golden" words={words} />
           <ChanceLines c={oct} live={live} target="Octave" words={words} />

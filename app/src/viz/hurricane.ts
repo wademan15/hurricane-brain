@@ -104,7 +104,7 @@ void main() {
     // The storm's rotating frame.
     float c = cos(u_rot), s = sin(u_rot);
     vec2 q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
-    float side = clamp(p.x / 0.04, -1.0, 1.0);
+    float side = clamp(p.x / ${f(G.SIDE_BLEND)}, -1.0, 1.0);
     // Fine texture loses contrast when the measured rotation would sweep it past faster than 3 Hz.
     float lin = TAU * r * u_rotRate;
     float detail = mix(0.5, texture2D(u_noise, q * 1.1 + 0.3).g, flickerGain(lin / DETAIL_F));

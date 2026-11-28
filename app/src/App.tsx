@@ -20,6 +20,7 @@ import { Sentic } from './ui/screens/Sentic';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
+import { ScreenBoundary } from './ui/components/ScreenBoundary';
 
 const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
@@ -86,6 +87,8 @@ export function App() {
       document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Cohereah`;
     };
     setTitle();
+    // On a phone the bar scrolls sideways; keep the current place in view.
+    document.querySelector('.nav a[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const main = named ? document.querySelector('main') : null;
     const obs = main ? new MutationObserver(setTitle) : null;
     obs?.observe(main as Element, { childList: true, subtree: true, characterData: true });
@@ -157,7 +160,7 @@ export function App() {
       <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
       <main className="app-main" id="main" tabIndex={-1}>
         <div className="app-main-inner">
-          {st.session && !live ? (
+          {st.session && !live && section !== 'ready' ? (
             <div className="note" role="status">
               <div className="row split">
                 <span>A session is running: {st.session.programName}.</span>
@@ -165,7 +168,7 @@ export function App() {
               </div>
             </div>
           ) : null}
-          {screen}
+          <ScreenBoundary resetKey={route} onHome={() => navigate('home')}>{screen}</ScreenBoundary>
         </div>
       </main>
       <nav className="nav" aria-label="Main" inert={covered}>

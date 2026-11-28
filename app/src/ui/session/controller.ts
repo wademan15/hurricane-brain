@@ -214,6 +214,7 @@ export class SessionController {
   private lastDataWall = 0;
   private tick: ReturnType<typeof setInterval> | null = null;
   private autosave: ReturnType<typeof setInterval> | null = null;
+  private offHide: (() => void) | null = null;
   private audioActive = false;
   private stream: StreamOut | null = null;
   private streamOff: (() => void) | null = null;
@@ -388,7 +389,8 @@ export class SessionController {
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
       }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
-      src.on('error', (e) => this.set({ notice: e.message })),
+      // Link hiccups are shown by the connection status line; the technical text goes to the console only.
+      src.on('error', (e) => console.warn('[device]', e.message)),
     ];
     if (link.kind === 'replay') offs.push(src.on('input', (i) => this.flushNotes(link, i.tUs)));
     link.offs.push(...offs);
@@ -592,7 +594,16 @@ export class SessionController {
       link.sessions.push({ sessionId: id, kind: spec.kind, programId: spec.programId, programName, tStart: t0, tEnd: null });
       a.sessionSettings = this.snapshotSettings(settings);
       this.tick = setInterval(() => this.onTick(link), 500);
-      this.autosave = setInterval(() => void this.saveRecordingSnapshot(link, true), 120_000);
+      this.autosave = setInterval(() => void this.saveRecordingSnapshot(link, true), 60_000);
+      // Android may stop a hidden tab without warning (screen off, app switch); keep what was
+      // recorded so far whenever the page is hidden.
+      if (typeof document !== 'undefined') {
+        const onHide = () => { if (document.visibilityState === 'hidden' && this.active === a) void this.saveRecordingSnapshot(link, true); };
+        document.addEventListener('visibilitychange', onHide);
+        const onLeave = () => { if (this.active === a) void this.saveRecordingSnapshot(link, true); };
+        window.addEventListener('pagehide', onLeave);
+        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); };
+      }
     }
     this.audioActive = mode === 'live' ? settings.soundOn : this.audioActive;
     if (runner) {
@@ -831,6 +842,8 @@ export class SessionController {
     if (this.tick) clearInterval(this.tick);
     if (this.autosave) clearInterval(this.autosave);
     this.tick = this.autosave = null;
+    this.offHide?.();
+    this.offHide = null;
     const record = a.runner ? a.runner.record() : null;
     const done = record ? record.completed : completed;
     const endIso = this.now().toISOString();

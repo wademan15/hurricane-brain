@@ -10,6 +10,21 @@ import { NEEDS_IAF_TEXT, needsIaf, isChild } from '../session/child';
 import { ReadinessCard } from './Progress';
 import { heartTrainingSettings } from '../../storage';
 
+/** What went wrong, in words a person can act on. The technical text goes to the console. */
+function friendlyError(action: string, e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  console.warn(`[home] ${action}:`, e);
+  if (action === 'replay') {
+    return /no longer on this device/.test(msg) ? msg : 'That file could not be opened as a recording. It may be damaged, cut short, or a different kind of file.';
+  }
+  return msg;
+}
+
+/** Plain words for the link state badge. */
+function stateWord(state: string): string {
+  return ({ none: 'not connected', idle: 'not connected', stopped: 'not connected', requesting: 'choosing', connecting: 'connecting', starting: 'connecting', streaming: 'connected', reconnecting: 'reconnecting', failed: 'not reached' } as Record<string, string>)[state] ?? state;
+}
+
 export function Home({ navigate }: { navigate: (to: string) => void }) {
   const { controller, storage } = useServices();
   const st = useController();
@@ -19,7 +34,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
   const { settings: settingsStore } = useServices();
   const { begin } = useStarter(navigate);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ at: string; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recs = useAsync(() => storage.listRecordings(), []);
   const sessions = useAsync(() => storage.listSessions(profile?.userId), [st.finished?.sessionId, profile?.userId]);
@@ -30,7 +45,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // Connect failures are already shown as the device notice below the buttons.
+      if (!['muse', 'strap', 'heart'].includes(name)) setError({ at: name, text: friendlyError(name, e) });
     } finally {
       setBusy(null);
     }
@@ -55,7 +71,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Cohereah" sub="Brainwave and heart biofeedback. Measured values only: when something cannot be measured, the app says so." />
+      <PageHeader title="Cohereah" sub="See and hear your own brain and heart rhythms, live." />
       <div className="row split" style={{ marginBottom: 12 }}>
         <span data-testid="active-person">Training as <strong>{info.name}</strong></span>
         <Button size="small" variant="ghost" onClick={() => navigate('profiles')}>Change person</Button>
@@ -71,10 +87,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         </Card>
       ) : null}
 
-      {heartTrainingSettings(settings).readinessCard && !isChild(info.ageGroup) && !st.session ? <ReadinessCard navigate={navigate} /> : null}
-
       {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
-      {error ? <Note tone="bad">{error}</Note> : null}
+      {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}
 
       <Card>
         <h2>Devices</h2>
@@ -89,7 +103,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               </div>
             </div>
             <div className="row">
-              <Badge tone={muse.tone}>{st.muse.state === 'none' ? 'off' : st.muse.state}</Badge>
+              {st.muse.state === 'none' || st.muse.state === 'idle' ? null : <Badge tone={muse.tone}>{stateWord(st.muse.state)}</Badge>}
               <Button disabled={!st.bluetooth || museBusy || busy !== null || st.muse.state === 'streaming'} onClick={() => run('muse', () => controller.connectMuse())}>
                 {st.muse.state === 'streaming' ? 'Connected' : museBusy ? 'Connecting' : 'Connect headset'}
               </Button>
@@ -105,7 +119,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               </div>
             </div>
             <div className="row">
-              <Badge tone={strap.tone}>{st.strap.state === 'none' ? 'off' : st.strap.state}</Badge>
+              {st.strap.state === 'none' || st.strap.state === 'idle' ? null : <Badge tone={strap.tone}>{stateWord(st.strap.state)}</Badge>}
               <Button disabled={!st.bluetooth || strapBusy || busy !== null || st.strap.state === 'streaming'} onClick={() => run('strap', () => controller.connectStrap())}>
                 {st.strap.state === 'streaming' ? 'Connected' : strapBusy ? 'Connecting' : 'Connect chest strap'}
               </Button>
@@ -159,6 +173,9 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         </div>
       </Card>
 
+      {/* Connect and start come first; the morning reading follows. */}
+      {heartTrainingSettings(settings).readinessCard && !isChild(info.ageGroup) && !st.session ? <ReadinessCard navigate={navigate} /> : null}
+
       {recProgram && rec ? (
         <Card>
           <h2>Recommended next</h2>
@@ -209,6 +226,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           />
         </div>
         <p className="small dim">Faster speeds play without sound.</p>
+        {error && error.at === 'replay' ? <Note tone="bad">{error.text}</Note> : null}
         {recs.data && recs.data.length ? (
           <div className="stack" style={{ marginTop: 14 }}>
             <h4>Recorded on this device</h4>

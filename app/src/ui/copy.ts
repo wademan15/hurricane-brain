@@ -7,19 +7,19 @@
 import { STRATEGIES, type SafetyFlag } from '../training';
 
 export const WHAT_IT_MEASURES = [
-  'Brain rhythms from the four sensors of a Muse headband: how strong each rhythm is above the normal background, and which rhythms are present as confirmed peaks, with their frequency and its uncertainty.',
-  'How the frequencies of those peaks relate to one another: golden ratio alignment and octave alignment, always shown beside the chance level, which is what you would expect from peaks placed at random using the same procedure.',
-  'With a chest strap: heart rate, beat-to-beat variability (RMSSD), the rhythm of your heart and an estimate of your breathing.',
+  'Your brain hums with several rhythms at once, some slow, some faster. The headband listens to them through four soft sensors, and the app turns them into a slowly turning storm on screen and a gentle sound in your ears.',
+  'It watches how those rhythms line up with each other. When they settle into golden ratio steps (about 1.6 times apart) or octave steps (2 times apart), you see and hear it. Beside each reading is what random rhythms would score, so you can tell a real alignment from luck.',
+  'The headband also feels your pulse, so you can see your heart rate, how much it varies from beat to beat, and your breathing.',
 ];
 
 export const GOLDEN_RATIO_TEXT = {
   measurement:
-    'Golden ratio alignment is a measurement. It asks how closely the frequency ratios between your confirmed rhythm peaks sit near 1.618. The app always shows it beside octave alignment (ratios near 2) and the chance level, so you can see whether a reading is more than the app would find in random peaks.',
+    'Golden ratio alignment shows how closely your rhythms sit about 1.618 times apart: the golden ratio. It always appears beside octave alignment (2 times apart) and beside what random rhythms would score, so a high reading means more than luck.',
 };
 
 export const HEADPHONES = [
-  'Wired headphones are recommended. Bluetooth headphones add 100 to 300 milliseconds of delay, which is noticeable when the tone follows your brain rhythm.',
-  'Small speakers (phone and laptop speakers) cannot play the low tones. Slow rhythms become tones around 32 to 128 Hz, and the heartbeat sound is about 58 Hz. You will hear less, but nothing is wrong.',
+  'Wired headphones work best. Bluetooth headphones add a small delay, so the sound trails a little behind you.',
+  'Phone and laptop speakers cannot play the deepest tones, so you will hear less through them. Nothing is wrong.',
   'Keep the volume comfortable. The app limits how loud it can get, and you can lower it further in Settings.',
 ];
 

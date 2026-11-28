@@ -249,7 +249,11 @@ function SettingsBody() {
           <span><strong>Play sound during sessions</strong><div className="small dim">Sound follows your measurements only. Nothing sounds without one.</div></span>
         </label>
         <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
-        {LEVELS.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+        {LEVELS.slice(0, 1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+        <details>
+          <summary>More sound controls</summary>
+          {LEVELS.slice(1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+        </details>
         <h3>Loudness of each part</h3>
         {GAINS.map((g) => (
           <Field key={g.k} label={`${g.label}: ${audio.gains[g.k].toFixed(2)}`}>
@@ -272,12 +276,13 @@ function SettingsBody() {
         <h3>Breath guide</h3>
         <label className="check">
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It is a guide, not a measurement, and the only sound that does not come from your signals. Off by default.</div></span>
+          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It keeps time with the pacer rather than following your signals. Off by default.</div></span>
         </label>
       </Card>
 
       <Card>
-        <h2>Smoothing</h2>
+        <details>
+        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2> <span className="small dim">fine tuning</span></summary>
         <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
         {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>
@@ -287,6 +292,7 @@ function SettingsBody() {
           <dt>Slow frames count as no data after</dt><dd>{VIZ_SMOOTHING.SLOW_STALE_S} s</dd>
           <dt>Heart frames count as no data after</dt><dd>{VIZ_SMOOTHING.HEART_STALE_S} s</dd>
         </dl>
+        </details>
       </Card>
 
       <AppearanceSettings />
