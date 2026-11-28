@@ -1,8 +1,8 @@
 /**
  * Heart lab: the live heart readouts that competitors show (vagal tone, coherence with challenge
- * levels) and the frontier probes no one else has (brain-heart coherence state, heart-brain
+ * levels) and the brain-heart probes no one else has (brain-heart coherence state, heart-brain
  * golden ratio map, exhale-weighted reading). Every number is measured or "not measured"; the
- * Frontier ones carry their label and, for ratios, the chance level beside them (rule 3).
+ * ratio readings carry the chance level beside them (rule 3).
  */
 import { useRef } from 'react';
 import { compileField } from '../../training';

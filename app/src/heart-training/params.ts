@@ -48,7 +48,7 @@ export const HEART_TRAINING_PARAMS = {
   /** Score thresholds for challenge levels 1..4 (HeartMath has four challenge levels; numbers are ours). */
   coherenceLevelThresholds: [0.4, 0.69, 1.1, 1.6] as number[],
 
-  // ---- brain-heart coherence state (Frontier) ----
+  // ---- brain-heart coherence state ----
   bhEnterS: 10,
   bhExitDwellS: 5,
   /** Coherence score needed. */
@@ -58,11 +58,11 @@ export const HEART_TRAINING_PARAMS = {
   /** Coupling p-value needed (surrogate test from the engine). */
   bhCouplingMaxP: 0.05,
 
-  // ---- heart-brain ratio map (Frontier) ----
+  // ---- heart-brain ratio map ----
   /** Relative tolerance for a golden ratio or octave step. */
   ratioTolerance: 0.03,
 
-  // ---- heartbeat-evoked response probe (Frontier) ----
+  // ---- heartbeat-evoked response probe ----
   hepPreS: 0.2,
   hepPostS: 0.6,
   /** Mean amplitude window after the beat, s (200-600 ms limits cardiac field contamination). */

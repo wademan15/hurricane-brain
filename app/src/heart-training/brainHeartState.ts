@@ -1,11 +1,11 @@
 /**
- * Brain-heart coherence state (Frontier). On when, for bhEnterS seconds, the heart rhythm is
+ * Brain-heart coherence state. On when, for bhEnterS seconds, the heart rhythm is
  * coherent, temporal alpha stands above its background, and the engine's surrogate test says
  * the brain-heart coupling is above chance. Off after bhExitDwellS seconds of any condition
  * failing, so it never flickers. Every input is measured or null; null counts as not met.
  *
  * Evidence: F. Each part is measured by established methods, but a combined brain-heart state
- * is our own construct. Shown with its Frontier label.
+ * is our own construct.
  */
 import { HEART_TRAINING_PARAMS as P } from './params';
 

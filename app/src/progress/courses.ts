@@ -52,7 +52,7 @@ export const COURSES: Course[] = [
       { title: 'Heart coherence', goal: 'Three coherence sessions.', daily: R, sessions: [{ programId: 'coherence_training', times: 3 }] },
       { title: 'Breath and brain', goal: 'Mix breath patterns and calm alpha.', daily: R, sessions: [{ programId: 'breath_pattern_practice', times: 2 }, { programId: 'alpha_eyes_closed', times: 2 }] },
       { title: 'Together', goal: 'Brain and Heart, three times.', daily: R, sessions: [{ programId: 'brain_heart_calm', times: 3 }] },
-      { title: 'Frontier: brain-heart coherence', goal: 'Two Brain-Heart Coherence sessions.', daily: R, sessions: [{ programId: 'brain_heart_coherence', times: 2 }, { programId: 'coherence_training', times: 1 }] },
+      { title: 'Brain-heart coherence', goal: 'Two Brain-Heart Coherence sessions.', daily: R, sessions: [{ programId: 'brain_heart_coherence', times: 2 }, { programId: 'coherence_training', times: 1 }] },
       { title: 'Alignment', goal: 'Golden ratio and octave alignment, with the chance level beside them.', daily: R, sessions: [{ programId: 'golden_ratio_alignment', times: 2 }, { programId: 'octave_alignment', times: 1 }] },
       { title: 'Your own mix', goal: 'Choose any three sessions you liked most.', daily: R, sessions: [{ programId: 'brain_heart_coherence', times: 1 }, { programId: 'golden_ratio_alignment', times: 1 }, { programId: 'coherence_training', times: 1 }] },
     ],

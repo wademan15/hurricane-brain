@@ -1,5 +1,5 @@
 /**
- * Heart-brain golden ratio map (Frontier). Takes the measured rhythms of one moment: heart rate,
+ * Heart-brain golden ratio map. Takes the measured rhythms of one moment: heart rate,
  * breathing, the slow resonance wave and the EEG peaks. For every pair it asks whether the
  * frequency ratio sits on a golden ratio step (phi^n) or an octave step (2^n), within the same
  * tolerance, and compares the number of hits with the number chance alone would give.

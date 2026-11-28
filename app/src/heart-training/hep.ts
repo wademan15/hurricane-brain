@@ -1,5 +1,5 @@
 /**
- * Heartbeat-evoked response probe (Frontier). Averages an EEG channel around each heartbeat and
+ * Heartbeat-evoked response probe. Averages an EEG channel around each heartbeat and
  * compares the mean amplitude 200-600 ms after the beat with the same average around randomly
  * shifted beat times (surrogates). With headset pulse timing, beats are moved earlier by the
  * pulse transit time (hepPpgDelayS); timing jitter of the 64 Hz pulse sensor blurs the response,
