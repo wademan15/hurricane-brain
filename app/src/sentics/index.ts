@@ -5,5 +5,5 @@ export * from './shape';
 export * from './cycle';
 export * from './profile';
 export { SENTIC_PARAMS } from './params';
-export { SENTIC_INFO } from './info';
+export { SENTIC_INFO, LEARN_SENTICS } from './info';
 export { SenticVoice } from './sound';

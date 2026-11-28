@@ -15,6 +15,6 @@ Short version, as of 2026-11-28:
 | EEG/HRV can tell which sentic feeling you are in | Frontier | Learned per person with the existing signature learner and tested on held-out sessions. |
 
 App rule (2026-11-28): none of these labels appear in the immersive app. The science note lives in
-`SENTIC_INFO.science`, shown only under "How Sentic touch works".
+`SENTIC_INFO` / `LEARN_SENTICS`, shown only in Learn (`#/learn/sentics`, PR #7).
 
 Code: `app/src/sentics` (see its README) and the screen `app/src/ui/screens/Sentic.tsx` (`#/sentic`).

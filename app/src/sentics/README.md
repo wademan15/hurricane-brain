@@ -13,7 +13,7 @@ Research and evidence grades: `docs/research/sentics.md`.
 | `cycle.ts` | `SenticCycle`: deterministic phases and seeded irregular cues; scores presses; collects brain and heart windows per phase; `signatureBlocks()` turns them into labelled blocks for `training/signatures.ts` under states `sentic_<feeling>` (stillness is the contrast). |
 | `profile.ts` | Settings (`AppSettings.sentic`), `SenticProfile` on `UserProfile.sentic`, `applyCycle` (forms, summaries with before/after check-ins, signature learning). |
 | `sound.ts` | `SenticVoice`: a warm just-intonation chord whose level follows measured press depth live, and a soft form-shaped swell as the press invitation. Under 700 Hz, lowpassed, 60 ms minimum edges, both ears identical, no beeps, no entrainment. |
-| `info.ts` | `SENTIC_INFO`: the only place the science and caveats are written (immersion rule). |
+| `info.ts` | `SENTIC_INFO` and `LEARN_SENTICS` (a Learn topic for `#/learn/sentics`): the only place the science and caveats are written (immersion rule). The Sentic screen only links there. |
 
 Rules kept: every visual and sound change follows a measured press or a labelled guide cue
 (rule 1); seeded and deterministic (rule 4); gentle sound (rule 5); no entrainment (rule 6);

@@ -17,3 +17,21 @@ export const SENTIC_INFO = {
   safety:
     'Choose a gentle pace. If a hard feeling grows too strong, lift your finger, feel your feet, and take a long breath out. You can skip any feeling.',
 };
+
+/**
+ * The Learn topic for Sentic touch, shaped like `LearnTopic` (app/src/learn/content.ts, PR #7).
+ * Register it in EXTRA_TOPICS there; the live Sentic screen only links to #/learn/sentics.
+ */
+export const LEARN_SENTICS = {
+  id: 'sentics',
+  title: SENTIC_INFO.title,
+  blurb: 'How feelings become shapes in a press, and what the research on sentics shows.',
+  paragraphs: [SENTIC_INFO.howItWorks, SENTIC_INFO.thePress, SENTIC_INFO.theCycle, SENTIC_INFO.withHeadset, SENTIC_INFO.science, SENTIC_INFO.safety],
+  sources: [
+    'Clynes, Sentics: The Touch of Emotions, 1977',
+    'Clynes, US patent 3,691,652, 1972',
+    'Heraz and Clynes, JMIR Mental Health 5(3):e10104, 2018',
+    'Gao, Bianchi-Berthouze and Meng, ACM TOCHI 19(4), 2012',
+    'Repp, Music Perception 6(3), 1989; Thompson, Music Perception 7(1), 1989',
+  ],
+};

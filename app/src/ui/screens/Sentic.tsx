@@ -4,12 +4,12 @@
  * Two ways in: the Sentic cycle (a guided journey through feelings, one press per soft cue) and
  * Free touch (press any feeling and hear and see its shape answered). The headset is optional;
  * when it streams, each feeling's brain and heart measurements are kept for personal signatures.
- * Immersive copy only. The science lives in the "How it works" section (immersion rule).
+ * Immersive copy only. The science lives in Learn (#/learn/sentics, LEARN_SENTICS), never here.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Frame } from '../../engine/frames';
 import {
-  AreaRange, CYCLE_SETS, FEELINGS, SENTIC_INFO, SenticCycle, SenticVoice, SourceDetector, actonShape, applyCycle, recognise, resolveCycleSet, resolveSenticSettings,
+  AreaRange, CYCLE_SETS, FEELINGS, SenticCycle, SenticVoice, SourceDetector, actonShape, applyCycle, recognise, resolveCycleSet, resolveSenticSettings,
   senticOf, senticSignature, targetShape, type Acton, type CycleSetId, type PhaseRecord, type PressSource, type SenticFeelingId, type SenticSettings,
 } from '../../sentics';
 import { F } from '../../training/programs/common';
@@ -77,25 +77,6 @@ function SenticSettingsForm({ s, set, kid }: { s: SenticSettings; set: (p: Parti
         <Field label="Sound level">
           <input type="range" min={0} max={1} step={0.05} value={s.level} onChange={(e) => set({ level: Number(e.target.value) })} />
         </Field>
-      </div>
-    </details>
-  );
-}
-
-function HowItWorks() {
-  return (
-    <details>
-      <summary>How Sentic touch works</summary>
-      <div className="stack" style={{ marginTop: 12 }}>
-        <p>{SENTIC_INFO.howItWorks}</p>
-        <p>{SENTIC_INFO.thePress}</p>
-        <p>{SENTIC_INFO.theCycle}</p>
-        <p>{SENTIC_INFO.withHeadset}</p>
-        <p>{SENTIC_INFO.safety}</p>
-        <details>
-          <summary>The science</summary>
-          <p>{SENTIC_INFO.science}</p>
-        </details>
       </div>
     </details>
   );
@@ -360,9 +341,9 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
       <Card>
         <SenticSettingsForm s={s} set={setS} kid={kid} />
       </Card>
-      <Card>
-        <HowItWorks />
-      </Card>
+      <p style={{ marginTop: 4 }}>
+        <a href="#/learn/sentics">How Sentic touch works</a>
+      </p>
     </div>
   );
 }
