@@ -9,6 +9,7 @@ import { createStorage, heartTrainingSettings, type Appearance, type AppSettings
 import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
+import { withHistory } from '../../results';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -51,12 +52,20 @@ export async function createServices(storage: Storage = createStorage()): Promis
         const p = profile.get();
         if (p) await profile.put(profileWithJournal(p, sessionId, journal));
       },
+      saveResults: async (r) => {
+        const full = withHistory(r, await storage.listResults(r.profileId));
+        await storage.saveResults(full);
+        return full;
+      },
+      saveReflection: async (sessionId, r) => {
+        await storage.saveReflection(sessionId, r);
+      },
     },
   });
   let last = settings.get();
   settings.subscribe(() => {
     const now = settings.get();
-    if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver) controller.applyAudioSettings();
+    if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver || now.headsetFeedback !== last.headsetFeedback) controller.applyAudioSettings();
     if (now.stream !== last.stream) controller.applyStreamSettings();
     last = now;
   });

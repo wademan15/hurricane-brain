@@ -79,6 +79,18 @@ function handle(msg: ToWorker): void {
     case 'baseline':
       s.markHeartBaseline(msg.t0, msg.t1);
       break;
+    case 'pacer_pattern': {
+      const p = msg.pattern;
+      if (p) s.setPacerPattern(p[0], p[1], p[2], p[3]);
+      else s.setPacerPattern(NaN, NaN, NaN, NaN);
+      break;
+    }
+    case 'calibration':
+      s.markCalibration(msg.t0, msg.t1);
+      break;
+    case 'optics_effort':
+      s.setOpticsEffort(msg.effort);
+      break;
   }
 }
 

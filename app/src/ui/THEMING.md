@@ -90,6 +90,9 @@ decorative animation, and the golden ratio, octave and chance cells always shown
 | --- | --- |
 | `App.tsx` | navigation shell, routes, running-session banner |
 | `screens/Home.tsx` | devices, quick start, recommendation, replay, last session |
+| `screens/Sessions.tsx` | headset modes (Mind, Heart, Body, Breath, Focus, Timer), length and breath pattern pickers, links to free, programs, sleep |
+| `learn/Learn.tsx` | Learn: the science, method and limits (texts in `learn/info.ts`, `sleep/ui/sleep.info.ts`); the only place caveats appear |
+| `components/LiveHeadset.tsx` | live stillness, heart (pulse quality when faint), breath and harmony, head position, focus, blood oxygen |
 | `screens/Ready.tsx` | get-ready step before every session (fit coaching, start, skip) |
 | `screens/Session.tsx` | live screen: hurricane, readout dock, panels, rating sheet, finished replay, post-session summary and journal |
 | `screens/FitCheck.tsx` | fit and signal check (also reachable from Home) |

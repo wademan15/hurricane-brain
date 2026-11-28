@@ -19,6 +19,18 @@ export interface EngineClient {
   setIaf(hz: number | null): void;
   /** Mark a baseline window for the heart measures (session seconds). */
   markHeartBaseline(t0: number, t1: number): void;
+  /**
+   * Breath pacer as a pattern, seconds: breathe in, hold, breathe out, hold (box 4-4-4-4,
+   * balanced 4-0-4-0, 4-7-8-0). null turns it off. setPacer(bpm) still works (even in/out).
+   */
+  setPacerPattern?(pattern: [number, number, number, number] | null): void;
+  /** The session's calibration window (session seconds) for body and heart rate zones. */
+  markCalibration?(t0: number, t1: number): void;
+  /**
+   * Optics focus effort marking: true while the person is making the effort (the focus score then
+   * counts only those stretches), false while resting, null to clear (score over every bin).
+   */
+  setOpticsEffort?(effort: boolean | null): void;
   /** Subscribe to frames. Returns an unsubscribe function. */
   subscribe(listener: (frame: Frame) => void): () => void;
   /** Engine version and the parameter set in force, for the session record. */

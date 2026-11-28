@@ -5,6 +5,7 @@
 import { parseProfile, type UserProfile } from '../training';
 import { IdbBackend, type KvBackend } from './backend';
 import { sessionSummaryCsv } from './csv';
+import { normalizeResults, type Reflection, type SessionResults } from '../results';
 import { DEFAULT_APP_SETTINGS, migrateSettings, type Appearance, type AppSettings, type Journal, type RecordingMeta, type StoredSession } from './types';
 
 /** Sessions saved before profiles, events and journals existed get safe defaults. */
@@ -29,11 +30,15 @@ export class Storage {
   constructor(kv: KvBackend) {
     this.kv = kv;
   }
+  /** The key-value backend, for modules with their own store (sleep nights). */
+  get backend(): KvBackend {
+    return this.kv;
+  }
 
   // ---- settings -----------------------------------------------------------------------------
   async loadSettings(): Promise<AppSettings> {
     const s = await this.kv.get<Partial<AppSettings>>('settings', SETTINGS_KEY);
-    return { ...DEFAULT_APP_SETTINGS, ...migrateSettings(s ?? {}), stream: { ...DEFAULT_APP_SETTINGS.stream, ...(s?.stream ?? {}) }, version: 1 };
+    return { ...DEFAULT_APP_SETTINGS, ...migrateSettings(s ?? {}), stream: { ...DEFAULT_APP_SETTINGS.stream, ...(s?.stream ?? {}) }, sleep: { ...DEFAULT_APP_SETTINGS.sleep, ...(s?.sleep ?? {}) }, version: 1 };
   }
   async saveSettings(s: AppSettings): Promise<void> {
     await this.kv.put('settings', SETTINGS_KEY, s);
@@ -137,11 +142,35 @@ export class Storage {
   async deleteSession(id: string): Promise<void> {
     const s = await this.getSession(id);
     await this.kv.delete('sessions', id);
+    await this.kv.delete('results', id);
     if (s?.recordingId) {
       const others = (await this.listSessions()).filter((x) => x.recordingId === s.recordingId);
       if (!others.length) await this.deleteRecording(s.recordingId);
     }
   }
+  // ---- session results (app/src/results; a stable record the progress module reads) ----------
+  async saveResults(r: SessionResults): Promise<void> {
+    await this.kv.put('results', r.sessionId, r);
+  }
+  async getResults(sessionId: string): Promise<SessionResults | null> {
+    const r = await this.kv.get<SessionResults>('results', sessionId);
+    return r ? normalizeResults(r) : null;
+  }
+  /** Results records, newest first. Pass a profile id for one person's only. */
+  async listResults(profileId?: string): Promise<SessionResults[]> {
+    const all = (await this.kv.getAll<SessionResults>('results')).map(normalizeResults);
+    const mine = profileId === undefined ? all : all.filter((x) => x.profileId === profileId);
+    return mine.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  }
+  /** Save the "how refreshed" reflection of a session's results (null removes it). */
+  async saveReflection(sessionId: string, reflection: Reflection | null): Promise<SessionResults | null> {
+    const r = await this.getResults(sessionId);
+    if (!r) return null;
+    const next = { ...r, reflection };
+    await this.saveResults(next);
+    return next;
+  }
+
   sessionCsv(s: StoredSession): string {
     return sessionSummaryCsv(s);
   }
