@@ -19,8 +19,18 @@
 //! named in [`BRAIN_SERIES`] at the slow frame's time. A null in the slow frame is passed as null.
 //!
 //! The heart engine is active when the configuration declares a chest strap or a PPG stream, or
-//! from the first `push_rr` / `push_ppg`. Before that no heart frames are produced, because a
-//! session without any heart source would otherwise emit a `source: none` frame every second.
+//! from the first `push_rr` / `push_ppg` / `push_motion`. Before that no heart frames are produced,
+//! because a session without any heart source would otherwise emit a `source: none` frame every
+//! second.
+//!
+//! Decision (headset features A): body stillness, head position and breathing from movement travel
+//! in the heart frame (`body`, `position`, `respiration`), so the first movement sample activates the
+//! heart engine. A headset session without a pulse stream then gets heart frames with
+//! `source: "none"` and null heart measures once a second, carrying the movement-derived blocks.
+//! This was chosen over a separate frame kind so that every consumer keeps one heart-and-body clock
+//! and the existing `kind` union does not grow. Motion also always reaches the heart engine in a
+//! session without EEG. Raw EEG is passed to the heart engine only for the pulse-artifact check;
+//! that produces no frames by itself, so an EEG-only session without motion is unchanged.
 //!
 //! Ordering: each `drain` returns everything produced since the previous one, sorted by `t`
 //! (stable: on equal `t`, frames keep the order they were produced in, EEG before the heart
@@ -118,23 +128,39 @@ impl Core {
             None
         };
         let hp = HeartParams::with_overrides(&heart_params)?;
-        let heart = HeartEngine::new(HeartConfig { seed, params: hp });
+        let mut heart = HeartEngine::new(HeartConfig { seed, params: hp });
+        if let Some(eeg_desc) = streams.get("eeg").filter(|v| !v.is_null()) {
+            let names: Vec<String> = eeg_desc
+                .get("channels")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect())
+                .unwrap_or_default();
+            let rate = eeg_desc.get("rate_hz").and_then(Value::as_f64).unwrap_or(0.0);
+            if !names.is_empty() && rate > 0.0 {
+                heart.set_eeg_layout(names, rate);
+            }
+        }
         Ok(Core { eeg, heart, heart_active: strap || ppg.is_some(), ppg_channels, pending: Vec::new() })
     }
 
     pub fn push_eeg(&mut self, first_index: u64, samples: &[f32]) {
         let Some(e) = self.eeg.as_mut() else { return };
         e.push_eeg(first_index, samples);
+        self.heart.push_eeg(first_index, samples);
         self.collect_eeg();
     }
 
     pub fn push_motion(&mut self, t: f64, acc: &[f32], gyro: &[f32]) {
-        let Some(e) = self.eeg.as_mut() else { return };
         if acc.len() != 3 || gyro.len() != 3 {
             return;
         }
-        e.push_motion(t, [acc[0], acc[1], acc[2]], [gyro[0], gyro[1], gyro[2]]);
-        self.collect_eeg();
+        if let Some(e) = self.eeg.as_mut() {
+            e.push_motion(t, [acc[0], acc[1], acc[2]], [gyro[0], gyro[1], gyro[2]]);
+            self.collect_eeg();
+        }
+        self.heart_active = true;
+        self.heart.push_motion(t, [acc[0], acc[1], acc[2]], [gyro[0], gyro[1], gyro[2]]);
+        self.collect_heart();
     }
 
     pub fn push_ppg(&mut self, t: f64, samples: &[f32]) {
@@ -172,6 +198,18 @@ impl Core {
 
     pub fn mark_heart_baseline(&mut self, t0: f64, t1: f64) {
         self.heart.mark_baseline(t0, t1);
+    }
+
+    /// Pacer pattern in seconds: breathe in, hold, breathe out, hold. Any non-finite part turns the
+    /// pacer off.
+    pub fn set_pacer_pattern(&mut self, in_s: f64, hold_in_s: f64, out_s: f64, hold_out_s: f64) {
+        let v = [in_s, hold_in_s, out_s, hold_out_s];
+        self.heart.set_pacer_pattern(if v.iter().all(|x| x.is_finite()) { Some(v) } else { None });
+    }
+
+    /// The session's calibration window for body and heart rate zones.
+    pub fn mark_calibration(&mut self, t0: f64, t1: f64) {
+        self.heart.mark_calibration(t0, t1);
     }
 
     /// Every frame since the last call, merged in time order, as a JSON array.
@@ -307,6 +345,18 @@ impl Session {
     #[wasm_bindgen(js_name = markHeartBaseline)]
     pub fn mark_heart_baseline(&mut self, t0: f64, t1: f64) {
         self.0.mark_heart_baseline(t0, t1);
+    }
+
+    /// Pacer pattern, seconds: in, hold, out, hold. NaN in any part turns the pacer off.
+    #[wasm_bindgen(js_name = setPacerPattern)]
+    pub fn set_pacer_pattern(&mut self, in_s: f64, hold_in_s: f64, out_s: f64, hold_out_s: f64) {
+        self.0.set_pacer_pattern(in_s, hold_in_s, out_s, hold_out_s);
+    }
+
+    /// Calibration window (session seconds) for body stillness zones and heart rate zones.
+    #[wasm_bindgen(js_name = markCalibration)]
+    pub fn mark_calibration(&mut self, t0: f64, t1: f64) {
+        self.0.mark_calibration(t0, t1);
     }
 
     /// All frames since the last call, in time order, as a JSON array string.

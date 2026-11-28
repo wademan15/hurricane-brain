@@ -506,7 +506,7 @@ fn json_shape_matches_contract() {
     ] {
         assert!(keys.contains(&k), "missing {k}");
     }
-    assert_eq!(keys.len(), 18);
+    assert_eq!(keys.len(), 27);
     assert_eq!(o["kind"], "heart");
     assert_eq!(o["schema"], 1);
     assert_eq!(o["source"], "chest_strap");

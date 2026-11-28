@@ -325,7 +325,7 @@ pub fn freq_domain(p: &HeartParams, beats_all: &[BeatRec], first_t: Option<f64>,
 
 /// Standard error of a rhythm's frequency: the spread of its instantaneous frequency (from the
 /// analytic signal in f +- hw), divided by the square root of the number of cycles in the window.
-fn inst_freq_se(x: &[f64], fs: f64, f: f64, hw: f64) -> Option<f64> {
+pub fn inst_freq_se(x: &[f64], fs: f64, f: f64, hw: f64) -> Option<f64> {
     let y = detrend(x, None);
     let (re, im) = analytic_bandpass(&y, fs, (f - hw).max(0.0), f + hw);
     let n = re.len();

@@ -133,3 +133,110 @@ seeded by the session seed. There is no HashMap iteration. Byte-identical JSON o
   the device layer). The clock model only assumes notifications follow their beats.
 - Typical Muse PPG channel layout (3 channels on Muse S/Athena, 64 Hz). Channel count is taken per push.
 - The sine-taper resolution figure (K+1)/(2T) is approximate.
+
+## Headset heart, breath and body (headset features package A, 2026-11-28)
+
+Spec: `docs/spec/headset-features.md` A. New files: `src/motion.rs`, `src/body.rs`,
+`src/accel_breath.rs`, `src/position.rs`, `src/hr_zone.rs`, `src/pulse_artifact.rs`, tests in
+`tests/headset.rs`. Every number is in `params.rs` (section "movement sensor" onward) and is
+provisional. **Nothing here has run on a real headset.** Everything was checked only on synthetic
+signals (tests listed at the end).
+
+**Where the outputs go (decision).** Body, position, breathing from movement, heart rate zones, pulse
+quality and the pulse-leak check are appended to `HeartFrame` (fields after `coupling`). The first
+movement sample activates the heart engine in `hb-wasm`, so a headset session always gets heart frames
+once a second, with `source: "none"` and null heart measures when there is no pulse. Chosen over a
+new frame kind so consumers keep one heart-and-body clock and the `Frame` union does not grow. An
+EEG-only session that sends no motion is byte-identical to before (`eeg_frames_identical_to_engine`).
+In TypeScript the new fields are optional only so frames recorded by older engines type-check.
+
+**Motion gate for the pulse (A.1).** Same rule and same defaults as the EEG engine's gate (gyro above
+max(10 deg/s, 3 x resting rate) or accelerometer more than 0.05 g from its 1 s gravity estimate), so
+pulse and EEG are gated at the same moments without the heart engine having to read the EEG engine's
+internal flags. Each moving sample gates +-0.5 s (`ppg_motion_pad_s`) for the pulse. In gated
+stretches no pulse peak is accepted; entering one starts a new pulse segment, so the next beat is not
+contiguous (no successive difference, bridged in the resampled series) and the amplitude memory is
+cleared. HRV windows therefore treat the stretch as missing: RMSSD skips it, and spectra are null if
+it bridges more than `spec_max_bridge_s`. Ordering caveat: PPG peaks are searched 0.75 s behind the
+newest PPG sample, so motion samples must arrive within about 0.75 s of the PPG packets of the same
+moment; replays reproduce whatever order was recorded (deterministic). `ppg_quality` is the best
+channel's quality, null with reason `artifact` while gated. `ppg_motion_gate = 0` turns gating off.
+
+**Pulse leaking into the EEG (A.3).** `set_suspect_artifact` was never called. Now the session glue
+passes raw EEG to the heart engine (`set_eeg_layout`, `push_eeg`; no frames, no clock advance). Every
+coupling update, EEG is averaged time-locked to the current source's beats over 120 s (epoch -0.2 to
++0.6 s, per-epoch mean removed, epochs over 150 uV peak-to-peak skipped). Its RMS is compared with 40
+surrogates where all beat times are circularly shifted by one common seeded offset. Suspect when
+p <= 0.05 and ratio >= 1.5 with >= 60 epochs. A coupling series is flagged when a channel it is
+computed from is suspect (`@temporal` -> TP9/TP10, `@frontal` -> AF7/AF8, anything else -> any
+channel), OR'd with the manual flag. Synthetic: 5 uV pulse-locked wave in 10 uV noise on TP9 is
+flagged (ratio 1.76, p = 1/41), the other channels not; 0 false alarms in 24 channel checks without a
+leak. 3 uV was not flagged (ratio 1.44): sensitivity is limited by 120 s of beats. Limitation: the
+heartbeat-evoked potential is real brain activity too; "suspect" means "time-locked to the pulse",
+which is exactly what must not be read as coupling. Surrogate shifts near a multiple of the beat
+interval partly realign beats, which makes the test conservative.
+
+**Body stillness (A.4).** Per second: level = acc_mg + 1.0 x gyro_dps (acc_mg = RMS deviation from the
+1 s gravity estimate). Two notions, deliberately separate:
+- `still` is absolute (enter at level <= 6 for 3 s, leave at > 10 for 1 s). Same meaning in every
+  session (sleep stillness %), works from the first second, gates breath and position.
+- `stillness` 0..1, `zone` relaxed/neutral/active, recoveries and rewards are relative to the
+  calibration window (Muse Body mode): stillness = 1 - ln(level / calibration median) / ln(4),
+  zones with hysteresis (relaxed >= 0.75 / exit < 0.65, active <= 0.25 / exit > 0.35). Recovery =
+  entering relaxed when the last non-neutral zone was active. Reward = every 10 s of continuous relaxed.
+Calibration window: `mark_calibration(t0, t1)`; if never called, `mark_baseline` doubles as it. Needs
+20 s of seconds with a level. Totals for results: `measured_s`, `still_s`, `relaxed_s`, `neutral_s`,
+`active_s`, `recoveries`, `rewards`.
+
+**Breathing from movement, fusion, harmony (A.5).** Accelerometer averaged to 10 Hz bins; over 60 s
+(every bin present, no gated motion, `still`), axes band-passed 0.02-1 Hz zero-phase, reduced to the
+principal axis, single sine-taper spectrum, peak in 0.04-0.5 Hz. Deviation from the spec's 0.1 Hz
+lower edge: paced patterns go down to 3/min (4-7-8 is 19 s per breath, box 4-4-4-4 is 16 s), and a
+peak exactly at a band edge cannot be found (6/min = 0.1 Hz was missed at 0.1). Also deviation: one
+taper, not two: sine tapers of order 2 split a line into two lobes at +-1/T, and with a 40 s window
+the summed spectrum's flat top biased the rate by up to 0.7 breaths/min (12 read as 11.3, 6 as 6.7);
+with one taper and 60 s it reads 12.00 and 5.99. Quality = peak share / pure sinusoid's share;
+reported when >= 0.35 and amplitude >= 0.2 mg (both unverified on hardware: the real sway amplitude
+of a seated or lying head is not known to us). Synthetic: 3 mg sway at 12/min, 0.4 mg noise: rate
+within 0.01, mean phase error 0.03 rad, 0/414 false detections without sway.
+Fusion: both reported; within 1.5/min -> inverse-variance mean (`fused`), else the smaller se wins;
+phase from the accelerometer when present (shorter delay), else the heart rhythm's (`phase_source`).
+Harmony (pacer on): per second relative phase (measured - pacer cycle phase); over 30 s, harmony =
+exp(-0.5 (rate diff / 1.0)^2) x phase-locking value; needs 80% of seconds. Bands low < 0.5 <= medium
+< 0.9 <= high. Synthetic: sway at the pacer rate 0.998 (high); sway at 9/min against a 6/min pacer
+0.002 (low). The phase origin of the movement estimate is not tied to in- or out-breath; harmony uses
+phase locking, which ignores a constant offset, so it does not matter there.
+Pacer: `set_pacer_pattern([in, hold, out, hold])`; `set_pacer(bpm)` still works and is the even
+pattern [30/bpm, 0, 30/bpm, 0]. `respiration.pacer` carries the guide's cycle, segment and progress
+for the breath-guide sound. Pacer adherence (heart rhythm, unchanged) uses the pattern's rate.
+
+**Head position (A.6).** Gravity estimate (2 s low-pass) mapped to head axes by
+`position_up_axis`/`forward`/`left` (defaults +z up, +x forward, +y left: **unverified for every Muse
+model**; check on the owner's Muse 2 first: sit upright, then lie on the back, read `pitch_deg`).
+Upright when tilt <= 45 deg, else back/front/left/right by the larger of the forward and left
+components. Only while `still`; a new label needs 5 still seconds; totals per label for sleep results.
+
+**Heart rate zones and rewards (Muse Heart mode).** Calibration median of per-second HR; zones low
+(<= -1 bpm, exit > -0.5), high (>= +3, exit < +2). Events: `reward` every 10 s of continuous low,
+`new_low` when HR drops 0.5 bpm below the lowest seen (calibration included; at most every 10 s),
+`recovery` high -> low. Session low/high/mean of per-second HR. Works with headset pulse or strap.
+
+**Exploratory measures.** `rsa_bpm`: peak-to-trough heart rate swing at the combined breathing rate,
+least-squares sinusoid over the last 60 s of the 4 Hz HR series (synthetic: 6.65 for 6.6 expected).
+`body.tremor_mg`: accelerometer magnitude RMS in 4-12 Hz (causal biquads at the nominal 52 Hz),
+while still only. No validation of either against physiology; they are numbers to explore.
+
+**Not done / open.**
+- Ballistocardiogram (heartbeat from the head's movement) was considered and not built.
+- The heart-rate zones use the smoothed 5 s HR; with the headset pulse, motion makes HR null and the
+  zone null, so zone time is not counted while moving.
+- No real-hardware numbers: thresholds for `still` (6/10), sway amplitude floor, axis mapping and the
+  pulse-leak sensitivity all need a real Muse recording.
+
+Tests (`cargo test -p hb-heart --test headset`): pulse with two motion bursts (no beat inside, every
+beat within 30 ms of a true pulse, quality null while gated), body zones/recovery/rewards/totals,
+baseline doubling as calibration, movement breathing rate/phase/false rate/artifact null, harmony high
+and low, pacer patterns and the bpm call, fusion rules, five head positions with dwell and movement,
+heart rate zones/rewards/new low/recovery, pulse leak detection and false alarms, determinism and the
+null contract, motion-only frames, RSA amplitude. `hb-wasm/tests/core.rs`
+`motion_activates_heart_frames_with_body_blocks` covers the glue.
