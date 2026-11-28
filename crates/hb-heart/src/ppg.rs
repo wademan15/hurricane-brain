@@ -47,6 +47,10 @@ pub struct PpgDetector {
     segment: u64,
     recent_amps: VecDeque<f64>,
     out: Vec<Pulse>,
+    /// Motion-gated stretches on the session clock (set by the engine before each push). Peaks in
+    /// them are dropped, and the first pulse after one is not contiguous with the one before.
+    pub gates: Vec<(f64, f64)>,
+    in_gate: bool,
 }
 
 impl PpgDetector {
@@ -220,6 +224,27 @@ impl PpgDetector {
             let i = (abs - ws) as usize;
             if i == 0 || i + 1 >= y.len() {
                 continue;
+            }
+            if !self.gates.is_empty() {
+                let ta = self.anchor_t + abs as f64 / fs;
+                if self.gates.iter().any(|&(a, b)| ta >= a && ta <= b) {
+                    if !self.in_gate {
+                        // Entering a gated stretch: a peak already pending before it stands; the
+                        // next pulse starts a new segment; the amplitude memory is distrusted.
+                        self.in_gate = true;
+                        if let Some(pd) = self.pending.take() {
+                            if pd.t < ta {
+                                self.finalize(pd, refr);
+                            }
+                        }
+                        self.segment += 1;
+                        self.recent_amps.clear();
+                    }
+                    continue;
+                }
+                self.in_gate = false;
+            } else {
+                self.in_gate = false;
             }
             let (y0, y1, y2) = (y[i - 1], y[i], y[i + 1]);
             if !(y1 > y0 && y1 >= y2 && y1 > thr && y1 > 0.0) {

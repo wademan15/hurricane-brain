@@ -1,0 +1,243 @@
+/**
+ * Results of one session (app/src/results): mind zones, recoveries and rewards, heart rate with
+ * the person's historical high and low, stillness, breath harmony bands, alignment, and the
+ * "how refreshed" reflection. Pure layout over a SessionResults record. Every part that was not
+ * measured says so; nothing is shown as zero in its place.
+ */
+import { useState, type ReactNode } from 'react';
+import type { SessionResults } from '../../results';
+import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
+import { fmtDuration } from '../measured';
+import { calibrationLines } from './MindStatus';
+import { Button, Card } from './kit';
+
+const pctText = (v: number | null | undefined) => (v === null || v === undefined ? RESULTS_COPY.notMeasured : `${Math.round(v)}%`);
+const bpm = (v: number | null | undefined) => (v === null || v === undefined ? 'not measured' : `${Math.round(v)} bpm`);
+
+const TIMELINE_FILL: Record<string, string> = { k: 'var(--surface-3)', c: 'var(--ok)', n: 'var(--accent)', a: 'var(--warn)', '-': 'var(--faint)' };
+const TIMELINE_WORD: Record<string, string> = { k: 'calibrating', c: 'calm', n: 'neutral', a: 'active', '-': 'not measured' };
+
+/** Runs of the same character, for drawing the timeline. */
+export function timelineRuns(tl: string): { ch: string; start: number; len: number }[] {
+  const out: { ch: string; start: number; len: number }[] = [];
+  for (let i = 0; i < tl.length; i++) {
+    const last = out[out.length - 1];
+    if (last && last.ch === tl[i]) last.len++;
+    else out.push({ ch: tl[i], start: i, len: 1 });
+  }
+  return out;
+}
+
+export function MindTimeline({ timeline, rewardTimes = [] }: { timeline: string; rewardTimes?: number[] }) {
+  if (!timeline.length) return null;
+  const runs = timelineRuns(timeline);
+  const n = timeline.length;
+  const label = runs.map((r) => `${TIMELINE_WORD[r.ch] ?? r.ch} ${fmtDuration(r.len)}`).join(', ');
+  return (
+    <div>
+      <svg viewBox={`0 0 ${n} 12`} preserveAspectRatio="none" width="100%" height="28" role="img" aria-label={`Timeline: ${label}`} data-testid="mind-timeline">
+        {runs.map((r) => <rect key={r.start} x={r.start} y={2} width={r.len} height={8} fill={TIMELINE_FILL[r.ch] ?? 'var(--faint)'} />)}
+        {rewardTimes.map((t) => <rect key={`r${t}`} x={Math.max(0, t - 0.5)} y={0} width={Math.max(0.6, n / 300)} height={12} fill="var(--text)" opacity={0.6} />)}
+      </svg>
+      <div className="small dim row" style={{ gap: 12 }}>
+        {(['k', 'c', 'n', 'a', '-'] as const).filter((c) => timeline.includes(c)).map((c) => (
+          <span key={c}><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" fill={TIMELINE_FILL[c]} /></svg> {TIMELINE_WORD[c]}</span>
+        ))}
+        {rewardTimes.length ? <span>| reward</span> : null}
+      </div>
+    </div>
+  );
+}
+
+function ZoneBar({ label, pct }: { label: string; pct: number | null }) {
+  return (
+    <div style={{ marginBottom: 6 }}>
+      <div className="row split small"><span>{label}</span><span>{pctText(pct)}</span></div>
+      <div className="meter" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct === null ? undefined : Math.round(pct)}>
+        <i style={{ width: `${pct ?? 0}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export function ReflectionSlider({ initial, onSave }: { initial: number | null; onSave: (v: number | null) => void }) {
+  const [v, setV] = useState<number>(initial ?? 50);
+  const [touched, setTouched] = useState(initial !== null);
+  return (
+    <div data-testid="reflection">
+      <label htmlFor="refreshed-slider" style={{ display: 'block', marginBottom: 6 }}>{RESULTS_COPY.refreshedQ}</label>
+      <input id="refreshed-slider" type="range" min={0} max={100} step={1} value={v} aria-valuetext={touched ? `${v < 34 ? RESULTS_COPY.refreshedLo : v > 66 ? RESULTS_COPY.refreshedHi : RESULTS_COPY.refreshedMid}, ${v} of 100` : 'not answered'} onChange={(e) => { setV(Number(e.target.value)); setTouched(true); }} />
+      <div className="row split small dim"><span>{RESULTS_COPY.refreshedLo}</span><span>{RESULTS_COPY.refreshedMid}</span><span>{RESULTS_COPY.refreshedHi}</span></div>
+      <div className="row">
+        <Button size="small" variant="primary" disabled={!touched} onClick={() => onSave(v)}>Save</Button>
+        {initial !== null ? <Button size="small" variant="ghost" onClick={() => { setTouched(false); onSave(null); }}>Clear</Button> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Which section a session type leads with. */
+const LEAD: Partial<Record<SessionResults['sessionType'], 'mind' | 'heart' | 'body' | 'breath' | 'focus'>> = { mind: 'mind', heart: 'heart', body: 'body', breath: 'breath', focus: 'focus', sleep: 'body' };
+
+export function SessionResultsView({ results: r, onReflect }: { results: SessionResults; onReflect?: (v: number | null) => void }) {
+  const m = r.mind;
+  const cal = m?.calibration ?? null;
+  const lead = LEAD[r.sessionType] ?? 'mind';
+  const order = (['mind', 'heart', 'body', 'breath', 'focus'] as const).slice().sort((a, b) => (a === lead ? -1 : b === lead ? 1 : 0));
+  const sections: Record<(typeof order)[number], ReactNode> = {
+    mind: <MindCard key="mind" r={r} cal={cal} />,
+    heart: <HeartCard key="heart" r={r} />,
+    body: <BodyCard key="body" r={r} />,
+    breath: r.breath || r.sessionType === 'breath' ? <BreathCard key="breath" r={r} /> : null,
+    focus: r.focus || r.sessionType === 'focus' ? <FocusCard key="focus" r={r} /> : null,
+  };
+  return (
+    <div className="stack" data-testid="session-results" data-lead={lead}>
+      <Card>
+        <h2>{RESULTS_COPY.title}</h2>
+        <dl className="kv">
+          <dt>Time</dt><dd>{fmtDuration(r.durationS)}</dd>
+          <dt>Recoveries</dt><dd>{r.totals.recoveries}</dd>
+          <dt>Rewards</dt><dd>{r.totals.rewards}</dd>
+        </dl>
+      </Card>
+      {order.map((k) => sections[k])}
+      {r.spo2 ? (
+        <Card>
+          <h3>{RESULTS_COPY.oxygen}</h3>
+          <dl className="kv">
+            <dt>Range</dt><dd>{r.spo2.minPct !== null && r.spo2.maxPct !== null ? `${Math.round(r.spo2.minPct)} to ${Math.round(r.spo2.maxPct)}%` : RESULTS_COPY.notMeasured}</dd>
+            <dt>Average</dt><dd>{pctText(r.spo2.meanPct)}</dd>
+            <dt>Read for</dt><dd>{fmtDuration(r.spo2.measuredS)}</dd>
+          </dl>
+        </Card>
+      ) : null}
+      {r.alignment && r.alignment.events > 0 ? (
+        <Card>
+          <h3>Alignment</h3>
+          <dl className="kv">
+            <dt>Golden ratio state</dt><dd>{fmtDuration(r.alignment.phiS)}, longest chain {r.alignment.maxPhiSteps + (r.alignment.maxPhiSteps ? 1 : 0)} peaks</dd>
+            <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
+            <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
+          </dl>
+          <p className="small dim">Each state is held only when it beats the chance level; the cascade events in History show the chance levels.</p>
+        </Card>
+      ) : null}
+      {onReflect ? (
+        <Card><ReflectionSlider initial={r.reflection?.feeling ?? null} onSave={onReflect} /></Card>
+      ) : r.reflection?.label ? (
+        <Card><p className="dim">You felt {r.reflection.label} afterwards ({r.reflection.feeling} of 100).</p></Card>
+      ) : null}
+    </div>
+  );
+}
+
+function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResults['mind']>['calibration'] }) {
+  const m = r.mind;
+  return (
+      <Card>
+        <h3>{MIND_COPY.heading}</h3>
+        {m && m.measuredS > 0 ? (
+          <>
+            <ZoneBar label={MIND_ZONE_WORDS.calm} pct={m.pctCalm} />
+            <ZoneBar label={MIND_ZONE_WORDS.neutral} pct={m.pctNeutral} />
+            <ZoneBar label={MIND_ZONE_WORDS.active} pct={m.pctActive} />
+            <MindTimeline timeline={m.timeline} rewardTimes={m.rewardTimes} />
+            <dl className="kv">
+              <dt>{MIND_COPY.recoveries}</dt><dd>{m.recoveries}</dd>
+              <dt>{MIND_COPY.rewards}</dt><dd>{m.rewards}</dd>
+              <dt>Longest calm stretch</dt><dd>{fmtDuration(m.longestCalmS)}</dd>
+              <dt>Measured</dt><dd>{fmtDuration(m.measuredS)}{m.unmeasuredS ? `, not measured ${fmtDuration(m.unmeasuredS)}` : ''}{m.calibratingS ? `, calibrating ${fmtDuration(m.calibratingS)}` : ''}</dd>
+            </dl>
+          </>
+        ) : (
+          <p className="dim">Calm, neutral and active were {RESULTS_COPY.notMeasured}.</p>
+        )}
+        {cal ? <p className="small">{calibrationLines({ result: cal }).join(' ')}</p> : null}
+        <p className="small dim">{MIND_COPY.what}</p>
+      </Card>
+  );
+}
+
+function HeartCard({ r }: { r: SessionResults }) {
+  const z = r.heart?.zones ?? null;
+  return (
+      <Card>
+        <h3>Heart</h3>
+        {r.heart ? (
+          <dl className="kv">
+            <dt>Average</dt><dd>{bpm(r.heart.avgBpm)}</dd>
+            <dt>High</dt><dd>{bpm(r.heart.highBpm)}{r.heart.newHigh ? ' (your highest so far)' : ''}</dd>
+            <dt>Low</dt><dd>{bpm(r.heart.lowBpm)}{r.heart.newLow ? ' (your lowest so far)' : ''}</dd>
+            <dt>Your earlier high and low</dt>
+            <dd>{r.heart.history && r.heart.history.sessions > 0 ? `${bpm(r.heart.history.highBpm)} and ${bpm(r.heart.history.lowBpm)}, over ${r.heart.history.sessions} sessions` : 'this is the first session with heart rate'}</dd>
+            {z ? (
+              <>
+                <dt>Below your calibration level</dt><dd>{pctText(z.pctLow)}</dd>
+                <dt>New lows and low-rate rewards</dt><dd>{z.newLows + z.rewards}</dd>
+                <dt>Back down from high</dt><dd>{z.recoveries}</dd>
+              </>
+            ) : null}
+          </dl>
+        ) : <p className="dim">Heart rate was {RESULTS_COPY.notMeasured}.</p>}
+        <p className="small dim">{RESULTS_COPY.heartWhat}</p>
+      </Card>
+  );
+}
+
+function BodyCard({ r }: { r: SessionResults }) {
+  const z = r.body?.zones ?? null;
+  return (
+      <Card>
+        <h3>Body</h3>
+        {r.body ? (
+          <dl className="kv">
+            <dt>Still</dt><dd>{pctText(r.body.pctStill)}</dd>
+            <dt>Back to still</dt><dd>{r.body.recoveries}</dd>
+            {z ? (
+              <>
+                <dt>Relaxed</dt><dd>{pctText(z.pctRelaxed)}</dd>
+                <dt>Stillness rewards</dt><dd>{z.rewards}</dd>
+              </>
+            ) : null}
+          </dl>
+        ) : <p className="dim">Stillness was {RESULTS_COPY.notMeasured}.</p>}
+        <p className="small dim">{RESULTS_COPY.stillWhat}</p>
+      </Card>
+  );
+}
+
+function BreathCard({ r }: { r: SessionResults }) {
+  return (
+        <Card>
+          <h3>Breath harmony</h3>
+          {r.breath ? (
+            <>
+              <ZoneBar label="High (90% and up)" pct={r.breath.pctHigh} />
+              <ZoneBar label="Medium (50 to 90%)" pct={r.breath.pctMedium} />
+              <ZoneBar label="Low (under 50%)" pct={r.breath.pctLow} />
+              <dl className="kv"><dt>Average harmony</dt><dd>{r.breath.mean !== null ? `${Math.round(r.breath.mean * 100)}%` : RESULTS_COPY.notMeasured}</dd></dl>
+            </>
+          ) : <p className="dim">Breath harmony was {RESULTS_COPY.notMeasured}.</p>}
+          <p className="small dim">{RESULTS_COPY.harmonyWhat}</p>
+        </Card>
+  );
+}
+
+function FocusCard({ r }: { r: SessionResults }) {
+  const f = r.focus ?? null;
+  return (
+        <Card>
+          <h3>{RESULTS_COPY.focus}</h3>
+          {f ? (
+            <dl className="kv">
+              <dt>Score</dt><dd>{f.score !== null ? `${Math.round(f.score)} of 100` : RESULTS_COPY.notMeasured}</dd>
+              <dt>Peak</dt><dd>{f.peakLevel !== null ? `${Math.round(f.peakLevel)}` : RESULTS_COPY.notMeasured}</dd>
+              <dt>Boosts</dt><dd>{f.boosts}</dd>
+              <dt>Recoveries</dt><dd>{f.recoveries}</dd>
+            </dl>
+          ) : <p className="dim">Focus was {RESULTS_COPY.notMeasured}.</p>}
+          <p className="small dim">{RESULTS_COPY.focusWhat}</p>
+        </Card>
+  );
+}

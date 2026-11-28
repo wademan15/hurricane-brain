@@ -3,7 +3,10 @@
 Everything is kept in this browser's IndexedDB. Nothing leaves the device unless the person
 exports it (CLAUDE.md rule 8).
 
-Stores: `recordings` (HBRAW bytes), `recordingMeta`, `sessions`, `profiles`, `settings`.
+Stores: `recordings` (HBRAW bytes), `recordingMeta`, `sessions`, `profiles`, `settings`, and
+`results` (per-session results records, added in database version 2; see `app/src/results/README.md`).
+The settings blocks `calibration`, `mind` and `fitCheck` are filled with defaults by `migrateSettings`
+for settings saved by older versions.
 Several people can share one device: each profile has its own id, and every stored session carries
 the `profileId` it belongs to. History, signatures and anchors are per profile.
 

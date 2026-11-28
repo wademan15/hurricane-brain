@@ -6,7 +6,9 @@ import { HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
+import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
 import { fmtBytes } from '../measured';
+import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
 import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
 
@@ -277,6 +279,11 @@ function SettingsBody() {
       </Card>
 
       <Card>
+        <h2>Soundscapes and feedback</h2>
+        <HeadsetSoundSettings />
+      </Card>
+
+      <Card>
         <h2>Smoothing</h2>
         <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
         {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
@@ -347,6 +354,8 @@ function SettingsBody() {
         <h3>The engine</h3>
         <EngineParams />
       </Card>
+
+      <CalibrationMindSettings />
 
       <StreamSettings />
 

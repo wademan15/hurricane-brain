@@ -51,6 +51,21 @@ class HurricaneSynthProcessor extends AudioWorkletProcessor {
       case 'reset':
         this.core.newSession();
         break;
+      case 'feedback':
+        this.core.setFeedback(m.control);
+        break;
+      case 'sessionStart':
+        this.core.beginSession();
+        break;
+      case 'sessionEnd':
+        this.core.endSession();
+        break;
+      case 'preview':
+        this.core.previewSoundscape(m.id, m.seconds);
+        break;
+      case 'previewStop':
+        this.core.stopPreview();
+        break;
       case 'dispose':
         this.alive = false;
         break;

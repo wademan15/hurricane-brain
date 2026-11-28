@@ -141,6 +141,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
         <Button variant="primary" disabled={!s.recordingId || !!st.session} onClick={() => void replay()}>Replay through the engine</Button>
         <Button onClick={() => download(`${s.id}.csv`, s.keyRows.length || rec ? storage.sessionCsv(s) : '', 'text/csv')}>Export CSV</Button>
         <Button disabled={!s.recordingId} onClick={() => void exportRecording()}>Export recording</Button>
+        <a className="btn" href={`#/results/${encodeURIComponent(s.id)}`}>Results</a>
         <Button variant="danger" onClick={() => setConfirm(true)}>Delete</Button>
       </div>
 

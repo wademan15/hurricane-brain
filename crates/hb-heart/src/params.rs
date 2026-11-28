@@ -207,6 +207,214 @@ heart_params! {
     /// Longest pulse period considered in the quality measure, s.
     ppg_max_period_s: 1.5,
 
+    // ---- optics: fNIRS prefrontal oxygenation, blood oxygen estimate (optics.rs) ----
+    /// 1: run the optics analysis when the PPG stream names its wavelengths; 0: off.
+    optics_enable: 1.0,
+    /// 1: subtract the ambient (LEDs off) channel of the same site before anything else, when present.
+    optics_ambient_subtract: 1.0,
+    /// An ambient-subtracted intensity at or below this (raw device units) is unusable.
+    optics_min_intensity: 1.0,
+    /// A 4 Hz bin needs this fraction of its expected samples.
+    optics_bin_min_frac: 0.5,
+    /// 1: include the red channel in the haemoglobin fit (three wavelengths, least squares); 0: NIR and IR only.
+    optics_use_red_for_hb: 0.0,
+    /// Haemodynamic low-pass, Hz (second-order Butterworth, causal). Removes the pulse and most breathing.
+    optics_lowpass_hz: 0.2,
+    /// Assumed source-detector separation of the outer and inner sites, cm (unverified for the headset).
+    optics_sep_outer_cm: 3.0,
+    optics_sep_inner_cm: 1.5,
+    /// Differential pathlength factors (Scholkmann and Wolf 2014 general equation, age 30) at 730, 850 and 660 nm.
+    optics_dpf_nir: 6.31,
+    optics_dpf_ir: 5.23,
+    optics_dpf_red: 6.45,
+    /// Molar extinction coefficients, cm^-1 / M, base 10 (Prahl's compilation of Gratzer and Kollias).
+    /// NIR channel 730 nm, IR channel 850 nm, red channel 660 nm (wavelengths unverified for the headset).
+    optics_eps_hbo_nir: 390.0,
+    optics_eps_hbr_nir: 1102.2,
+    optics_eps_hbo_ir: 1058.0,
+    optics_eps_hbr_ir: 691.32,
+    optics_eps_hbo_red: 319.6,
+    optics_eps_hbr_red: 3226.56,
+    /// A change of natural-log intensity larger than this between consecutive 4 Hz bins is a motion artifact.
+    optics_motion_step: 0.03,
+    /// Optics stay gated this long after the last motion (internal or external), s.
+    optics_motion_hold_s: 2.0,
+    /// 1: after a motion stretch, shift the series so it continues from the last good value (offset correction).
+    optics_motion_offset_correct: 1.0,
+    /// With no baseline marked, the first this many seconds of optics become the baseline, s. 0: never automatic.
+    optics_auto_baseline_s: 60.0,
+    /// A baseline needs this fraction of its window clean, per site and wavelength.
+    optics_baseline_min_frac: 0.6,
+    /// History of 4 Hz optics bins kept, s (baseline windows further back are cut to it).
+    optics_history_s: 600.0,
+    /// Focus ("mental strength"): z = prefrontal HbO change / baseline SD of the same series.
+    /// Enter the focused state at z >= enter after dwell; leave at z < exit.
+    optics_focus_z_enter: 1.0,
+    optics_focus_z_exit: 0.5,
+    optics_focus_dwell_s: 5.0,
+    /// z at which the focus level reaches 100 (level = 50 + 50 z / z_full, clipped to 0..100).
+    optics_focus_z_full: 3.0,
+    /// Smallest baseline SD used for z, micromolar (keeps a very flat baseline from inflating z).
+    optics_focus_sd_floor_um: 0.05,
+    /// Re-entering focus within this long after leaving it counts as a recovery, s.
+    optics_focus_recovery_window_s: 60.0,
+    /// 1: focus uses the short-separation corrected (deep) HbO where available. Frontier; default off.
+    optics_focus_use_deep: 0.0,
+    /// Window of the short-separation regression (outer on inner HbO), s.
+    optics_deep_window_s: 120.0,
+    /// Blood oxygen estimate: ratio-of-ratios window, s, pulse band, Hz.
+    optics_spo2_window_s: 8.0,
+    optics_spo2_band_lo_hz: 0.5,
+    optics_spo2_band_hi_hz: 5.0,
+    /// SpO2 = a - b R. Textbook linear approximation, NOT calibrated for this sensor.
+    optics_spo2_a: 110.0,
+    optics_spo2_b: 25.0,
+    /// Null when the infrared perfusion index is below this, percent.
+    optics_spo2_min_pi_pct: 0.05,
+    /// Null when the red and infrared pulse waveforms correlate less than this.
+    optics_spo2_min_corr: 0.7,
+    /// Estimates outside this range are null (unresolved), never clipped, percent.
+    optics_spo2_min_pct: 60.0,
+    optics_spo2_max_pct: 100.0,
+    /// Slow optics measures (Mayer waves, neurovascular coupling, short-separation fit) update this often, s.
+    optics_slow_update_s: 5.0,
+    /// Mayer waves (Frontier): band share of HbO power over the window.
+    optics_mayer_window_s: 120.0,
+    optics_mayer_lo_hz: 0.07,
+    optics_mayer_hi_hz: 0.13,
+    optics_mayer_total_lo_hz: 0.02,
+    optics_mayer_total_hi_hz: 0.4,
+    optics_mayer_min_cover: 0.9,
+    /// The Mayer peak frequency is given only when its density is this many times the background median.
+    optics_mayer_min_peak_ratio: 3.0,
+    /// Neurovascular coupling (Frontier): HbO is compared with the brain series this much earlier, s.
+    optics_nvc_lag_s: 5.0,
+    // ---- movement sensor (motion.rs). Everything below is provisional and untested on a real headset. ----
+    /// Nominal movement sensor rate, Hz (Muse Classic about 52; Athena similar, unverified).
+    /// Used only to design the tremor band filter; everything else works from sample times.
+    motion_rate_hz: 52.0,
+    /// Time constant of the gravity estimate that movement is measured against, s (as in the EEG gate).
+    motion_gravity_tau_s: 1.0,
+    /// Motion gate for the pulse sensor. Same rule and defaults as the EEG engine's motion gate
+    /// (hb-engine motion_gyro_min_dps, motion_gyro_k, motion_acc_g, motion_ref_quantile,
+    /// gate_reference_s), so pulse and EEG are gated at the same moments.
+    motion_gyro_min_dps: 10.0,
+    motion_gyro_k: 3.0,
+    motion_acc_g: 0.05,
+    motion_ref_quantile: 0.25,
+    motion_ref_s: 60.0,
+    /// A gated moment is widened by this much on each side for the pulse, s.
+    ppg_motion_pad_s: 0.5,
+    /// 1: pulse peaks inside gated stretches are dropped and break beat contiguity; 0: off.
+    ppg_motion_gate: 1.0,
+
+    // ---- body stillness (body.rs) ----
+    /// Movement level = acc_mg + body_gyro_weight x gyro_dps, per second (mg-equivalent units).
+    /// acc_mg is the RMS of the accelerometer minus its gravity estimate, gyro_dps the RMS rotation rate.
+    body_gyro_weight: 1.0,
+    /// Levels below this are treated as this (sensor noise floor; keeps the log ratio finite).
+    body_level_floor: 0.5,
+    /// Stillness score 0..1 = 1 - ln(level / calibration median) / ln(body_active_ratio), clamped.
+    /// At or below the calibration median: 1. At body_active_ratio times it or more: 0.
+    body_active_ratio: 4.0,
+    /// Zones with hysteresis on the stillness score.
+    body_relaxed_enter: 0.75,
+    body_relaxed_exit: 0.65,
+    body_active_enter: 0.25,
+    body_active_exit: 0.35,
+    /// A reward event fires after this many seconds of continuous relaxed zone, and again every
+    /// this many seconds while it lasts (Muse gives birds for sustained stillness).
+    body_reward_s: 10.0,
+    /// The calibration window needs at least this many seconds with a movement level.
+    body_min_calibration_s: 20.0,
+    /// `still` (absolute, used to gate breath and head position): entered when the level stays at or
+    /// below body_still_enter_level for body_still_dwell_s, left when it stays above
+    /// body_still_exit_level for body_still_exit_dwell_s.
+    body_still_enter_level: 6.0,
+    body_still_exit_level: 10.0,
+    body_still_dwell_s: 3.0,
+    body_still_exit_dwell_s: 1.0,
+    /// Frontier: micro-movement (tremor) band of the accelerometer magnitude, Hz.
+    tremor_lo_hz: 4.0,
+    tremor_hi_hz: 12.0,
+
+    // ---- breath from the accelerometer (accel_breath.rs) ----
+    /// Accelerometer averaged into bins of this rate, Hz.
+    accel_breath_grid_hz: 10.0,
+    /// Analysis window, s. Every bin in it must be free of gated motion.
+    accel_breath_window_s: 60.0,
+    accel_breath_lo_hz: 0.04,
+    accel_breath_hi_hz: 0.5,
+    /// Half width of the breathing peak for its share, Hz.
+    accel_breath_halfwidth_hz: 0.03,
+    accel_breath_tapers: 1.0,
+    /// Quality (peak share relative to a pure sinusoid's) needed to report a rate.
+    accel_breath_min_quality: 0.35,
+    /// Breathing sway amplitude needed to report a rate, mg (sensor noise guard; unverified on hardware).
+    accel_breath_min_amp_mg: 0.2,
+    /// Cycles used to fit the current breathing phase.
+    accel_breath_fit_cycles: 1.5,
+
+    // ---- breath fusion and harmony (accel_breath.rs) ----
+    /// Two breathing estimates within this many breaths/min are combined (inverse-variance mean).
+    breath_fuse_tol_bpm: 1.5,
+    /// Breath harmony = rate match x phase locking to the pacer over this window, s.
+    harmony_window_s: 30.0,
+    /// Fraction of seconds in the window that need both a measured and a pacer phase.
+    harmony_min_cover: 0.8,
+    /// Rate match = exp(-0.5 (delta / harmony_rate_tol_bpm)^2).
+    harmony_rate_tol_bpm: 1.0,
+    /// Bands (Muse): low under harmony_medium_at, medium to harmony_high_at, high from there.
+    harmony_medium_at: 0.5,
+    harmony_high_at: 0.9,
+
+    // ---- head position (position.rs) ----
+    /// Device axis pointing up, forward and to the left when worn upright: +-1 = x, +-2 = y,
+    /// +-3 = z, sign = direction. UNVERIFIED for every Muse model; check on a real headset.
+    position_up_axis: 3.0,
+    position_forward_axis: 1.0,
+    position_left_axis: 2.0,
+    /// Time constant of the gravity estimate for position, s.
+    position_tau_s: 2.0,
+    /// Tilt from upright up to this many degrees is "upright".
+    position_upright_max_deg: 45.0,
+    /// A new position label needs this many still seconds in a row.
+    position_dwell_s: 5.0,
+
+    // ---- heart rate relative to the calibration window (hr_zone.rs) ----
+    /// Zones on (heart rate - calibration median), bpm, with hysteresis.
+    hr_low_enter_bpm: 1.0,
+    hr_low_exit_bpm: 0.5,
+    hr_high_enter_bpm: 3.0,
+    hr_high_exit_bpm: 2.0,
+    /// A reward fires after this many seconds of continuous low zone, and again every this many seconds.
+    hr_reward_s: 10.0,
+    /// A "new low" reward needs the rate this far below the lowest rate seen so far (calibration included).
+    hr_new_low_margin_bpm: 0.5,
+    /// ... and at least this long since the previous new-low reward, s.
+    hr_new_low_min_gap_s: 10.0,
+    hr_min_calibration_s: 20.0,
+
+    // ---- pulse leaking into the EEG (pulse_artifact.rs) ----
+    /// Beat-locked EEG average over this window, s.
+    pulse_leak_window_s: 120.0,
+    /// Epoch around each beat, s (start may be negative).
+    pulse_leak_epoch_start_s: -0.2,
+    pulse_leak_epoch_end_s: 0.6,
+    /// Epochs with a peak-to-peak above this are skipped (blinks, movement), microvolts.
+    pulse_leak_max_uv: 150.0,
+    pulse_leak_min_epochs: 60.0,
+    pulse_leak_surrogates: 40.0,
+    /// A channel is suspect when its beat-locked RMS exceeds every surrogate's... (p <= pulse_leak_p)
+    pulse_leak_p: 0.05,
+    /// ... and is at least this many times the surrogate mean.
+    pulse_leak_min_ratio: 1.5,
+    /// 1: automatic pulse-artifact flag on coupling; 0: only set_suspect_artifact.
+    pulse_leak_auto: 1.0,
+
+    // ---- Frontier: respiratory sinus arrhythmia amplitude ----
+    /// Window of the heart rate series the RSA amplitude is fitted over, s.
+    rsa_window_s: 60.0,
     // ---- vagal tone (vagal.rs) ----
     /// Window for the respiratory-band (RSA) readings, s.
     vagal_window_s: 60.0,

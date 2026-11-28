@@ -22,6 +22,13 @@ in frequency will beat against each other, because that is what they are).
 | `worklet.ts` | `AudioWorkletProcessor` hosting the core. |
 | `audio-engine.ts` | `AudioEngine`, the main-thread class the app uses. |
 | `messages.ts` | Main thread to worklet message types. |
+| `feedback-types.ts` | Headset feedback input API: `FeedbackInputs`, `FeedbackEvent`, `SleepFeedback`, and the worklet's `FeedbackControl`. |
+| `feedback-binder.ts` | `FeedbackBinder`: inputs in, mapped and de-duplicated control out, plus a trace per feedback layer. |
+| `feedback-core.ts` | `FeedbackCore` (inside SynthCore): soundscape, heart layer, drops, harmony, rewards, wake rise, previews, output-mode masks, sleep fade, session fade. |
+| `soundscapes.ts` | The eleven procedural soundscapes (`createSoundscape`, `SCAPE_PARAMS`), and `DropVoice`. |
+| `rewards.ts` | Reward sounds (birds, swell, bowl hum) and the recovery settle (`RewardBank`, `REWARD_PARAMS`). |
+| `breath-pacer.ts` | Breath patterns, stages, the lung curve, `pacerAt`, `PacerState` (the API the paced-breath trainer uses). |
+| `dsp.ts` | Seeded noise, filters, smooth aperiodic random, ping pool, partial bank, fades. |
 | `test/` | Numeric tests (vitest) and helpers (frame builders, offline renderer, FFT). |
 
 ## Public API
@@ -37,6 +44,21 @@ audio.setSettings({ blooms: { both: { on: true, level: 0.8 } }, bloomChance: 'b'
 audio.playAnchor(anchorFromSeed(seed));  audio.playAnchor(neutralControlFor(anchor));  audio.stopAnchor();
 audio.getDebug();                    // AudioDebug: sounding voices, each with frame field + value + smoothing
 await audio.stop();                  // master fades over ~1.5 s, then the context closes
+```
+
+Headset feedback (package C, details in "Headset feedback" below):
+
+```ts
+audio.setFeedback({ t, mindIndex, mindZone, stillness, movement, heartBpm, heartRelative, heartBeats,
+                    breathHarmony, rewards, recoveries, sleep: { asleep, wakeRise } });   // any field null or missing
+audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));   // the stored user block
+audio.setSettings({ feedback: { soundscape: 'ocean', mode: 'combined', outputMode: 'rewards_only' } });
+audio.setBreathPattern('box');                     // or 'rate' | 'balanced' | '478' | 'resonance' | 'custom'
+audio.getPacer();                                  // PacerState: stage, lung 0..1, phase, cycleS, cycleStartS ...
+audio.onPacer((p) => draw(p.lung));                // about 10 updates per second; returns unsubscribe
+audio.previewSoundscape('rain', 10);  audio.stopPreview();
+await audio.endSession();                          // fade out over feedback.sessionFadeOutS, then stop()
+audio.getDebug().feedback;                         // FeedbackTrace per feedback layer
 ```
 
 `getDebug().sounding` lists every element currently audible or fading, each with `fields` (exact frame
@@ -128,7 +150,7 @@ All in `settings.ts` (`DEFAULT_AUDIO_SETTINGS`), clamped by `mergeSettings`:
 | `sessionJumpS` | 2 s | 0.5..60 |
 | `heartLatencyS`, `heartLateToleranceS` | 0.3 s, 0.1 s | |
 | `heartPitchHz`, `heartPulseS`, `heartFlaggedLevel` | 58 Hz, 0.42 s, 0.5 | |
-| `breathGuide` | `{ enabled: false, bpm: 6 }` | bpm 2..20 |
+| `breathGuide` | `{ enabled: false, bpm: 6, pattern: 'rate', custom: 4-0-6-0, voice: 'air' }` | bpm 2..20; see "Breath guide patterns" |
 | `breathFadeS` | 2 s | >= 1 |
 | `gains` | all 1 (tones, bed, bloom, heart, breath, anchor) | 0..2 |
 | `gainTauS` | 0.25 s | |
@@ -174,7 +196,7 @@ unresolved, so `addModule` fails. Use the `?worker&url` import. Verified: `vite 
 
 ## Test results
 
-`npx vitest run src/audio` (58 tests, all passing; the 4 in `test/recording.test.ts` need the wasm
+`npx vitest run src/audio` (58 tests at the time, all passing; see "Headset feedback test results" for the current count; the 4 in `test/recording.test.ts` need the wasm
 package and `e2e/out/recordings/both_phi_octave_12db.hbraw`, and skip with a warning without them). Numbers from the run:
 
 - Pitch after 7 x `pitchTauS`: |error| <= 0.073 cents across steps 10 to 10.37, 4.3 to 6.1, 16.18 to 12.5,
@@ -221,6 +243,231 @@ package and `e2e/out/recordings/both_phi_octave_12db.hbraw`, and skip with a war
 CPU: 10 s of the worst case renders in about 0.8 s in Node (V8), about 8% of one core. Expect more on
 low-end Android.
 
+## Headset feedback (package C)
+
+Everything procedural: synthesised in the worklet from seeded noise, filters and sine partials.
+No sample files. One input type, `FeedbackInputs` (`feedback-types.ts`), produced by the mind,
+body, heart, breath and sleep measures (packages A, B, D) and handed to `AudioEngine.setFeedback`.
+
+### Inputs (measured or null)
+
+| Field | Range | Used by |
+| --- | --- | --- |
+| `t` | session seconds | staleness of reward and recovery events (`eventMaxAgeS`, 5 s) |
+| `mindIndex` | 0..1, 1 = calm | soundscape in mind and combined modes (position = 1 - index) |
+| `mindZone` | calm, neutral, active | the same when `mindIndex` is null (0.15, 0.5, 0.85) |
+| `movement` / `stillness` | 0..1 | body mode soundscape and drops (`movement`, else 1 - `stillness`) |
+| `heartRelative` | bpm minus calibration | heart mode soundscape: position = 0.5 + rel / (2 x `heartRangeBpm` 10) |
+| `heartBpm` | bpm | length of beat-locked chirps; trace |
+| `heartBeats` | boolean | true while measured beats arrive in HeartFrames; the heart layer plays on exactly those beats (Beat.t + `heartLatencyS`) |
+| `breathHarmony` | 0..1 | breath mode soundscape (1 - harmony) and the harmony layer |
+| `rewards`, `recoveries` | `{ kind, t }[]` | one sound per new (kind, t); lists may be cumulative |
+| `sleep.asleep` | boolean | smart fade; null leaves the fade where it is |
+| `sleep.wakeRise` | 0..1 | wake-up rise |
+
+A null (or missing) input fades its layer out over `layerFadeS` (3 s). If `setFeedback` is not
+called for `watchdogS` (3 s), every measured feedback layer fades. With no input there is exact
+digital silence (tested in every mode; breath mode's labelled pacer is the one exception).
+
+### Feedback modes
+
+| Mode | Soundscape follows | Own layers | Original heartbeat |
+| --- | --- | --- | --- |
+| mind | 1 - mind index (active = fuller and louder); `mindInvert`: calm = fuller | | yes if `mixRhythm` |
+| heart | heart rate relative to calibration (slower, darker and softer below it) | beat-locked chirp (`heartSound: 'crickets'`) or warm 72 Hz pulse (`'pulse'`) | replaced by the heart layer |
+| body | movement | water drops, 0.15 + 4.5 x movement^1.3 per second | yes if `mixRhythm` |
+| breath | 1 - breath harmony | pacer (always runs in this mode) and harmony chord (1, 3/2, 2, 3 over 131 Hz), fuller and warmer with harmony | yes if `mixRhythm` |
+| combined | mind | heart layer + drops (+ pacer and harmony if `combinedBreath`) | replaced |
+| rhythm | none | the original tones, bed and blooms only | yes |
+
+`mixRhythm` (default on) mixes the original rhythm tones, bed and blooms into any mode. The
+soundscape level is `calmLevel + (1 - calmLevel) x position` (`calmLevel` 0.4), so it is quieter
+when calm, as in the Muse app. The position is smoothed with the one declared `activityTauS` (4 s,
+finite-time landing like the blooms).
+
+### Soundscapes
+
+Each has a calm and an active rendering and moves between them continuously (all values
+interpolate with the position). Provisional numbers in `SCAPE_PARAMS`.
+
+| Soundscape | Calm | Active |
+| --- | --- | --- |
+| rain | soft hiss, lowpass 700 Hz, 6 drops/s | brighter (2.4 kHz), 40 drops/s |
+| wind | narrow band around 220 Hz, slow gusts (3 to 7 s) | wider band around 620 Hz, gustier (1.5 to 4 s) |
+| ocean | waves every ~11 s (jittered), dark | waves every ~7 s, brighter wash and foam |
+| stream | babbling bands 260 to 700 Hz | 380 to 1300 Hz, fuller |
+| campfire | low rumble, 1.2 soft crackles/s (8 to 25 ms windowed grains) | 9 crackles/s |
+| night crickets | dark air, 0.25 chirps/s per cricket | 1.5 chirps/s (each chirp one smooth 110 to 200 ms window, no pulse train) |
+| forest | still air, faint leaf rustle | breezier rustle, more leaf drops (no birds: birds are the reward) |
+| crystal cavern | 0.25 water drops/s, long decay, in the room | 3 drops/s, shorter decay |
+| warm drone | 49/98/147/196 Hz partials, dark | upper partials (up to 392 Hz) and a soft breath |
+| singing bowl | 174 Hz bowl partials (1, 2.76, 5.4, 8.93), mostly fundamental | upper partials up; sustained, no strike |
+| silence | nothing | nothing |
+
+The texture (where a drop falls, when a wave breaks) is a fixed seeded carrier, like the original
+bed's noise: deterministic, and carrying no information. Its level and position move only with a
+measured value. No periodic amplitude modulation at brainwave rates: swells are aperiodic or slower
+than 0.2 Hz, events are Poisson, the tonal scapes use exact ratios (nothing beats) and drift only
+over 4 to 12 s segments. Mono, with a little sent to the static room (the only left/right difference).
+
+### Rewards and recovery
+
+Fired only by reward and recovery events. At most one reward per `rewardGapS` (4 s); extras are
+counted (`status().feedback.rewards.suppressed`). Not played while asleep.
+
+| Sound | What it is |
+| --- | --- |
+| birds (default) | 2 to 4 distant whistles, 900 to 1,450 Hz, each a smooth glide in a raised-cosine window (attack >= 70 ms), the phrase rising over 0.8 s, lowpassed at 1.8 kHz and sent to the room |
+| swell | warm just chord (1, 3/2, 2, 5/2 over 131 Hz), rise 2.5 s, hold 0.8 s, release 5 s |
+| bowl | bowl partials over 196 Hz, rise 1.5 s, smooth 12 s decay, no strike |
+| none | nothing |
+| recovery settle | soft air gliding 700 to 300 Hz with a low tone falling a fourth; rise 1 s, release 3 s (`recoverySound: 'none'` turns it off) |
+
+The event kind shifts the pitch a little (calm 1, still 8/9, heart 5/6, breath 9/8, focus 6/5).
+
+### Output modes
+
+| Mode | Plays |
+| --- | --- |
+| full | everything the feedback mode plays |
+| rewards_only ("just birds") | rewards and recoveries (and the wake rise, and an explicitly played anchor) |
+| tracking_only | nothing at all (exact silence; tested with every layer driven) |
+| rhythm_only | rhythm tones, bed, blooms, the breath guide when enabled, anchors |
+
+Mode and output-mode changes fade over `layerFadeS`.
+
+### Breath guide patterns (API for the paced-breath trainer)
+
+`settings.breathGuide` keeps `enabled` and `bpm` exactly as before (`pattern: 'rate'`, the default,
+is the original even in/out at `bpm`). New: `pattern` (`'rate' | 'box' | 'balanced' | '478' |
+'resonance' | 'custom'`), `custom: { inS, holdInS, outS, holdOutS }` (in/out 1..20 s, holds 0..20 s)
+and `voice` (`'air'` original, `'tone'` a warm 110 Hz tone with its fifth and octave, `'both'`).
+
+| Pattern | In | Hold | Out | Hold | Per minute |
+| --- | --- | --- | --- | --- | --- |
+| rate | 30/bpm | 0 | 30/bpm | 0 | bpm |
+| box | 4 | 4 | 4 | 4 | 3.75 |
+| balanced | 4 | 0 | 4 | 0 | 7.5 |
+| 478 | 4 | 7 | 8 | 0 | 3.16 |
+| resonance | 5 | 0 | 5 | 0 | 6 |
+
+The guide follows the lung curve: a raised cosine up over the in-breath, 1 while holding in, a
+raised cosine down over the out-breath, 0 (exact silence for the air voice) while holding out.
+A new pattern or rate takes effect at the next cycle start, never mid-breath (at once while silent).
+
+How the trainer drives it:
+
+```ts
+audio.setSettings({ breathGuide: { enabled: true, pattern: 'custom', custom: { inS: 5.5, holdInS: 0, outS: 5.5, holdOutS: 0 } } });
+EngineApi.setPacer(60 / 11);                // keep the engine's pacer in step (breaths per minute)
+const p = audio.getPacer();                  // PacerState
+// p.stage 'in' | 'holdIn' | 'out' | 'holdOut', p.stageProgress 0..1, p.stageRemainingS,
+// p.lung 0..1 (draw this), p.phase 0..1, p.cycleS, p.bpm, p.cycleStartS (core clock), p.gate, p.enabled
+audio.onPacer((p) => ...);                   // pushes every status message (~10 per second)
+pacerAt(breathTiming(settings.breathGuide), phase);   // the same numbers, pure, no engine needed
+```
+
+`getPacer()` extrapolates from the last worklet status (100 ms old at most) using the context
+clock; the worklet clock is the reference. The guide starts at phase 0 (start of the in-breath,
+the quiet point) when it is switched on from silence. Breath feedback mode runs the pacer even
+when `breathGuide.enabled` is false.
+
+### Sleep
+
+Smart fade (`sleep.smartFade`, default on): on `asleep: true` everything but the wake rise fades
+out over `sleep.fadeOutS` (600 s); on `asleep: false` after sleeping it comes back over
+`sleep.returnS` (60 s) to `sleep.returnLevel` (0.6). `asleep: null` changes nothing. Wake-up rise:
+`wakeRise` 0..1 (from the sleep module's window) drives `sleep.wakeSoundscape` (forest), level
+`wakeRise^1.5 x wakeLevel` (0.8), position 0.15 to 0.75, smoothed with `wakeTauS` (10 s); it is not
+under the sleep fade. A new session returns the sleep fade to awake over `returnS`.
+
+### Session fade, mix, previews
+
+- `AudioEngine.start()` fades the session in over `sessionFadeInS` (8 s) from silence (only from
+  silence: a running sound is never cut). `endSession()` fades out over `sessionFadeOutS` (10 s).
+  `stop()` alone still fades over about 1.5 s.
+- Per-layer volumes (`feedback.volumes`, 0..2): soundscape, feedback layers, rewards, rhythm
+  (multiplies tones, bed, blooms), heartbeat, breath guide. They multiply the older `gains`; the
+  master and the ceiling apply to everything.
+- `previewSoundscape(id, seconds)` plays one soundscape sweeping calm to active and back, with
+  1.5 s raised-cosine fades, outside any session (Settings screen). Not a measurement, not under
+  the session fade or output masks; still under the master and ceiling.
+
+### Feedback settings (`settings.feedback`, clamped by `mergeFeedbackSettings`)
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| `soundscape` | `'rain'` | the eleven ids |
+| `mode` | `'mind'` | mind, heart, body, breath, combined, rhythm |
+| `mixRhythm`, `combinedBreath`, `mindInvert` | true, false, false | |
+| `heartSound` | `'crickets'` | crickets, pulse |
+| `rewardSound`, `recoverySound` | `'birds'`, `'settle'` | |
+| `outputMode` | `'full'` | full, rewards_only, tracking_only, rhythm_only |
+| `volumes.*` | 1 | 0..2 |
+| `sessionFadeInS`, `sessionFadeOutS` | 8, 10 s | 1..120 |
+| `activityTauS` | 4 s | 1..30 |
+| `layerFadeS` | 3 s | 1..20 |
+| `crossfadeS` (soundscape change) | 4 s | 1..20 |
+| `calmLevel` | 0.4 | 0..1 |
+| `heartRangeBpm` | 10 | 2..40 |
+| `rewardGapS` | 4 s | 1..60 |
+| `eventMaxAgeS` | 5 s | 0.5..60 |
+| `watchdogS` | 3 s | 0.5..30 |
+| `sleep` | smartFade true, fadeOutS 600, returnS 60, returnLevel 0.6, wakeSoundscape forest, wakeLevel 0.8, wakeTauS 10 | 30..3600, 5..600, 0..1, ids, 0..1, 1..120 |
+
+The stored user block is `AppSettings.headsetFeedback` (`HeadsetFeedbackSettings` = these plus
+`breath: { pattern, custom, voice }`), default `DEFAULT_HEADSET_FEEDBACK`. Read it through
+`mergeHeadsetFeedback` (fills missing or old fields) and apply it with
+`headsetFeedbackToAudioPatch`. The session controller does this at session start and when settings
+change. The Settings screen shows it in "Soundscapes and feedback", with a Preview button per
+soundscape.
+
+### Headset feedback test results
+
+`npx vitest run src/audio` (96 tests: 92 pass, 4 recording tests skip without the wasm package).
+`test/feedback.test.ts` (38 tests), numbers from the run:
+
+- Silence: no inputs, and all-null inputs in every mode: every sample exactly 0 (breath mode: only
+  the labelled pacer sounds; with its volume at 0, exact zero). A null input: still sounding at
+  mid-fade (0.0111 vs 0.0288 before), exact zero 14.0 s (fade 3 s + room tail). Watchdog: all layers
+  silent after 3 s + fade + tail.
+- Each soundscape renders (mind mode, index 1 vs 0, 250 ms after a 6 s settle): calm / active RMS
+  rain 0.0109 / 0.0528, wind 0.0237 / 0.0601, ocean 0.0132 / 0.0410, stream 0.0125 / 0.0514,
+  campfire 0.0181 / 0.0543, crickets 0.0075 / 0.0418, forest 0.0170 / 0.0528, cavern 0.0059 / 0.0552,
+  drone 0.0186 / 0.0547, bowl 0.0175 / 0.0504; active centroids 63 to 1,200 Hz. Silence: exact zero.
+- Smoothness: calm to active step, largest 250 ms RMS change rain 5.8%, drone 4.5%, bowl 3.5% of
+  peak (each within 8 points of its own settled texture variation). First 100 ms of a layer onset
+  under 2% of settled level. Soundscape crossfade: largest sample step no bigger than either
+  soundscape's own. Output-mode change: under the raised-cosine bound of the 3 s fade.
+- No AM at brainwave rates (tonal scapes): strongest envelope component 0.5 to 20 Hz drone 1.27%,
+  bowl 0.33% of the mean. Left/right: side/mid rain 8.1%, drone 6.2%, cavern 23.6% (all room tail).
+- Rewards: birds peak 0.0103, swell 0.0440, bowl 0.0441; first 50 ms after the event at most 1e-4.
+  Each event plays once from a cumulative list; the gap suppresses extras; stale events skip.
+- Output modes: tracking only = exact zero with every layer, anchor and guide driven; rewards only =
+  exact zero until the reward; rhythm only = bit-identical to the rhythm sounds alone.
+- Breath: box breathing loud while holding in, exact zero while holding out, stage readback in, holdIn,
+  out, holdOut at 18, 22, 26, 30 s; a pattern change starts at the next cycle with no click.
+- Sleep: smart fade passes mid-level at 15 s of 30, exact zero once faded, stays faded on null,
+  returns to 0.35..0.65 of awake (setting 0.5). Wake rise grows monotonically with smooth steps.
+- Ceiling: worst case (8 tones, three blooms, bed, beats every 125 ms, guide both voices, combined
+  mode with breath, rewards every second, wake rise, preview, all gains and volumes x2, master +6 dB):
+  peak 0.49155 under 0.50119 (-6 dBFS), 0.87411 under 0.89125 (-1), 0.09915 under 0.10000 (-20).
+- Determinism: a combined session with rewards, recoveries, beats, wake rise and a soundscape
+  change renders bit-identical twice; each soundscape is bit-identical for the same seed.
+- CPU (Node, vitest, per 128-sample block; budget 2,667 us at 48 kHz): core with one soundscape
+  51 to 104 us (2 to 4% of one core), silence 39 us, busy combined mode with crossfade and rewards
+  199 us (7.5%), worst case above about 500 us (19%). With no feedback layer active the core costs
+  within a few percent of what it did before this package (127 to 145 us vs 132 to 148 us for 4
+  tones, blooms and bed in a microbenchmark). Expect more on low-end Android.
+
+### What is verified and what is not
+
+Verified: the numbers above, offline, in Node. Not verified: nothing here has run on real hardware or
+been listened to by a person; the soundscape timbres, levels and the reward sounds are first drafts
+to refine by ear. The inputs come from packages A, B and D, which this package has not seen running.
+Not built here: external audio layering (playing the person's own music under the feedback); spoken
+guidance.
+
 ## Requests to other roles
 
 - Signal architect: the sound settings above that are declared smoothing (`pitchTauS`, `toneFadeS`,
@@ -240,3 +487,11 @@ low-end Android.
   point of its cycle; its phase is in `getDebug().status.breath.phase` for the visuals.
 - App engineer: UI copy should say small speakers cannot play delta tones or the heartbeat, and
   recommend wired headphones.
+- Lead / app engineer (package C integration): call `audio.setFeedback(inputs)` from the session
+  controller with what packages A, B and D produce, about once per second, with `t` = session time.
+  Set `heartBeats: true` while the headset pulse stream is giving beats. Call `audio.endSession()`
+  before `stop()` for the long fade-out. The controller already applies `settings.headsetFeedback`.
+- Paced-breath trainer (other thread): use `breathGuide.pattern`/`custom`, `getPacer()` and
+  `onPacer()` as in "Breath guide patterns"; keep `EngineApi.setPacer` in step with the cycle rate.
+- Signal architect: the feedback settings above (`activityTauS`, `layerFadeS`, fades) are declared
+  smoothing and belong in the spec section 14 table and the session record.
