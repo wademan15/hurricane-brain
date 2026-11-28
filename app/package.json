@@ -12,6 +12,7 @@
     "test:engine:e2e": "node src/engine/test/e2e.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
+    "test:stress": "vitest run -c vitest.stress.config.ts",
     "check:immersion": "vitest run src/immersion"
   },
   "dependencies": {

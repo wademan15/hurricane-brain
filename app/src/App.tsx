@@ -23,7 +23,6 @@ import { Sentic } from './ui/screens/Sentic';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
-import { ScreenBoundary } from './ui/components/ScreenBoundary';
 
 const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
@@ -83,6 +82,11 @@ export function App() {
   // One title per screen, and focus on the new screen's heading after a route change.
   const route = path.join('/');
   const first = useRef(true);
+  // On a phone the bottom bar scrolls sideways: keep the current section in view.
+  useEffect(() => {
+    document.querySelector<HTMLElement>('nav.nav a[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [section]);
+
   useEffect(() => {
     if (!settings.onboarded || !profile) return;
     // A program or a past session names its own page (its heading may arrive a moment after the
@@ -93,8 +97,6 @@ export function App() {
       document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Cohereah`;
     };
     setTitle();
-    // On a phone the bar scrolls sideways; keep the current place in view.
-    document.querySelector('.nav a[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const main = named ? document.querySelector('main') : null;
     const obs = main ? new MutationObserver(setTitle) : null;
     obs?.observe(main as Element, { childList: true, subtree: true, characterData: true });
@@ -183,7 +185,7 @@ export function App() {
               </div>
             </div>
           ) : null}
-          <ScreenBoundary resetKey={route} onHome={() => navigate('home')}>{screen}</ScreenBoundary>
+          {screen}
         </div>
       </main>
       <nav className="nav" aria-label="Main" inert={covered}>

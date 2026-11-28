@@ -5,7 +5,6 @@ export function parseHash(hash: string): string[] {
   return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
 }
 
-/** A hand-typed or truncated address must never take the app down. */
 function safeDecode(part: string): string {
   try {
     return decodeURIComponent(part);

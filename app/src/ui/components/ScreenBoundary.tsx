@@ -1,33 +1,42 @@
 import { Component, type ReactNode } from 'react';
 
 /**
- * Catches a render error in one screen so the rest of the app (navigation, a running session,
- * the sound) keeps going. Reset by changing `resetKey` (the route), so moving to another screen
- * always recovers.
+ * Catches a render error anywhere below it so one broken screen never blanks the whole app.
+ * Navigating (any hash change) clears the error and tries again.
  */
-export class ScreenBoundary extends Component<{ resetKey: string; onHome: () => void; children: ReactNode }, { failed: boolean; key: string }> {
-  state = { failed: false, key: this.props.resetKey };
+export class ScreenBoundary extends Component<{ children: ReactNode }, { error: Error | null; hash: string }> {
+  state = { error: null as Error | null, hash: typeof window === 'undefined' ? '' : window.location.hash };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
 
-  static getDerivedStateFromProps(props: { resetKey: string }, state: { failed: boolean; key: string }) {
-    return props.resetKey !== state.key ? { failed: false, key: props.resetKey } : null;
+  componentDidMount() {
+    window.addEventListener('hashchange', this.onHash);
   }
 
-  componentDidCatch(error: unknown) {
-    console.error('Screen failed to draw:', error);
+  componentWillUnmount() {
+    window.removeEventListener('hashchange', this.onHash);
   }
+
+  componentDidCatch(error: Error) {
+    console.error('screen error', error);
+  }
+
+  private onHash = () => {
+    if (this.state.error) this.setState({ error: null, hash: window.location.hash });
+  };
 
   render() {
-    if (!this.state.failed) return this.props.children;
+    if (!this.state.error) return this.props.children;
     return (
-      <div className="stack" role="alert" data-testid="screen-failed">
-        <h1>This screen could not open</h1>
-        <p className="dim">Your data is safe. Anything running keeps running.</p>
-        <div className="row">
-          <button type="button" className="btn primary" onClick={this.props.onHome}>Go to Home</button>
+      <div className="app-main" style={{ height: '100%' }}>
+        <div className="app-main-inner">
+          <h1>Let's take another path</h1>
+          <p className="dim">This screen could not open. Your sessions and settings are safe.</p>
+          <p>
+            <a className="btn" href="#/home">Go home</a>
+          </p>
         </div>
       </div>
     );

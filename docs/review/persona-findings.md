@@ -1,6 +1,6 @@
 # Persona findings, 2026-11-28
 
-Rook (the breaker) and Mara (the newcomer) from `test-personas.md`, run against merged main (PRs #1 to #7, via #8) in Chromium at Android phone size (Pixel 7, 412 px, touch) and Windows laptop size (1366 x 768). Headset data came from the fake Muse 2 in `app/e2e/personas/fake-muse.js`, through the real decode path and engine.
+Rook (the breaker) and Mara (the newcomer) from `test-personas.md`, run against merged main (PRs #1 to #7 via #8, then #9 and #10) in Chromium at Android phone size (Pixel 7, 412 px, touch) and Windows laptop size (1366 x 768). Headset data came from the fake Muse 2 in `app/e2e/personas/fake-muse.js`, through the real decode path and engine.
 
 Rerun: `pnpm --dir app build && pnpm --dir app preview`, then `node app/e2e/personas/breaker.cjs phone|laptop [scenario,...]` and `node app/e2e/personas/explore.cjs phone|laptop`. Screenshots and text land in `app/e2e/out/personas/` (git-ignored).
 
@@ -8,8 +8,8 @@ Rerun: `pnpm --dir app build && pnpm --dir app preview`, then `node app/e2e/pers
 
 | # | Who found it | What happened | Fix |
 |---|---|---|---|
-| 1 | Rook | A malformed address (`#/%E0%A4%A`) threw in the router and the whole app went blank, on every screen, until reload. | Router decodes safely. Every screen now sits in an error boundary: one broken screen says so and offers Home, and the rest of the app (and a running session) keeps going. |
-| 2 | Rook, Mara | On a phone the ten-item bottom bar was wider than the screen. The whole page scrolled sideways and labels ran into each other ("ProgramsProgress"). | The bar keeps readable items and scrolls sideways by itself; the page no longer does. The current place scrolls into view. |
+| 1 | Rook | A malformed address (`#/%E0%A4%A`) threw in the router and the whole app went blank, on every screen, until reload. | Fixed in the merge thread's branch (claude/project-thread-l358zp), merged in here: the router decodes safely and an error boundary catches any screen crash; navigating clears it. A running session keeps going. |
+| 2 | Rook, Mara | On a phone the ten-item bottom bar was wider than the screen. The whole page scrolled sideways and labels ran into each other ("ProgramsProgress"). | Same branch: the bar scrolls sideways by itself and keeps the current place in view; the page no longer does. |
 | 3 | Rook | Headset switched off on the Get ready screen: 20 s later it still said "Hold still, almost there", with every sensor "usable" and old noise numbers. | The fit check drops its last reading after 2 s of silence and says "The signal stopped", with what to check. Start stays disabled. |
 | 4 | Rook | Link dropped mid-session: the signal read "not usable 0/4" while the golden ratio state switched to "Holding". | Engine: a state cannot start while no channel is usable, and one that is on begins its exit dwell. All engine tests pass. |
 | 5 | Rook, Mara | Jaw clench, blinks and heavy movement all read "Signal good 4/4" while the picture said "not enough clean signal". | When every sensor touches but most of the window is muscle or movement, the chip reads "Signal noisy 4/4: sit still and relax the jaw". |
