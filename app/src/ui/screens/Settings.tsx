@@ -5,6 +5,7 @@ import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } fro
 import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, STORE_DESCRIPTION, WELLNESS, WHAT_IT_DOES_NOT_CLAIM } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
+import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
 import { fmtBytes } from '../measured';
 import { APP_VERSION } from '../session/controller';
 import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
@@ -273,6 +274,11 @@ function SettingsBody() {
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
           <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It is a guide, not a measurement, and the only sound that does not come from your signals. Off by default.</div></span>
         </label>
+      </Card>
+
+      <Card>
+        <h2>Soundscapes and feedback</h2>
+        <HeadsetSoundSettings />
       </Card>
 
       <Card>

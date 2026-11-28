@@ -3,6 +3,7 @@
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
+import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
 
@@ -281,6 +282,12 @@ export interface AppSettings {
   keepScreenOn: boolean;
   /** Appearance carried over from the round-3 global settings; each person's own choices sit on top. */
   appearanceBase: Partial<Appearance>;
+  /**
+   * Headset feedback sound: soundscape, feedback mode, reward sound, output mode, volumes, breath
+   * pattern, session fades, sleep sound. Read through `mergeHeadsetFeedback` (tolerates older
+   * stored blocks) and hand to the audio engine with `headsetFeedbackToAudioPatch`.
+   */
+  headsetFeedback: HeadsetFeedbackSettings;
 }
 
 /** Settings of round 3 that moved into the per-person Appearance. */
@@ -325,4 +332,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   replaySpeed: 1,
   keepScreenOn: true,
   appearanceBase: {},
+  headsetFeedback: DEFAULT_HEADSET_FEEDBACK,
 };
