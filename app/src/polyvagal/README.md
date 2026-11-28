@@ -27,5 +27,6 @@ vagal readout is present, else ln of HF power. Stale frames give nulls; no input
 
 Vagal calming, slow breathing and co-regulation: supported. Fixed three-step evolutionary hierarchy,
 dorsal-vagal heart shutdown, RSA as a pure vagal index: contested (Grossman et al. 2026, 39 experts).
-So the ladder is a map, the polyvagal names are an opt-in setting marked as theory, and all numbers in
+So the ladder is a map and the polyvagal names are an opt-in setting. Immersion rule: no hedges or
+'theory'/'Frontier' labels in the live app or settings; evidence notes only in Info / Tutorial (`LADDER_INFO`). All numbers in
 `params.ts` are provisional until tuned on real recordings.

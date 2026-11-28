@@ -4,5 +4,5 @@ export { StateLadder, BaselineTracker, activation, candidateRung, type Activatio
 export { ladderInput, lnRsaOf, thetaAlphaDbOf } from './inputs';
 export { RecoveryLog, type Episode, type RecoverySummary } from './recovery';
 export { CoregCoach, COREG_PROMPTS, sharedCalm, type CoregPrompt } from './coregulation';
-export { LADDER_LABELS, POLYVAGAL_NOTE, rungLabel, type LadderNames, type RungLabel } from './labels';
+export { LADDER_LABELS, LADDER_INFO, rungLabel, type LadderNames, type RungLabel } from './labels';
 export { toFeedbackState, type LadderAudioState } from './audio';

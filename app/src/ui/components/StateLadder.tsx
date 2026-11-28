@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { HeartFrame, SlowFrame } from '../../engine/frames';
 import {
-  CoregCoach, POLYVAGAL_NOTE, RecoveryLog, StateLadder, ladderInput, rungLabel,
+  CoregCoach, RecoveryLog, StateLadder, ladderInput, rungLabel,
   type CoregPrompt, type LadderNames, type LadderReading, type RecoverySummary,
 } from '../../polyvagal';
 import { useServices } from '../state/app';
@@ -72,7 +72,6 @@ export function StateLadderPanel({ names, coreg, simple }: { names: LadderNames;
         </div>
       ) : null}
       {coreg && prompt ? <p className="ladder-prompt" data-testid="coreg-prompt">For the grown-up: {prompt.text}</p> : null}
-      {names === 'polyvagal' ? <div className="small faint">{POLYVAGAL_NOTE}</div> : null}
     </div>
   );
 }

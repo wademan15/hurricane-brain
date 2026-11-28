@@ -114,7 +114,7 @@ export function AppearanceSettings() {
       <Field label="Kid version of the session screen" hint="Big words, short sentences, fewer numbers and bigger buttons, in whichever theme you use. Automatic means on for a child's profile." group>
         <Segmented label="Kid version of the session screen" value={ap.kidView} onChange={(v) => set({ kidView: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
       </Field>
-      <Field label="Calm ladder on the session screen" hint="Reads your heart (and brain for the sleepy rung) against your own usual: settled, revved up, or low and slow. Polyvagal names come from a popular but contested theory; they are offered as a map, not a diagnosis." group>
+      <Field label="Calm ladder on the session screen" hint="Reads your heart, and your brain for the sleepy rung, against your own usual: settled, revved up, or low and slow. Polyvagal names use ventral, sympathetic and dorsal." group>
         <Segmented label="Calm ladder on the session screen" value={ap.stateLadder} onChange={(v) => set({ stateLadder: v })} options={[{ value: 'plain', label: 'Plain names' }, { value: 'polyvagal', label: 'Polyvagal names' }, { value: 'off', label: 'Off' }]} />
       </Field>
       <Field label="Prompts for a grown-up sitting with a child" hint="One quiet line at a time, at most once a minute, such as slow your voice or breathe out long with them. Automatic means on in the kid version." group>
