@@ -247,13 +247,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.
   if (!s && !replay) {
     return fin ? <FinishedPanel navigate={navigate} /> : (
-      <div>
-        <PageHeader title="No session running" />
-        <Card>
-          <p className="dim">Start a free session or a program from Home, or open a recording to replay.</p>
-          <Button variant="primary" onClick={() => navigate('home')}>Go to Home</Button>
-        </Card>
-      </div>
+      <NoSession navigate={navigate} />
     );
   }
 
@@ -575,6 +569,33 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           <p className="dim">{isReplay ? 'Nothing from a replay is saved.' : 'What was measured so far is saved on this device.'}</p>
         </Modal>
       ) : null}
+    </div>
+  );
+}
+
+/** Shown at #/session with nothing running. If the page was reloaded or stopped mid-session, says where the data went. */
+function NoSession({ navigate }: { navigate: (to: string) => void }) {
+  const { storage } = useServices();
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    let live = true;
+    storage.listRecordings().then((rs) => {
+      const last = rs.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      if (live && last && last.sessions.some((x) => x.tEnd === null)) setCut(true);
+    }, () => {});
+    return () => { live = false; };
+  }, [storage]);
+  return (
+    <div>
+      <PageHeader title={cut ? 'Your last session was cut short' : 'No session running'} />
+      <Card>
+        {cut ? <p>The page closed or reloaded during the session. Everything recorded up to then is kept in History, under Recordings, and can be replayed.</p> : null}
+        <p className="dim">Start a free session or a program from Home, or open a recording to replay.</p>
+        <div className="row">
+          <Button variant="primary" onClick={() => navigate('home')}>Go to Home</Button>
+          {cut ? <Button onClick={() => navigate('history')}>Open History</Button> : null}
+        </div>
+      </Card>
     </div>
   );
 }

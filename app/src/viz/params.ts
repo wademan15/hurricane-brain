@@ -105,6 +105,8 @@ export type ChanceDriver = 'a' | 'b';
 export const VIZ_GEOMETRY = {
   EYE_R: 0.11,
   EYE_WALL_R: 0.15,
+  /** Width over which the left-right offset blends across the midline. Narrow widths read as a tear in the picture. */
+  SIDE_BLEND: 0.3,
   /** Octave rings sit at radii that double (a visual pun on the octave, a design choice). */
   RING_RADII: [0.24, 0.48, 0.96] as readonly number[],
   RING_WIDTH: 0.035,

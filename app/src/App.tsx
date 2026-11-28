@@ -177,7 +177,7 @@ export function App() {
       <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
       <main className="app-main" id="main" tabIndex={-1}>
         <div className="app-main-inner">
-          {st.session && !live ? (
+          {st.session && !live && section !== 'ready' ? (
             <div className="note" role="status">
               <div className="row split">
                 <span>A session is running: {st.session.programName}.</span>

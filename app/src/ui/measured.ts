@@ -146,6 +146,13 @@ export function summarizeSignal(slow: SlowFrame | null | undefined): SignalSumma
     level === 'good'
       ? `Signal good: ${usable} of ${total} channels usable`
       : `Signal ${level === 'poor' ? 'not usable' : 'partly usable'}: ${bad.map((c) => `${c.name} (${c.reason})`).join(', ')}`;
+  // Every sensor in contact, but most of the window lost to muscle or movement: "good" would
+  // contradict the picture, which shows calm water for lack of clean signal.
+  const busy = level === 'good' && slow.quality.some((q) => q.clean_fraction < 0.5);
+  if (busy) {
+    const t = `Signal noisy ${usable}/${total}: sit still and relax the jaw`;
+    return { level, usable, total, text: t, short: t, channels };
+  }
   const short = level === 'good' ? `Signal good ${usable}/${total}` : level === 'poor' ? `Signal not usable 0/${total}` : `Signal partly usable ${usable}/${total}`;
   return { level, usable, total, text, short, channels };
 }

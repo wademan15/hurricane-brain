@@ -65,6 +65,7 @@ async function scenario(name, fn) {
     await page.evaluate(() => window.__fm.drop());
     await sleep(1500);
     await shot('after-drop');
+    note('states right after drop: ' + (await page.locator('[data-testid=state-cells], .chips').first().innerText().catch(() => '?')).replace(/\s+/g, ' '));
     note('after drop: ' + (await liveText(page)).slice(0, 300));
     await sleep(8000);
     note('8s after drop, streaming=' + (await page.evaluate(() => window.__fm.isStreaming())));
@@ -87,10 +88,23 @@ async function scenario(name, fn) {
     note('headset gone 20s: ' + (await liveText(page)).slice(0, 400));
   });
 
+  await scenario('fit-drop', async ({ page, shot, note }) => {
+    await onboard(page);
+    await connect(page);
+    await page.getByRole('button', { name: /Quick start/ }).first().click();
+    await sleep(14000);
+    note('ready before drop: ' + (await page.locator('[data-testid=fit-state]').innerText().catch(() => '?')));
+    await page.evaluate(() => { window.__fm.failConnects = 999; window.__fm.drop(); });
+    await sleep(6000);
+    await shot('ready-after-drop');
+    note('ready 6s after headset gone: ' + (await page.locator('[data-testid=fit-state]').innerText().catch(() => '?')) + ' | start enabled=' + (await page.getByRole('button', { name: 'Start session', exact: true }).isEnabled().catch(() => '?')));
+    note('toasts: ' + (await page.locator('.toast, [role=status]').allInnerTexts()).join(' | ').slice(0, 300));
+  });
+
   await scenario('double-taps', async ({ page, shot, note }) => {
     await onboard(page);
     const c = page.getByRole('button', { name: 'Connect headset' }).first();
-    await Promise.all([c.click(), c.click({ force: true }).catch(() => {}), c.click({ force: true }).catch(() => {})]);
+    await Promise.all([c.click({ timeout: 3000 }).catch(() => {}), c.click({ force: true, timeout: 3000 }).catch(() => {}), c.click({ force: true, timeout: 3000 }).catch(() => {})]);
     await sleep(3000);
     note('connect x3, commands sent: ' + (await page.evaluate(() => window.__fm.commands.join(','))));
     await shot('after-triple-connect');
@@ -113,8 +127,8 @@ async function scenario(name, fn) {
 
   await scenario('no-bluetooth', async ({ page, shot, note }) => {
     await page.addInitScript(() => { window.__fm.noBluetooth = true; });
-    await onboard(page);
-    await page.getByRole('button', { name: 'Connect headset' }).first().click();
+    await onboard(page).catch((e) => note('onboard: ' + e.message.split('\n')[0]));
+    await page.getByRole('button', { name: /Connect/ }).first().click({ timeout: 3000 }).catch(() => note('no Connect button'));
     await sleep(1500);
     await shot('no-bt');
     note('no bluetooth: ' + (await liveText(page)).slice(0, 500));
@@ -260,9 +274,9 @@ async function scenario(name, fn) {
     let clicked = 0;
     for (let i = 0; i < n; i++) {
       const b = btns.nth(i);
-      const label = ((await b.innerText().catch(() => '')) || (await b.getAttribute('aria-label')) || '').trim();
+      const label = ((await b.innerText({ timeout: 800 }).catch(() => '')) || (await b.getAttribute('aria-label', { timeout: 800 }).catch(() => '')) || '').trim();
       if (/delete|erase|clear|export|import|remove|reset|forget/i.test(label)) continue;
-      const tag = await b.evaluate((e) => e.tagName);
+      const tag = await b.evaluate((e) => e.tagName, null, { timeout: 800 }).catch(() => '');
       if (tag === 'SELECT') { const opts = await b.locator('option').count(); await b.selectOption({ index: opts - 1 }).catch(() => {}); }
       else await b.click({ timeout: 800 }).catch(() => {});
       clicked++;

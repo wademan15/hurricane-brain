@@ -257,7 +257,7 @@ export abstract class BleSource implements DeviceSource {
     if (this.stopping || this.retryTimer !== null) return;
     this.attempt++;
     if (this.attempt > this.policy.maxAttempts) {
-      this.setState('failed', `Gave up after ${this.policy.maxAttempts} reconnect attempts.`);
+      this.setState('failed', 'The headset could not be reached after several tries. Switch it on, bring it close, then connect again.');
       return;
     }
     const delay = Math.min(this.policy.maxMs, this.policy.baseMs * 2 ** (this.attempt - 1));
@@ -316,9 +316,9 @@ export abstract class BleSource implements DeviceSource {
 
 export function describeError(err: unknown): string {
   if (err instanceof Error) {
-    if (err.name === 'NotFoundError') return 'No device chosen.';
+    if (err.name === 'NotFoundError') return 'No device was chosen. Press Connect to look again; the device must be switched on and close by.';
     if (err.name === 'SecurityError') return 'Bluetooth needs a click or tap to start, and a secure (https) page.';
-    if (err.name === 'NetworkError') return 'The device could not be reached. Is it switched on and close by?';
+    if (err.name === 'NetworkError') return 'The device could not be reached. Make sure it is switched on, close by, and not connected to another app, then try again.';
     return err.message || err.name;
   }
   return String(err);

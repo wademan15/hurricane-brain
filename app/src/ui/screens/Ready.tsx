@@ -17,12 +17,24 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const p = pending.get();
   const { startNow } = useStarter(navigate);
-  const { slow, hold, good, pulse } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
+  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
   const required = settings.fitCheck.required;
   const battery = batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  if (!p && st.session) {
+    // Back from a running session lands here; there is nothing to get ready for, so go back to it.
+    return (
+      <div>
+        <PageHeader title="A session is running" />
+        <Card>
+          <p className="dim">{st.session.programName} is still going.</p>
+          <Button variant="primary" onClick={() => navigate('session')}>Return to the session</Button>
+        </Card>
+      </div>
+    );
+  }
   if (!p) {
     return (
       <div>
@@ -55,7 +67,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       {noHeadset ? <Note tone="warn">No headset is connected, so there is no signal to check.</Note> : null}
       {battery && st.muse.battery !== null ? <Note tone="warn">{battery === 'critical' ? FIT_COPY.batteryCritical(st.muse.battery) : FIT_COPY.batteryLow(st.muse.battery)}</Note> : null}
       {calibrates ? <Note>{CALIBRATION_COPY.title}: the session starts with {settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.</Note> : null}
-      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} required={required && !noHeadset} />
+      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} required={required && !noHeadset} />
       <div className="row" style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: 'var(--bg)' }}>
         <Button variant="primary" size="big" disabled={!good || busy} onClick={() => void go()}>Start session</Button>
         {required && !noHeadset ? null : <Button disabled={busy} onClick={() => void go()}>Skip the check and start</Button>}

@@ -135,5 +135,5 @@ export function armMaskAt(r: number, theta: number, armCount: number, winding: n
 
 /** Symmetry weight: -1 on the left half, +1 on the right, a short smooth seam between. */
 export function sideWeight(xScreen: number): number {
-  return clamp(xScreen / 0.04, -1, 1);
+  return clamp(xScreen / VIZ_GEOMETRY.SIDE_BLEND, -1, 1);
 }
