@@ -28,7 +28,16 @@ async function axe(page, label) {
 }
 
 const go = async (page, hash, wait = 450) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(wait); };
-const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+const overflow = (page) => page.evaluate(() => {
+  const bad = document.documentElement.scrollWidth > innerWidth + 1;
+  if (bad) {
+    const W = document.documentElement.clientWidth;
+    const out = [];
+    for (const el of document.querySelectorAll('body *')) { const r = el.getBoundingClientRect(); if (r.right > W + 1 && r.width > 0) out.push(`${el.tagName}.${String(el.className).slice(0, 40)} right=${Math.round(r.right)}`); }
+    console.log('OVERFLOW', location.hash, out.slice(0, 6).join(' | '));
+  }
+  return bad;
+});
 
 /** Interactive controls shorter than 44 px (inline links inside a sentence are exempt). */
 async function smallTargets(page) {
@@ -115,7 +124,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { scope: r.scope, state: r.active && r.active.state }; });
     check('service worker is registered and active', sw.state === 'activated', JSON.stringify(sw));
     await page.waitForTimeout(2500);
-    const cached = await page.evaluate(async () => { const c = await caches.open('hurricane-brain-v3'); return (await c.keys()).map((r) => new URL(r.url).pathname); });
+    const cached = await page.evaluate(async () => { const c = await caches.open('cohereah-v4'); return (await c.keys()).map((r) => new URL(r.url).pathname); });
     check('cache holds the engine worker, the wasm and the audio worklet', ['/assets/worker-', '/assets/hb_wasm_bg-', '/assets/worklet-'].every((p) => cached.some((x) => x.startsWith(p))), cached.filter((x) => x.startsWith('/assets/')).join(' '));
     await ctx.setOffline(true);
     await page.reload();
@@ -135,7 +144,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     const page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); if (m.text().startsWith('OVERFLOW')) console.log(m.text()); });
     await onboard(page, { name: 'Sam', child: true, shots: true, tag });
     check(`${tag}: home has its own page title`, /^Home · Cohereah$/.test(await page.title()), await page.title());
     await page.screenshot({ path: OUT + `${tag}-10-home.png`, fullPage: true });
@@ -173,7 +182,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
       (await pressed('Mains frequency', 'Auto')) === beforeM && (await pressed('Alignment response speed', /Steady/)) === beforeS && (await pressed('Picture quality', 'Medium')) === 'true');
     const setText = await page.innerText('main');
     check(`${tag}: settings says the same privacy sentence in Your data and About, and no contradiction`, (setText.match(/stays on this device unless you export it or turn on live stream out/g) || []).length >= 2 && !/Nothing is sent anywhere|never sent anywhere/.test(setText));
-    check(`${tag}: settings has the glossary of live words`, /Random peaks did this well/.test(setText));
+    await go(page, '#/learn'); check(`${tag}: Learn has the glossary of live words`, /Random peaks did this well/.test(await page.innerText('main'))); await go(page, '#/settings');
     // dialog: focus stays in, Escape closes, focus returns
     const del = page.getByRole('button', { name: 'Delete everything' });
     await del.click();

@@ -2,7 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 
 /** Hash routes: `#/home`, `#/programs/alpha_eyes_closed`, `#/history/s_...`. */
 export function parseHash(hash: string): string[] {
-  return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  return hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(safeDecode);
+}
+
+function safeDecode(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 export function useRoute(): { path: string[]; navigate: (to: string) => void } {
