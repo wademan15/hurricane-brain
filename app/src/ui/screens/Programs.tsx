@@ -210,9 +210,10 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
   const cautions = [...new Set(recommended.flatMap((s) => s?.cautions ?? []))];
 
   const needHeadset = program.requires.eeg && !(st.muse.state === 'streaming');
-  const needStrap = program.requires.heart === 'required' && st.strap.state !== 'streaming';
+  const headsetPulse = !!st.streams?.ppg && st.muse.state === 'streaming';
+  const needStrap = program.requires.heart === 'required' && st.strap.state !== 'streaming' && !headsetPulse;
   const notReady = st.link?.kind !== 'live' || st.engine !== 'ready';
-  const blocker = locked ?? (notReady ? 'Connect a device on the Home screen first.' : needHeadset ? 'This program needs the headset.' : needStrap ? 'This program needs the chest strap.' : st.session ? 'A session is already running.' : null);
+  const blocker = locked ?? (notReady ? 'Connect a device on the Home screen first.' : needHeadset ? 'This program needs the headset.' : needStrap ? 'This program needs a heart signal: a headset with a pulse sensor, or the chest strap.' : st.session ? 'A session is already running.' : null);
 
   const start = async () => {
     setBusy(true);

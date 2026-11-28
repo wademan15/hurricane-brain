@@ -553,7 +553,12 @@ export class SessionController {
   private checkRequirements(req: { eeg: boolean; heart: 'none' | 'optional' | 'required' }, link: Link): void {
     if (req.eeg && link.heartOnly) throw new Error('This program needs the headset. You are connected to the chest strap only.');
     if (req.eeg && !this.state.muse.state.match(/streaming|reconnecting/)) throw new Error('Connect the headset first.');
-    if (req.heart === 'required' && !this.state.strap.state.match(/streaming|reconnecting/)) throw new Error('This program needs the chest strap. Connect it first.');
+    if (req.heart === 'required') {
+      const strap = !!this.state.strap.state.match(/streaming|reconnecting/);
+      // The headset's own pulse sensor counts as a heart source (Muse 2, Muse S, Athena).
+      const headsetPulse = !!link.streams.ppg && !!this.state.muse.state.match(/streaming|reconnecting/);
+      if (!strap && !headsetPulse) throw new Error('This program needs a heart signal. Connect a headset with a pulse sensor, or the chest strap.');
+    }
   }
 
   private async beginSession(link: Link, spec: SessionSpec, id: string, mode: 'live' | 'replay', startT?: number): Promise<void> {
