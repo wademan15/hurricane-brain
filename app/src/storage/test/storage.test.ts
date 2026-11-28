@@ -47,7 +47,7 @@ describe('Storage', () => {
 
   it('refuses a file that is not a profile, and stores nothing', async () => {
     const st = new Storage(new MemoryBackend());
-    await expect(st.importProfileJson('{"hello":1}')).rejects.toThrow(/not a Hurricane Brain profile/);
+    await expect(st.importProfileJson('{"hello":1}')).rejects.toThrow(/not a Cohereah profile/);
     await expect(st.importProfileJson('not json')).rejects.toThrow();
     expect(await st.listProfiles()).toEqual([]);
   });

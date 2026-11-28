@@ -83,7 +83,7 @@ export function App() {
     const named = (section === 'programs' || section === 'history') && !!path[1];
     const setTitle = () => {
       const heading = document.querySelector<HTMLElement>('main h1')?.textContent?.trim();
-      document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Hurricane Brain`;
+      document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Cohereah`;
     };
     setTitle();
     const main = named ? document.querySelector('main') : null;
@@ -169,7 +169,7 @@ export function App() {
         </div>
       </main>
       <nav className="nav" aria-label="Main" inert={covered}>
-        <div className="brand">Hurricane Brain</div>
+        <div className="brand">Cohereah</div>
         {NAV.map((n) => (
           <a key={n.to} href={`#/${n.to}`} aria-current={section === n.to ? 'page' : undefined}>
             <Icon name={n.icon} />

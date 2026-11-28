@@ -184,7 +184,7 @@ export function createProfile(userId: string, createdAt: string, seed: number, s
 
 export function parseProfile(json: string): UserProfile {
   const p = JSON.parse(json) as UserProfile;
-  if (p.format !== PROFILE_FORMAT) throw new Error('not a Hurricane Brain profile');
+  if (p.format !== PROFILE_FORMAT) throw new Error('not a Cohereah profile');
   if (p.formatVersion !== PROFILE_FORMAT_VERSION) throw new Error(`unsupported profile version ${p.formatVersion}`);
   return p;
 }

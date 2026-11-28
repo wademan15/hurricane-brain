@@ -83,7 +83,7 @@ export class Storage {
     try {
       p = parseProfile(text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : 'not a Hurricane Brain profile');
+      throw new Error(e instanceof Error ? e.message : 'not a Cohereah profile');
     }
     if (typeof p.userId !== 'string' || !p.userId) throw new Error('the profile file has no user id');
     await this.saveProfile(p);

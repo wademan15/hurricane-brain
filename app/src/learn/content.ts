@@ -40,7 +40,7 @@ export const EXPERIMENTAL_NOTE =
 
 /** Shown at onboarding (consent) and in Learn. Written plainly; required, never hidden. */
 export const WELLNESS =
-  'Hurricane Brain is a wellness instrument for exploring your own rhythms. It is not a medical device: it does not diagnose or treat anything, and it does not replace care from a professional. If something about your health worries you, talk with one.';
+  'Cohereah is a wellness instrument for exploring your own rhythms. It is not a medical device: it does not diagnose or treat anything, and it does not replace care from a professional. If something about your health worries you, talk with one.';
 
 export const WELLBEING_TITLE = 'Before you begin';
 

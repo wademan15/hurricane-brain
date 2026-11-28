@@ -225,7 +225,7 @@ export interface ParsedRecording {
 
 export function readRecording(data: Uint8Array): ParsedRecording {
   const r = new ByteReader(data);
-  for (const b of MAGIC) if (r.u8() !== b) throw new Error('not a Hurricane Brain raw recording');
+  for (const b of MAGIC) if (r.u8() !== b) throw new Error('not a Cohereah raw recording');
   const version = r.u16();
   if (version > FORMAT_VERSION) throw new Error(`recording format ${version} is newer than this reader (${FORMAT_VERSION})`);
   const hlen = r.u32();

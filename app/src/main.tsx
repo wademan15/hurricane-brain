@@ -21,7 +21,7 @@ function Message({ title, text }: { title: string; text: string }) {
   );
 }
 
-root.render(<Message title="Hurricane Brain" text="Loading." />);
+root.render(<Message title="Cohereah" text="Loading." />);
 
 createServices().then(
   (services: Services) => {

@@ -129,7 +129,7 @@ describe('SessionController replay path', () => {
   it('refuses a file that is not a recording, with a plain message', async () => {
     const { deps } = makeDeps();
     const c = new SessionController(deps);
-    await expect(c.startReplay(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { label: 'bad' })).rejects.toThrow(/not a Hurricane Brain raw recording/);
+    await expect(c.startReplay(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { label: 'bad' })).rejects.toThrow(/not a Cohereah raw recording/);
   });
 });
 

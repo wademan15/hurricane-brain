@@ -142,7 +142,7 @@ export function Learn({ path }: { path: string[] }) {
       </Topic>
 
       <Topic id="about" open={topic === 'about'} title="About">
-        <p>Hurricane Brain {APP_VERSION}. {STORE_DESCRIPTION}</p>
+        <p>Cohereah {APP_VERSION}. {STORE_DESCRIPTION}</p>
       </Topic>
     </div>
   );

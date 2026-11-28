@@ -362,7 +362,7 @@ function SettingsBody() {
 
       <Card>
         <h2>About</h2>
-        <p>Hurricane Brain {APP_VERSION}.</p>
+        <p>Cohereah {APP_VERSION}.</p>
         <h3>Privacy</h3>
         <ul>{PRIVACY.map((t) => <li key={t}>{t}</li>)}</ul>
         <p><a href="#/learn">Learn</a> holds the tutorial, the science behind every program, safety and wellbeing, and the precise terms.</p>

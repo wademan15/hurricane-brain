@@ -1,4 +1,4 @@
-/* Hurricane Brain service worker: offline after the first load.
+/* Cohereah service worker: offline after the first load.
  *
  * Strategy: same-origin GET requests are answered from the cache when present and refreshed in
  * the background (stale-while-revalidate); navigations fall back to the cached app shell when
@@ -7,7 +7,7 @@
  * The page asks the worker to cache what it has already loaded (see main.tsx warm-up).
  * Nothing is sent anywhere: no analytics, no third-party requests.
  */
-const CACHE = 'hurricane-brain-v3';
+const CACHE = 'cohereah-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

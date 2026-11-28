@@ -21,7 +21,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const first = useRef(true);
   // After Next or Back the new step's heading takes focus, so a screen reader announces it.
   useEffect(() => {
-    document.title = `${STEPS[i]} · Hurricane Brain`;
+    document.title = `${STEPS[i]} · Cohereah`;
     if (first.current) first.current = false;
     else h1.current?.focus();
   }, [i]);
@@ -48,7 +48,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <div className="app-main-inner">
         <header className="hero">
           <p className="dim small" aria-live="polite">Step {i + 1} of {STEPS.length}</p>
-          <h1 ref={h1} tabIndex={-1}>{i === 0 ? 'Welcome to Hurricane Brain' : STEPS[i]}</h1>
+          <h1 ref={h1} tabIndex={-1}>{i === 0 ? 'Welcome to Cohereah' : STEPS[i]}</h1>
         </header>
         <div className="meter" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={i + 1} aria-label="Setup progress" style={{ marginBottom: 20 }}>
           <i style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} />

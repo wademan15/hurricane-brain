@@ -1,5 +1,5 @@
 /*
- * Hurricane Brain visualizer styles. Every colour, font and size is a token below.
+ * Cohereah visualizer styles. Every colour, font and size is a token below.
  * Defaults are declared with zero specificity, so the app can restyle by setting any of these on
  * :root or on any ancestor of the views. The storm's own colours (--hb-storm-*) are read by the
  * shader when the view mounts or resizes. See README.md, "Theme tokens".

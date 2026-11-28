@@ -55,7 +55,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Hurricane Brain" sub="Brainwave and heart biofeedback. Measured values only: when something cannot be measured, the app says so." />
+      <PageHeader title="Cohereah" sub="Brainwave and heart biofeedback. Measured values only: when something cannot be measured, the app says so." />
       <div className="row split" style={{ marginBottom: 12 }}>
         <span data-testid="active-person">Training as <strong>{info.name}</strong></span>
         <Button size="small" variant="ghost" onClick={() => navigate('profiles')}>Change person</Button>
