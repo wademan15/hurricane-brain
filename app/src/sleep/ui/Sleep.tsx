@@ -12,6 +12,7 @@ import { sleepNightCsv } from '../store';
 import type { Res } from '../types';
 import { Hypnogram, HrTrend, PositionStrip } from './charts';
 import { SLEEP_SOUNDSCAPES, STAGE_LABEL } from './labels';
+import { SLEEP_INFO, SLEEP_INFO_TITLE } from './sleep.info';
 import { sleepAdapterFor, useSleepState } from './hooks';
 
 
@@ -266,13 +267,9 @@ export function SleepInfo() {
   return (
     <Card>
       <details>
-        <summary><strong>How sleep tracking works</strong></summary>
+        <summary><strong>{SLEEP_INFO_TITLE}</strong></summary>
         <div className="stack small" style={{ marginTop: 8 }}>
-          <p>Every 30 seconds the app reads the headband's forehead and ear sensors, the pulse sensor and the movement sensor, and scores the stretch as awake, light, deep or REM using rules modelled on the sleep-lab scoring manual: slow waves for deep sleep, spindles and K-complexes for light sleep, eye movements with the lowest muscle tone for REM, alpha rhythm, muscle and movement for waking. Each stretch carries a confidence.</p>
-          <p>A sleep lab uses more sensors in other places on the head, so these stages are an estimate, not a medical sleep test, and nothing here is a diagnosis. The method has not yet been compared with a sleep lab or tuned on real nights.</p>
-          <p>The night signals (lucid-dream windows, the drift into sleep, sleep cycles, slow-wave rhythm, spindles) are exploratory readings with no established accuracy. A lucid-dream window is a stretch of late-night REM with dense eye movements, where lucid dreams are most often reported; it is only marked, never acted on.</p>
-          <p>The sleep score adds duration (40 points against your sleep goal), efficiency (20), deep sleep share (15, full at 20%), REM share (15, full at 22%) and few wake-ups (10). The weights are a design choice, and deep sleep naturally falls with age.</p>
-          <p>Everything stays on this device. With the raw recording setting off, only the 30-second summaries are stored.</p>
+          {SLEEP_INFO.map((t) => <p key={t}>{t}</p>)}
         </div>
       </details>
     </Card>

@@ -8,7 +8,8 @@ results with a sleep score, and labelled Frontier readings. Package D of
 **The stages are an estimate from a consumer headset (two forehead and two ear sensors), not a
 medical sleep test.** Owner rule (2026-11-28): the immersive screens carry no hedge wording (no
 "estimate", "Frontier", "not a medical test"). The caveats live in this README, in the Info
-section on the Sleep screen ("How sleep tracking works", `SleepInfo` in `ui/Sleep.tsx`), and in the
+section on the Sleep screen ("How sleep tracking works", `SleepInfo` in `ui/Sleep.tsx`, texts in
+`ui/sleep.info.ts`, also shown in the app's Learn section), and in the
 header comment of the CSV export. A UI test checks the results screen for hedge words.
 
 Nothing here has run on a real night. Every number in `params.ts` is provisional.

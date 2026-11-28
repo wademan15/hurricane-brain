@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { VIZ_SMOOTHING } from '../../viz';
 import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } from '../components/kit';
-import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, STORE_DESCRIPTION, WELLNESS, WHAT_IT_DOES_NOT_CLAIM } from '../copy';
+import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
@@ -273,7 +273,7 @@ function SettingsBody() {
         <h3>Breath guide</h3>
         <label className="check">
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It is a guide, not a measurement, and the only sound that does not come from your signals. Off by default.</div></span>
+          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
         </label>
       </Card>
 
@@ -368,21 +368,14 @@ function SettingsBody() {
 
       <Card>
         <h2>About</h2>
-        <p>Hurricane Brain {APP_VERSION}. {STORE_DESCRIPTION}</p>
-        <Note>{WELLNESS}</Note>
-        <h3>What it does not claim</h3>
-        <ul>{WHAT_IT_DOES_NOT_CLAIM.map((t) => <li key={t}>{t}</li>)}</ul>
+        <p>Hurricane Brain {APP_VERSION}. Brainwave, heart, breath and body biofeedback for Muse headbands. Everything stays on your device.</p>
+        <p><a className="btn" href="#/learn">Learn: how it all works</a></p>
         <h3>Golden ratio alignment</h3>
         <p>{GOLDEN_RATIO_TEXT.measurement}</p>
-        <p>{GOLDEN_RATIO_TEXT.research}</p>
-        <p>{GOLDEN_RATIO_TEXT.winter}</p>
-        <p>{GOLDEN_RATIO_TEXT.mainstream}</p>
-        <p>{GOLDEN_RATIO_TEXT.stance}</p>
         <h3>Privacy</h3>
         <ul>{PRIVACY.map((t) => <li key={t}>{t}</li>)}</ul>
         <h3>Words used on the live screen</h3>
         <dl>{GLOSSARY.map((g) => <div key={g.term} style={{ marginBottom: 8 }}><dt><strong>{g.term}</strong></dt><dd style={{ margin: 0 }} className="dim">{g.text}</dd></div>)}</dl>
-        <p className="small dim">This app does not include binaural, monaural or isochronic stimulation. It reports what the brain and heart are doing and does not drive them.</p>
       </Card>
     </div>
   );

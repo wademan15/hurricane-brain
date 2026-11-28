@@ -93,16 +93,12 @@ export function CascadeStates({ live }: { live: Live }) {
   );
 }
 
-/** The golden ratio reading, honestly framed as the app's own hypothesis beside what was tested. */
+/** What golden ratio alignment measures. The research background and the readings of it are in Learn. */
 export function GoldenRatioInfo() {
   return (
     <details>
       <summary>About golden ratio alignment</summary>
       <p className="small">{GOLDEN_RATIO_TEXT.measurement}</p>
-      <p className="small">{GOLDEN_RATIO_TEXT.research}</p>
-      <p className="small">{GOLDEN_RATIO_TEXT.winter}</p>
-      <p className="small">{GOLDEN_RATIO_TEXT.mainstream}</p>
-      <p className="small dim">{GOLDEN_RATIO_TEXT.stance}</p>
     </details>
   );
 }

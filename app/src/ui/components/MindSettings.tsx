@@ -3,7 +3,7 @@
  * Layout only: values live in AppSettings (`calibration`, `mind`, `fitCheck`).
  */
 import { CALIBRATION_LIMITS, MIND_LIMITS, SESSION_TYPES, type SessionType } from '../../mind';
-import { CALIBRATION_COPY, FIT_COPY, MIND_COPY } from '../copy';
+import { FIT_COPY, MIND_COPY } from '../copy';
 import { useProfileInfo, useServices, useSettings } from '../state/app';
 import { Card, Field, Segmented } from './kit';
 
@@ -49,7 +49,6 @@ export function CalibrationMindSettings() {
       <Field label={`Say so when today differs from your usual by: ${cal.differenceSd.toFixed(1)} of your usual spreads`} hint="Lower notices smaller differences. Today's level is always the one used.">
         <input type="range" min={CALIBRATION_LIMITS.differenceSd[0]} max={CALIBRATION_LIMITS.differenceSd[1]} step={0.1} value={cal.differenceSd} onChange={(e) => settings.update({ calibration: { ...cal, differenceSd: Number(e.target.value) } })} />
       </Field>
-      <p className="small dim">{CALIBRATION_COPY.frontier}</p>
 
       <h3>Mind index</h3>
       <label className="check">

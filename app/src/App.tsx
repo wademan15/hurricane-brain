@@ -12,6 +12,7 @@ import { Results } from './ui/screens/Results';
 import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Sessions } from './ui/screens/Sessions';
+import { Learn } from './ui/learn/Learn';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
@@ -27,12 +28,13 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
   { to: 'sleep', label: 'Sleep', icon: 'sleep' },
+  { to: 'learn', label: 'Learn', icon: 'learn' },
   { to: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions',
+  sleep: 'Sleep', sessions: 'Sessions', learn: 'Learn',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -111,6 +113,9 @@ export function App() {
       break;
     case 'sessions':
       screen = <Sessions navigate={navigate} />;
+      break;
+    case 'learn':
+      screen = <Learn />;
       break;
     case 'ready':
       screen = <Ready navigate={navigate} />;

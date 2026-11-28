@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Note } from '../components/kit';
 import { ProfileForm, type NewPerson } from '../components/ProfileForm';
 import {
-  FIT_STEPS, GENERAL_SAFETY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, WELLNESS, WHAT_IT_DOES_NOT_CLAIM, WHAT_IT_MEASURES, techniqueCautions,
+  FIT_STEPS, GENERAL_SAFETY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, WHAT_IT_MEASURES, techniqueCautions,
 } from '../copy';
+import { LEARN_GOLDEN_RATIO_INFO, LEARN_WELLNESS_INFO, LEARN_WHAT_IT_DOES_NOT_CLAIM_INFO } from '../learn/info';
 import { useServices } from '../state/app';
 
 const STEPS = ['What it measures', 'Who is this for', 'Golden ratio alignment', 'Headphones', 'Safety and the screen', 'Privacy', 'Fitting the headband'] as const;
@@ -58,10 +59,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <h2>What the app measures</h2>
               <ul>{WHAT_IT_MEASURES.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
-            <Note>{WELLNESS}</Note>
+            <Note>{LEARN_WELLNESS_INFO}</Note>
             <Card>
               <h2>What it does not claim</h2>
-              <ul>{WHAT_IT_DOES_NOT_CLAIM.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
+              <ul>{LEARN_WHAT_IT_DOES_NOT_CLAIM_INFO.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
           </>
         ) : null}
@@ -77,11 +78,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {i === 2 ? (
           <Card>
             <p>{GOLDEN_RATIO_TEXT.measurement}</p>
-            <Note>{GOLDEN_RATIO_TEXT.research}</Note>
+            <Note>{LEARN_GOLDEN_RATIO_INFO.research}</Note>
             <h2>Two readings</h2>
-            <p>{GOLDEN_RATIO_TEXT.winter}</p>
-            <p>{GOLDEN_RATIO_TEXT.mainstream}</p>
-            <Note>{GOLDEN_RATIO_TEXT.stance}</Note>
+            <p>{LEARN_GOLDEN_RATIO_INFO.winter}</p>
+            <p>{LEARN_GOLDEN_RATIO_INFO.mainstream}</p>
+            <Note>{LEARN_GOLDEN_RATIO_INFO.stance}</Note>
           </Card>
         ) : null}
 

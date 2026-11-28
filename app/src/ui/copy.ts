@@ -7,25 +7,12 @@ import { STRATEGIES, type SafetyFlag } from '../training';
 export const WHAT_IT_MEASURES = [
   'Brain rhythms from the four sensors of a Muse headband: how strong each rhythm is above the normal background, and which rhythms are present as confirmed peaks, with their frequency and its uncertainty.',
   'How the frequencies of those peaks relate to one another: golden ratio alignment and octave alignment, always shown beside the chance level, which is what you would expect from peaks placed at random using the same procedure.',
-  'With a chest strap: heart rate, beat-to-beat variability (RMSSD), the rhythm of your heart and an estimate of your breathing.',
-];
-
-export const WHAT_IT_DOES_NOT_CLAIM = [
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and nothing it shows is medical advice.',
-  'Four dry sensors cannot read specific emotions or thoughts. Anything the app calls your signature is built from your own marked blocks and tested before it is called reliable.',
-  'When a value cannot be measured the app says "not measured" and why. It never shows a made-up or old number in its place.',
+  'With a chest strap: heart rate, beat-to-beat variability (RMSSD), the rhythm of your heart and your breathing.',
 ];
 
 export const GOLDEN_RATIO_TEXT = {
   measurement:
     'Golden ratio alignment is a measurement. It asks how closely the frequency ratios between your confirmed rhythm peaks sit near 1.618. The app always shows it beside octave alignment (ratios near 2) and the chance level, so you can see whether a reading is more than the app would find in random peaks.',
-  winter:
-    'One reading, associated with Dan Winter, takes a high golden ratio alignment to indicate coherent, well-organised rhythmic activity.',
-  mainstream:
-    'The mainstream reading is that golden-ratio spacing is the most "irrational" spacing, and rhythms with such spacing are the least likely to lock onto one another, which keeps them from synchronizing.',
-  research:
-    'What the published research tested: ratios of 2 to 1 (octave) and 3 to 1 between rhythms such as theta and alpha. The golden ratio has not been tested in that research. Looking for golden ratio alignment is this app\'s own hypothesis, a frontier idea that you can explore with the chance level beside it.',
-  stance: 'The app measures the alignment and takes no side between these readings.',
 };
 
 export const HEADPHONES = [
@@ -79,12 +66,6 @@ export const BLUETOOTH_UNAVAILABLE =
   'This browser cannot connect to Bluetooth devices. Connecting works in Chrome or Edge on Windows, Mac, Linux and Android. It does not work in Safari or Firefox, or in any browser on an iPhone or iPad. You can still replay recorded sessions and look at your history here.';
 
 export const WIRED_NOTE = 'A Muse must not be paired in your system settings or connected to another app. Close the Muse phone app, then choose the headset in the list.';
-
-export const WELLNESS =
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and it does not replace care from a professional. If something worries you about your health, talk with a professional.';
-
-export const STORE_DESCRIPTION =
-  'A brainwave and heart biofeedback app for Muse headbands and the Polar H10 chest strap. See your own rhythms as a slowly moving picture and a gentle sound. Wellness and self-exploration, not a medical device. Everything stays on your device.';
 
 export const PHOTOSENSITIVITY = [
   'The picture on screen does not flash. It moves slowly, and nothing on it changes faster than a few times a second.',
@@ -162,7 +143,7 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Random peaks did this well', text: 'The fraction of chance draws that scored at least as well as your reading, written as "3 in 100". Small means your reading beat most of the chance draws.' },
   { term: 'Cascade', text: 'A chain of rhythm peaks, each about 1.618 times (golden) or 2 times (octave) the one below it. A "chain of 3 peaks" has two steps.' },
   { term: 'Fading', text: 'The app keeps a state for a few seconds after the reading drops, so it does not flicker on and off. While the reading is already below the level that ends the state, the badge says Fading, and the picture and the sound have already eased.' },
-  { term: 'Holding', text: 'The reading has cleared the evidence bar for long enough to count as a state. It leaves the state only when it falls clearly below that bar, so it does not flicker.' },
+  { term: 'Holding', text: 'The reading has cleared the bar for long enough to count as a state. It leaves the state only when it falls clearly below that bar, so it does not flicker.' },
   { term: 'Not measured', text: 'The app could not measure it right now, and says why. It never shows zero or an old number in its place.' },
   { term: 'Possible harmonic, not counted', text: 'A peak whose frequency is a whole-number multiple of a lower peak. It may be an echo of that peak, so it is not counted toward octave alignment unless you change that in Settings.' },
 ];
@@ -205,13 +186,11 @@ export const CALIBRATION_COPY = {
   same: 'Today looks like your usual level.',
   differs: (measure: string, direction: 'higher' | 'lower') =>
     `Your ${measure} is ${direction} than your usual level from Discovery today. That is fine: today's level is used as the reference, so the session adapts to how you are now.`,
-  frontier:
-    "Frontier: comparing each session's calibration with your Discovery baseline over many days may show how your resting state moves with sleep, time of day and practice. It is a reading, not a diagnosis.",
 };
 
 export const MIND_COPY = {
   heading: 'Mind',
-  what: 'Calm, neutral and active are measured against your own calibration: alpha above background going up, and beta and muscle going down, reads as calmer. It is a reading of these measures, not of thoughts.',
+  what: 'Calm, neutral and active follow your own calibration: alpha rising above the background, with beta and muscle settling, reads as calmer.',
   notMeasured: 'Not measured right now',
   recoveries: 'Recoveries (active back to calm)',
   rewards: 'Rewards for sustained calm',
