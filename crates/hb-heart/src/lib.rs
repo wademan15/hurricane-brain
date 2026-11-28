@@ -14,12 +14,14 @@ pub mod beats;
 pub mod coupling;
 pub mod dsp;
 pub mod hrv;
+pub mod optics;
 pub mod params;
 pub mod ppg;
 pub mod state;
 pub mod types;
 
 pub use params::{HeartParams, ParamValue};
+pub use optics::{Optics, OpticsEngine};
 pub use types::{Beat, Coupling, HeartFrame, HeartKind, HeartSource, HighHrv, Measured, Reason, SCHEMA_VERSION};
 
 use beats::{BeatSeries, RrClock};
@@ -76,6 +78,8 @@ pub struct HeartEngine {
     coupling_slot: Option<i64>,
 
     out: Vec<HeartFrame>,
+
+    optics: OpticsEngine,
 }
 
 impl HeartEngine {
@@ -99,6 +103,7 @@ impl HeartEngine {
             coupling: Vec::new(),
             coupling_slot: None,
             out: Vec::new(),
+            optics: OpticsEngine::new(),
         }
     }
 
@@ -163,6 +168,7 @@ impl HeartEngine {
         let t_last = t_first + (n - 1) as f64 / self.p.ppg_rate_hz;
         self.advance(t_last, false);
         let pulses = self.ppg.push(&self.p, t_first, interleaved, n_channels);
+        self.optics.push(&self.p, t_first, interleaved, n_channels);
         let before = self.ppg_beats.total;
         for pl in pulses {
             if let Some(prev) = self.ppg_last_pulse {
@@ -216,10 +222,33 @@ impl HeartEngine {
     /// after the window; thresholds are fixed once frame time passes t1.
     pub fn mark_baseline(&mut self, t0: f64, t1: f64) {
         self.high.mark_baseline(t0, t1);
+        self.optics.mark_baseline(t0, t1);
     }
 
     pub fn clear_baseline(&mut self) {
         self.high.clear_baseline();
+        self.optics.clear_baseline();
+    }
+
+    /// Names of the optical channels in `push_ppg` order (the stream description's `ppg.channels`).
+    /// Enables the optics analysis (`HeartFrame.optics`) when wavelengths are recognised.
+    pub fn set_optics_channels<S: AsRef<str>>(&mut self, names: &[S]) {
+        self.optics.set_channels(names);
+    }
+
+    /// Motion flag for the optics, effective from `t` (movement sensor or EEG motion artifact).
+    pub fn set_optics_motion(&mut self, t: f64, moving: bool) {
+        self.optics.set_motion(t, moving);
+    }
+
+    /// Optics baseline only (the heart baseline is unchanged).
+    pub fn mark_optics_baseline(&mut self, t0: f64, t1: f64) {
+        self.optics.mark_baseline(t0, t1);
+    }
+
+    /// Effort marking for the optics focus score (None: every valid second counts).
+    pub fn set_optics_effort(&mut self, effort: Option<bool>) {
+        self.optics.set_effort(effort);
     }
 
     /// All frames produced since the last call, in time order.
@@ -351,6 +380,11 @@ impl HeartEngine {
             corrected_fraction: td.corrected_fraction,
             high_hrv,
             coupling: self.coupling.clone(),
+            optics: {
+                let brain: Vec<(&str, &BTreeMap<i64, Option<f64>>, bool)> =
+                    self.brain.iter().map(|(k, b)| (k.as_str(), &b.vals, b.suspect_artifact)).collect();
+                self.optics.frame(&p, self.seed, t, &brain)
+            },
         }
     }
 
