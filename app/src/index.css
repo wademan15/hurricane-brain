@@ -42,6 +42,14 @@ small, .small { font-size: 0.85rem; }
 /* components */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
 .card.tight { padding: 12px; }
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; margin-bottom: 14px; }
+.mode-grid .mode-card { margin-bottom: 0; display: flex; flex-direction: column; gap: 8px; }
+.mode-grid .mode-card .btn.big { margin-top: auto; }
+.headset-live { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
+.headset-live .hl { display: flex; flex-direction: column; min-width: 84px; padding: var(--space-1) var(--space-2); border: 1px solid var(--live-border); border-radius: var(--radius-sm); background: var(--live-chip-bg); color: var(--live-text); }
+.headset-live .hl .k { font-size: 0.75rem; color: var(--live-dim); }
+.headset-live .hl .v { font-family: var(--font-num); font-size: 1.05rem; }
+.headset-live .hl .s { font-size: 0.75rem; color: var(--live-subtle); }
 .card h3:first-child, .card h2:first-child { margin-top: 0; }
 .stack > * + * { margin-top: 12px; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }

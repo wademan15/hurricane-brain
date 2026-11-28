@@ -7,6 +7,7 @@ import { usesHeadset, useStarter } from '../state/start';
 import { useController, useProfileInfo, useServices, useSettings } from '../state/app';
 import { getProgram } from '../../training';
 import { sessionTypeOf } from '../../mind';
+import { MODE_NAMES } from '../session/plan';
 
 /** Before every session: look at the fit, then start. Skipping is always possible. */
 export function Ready({ navigate }: { navigate: (to: string) => void }) {
@@ -33,7 +34,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       </div>
     );
   }
-  const name = p.kind === 'free' ? 'Free session' : (getProgram(p.req.programId)?.name ?? 'Session');
+  const name = p.kind === 'free' ? 'Free session' : p.kind === 'mode' ? `${MODE_NAMES[p.req.mode]} session` : (getProgram(p.req.programId)?.name ?? 'Session');
   const go = async () => {
     setBusy(true);
     setError(null);
@@ -46,7 +47,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
     }
   };
   const noHeadset = !usesHeadset(p) || st.muse.state === 'none';
-  const calibrates = settings.calibration.byType[sessionTypeOf({ kind: p.kind })];
+  const calibrates = settings.calibration.byType[p.kind === 'mode' ? p.req.mode : sessionTypeOf({ kind: p.kind })];
   return (
     <div>
       <PageHeader title="Get ready" sub={`${name}. Check the headband first, then start. Most sessions are eyes closed, so a good fit now means you will not need the screen.`} />

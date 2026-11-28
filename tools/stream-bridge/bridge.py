@@ -200,6 +200,25 @@ def osc_heart(m: dict) -> Collector:
         c.f(f"{base}/chance", cp.get("chance"))
         c.f(f"{base}/p", cp.get("p"))
         c.i(f"{base}/suspect_artifact", 1 if cp.get("suspect_artifact") else 0)
+    hs = m.get("headset")
+    if isinstance(hs, dict):
+        c.f("/hb/heart/ppg_quality", hs.get("ppg_quality"))
+        c.f("/hb/heart/delta_bpm", hs.get("hr_delta_bpm"))
+        c.f("/hb/body/level", hs.get("body_level"))
+        c.f("/hb/body/stillness", hs.get("body_stillness"))
+        if hs.get("still") is not None:
+            c.i("/hb/body/still", 1 if hs.get("still") else 0)
+        c.f("/hb/breath/bpm", hs.get("breath_bpm"))
+        c.f("/hb/breath/harmony", hs.get("harmony"))
+        if hs.get("harmony_band") is not None:
+            c.s("/hb/breath/harmony_band", hs.get("harmony_band"))
+        c.f("/hb/position/pitch_deg", hs.get("pitch_deg"))
+        c.f("/hb/position/roll_deg", hs.get("roll_deg"))
+        if hs.get("position") is not None:
+            c.s("/hb/position/label", hs.get("position"))
+        c.f("/hb/focus/level", hs.get("focus_level"))
+        c.f("/hb/focus/score", hs.get("focus_score"))
+        c.f("/hb/spo2/pct", hs.get("spo2_pct"))
     return c
 
 
@@ -258,6 +277,9 @@ METRIC_CHANNELS: list[str] = (
     + ["both_active", "both_for_s", "iaf_hz"]
     + ["hr_bpm", "rmssd_ms", "sdnn_ms", "lf_power", "hf_power", "resonance_hz", "resonance_strength",
        "breath_bpm", "pacer_adherence", "high_hrv_active", "high_hrv_for_s", "rr_ms", "battery_percent"]
+    # Additive (headset features): appended so earlier channel indices do not move.
+    + ["body_stillness", "body_still", "breath_bpm_fused", "breath_harmony", "head_pitch_deg", "head_roll_deg",
+       "focus_level", "focus_score", "spo2_pct", "ppg_quality"]
 )
 METRIC_INDEX = {n: i for i, n in enumerate(METRIC_CHANNELS)}
 
@@ -316,6 +338,16 @@ def metrics_heart(m: dict) -> list[float]:
     n = num(hh.get("for_s"))
     if n is not None:
         v[METRIC_INDEX["high_hrv_for_s"]] = n
+    hs = m.get("headset")
+    if isinstance(hs, dict):
+        for ch, key in (("body_stillness", "body_stillness"), ("breath_bpm_fused", "breath_bpm"), ("breath_harmony", "harmony"),
+                        ("head_pitch_deg", "pitch_deg"), ("head_roll_deg", "roll_deg"), ("focus_level", "focus_level"),
+                        ("focus_score", "focus_score"), ("spo2_pct", "spo2_pct"), ("ppg_quality", "ppg_quality")):
+            n = num(hs.get(key))
+            if n is not None:
+                v[METRIC_INDEX[ch]] = n
+        if hs.get("still") is not None:
+            v[METRIC_INDEX["body_still"]] = 1.0 if hs.get("still") else 0.0
     return v
 
 

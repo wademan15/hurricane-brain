@@ -45,6 +45,9 @@ export interface SessionSpec {
 export type SessionModeId = 'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer';
 export const SESSION_MODE_IDS: readonly SessionModeId[] = ['mind', 'heart', 'body', 'breath', 'focus', 'timer'];
 
+/** Names of the headset session modes (the session title). */
+export const MODE_NAMES: Record<SessionModeId, string> = { mind: 'Mind', heart: 'Heart', body: 'Body', breath: 'Breath', focus: 'Focus', timer: 'Timer' };
+
 /** Durations offered, minutes. "Custom" takes any whole number of minutes from 1 to 180. */
 export const MODE_DURATIONS_MIN: readonly number[] = [5, 10, 15, 20, 30];
 export const MODE_DURATION_LIMITS_MIN = [1, 180] as const;

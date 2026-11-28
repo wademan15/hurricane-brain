@@ -57,6 +57,11 @@ export interface HeartResults {
   /** This session set a new personal high or low (false when there is no history to compare). */
   newHigh: boolean;
   newLow: boolean;
+  /**
+   * Heart rate zones relative to the calibration minute (engine hr_zone), per measured second of
+   * this session, with the zone events seen in it. Absent in older records; null when not measured.
+   */
+  zones?: { measuredS: number; lowS: number; neutralS: number; highS: number; pctLow: number | null; rewards: number; newLows: number; recoveries: number } | null;
 }
 
 export interface BodyResults {
@@ -66,6 +71,28 @@ export interface BodyResults {
   pctStill: number | null;
   /** Moving back to still (transitions of `still` from false to true). */
   recoveries: number;
+  /** Relaxed, neutral and active seconds relative to the calibration minute (engine body.zone), and its reward events. Absent in older records. */
+  zones?: { measuredS: number; relaxedS: number; neutralS: number; activeS: number; pctRelaxed: number | null; rewards: number } | null;
+}
+
+/** Athena optics focus ("mental strength"). */
+export interface FocusResults {
+  /** Seconds with a measured focus level. */
+  measuredS: number;
+  /** The engine's session score out of 100 at the end (mean level since the baseline, during effort). */
+  score: number | null;
+  meanLevel: number | null;
+  peakLevel: number | null;
+  boosts: number;
+  recoveries: number;
+}
+
+/** Blood oxygen from the headset's red and infrared light, per measured second. */
+export interface Spo2Results {
+  measuredS: number;
+  minPct: number | null;
+  maxPct: number | null;
+  meanPct: number | null;
 }
 
 export interface BreathResults {
@@ -103,6 +130,8 @@ export interface ProgressTotals {
   /** Mean breath harmony 0..1. */
   harmony: number | null;
   pctHarmonyHigh: number | null;
+  /** Additive: Athena focus score out of 100, or null. */
+  focusScore?: number | null;
 }
 
 export interface SessionResults {
@@ -125,4 +154,7 @@ export interface SessionResults {
   alignment: AlignmentResults | null;
   reflection: Reflection | null;
   totals: ProgressTotals;
+  /** Additive: Athena focus and blood oxygen (absent in older records). */
+  focus?: FocusResults | null;
+  spo2?: Spo2Results | null;
 }

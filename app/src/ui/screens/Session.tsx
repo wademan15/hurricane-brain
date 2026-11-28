@@ -17,6 +17,7 @@ import { isChild, profileIaf, simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
 import { SessionResultsView } from '../components/ResultsView';
+import { LiveHeadset } from '../components/LiveHeadset';
 import { batteryLevel, useContactWatch } from '../state/fit';
 
 type Panel = 'none' | 'spectrum' | 'details' | 'signal';
@@ -288,6 +289,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         </div>
       ) : null}
       {s?.mind && settings.mind.enabled ? <MindStatus mind={s.mind} showNumbers={showNumbers || ap.readouts === 'full'} /> : null}
+      {s ? <LiveHeadset heart={live.heart} sessionType={s.sessionType ?? null} /> : null}
       {s?.mind?.result && s.mind.result.status !== 'off' && s.elapsedS - (s.mind.result.tEnd - s.tStart) < 30
         ? <Note>{calibrationLines(s.mind).join(' ')}</Note> : null}
       {s ? <SessionNotices lost={lostContact} battery={batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct)} batteryPct={st.muse.battery} /> : null}
@@ -301,7 +303,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         </Note>
       ) : null}
       {needIaf && !isReplay ? <Note>This child's alpha rhythm has not been measured yet, so the band names and the chance level are rough. Run the Calibration program first.</Note> : null}
-      {s?.guideOffNotice ? <Note>This block uses a breathing guide at {s.pacerBpm} breaths a minute. The guide sound is off; you can turn it on in Settings. It is a guide, not a measurement.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute (a guide, not a measurement).</Note> : null}
+      {s?.guideOffNotice ? <Note>This block breathes with a guide at {s.pacerBpm} breaths a minute. The guide sound is off; you can turn it on in Settings.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
       {s?.ratingRequest && !isReplay ? (
         <div style={{ margin: '8px 0 12px' }}>
           <RatingSheet keys={s.ratingRequest.keys} onDone={(r) => controller.rate(r)} />
@@ -431,6 +433,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             {title}
             <small>
               {elapsed !== null ? fmtDuration(elapsed) : ''}
+              {s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}
               {block ? ` · block ${block.index + 1}${out?.blockRemainingS != null ? `, ${fmtDuration(out.blockRemainingS)} left` : ''}` : ''}
               {block && !block.feedback ? ' · sound is not following you in this block' : ''}
             </small>

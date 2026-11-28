@@ -164,6 +164,56 @@ export interface HeartMsg {
   corrected_fraction: number;
   high_hrv: { active: boolean; for_s: number; stat: MV };
   coupling: { brain: string; measure: string; value: MV; chance: MV; p: MV; suspect_artifact: boolean }[];
+  /** Additive (headset features): body, breath, head position, focus and blood oxygen. Absent when the frame has none of them. */
+  headset?: HeadsetWire;
+}
+
+/** Headset measures in a heart message. Each MV is a number or the reason it is not measured; labels are null when not known. */
+export interface HeadsetWire {
+  ppg_quality: MV;
+  body_level: MV;
+  body_stillness: MV;
+  still: boolean | null;
+  body_zone: string | null;
+  breath_bpm: MV;
+  breath_source: string | null;
+  harmony: MV;
+  harmony_band: string | null;
+  pitch_deg: MV;
+  roll_deg: MV;
+  position: string | null;
+  hr_delta_bpm: MV;
+  hr_zone: string | null;
+  focus_level: MV;
+  focus_score: MV;
+  focus_active: boolean | null;
+  spo2_pct: MV;
+}
+
+const NA: Measured = { v: null, why: 'not_available' };
+
+export function encodeHeadset(f: HeartFrame): HeadsetWire | undefined {
+  if (!f.body && !f.respiration && !f.position && !f.optics && !f.ppg_quality && !f.hr_zone) return undefined;
+  return {
+    ppg_quality: mv(f.ppg_quality ?? NA),
+    body_level: mv(f.body?.level ?? NA),
+    body_stillness: mv(f.body?.stillness ?? NA),
+    still: f.body ? f.body.still : null,
+    body_zone: f.body?.zone ?? null,
+    breath_bpm: mv(f.respiration?.bpm ?? NA),
+    breath_source: f.respiration?.source ?? null,
+    harmony: mv(f.respiration?.harmony ?? NA),
+    harmony_band: f.respiration?.harmony_band ?? null,
+    pitch_deg: mv(f.position?.pitch_deg ?? NA),
+    roll_deg: mv(f.position?.roll_deg ?? NA),
+    position: f.position?.label ?? null,
+    hr_delta_bpm: mv(f.hr_zone?.delta_bpm ?? NA),
+    hr_zone: f.hr_zone?.zone ?? null,
+    focus_level: mv(f.optics?.focus.level ?? NA),
+    focus_score: mv(f.optics?.focus.score ?? NA),
+    focus_active: f.optics ? f.optics.focus.active : null,
+    spo2_pct: mv(f.optics?.spo2.pct ?? NA),
+  };
 }
 
 export type JsonMessage =
@@ -278,6 +328,7 @@ export function encodeHeart(f: HeartFrame): HeartMsg {
       p: mv(c.p),
       suspect_artifact: c.suspect_artifact,
     })),
+    ...(encodeHeadset(f) ? { headset: encodeHeadset(f) } : {}),
   };
 }
 

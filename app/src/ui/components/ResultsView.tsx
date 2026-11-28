@@ -4,7 +4,7 @@
  * "how refreshed" reflection. Pure layout over a SessionResults record. Every part that was not
  * measured says so; nothing is shown as zero in its place.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { SessionResults } from '../../results';
 import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
 import { fmtDuration } from '../measured';
@@ -76,11 +76,23 @@ export function ReflectionSlider({ initial, onSave }: { initial: number | null; 
   );
 }
 
+/** Which section a session type leads with. */
+const LEAD: Partial<Record<SessionResults['sessionType'], 'mind' | 'heart' | 'body' | 'breath' | 'focus'>> = { mind: 'mind', heart: 'heart', body: 'body', breath: 'breath', focus: 'focus', sleep: 'body' };
+
 export function SessionResultsView({ results: r, onReflect }: { results: SessionResults; onReflect?: (v: number | null) => void }) {
   const m = r.mind;
   const cal = m?.calibration ?? null;
+  const lead = LEAD[r.sessionType] ?? 'mind';
+  const order = (['mind', 'heart', 'body', 'breath', 'focus'] as const).slice().sort((a, b) => (a === lead ? -1 : b === lead ? 1 : 0));
+  const sections: Record<(typeof order)[number], ReactNode> = {
+    mind: <MindCard key="mind" r={r} cal={cal} />,
+    heart: <HeartCard key="heart" r={r} />,
+    body: <BodyCard key="body" r={r} />,
+    breath: r.breath || r.sessionType === 'breath' ? <BreathCard key="breath" r={r} /> : null,
+    focus: r.focus || r.sessionType === 'focus' ? <FocusCard key="focus" r={r} /> : null,
+  };
   return (
-    <div className="stack" data-testid="session-results">
+    <div className="stack" data-testid="session-results" data-lead={lead}>
       <Card>
         <h2>{RESULTS_COPY.title}</h2>
         <dl className="kv">
@@ -89,6 +101,40 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
           <dt>Rewards</dt><dd>{r.totals.rewards}</dd>
         </dl>
       </Card>
+      {order.map((k) => sections[k])}
+      {r.spo2 ? (
+        <Card>
+          <h3>{RESULTS_COPY.oxygen}</h3>
+          <dl className="kv">
+            <dt>Range</dt><dd>{r.spo2.minPct !== null && r.spo2.maxPct !== null ? `${Math.round(r.spo2.minPct)} to ${Math.round(r.spo2.maxPct)}%` : RESULTS_COPY.notMeasured}</dd>
+            <dt>Average</dt><dd>{pctText(r.spo2.meanPct)}</dd>
+            <dt>Read for</dt><dd>{fmtDuration(r.spo2.measuredS)}</dd>
+          </dl>
+        </Card>
+      ) : null}
+      {r.alignment && r.alignment.events > 0 ? (
+        <Card>
+          <h3>Alignment</h3>
+          <dl className="kv">
+            <dt>Golden ratio state</dt><dd>{fmtDuration(r.alignment.phiS)}, longest chain {r.alignment.maxPhiSteps + (r.alignment.maxPhiSteps ? 1 : 0)} peaks</dd>
+            <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
+            <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
+          </dl>
+          <p className="small dim">Each state is held only when it beats the chance level; the cascade events in History show the chance levels.</p>
+        </Card>
+      ) : null}
+      {onReflect ? (
+        <Card><ReflectionSlider initial={r.reflection?.feeling ?? null} onSave={onReflect} /></Card>
+      ) : r.reflection?.label ? (
+        <Card><p className="dim">You felt {r.reflection.label} afterwards ({r.reflection.feeling} of 100).</p></Card>
+      ) : null}
+    </div>
+  );
+}
+
+function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResults['mind']>['calibration'] }) {
+  const m = r.mind;
+  return (
       <Card>
         <h3>{MIND_COPY.heading}</h3>
         {m && m.measuredS > 0 ? (
@@ -110,6 +156,12 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
         {cal ? <p className="small">{calibrationLines({ result: cal }).join(' ')}</p> : null}
         <p className="small dim">{MIND_COPY.what}</p>
       </Card>
+  );
+}
+
+function HeartCard({ r }: { r: SessionResults }) {
+  const z = r.heart?.zones ?? null;
+  return (
       <Card>
         <h3>Heart</h3>
         {r.heart ? (
@@ -119,45 +171,73 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
             <dt>Low</dt><dd>{bpm(r.heart.lowBpm)}{r.heart.newLow ? ' (your lowest so far)' : ''}</dd>
             <dt>Your earlier high and low</dt>
             <dd>{r.heart.history && r.heart.history.sessions > 0 ? `${bpm(r.heart.history.highBpm)} and ${bpm(r.heart.history.lowBpm)}, over ${r.heart.history.sessions} sessions` : 'this is the first session with heart rate'}</dd>
+            {z ? (
+              <>
+                <dt>Below your calibration level</dt><dd>{pctText(z.pctLow)}</dd>
+                <dt>New lows and low-rate rewards</dt><dd>{z.newLows + z.rewards}</dd>
+                <dt>Back down from high</dt><dd>{z.recoveries}</dd>
+              </>
+            ) : null}
           </dl>
         ) : <p className="dim">Heart rate was {RESULTS_COPY.notMeasured}.</p>}
         <p className="small dim">{RESULTS_COPY.heartWhat}</p>
       </Card>
+  );
+}
+
+function BodyCard({ r }: { r: SessionResults }) {
+  const z = r.body?.zones ?? null;
+  return (
       <Card>
         <h3>Body</h3>
         {r.body ? (
           <dl className="kv">
             <dt>Still</dt><dd>{pctText(r.body.pctStill)}</dd>
             <dt>Back to still</dt><dd>{r.body.recoveries}</dd>
+            {z ? (
+              <>
+                <dt>Relaxed</dt><dd>{pctText(z.pctRelaxed)}</dd>
+                <dt>Stillness rewards</dt><dd>{z.rewards}</dd>
+              </>
+            ) : null}
           </dl>
         ) : <p className="dim">Stillness was {RESULTS_COPY.notMeasured}.</p>}
         <p className="small dim">{RESULTS_COPY.stillWhat}</p>
       </Card>
-      {r.breath ? (
+  );
+}
+
+function BreathCard({ r }: { r: SessionResults }) {
+  return (
         <Card>
           <h3>Breath harmony</h3>
-          <ZoneBar label="High (90% and up)" pct={r.breath.pctHigh} />
-          <ZoneBar label="Medium (50 to 90%)" pct={r.breath.pctMedium} />
-          <ZoneBar label="Low (under 50%)" pct={r.breath.pctLow} />
+          {r.breath ? (
+            <>
+              <ZoneBar label="High (90% and up)" pct={r.breath.pctHigh} />
+              <ZoneBar label="Medium (50 to 90%)" pct={r.breath.pctMedium} />
+              <ZoneBar label="Low (under 50%)" pct={r.breath.pctLow} />
+              <dl className="kv"><dt>Average harmony</dt><dd>{r.breath.mean !== null ? `${Math.round(r.breath.mean * 100)}%` : RESULTS_COPY.notMeasured}</dd></dl>
+            </>
+          ) : <p className="dim">Breath harmony was {RESULTS_COPY.notMeasured}.</p>}
           <p className="small dim">{RESULTS_COPY.harmonyWhat}</p>
         </Card>
-      ) : null}
-      {r.alignment && r.alignment.events > 0 ? (
+  );
+}
+
+function FocusCard({ r }: { r: SessionResults }) {
+  const f = r.focus ?? null;
+  return (
         <Card>
-          <h3>Alignment</h3>
-          <dl className="kv">
-            <dt>Golden ratio state</dt><dd>{fmtDuration(r.alignment.phiS)}, longest chain {r.alignment.maxPhiSteps + (r.alignment.maxPhiSteps ? 1 : 0)} peaks</dd>
-            <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
-            <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
-          </dl>
-          <p className="small dim">Each state is held only when it beats the chance level; the cascade events in History show the chance levels.</p>
+          <h3>{RESULTS_COPY.focus}</h3>
+          {f ? (
+            <dl className="kv">
+              <dt>Score</dt><dd>{f.score !== null ? `${Math.round(f.score)} of 100` : RESULTS_COPY.notMeasured}</dd>
+              <dt>Peak</dt><dd>{f.peakLevel !== null ? `${Math.round(f.peakLevel)}` : RESULTS_COPY.notMeasured}</dd>
+              <dt>Boosts</dt><dd>{f.boosts}</dd>
+              <dt>Recoveries</dt><dd>{f.recoveries}</dd>
+            </dl>
+          ) : <p className="dim">Focus was {RESULTS_COPY.notMeasured}.</p>}
+          <p className="small dim">{RESULTS_COPY.focusWhat}</p>
         </Card>
-      ) : null}
-      {onReflect ? (
-        <Card><ReflectionSlider initial={r.reflection?.feeling ?? null} onSave={onReflect} /></Card>
-      ) : r.reflection?.label ? (
-        <Card><p className="dim">You felt {r.reflection.label} afterwards ({r.reflection.feeling} of 100).</p></Card>
-      ) : null}
-    </div>
   );
 }

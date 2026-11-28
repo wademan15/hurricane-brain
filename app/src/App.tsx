@@ -11,6 +11,7 @@ import { Ready } from './ui/screens/Ready';
 import { Results } from './ui/screens/Results';
 import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
+import { Sessions } from './ui/screens/Sessions';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
@@ -20,6 +21,7 @@ import { useRoute } from './ui/state/router';
 
 const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
+  { to: 'sessions', label: 'Sessions', icon: 'sessions' },
   { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
@@ -30,7 +32,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
-  sleep: 'Sleep',
+  sleep: 'Sleep', sessions: 'Sessions',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -106,6 +108,9 @@ export function App() {
   switch (section) {
     case 'session':
       screen = <Session navigate={navigate} />;
+      break;
+    case 'sessions':
+      screen = <Sessions navigate={navigate} />;
       break;
     case 'ready':
       screen = <Ready navigate={navigate} />;

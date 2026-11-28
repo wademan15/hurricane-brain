@@ -35,7 +35,7 @@ import { CHILD_ENGINE_PARAMS } from './child';
 import { FrameHub } from './hub';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
-import { freeSessionSpec, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
+import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
 import { breathTimingFor, eventKindsFor, FeedbackTracker, modeAudioPatch, pacerPattern, sleepSoundscapeId } from './feedback';
 import type { FeedbackInputs } from '../../audio/feedback-types';
 import { mergeHeadsetFeedback } from '../../audio/settings';
@@ -64,8 +64,7 @@ export function enginePrefs(settings: Pick<AppSettings, 'responseSpeed' | 'harmo
 }
 const ALPHA_FIELD = 'spectra[temporal].bands.alpha.above_bg_db';
 
-/** Names of the headset session modes (the session title). */
-export const MODE_NAMES: Record<SessionModeId, string> = { mind: 'Mind', heart: 'Heart', body: 'Body', breath: 'Breath', focus: 'Focus', timer: 'Timer' };
+export { MODE_NAMES } from './plan';
 
 export interface ControllerDeps {
   createEngine: () => EngineClient;

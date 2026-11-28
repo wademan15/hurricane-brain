@@ -242,4 +242,64 @@ export const RESULTS_COPY = {
   stillWhat: 'Still: from the headset movement sensor.',
   harmonyWhat: 'Breath harmony: how closely your measured breathing followed the guide. Low under 50%, medium 50 to 90%, high 90% and up.',
   heartWhat: 'Heart rate from the headset pulse sensor (or a chest strap), per second.',
+  focus: 'Focus',
+  focusWhat: 'Focus: oxygen rising behind the forehead, read by light. 50 is your calibration level, 100 is a strong lift.',
+  oxygen: 'Blood oxygen',
 };
+
+// ---- Session modes and the live headset readouts ----
+
+export const SESSION_MODE_COPY: Record<'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer', { title: string; line: string }> = {
+  mind: { title: 'Mind', line: 'The soundscape swells with an active mind and softens as you settle. Birds come when calm holds.' },
+  heart: { title: 'Heart', line: 'Your pulse becomes night crickets. The soundscape slows and darkens as your heart eases below today’s level.' },
+  body: { title: 'Body', line: 'Water drops gather with movement and thin to silence as you become still.' },
+  breath: { title: 'Breath', line: 'Breathe with the guide. A warm chord blooms as your breath settles into its rhythm.' },
+  focus: { title: 'Focus', line: 'Light reads the oxygen rising behind your forehead. The soundscape fills out as focus builds.' },
+  timer: { title: 'Timer', line: 'Silence. Everything is tracked, nothing plays.' },
+};
+
+export const SESSIONS_COPY = {
+  title: 'Sessions',
+  sub: 'Choose a mode, choose a length, tap once. Then close your eyes.',
+  length: 'Length',
+  custom: 'Custom',
+  customMinutes: 'Minutes',
+  pattern: 'Breath pattern',
+  start: (name: string) => `Begin ${name}`,
+  connectFirst: 'Connect the headset on Home to begin.',
+  focusNeedsAthena: 'Focus opens with a Muse S Athena.',
+  heartNeedsPulse: 'Heart opens with a headset that has a pulse sensor.',
+  more: 'More ways in',
+  free: 'Free session',
+  freeLine: 'Every rhythm, open ended.',
+  programs: 'Programs',
+  programsLine: 'Guided journeys, block by block.',
+  sleep: 'Sleep',
+  sleepLine: 'Overnight, with smart fade and a gentle wake-up.',
+};
+
+export const BREATH_PATTERN_LABEL: Record<'box' | 'balanced' | '478' | 'resonance' | 'custom' | 'rate', string> = {
+  box: 'Box 4-4-4-4',
+  balanced: 'Balanced 4-4',
+  '478': '4-7-8',
+  resonance: 'Resonance 5-5',
+  custom: 'Your own',
+  rate: 'Even',
+};
+
+export const HEADSET_LIVE = {
+  mind: 'Mind',
+  stillness: 'Stillness',
+  heart: 'Heart',
+  pulseWeak: 'pulse faint',
+  breath: 'Breath',
+  harmony: 'Harmony',
+  position: 'Head',
+  focus: 'Focus',
+  oxygen: 'Oxygen',
+  still: 'still',
+  moving: 'moving',
+};
+
+export const HARMONY_WORDS: Record<'low' | 'medium' | 'high', string> = { low: 'low', medium: 'medium', high: 'high' };
+export const POSITION_WORDS: Record<'upright' | 'back' | 'left' | 'right' | 'front', string> = { upright: 'upright', back: 'on back', left: 'left side', right: 'right side', front: 'front' };
