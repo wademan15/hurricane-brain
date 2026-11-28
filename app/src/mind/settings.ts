@@ -5,8 +5,8 @@
  */
 
 /** Session types the calibration minute can be turned on or off for. */
-export type SessionType = 'free' | 'program' | 'mind' | 'heart' | 'body' | 'breath' | 'timer' | 'sleep';
-export const SESSION_TYPES: SessionType[] = ['free', 'program', 'mind', 'heart', 'body', 'breath', 'timer', 'sleep'];
+export type SessionType = 'free' | 'program' | 'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer' | 'sleep';
+export const SESSION_TYPES: SessionType[] = ['free', 'program', 'mind', 'heart', 'body', 'breath', 'focus', 'timer', 'sleep'];
 
 export interface CalibrationSettings {
   /** Length of the calibration minute, s (30 to 120). */
@@ -32,7 +32,7 @@ export interface MindSettings {
 
 export const DEFAULT_CALIBRATION_SETTINGS: CalibrationSettings = {
   lengthS: 60,
-  byType: { free: true, program: false, mind: true, heart: true, body: true, breath: true, timer: false, sleep: false },
+  byType: { free: true, program: false, mind: true, heart: true, body: true, breath: true, focus: true, timer: false, sleep: false },
   eyes: 'closed',
   differenceSd: 1.5,
 };

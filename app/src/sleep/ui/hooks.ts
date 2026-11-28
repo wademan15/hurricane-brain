@@ -7,13 +7,13 @@ import type { Services } from '../../ui/state/app';
 import { SleepAdapter, type SleepAdapterState } from '../adapter';
 import type { SleepOutput } from '../types';
 import type { SleepSettings } from '../../storage/types';
+import { sleepSoundCommand } from '../control';
 
 const adapters = new WeakMap<Services, SleepAdapter>();
 
 /**
  * Sound hook for the night. The sound module (package C) owns smart fade and the wake rise
- * sound; the lead wires this to its sleep API. Until then the night is tracked in silence or
- * with whatever soundscape the session's own sound plays.
+ * sound. Unless a sink is set here, each output goes to `SessionController.setSleepSound`.
  */
 export type SleepSoundSink = (o: SleepOutput, s: SleepSettings) => void;
 let soundSink: SleepSoundSink | null = null;
@@ -28,7 +28,8 @@ export function sleepAdapterFor(services: Services): SleepAdapter {
       settings: () => services.settings.get().sleep,
       profileId: () => services.profile.get()?.userId ?? 'local',
       storage: services.storage,
-      onOutput: (o, s) => soundSink?.(o, s),
+      // By default the night's sound goes to the session's sound (smart fade, wake rise).
+      onOutput: (o, s) => (soundSink ? soundSink(o, s) : services.controller.setSleepSound(sleepSoundCommand(o, s))),
     });
     adapters.set(services, a);
   }

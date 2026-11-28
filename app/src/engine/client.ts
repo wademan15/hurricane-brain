@@ -26,6 +26,11 @@ export interface EngineClient {
   setPacerPattern?(pattern: [number, number, number, number] | null): void;
   /** The session's calibration window (session seconds) for body and heart rate zones. */
   markCalibration?(t0: number, t1: number): void;
+  /**
+   * Optics focus effort marking: true while the person is making the effort (the focus score then
+   * counts only those stretches), false while resting, null to clear (score over every bin).
+   */
+  setOpticsEffort?(effort: boolean | null): void;
   /** Subscribe to frames. Returns an unsubscribe function. */
   subscribe(listener: (frame: Frame) => void): () => void;
   /** Engine version and the parameter set in force, for the session record. */

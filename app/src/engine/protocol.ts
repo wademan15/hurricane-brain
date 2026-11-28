@@ -17,6 +17,7 @@ export type ToWorker =
   | { op: 'baseline'; t0: number; t1: number }
   | { op: 'pacer_pattern'; pattern: [number, number, number, number] | null }
   | { op: 'calibration'; t0: number; t1: number }
+  | { op: 'optics_effort'; effort: boolean | null }
   | { op: 'info'; id: number };
 
 /** Worker -> UI thread. */

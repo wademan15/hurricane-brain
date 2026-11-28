@@ -116,6 +116,10 @@ export class WorkerEngineClient implements EngineClient {
     this.send({ op: 'calibration', t0, t1 });
   }
 
+  setOpticsEffort(effort: boolean | null): void {
+    this.send({ op: 'optics_effort', effort });
+  }
+
   subscribe(listener: (frame: Frame) => void): () => void {
     this.listeners.add(listener);
     return () => {

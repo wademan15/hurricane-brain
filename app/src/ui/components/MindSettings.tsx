@@ -11,6 +11,7 @@ const TYPE_LABEL: Record<SessionType, string> = {
   free: 'Free sessions',
   program: 'Programs (they have their own baseline blocks)',
   mind: 'Mind sessions',
+  focus: 'Focus sessions',
   heart: 'Heart sessions',
   body: 'Body sessions',
   breath: 'Breath sessions',

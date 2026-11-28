@@ -88,6 +88,9 @@ function handle(msg: ToWorker): void {
     case 'calibration':
       s.markCalibration(msg.t0, msg.t1);
       break;
+    case 'optics_effort':
+      s.setOpticsEffort(msg.effort);
+      break;
   }
 }
 

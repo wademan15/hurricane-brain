@@ -92,7 +92,8 @@ export function SleepHome({ navigate }: { navigate: (to: string) => void }) {
     setError(null);
     try {
       await adapter.prepare();
-      await controller.startSleep(adapter);
+      const sl = services.settings.get().sleep;
+      await controller.startSleep(adapter, { soundscape: sl.soundscape, fadeS: sl.fadeMin * 60 });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
