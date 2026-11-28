@@ -209,9 +209,9 @@ interface HeartSample {
 }
 
 export function readBody(h: HeartFrame): { movement: number | null; still: boolean | null; position: PositionLabel | null } {
-  const x = h as HeartFrameWithBody;
+  const x = h as unknown as HeartFrameWithBody;
   const body: AssumedBodyBlock | null | undefined = x.body;
-  const movement = body ? numOrMeasured(body.movement) : null;
+  const movement = body ? (numOrMeasured(body.level) ?? numOrMeasured(body.movement)) : null;
   const still = body && typeof body.still === 'boolean' ? body.still : null;
   const label = x.position?.label;
   const position = label === 'upright' || label === 'back' || label === 'left' || label === 'right' || label === 'front' ? label : null;

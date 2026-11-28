@@ -289,6 +289,132 @@ heart_params! {
     optics_mayer_min_peak_ratio: 3.0,
     /// Neurovascular coupling (Frontier): HbO is compared with the brain series this much earlier, s.
     optics_nvc_lag_s: 5.0,
+    // ---- movement sensor (motion.rs). Everything below is provisional and untested on a real headset. ----
+    /// Nominal movement sensor rate, Hz (Muse Classic about 52; Athena similar, unverified).
+    /// Used only to design the tremor band filter; everything else works from sample times.
+    motion_rate_hz: 52.0,
+    /// Time constant of the gravity estimate that movement is measured against, s (as in the EEG gate).
+    motion_gravity_tau_s: 1.0,
+    /// Motion gate for the pulse sensor. Same rule and defaults as the EEG engine's motion gate
+    /// (hb-engine motion_gyro_min_dps, motion_gyro_k, motion_acc_g, motion_ref_quantile,
+    /// gate_reference_s), so pulse and EEG are gated at the same moments.
+    motion_gyro_min_dps: 10.0,
+    motion_gyro_k: 3.0,
+    motion_acc_g: 0.05,
+    motion_ref_quantile: 0.25,
+    motion_ref_s: 60.0,
+    /// A gated moment is widened by this much on each side for the pulse, s.
+    ppg_motion_pad_s: 0.5,
+    /// 1: pulse peaks inside gated stretches are dropped and break beat contiguity; 0: off.
+    ppg_motion_gate: 1.0,
+
+    // ---- body stillness (body.rs) ----
+    /// Movement level = acc_mg + body_gyro_weight x gyro_dps, per second (mg-equivalent units).
+    /// acc_mg is the RMS of the accelerometer minus its gravity estimate, gyro_dps the RMS rotation rate.
+    body_gyro_weight: 1.0,
+    /// Levels below this are treated as this (sensor noise floor; keeps the log ratio finite).
+    body_level_floor: 0.5,
+    /// Stillness score 0..1 = 1 - ln(level / calibration median) / ln(body_active_ratio), clamped.
+    /// At or below the calibration median: 1. At body_active_ratio times it or more: 0.
+    body_active_ratio: 4.0,
+    /// Zones with hysteresis on the stillness score.
+    body_relaxed_enter: 0.75,
+    body_relaxed_exit: 0.65,
+    body_active_enter: 0.25,
+    body_active_exit: 0.35,
+    /// A reward event fires after this many seconds of continuous relaxed zone, and again every
+    /// this many seconds while it lasts (Muse gives birds for sustained stillness).
+    body_reward_s: 10.0,
+    /// The calibration window needs at least this many seconds with a movement level.
+    body_min_calibration_s: 20.0,
+    /// `still` (absolute, used to gate breath and head position): entered when the level stays at or
+    /// below body_still_enter_level for body_still_dwell_s, left when it stays above
+    /// body_still_exit_level for body_still_exit_dwell_s.
+    body_still_enter_level: 6.0,
+    body_still_exit_level: 10.0,
+    body_still_dwell_s: 3.0,
+    body_still_exit_dwell_s: 1.0,
+    /// Frontier: micro-movement (tremor) band of the accelerometer magnitude, Hz.
+    tremor_lo_hz: 4.0,
+    tremor_hi_hz: 12.0,
+
+    // ---- breath from the accelerometer (accel_breath.rs) ----
+    /// Accelerometer averaged into bins of this rate, Hz.
+    accel_breath_grid_hz: 10.0,
+    /// Analysis window, s. Every bin in it must be free of gated motion.
+    accel_breath_window_s: 60.0,
+    accel_breath_lo_hz: 0.04,
+    accel_breath_hi_hz: 0.5,
+    /// Half width of the breathing peak for its share, Hz.
+    accel_breath_halfwidth_hz: 0.03,
+    accel_breath_tapers: 1.0,
+    /// Quality (peak share relative to a pure sinusoid's) needed to report a rate.
+    accel_breath_min_quality: 0.35,
+    /// Breathing sway amplitude needed to report a rate, mg (sensor noise guard; unverified on hardware).
+    accel_breath_min_amp_mg: 0.2,
+    /// Cycles used to fit the current breathing phase.
+    accel_breath_fit_cycles: 1.5,
+
+    // ---- breath fusion and harmony (accel_breath.rs) ----
+    /// Two breathing estimates within this many breaths/min are combined (inverse-variance mean).
+    breath_fuse_tol_bpm: 1.5,
+    /// Breath harmony = rate match x phase locking to the pacer over this window, s.
+    harmony_window_s: 30.0,
+    /// Fraction of seconds in the window that need both a measured and a pacer phase.
+    harmony_min_cover: 0.8,
+    /// Rate match = exp(-0.5 (delta / harmony_rate_tol_bpm)^2).
+    harmony_rate_tol_bpm: 1.0,
+    /// Bands (Muse): low under harmony_medium_at, medium to harmony_high_at, high from there.
+    harmony_medium_at: 0.5,
+    harmony_high_at: 0.9,
+
+    // ---- head position (position.rs) ----
+    /// Device axis pointing up, forward and to the left when worn upright: +-1 = x, +-2 = y,
+    /// +-3 = z, sign = direction. UNVERIFIED for every Muse model; check on a real headset.
+    position_up_axis: 3.0,
+    position_forward_axis: 1.0,
+    position_left_axis: 2.0,
+    /// Time constant of the gravity estimate for position, s.
+    position_tau_s: 2.0,
+    /// Tilt from upright up to this many degrees is "upright".
+    position_upright_max_deg: 45.0,
+    /// A new position label needs this many still seconds in a row.
+    position_dwell_s: 5.0,
+
+    // ---- heart rate relative to the calibration window (hr_zone.rs) ----
+    /// Zones on (heart rate - calibration median), bpm, with hysteresis.
+    hr_low_enter_bpm: 1.0,
+    hr_low_exit_bpm: 0.5,
+    hr_high_enter_bpm: 3.0,
+    hr_high_exit_bpm: 2.0,
+    /// A reward fires after this many seconds of continuous low zone, and again every this many seconds.
+    hr_reward_s: 10.0,
+    /// A "new low" reward needs the rate this far below the lowest rate seen so far (calibration included).
+    hr_new_low_margin_bpm: 0.5,
+    /// ... and at least this long since the previous new-low reward, s.
+    hr_new_low_min_gap_s: 10.0,
+    hr_min_calibration_s: 20.0,
+
+    // ---- pulse leaking into the EEG (pulse_artifact.rs) ----
+    /// Beat-locked EEG average over this window, s.
+    pulse_leak_window_s: 120.0,
+    /// Epoch around each beat, s (start may be negative).
+    pulse_leak_epoch_start_s: -0.2,
+    pulse_leak_epoch_end_s: 0.6,
+    /// Epochs with a peak-to-peak above this are skipped (blinks, movement), microvolts.
+    pulse_leak_max_uv: 150.0,
+    pulse_leak_min_epochs: 60.0,
+    pulse_leak_surrogates: 40.0,
+    /// A channel is suspect when its beat-locked RMS exceeds every surrogate's... (p <= pulse_leak_p)
+    pulse_leak_p: 0.05,
+    /// ... and is at least this many times the surrogate mean.
+    pulse_leak_min_ratio: 1.5,
+    /// 1: automatic pulse-artifact flag on coupling; 0: only set_suspect_artifact.
+    pulse_leak_auto: 1.0,
+
+    // ---- Frontier: respiratory sinus arrhythmia amplitude ----
+    /// Window of the heart rate series the RSA amplitude is fitted over, s.
+    rsa_window_s: 60.0,
 }
 
 impl HeartParams {

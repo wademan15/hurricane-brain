@@ -184,7 +184,7 @@ export function synthFrames(stages: SleepStage[], opt: SynthOptions = {}): Frame
       for (let j = 0; j < 30 * heartHz; j++) {
         const t = eT + (j + 0.75) / heartHz;
         const still = rnd() < p.still;
-        const h: HeartFrame & { body?: unknown; position?: unknown } = {
+        const h: Omit<HeartFrame, 'body' | 'position'> & { body?: unknown; position?: unknown } = {
           kind: 'heart', schema: 1, t, source: 'headset_ppg', beats: [],
           hr_bpm: M(p.hr + (rnd() - 0.5) * 3), rmssd_ms: M(40), sdnn_ms: M(50), lf_power: M(null), hf_power: M(null), resonance_hz: M(null), resonance_strength: M(null),
           breath_bpm: M(null), breath_phase: M(null), pacer_adherence: M(null), corrected_fraction: 0,
@@ -194,7 +194,7 @@ export function synthFrames(stages: SleepStage[], opt: SynthOptions = {}): Frame
           h.body = { movement: { v: still ? 0.01 : 0.3, why: 'ok' }, still };
           h.position = { label: stage === 'wake' && !still ? 'upright' : pos };
         }
-        frames.push(h);
+        frames.push(h as unknown as HeartFrame);
       }
     }
   });

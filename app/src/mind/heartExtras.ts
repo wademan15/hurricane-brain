@@ -40,8 +40,14 @@ const isMeasured = (m: unknown): m is Measured => typeof m === 'object' && m !==
 
 /** The optional extras of a heart frame, each undefined when the frame does not carry it. */
 export function heartExtras(f: HeartFrame): AssumedHeartExtras {
-  const x = f as HeartFrame & AssumedHeartExtras;
-  const body = x.body && typeof x.body === 'object' ? x.body : undefined;
+  // Package A's real fields: body.level (movement), body.stillness, body.still, body.recoveries,
+  // respiration.harmony and respiration.bpm (fused). The older assumed names are still accepted.
+  const x = f as unknown as Omit<HeartFrame, 'body'> & AssumedHeartExtras & { body?: AssumedBody & { level?: Measured } };
+  const raw = x.body && typeof x.body === 'object' ? x.body : undefined;
+  const body = raw ? { ...raw, movement: raw.movement ?? raw.level } : undefined;
+  const resp = f.respiration;
+  const harmony = x.breath_harmony ?? resp?.harmony;
+  const fused = x.breath_bpm_fused ?? resp?.bpm;
   return {
     ppg_quality: isMeasured(x.ppg_quality) ? x.ppg_quality : undefined,
     ppg_channel: x.ppg_channel ?? undefined,
@@ -53,8 +59,8 @@ export function heartExtras(f: HeartFrame): AssumedHeartExtras {
           recoveries: typeof body.recoveries === 'number' ? body.recoveries : undefined,
         }
       : undefined,
-    breath_harmony: isMeasured(x.breath_harmony) ? x.breath_harmony : undefined,
-    breath_bpm_fused: isMeasured(x.breath_bpm_fused) ? x.breath_bpm_fused : undefined,
+    breath_harmony: isMeasured(harmony) ? harmony : undefined,
+    breath_bpm_fused: isMeasured(fused) ? fused : undefined,
   };
 }
 

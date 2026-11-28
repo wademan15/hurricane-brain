@@ -110,3 +110,45 @@ fn brain_series_reach_coupling() {
         assert!(names.iter().any(|x| x == &n), "{n} missing from {names:?}");
     }
 }
+
+#[test]
+fn motion_activates_heart_frames_with_body_blocks() {
+    // EEG session without any heart source: motion alone brings heart frames (source none) that
+    // carry body, position and breathing-from-movement blocks; EEG frames still pass through.
+    let cfg = CFG
+        .replace(r#""chest_strap":{"name":"H10"}"#, r#""chest_strap":null"#)
+        .replace(r#""motion":null"#, r#""motion":{"rate_hz":52}"#);
+    let run = || {
+        let mut core = Core::new(&cfg).unwrap();
+        core.mark_calibration(0.0, 25.0);
+        core.set_pacer_pattern(4.0, 4.0, 4.0, 4.0);
+        let mut out: Vec<serde_json::Value> = Vec::new();
+        let mut bytes = String::new();
+        let mut m = 0usize;
+        for k in 0..(40 * 256 / 12) {
+            core.push_eeg((k * 12) as u64, &eeg(12, k * 12));
+            let t = ((k + 1) * 12) as f64 / 256.0;
+            while (m as f64) / 52.0 < t {
+                let tm = m as f64 / 52.0;
+                core.push_motion(tm, &[0.0, 0.0, 1.0 + 0.002 * (tm * 1.3).sin() as f32], &[0.1, -0.1, 0.05]);
+                m += 1;
+            }
+            let d = core.drain_json();
+            bytes.push_str(&d);
+            out.extend(serde_json::from_str::<Vec<serde_json::Value>>(&d).unwrap());
+        }
+        (bytes, out)
+    };
+    let (a, all) = run();
+    assert_eq!(a, run().0);
+    let heart: Vec<_> = all.iter().filter(|f| f["kind"] == "heart").collect();
+    assert!(heart.len() >= 38 && heart.len() <= 43, "{} heart frames", heart.len());
+    assert!(all.iter().any(|f| f["kind"] == "slow"));
+    let last = heart.last().unwrap();
+    assert_eq!(last["source"], "none");
+    assert_eq!(last["body"]["still"], true);
+    assert!(last["body"]["stillness"]["v"].is_number());
+    assert_eq!(last["position"]["label"], "upright");
+    assert_eq!(last["respiration"]["pacer"]["bpm"], 3.75);
+    assert!(last["hr_bpm"]["v"].is_null());
+}

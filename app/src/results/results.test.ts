@@ -10,10 +10,10 @@ const M = (v: number | null) => (v === null ? { v: null, se: null, why: 'no_data
 
 /** A heart frame carrying package A's assumed extras. */
 function heartWith(t: number, hr: number | null, extras: { still?: boolean | null; harmony?: number | null } = {}): HeartFrame {
-  const f = heartFrame(t, { hr }) as HeartFrame & Record<string, unknown>;
+  const f = heartFrame(t, { hr }) as unknown as Record<string, unknown>;
   if (extras.still !== undefined) f.body = { movement: M(extras.still ? 0.1 : 2), stillness: M(extras.still ? 0.9 : 0.2), still: extras.still };
   if (extras.harmony !== undefined) f.breath_harmony = M(extras.harmony);
-  return f;
+  return f as unknown as HeartFrame;
 }
 
 function meta(over: Partial<ResultsMeta> = {}): ResultsMeta {

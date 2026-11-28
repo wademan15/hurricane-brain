@@ -319,6 +319,159 @@ export interface HeartFrame {
   coupling: Coupling[];
   /** Headset optics (fNIRS, blood oxygen estimate). Absent when the stream names no known wavelengths. */
   optics?: Optics;
+  // ---- headset heart, breath and body (docs/spec/headset-features.md package A) ----
+  // Heart frames also exist when only the movement sensor is streaming (source 'none'), so that
+  // body, position and breathing from movement arrive once a second in every headset session.
+  // The engine always sends these fields; they are optional in the type only so that frames
+  // recorded by older engine versions (and older test fixtures) still type-check.
+  /** Quality of the best headset pulse channel, 0..1. Reason 'artifact' while the motion gate is on. */
+  ppg_quality?: Measured;
+  /** Index (into streams.ppg.channels) of the pulse channel in use, or null. */
+  ppg_channel?: number | null;
+  motion?: HeartMotionInfo;
+  body?: BodyBlock;
+  position?: PositionBlock;
+  respiration?: RespirationBlock;
+  hr_zone?: HrZoneBlock;
+  /** Beat-locked EEG check per channel: is the pulse leaking into the EEG. Empty when not computed. */
+  pulse_leak?: PulseLeak[];
+  /** Respiratory sinus arrhythmia amplitude, peak to trough, bpm (exploratory measure). */
+  rsa_bpm?: Measured;
+}
+
+/** Events carried by the frame in which they happened. Sound rewards fire on these. */
+export interface ZoneEvent {
+  t: number;
+  /** 'reward': sustained relaxed body / sustained low heart rate. 'new_low': new session low heart rate. 'recovery': active back to relaxed / high back to low heart rate. */
+  kind: 'reward' | 'new_low' | 'recovery';
+}
+
+export interface HeartMotionInfo {
+  /** Movement sensor samples have arrived. */
+  present: boolean;
+  /** The motion gate (same rule as the EEG engine's) is on now. */
+  gated: boolean;
+  /** Seconds of gated motion in the last 60 s. */
+  gated_s_60: number;
+}
+
+export type BodyZone = 'relaxed' | 'neutral' | 'active';
+
+export interface BodyBlock {
+  /** End time of the last complete second the values describe. */
+  second_t: number | null;
+  /** Movement level of that second: acc_mg + heart.body_gyro_weight x gyro_dps. */
+  level: Measured;
+  /** RMS of the accelerometer minus its gravity estimate, milli-g. */
+  acc_mg: Measured;
+  /** RMS rotation rate, deg/s. */
+  gyro_dps: Measured;
+  /** Median level in the calibration window. */
+  calibration_level: Measured;
+  /** 0..1 relative to the calibration window (1 = as still as calibration or stiller). */
+  stillness: Measured;
+  zone: BodyZone | null;
+  zone_for_s: number;
+  /** Absolute stillness (fixed thresholds, hysteresis, dwell); gates breath and position. */
+  still: boolean;
+  still_for_s: number;
+  /** Seconds with a level since motion began, and of those, seconds still (for % still). */
+  measured_s: number;
+  still_s: number;
+  /** Seconds in each zone since the calibration window ended. */
+  relaxed_s: number;
+  neutral_s: number;
+  active_s: number;
+  recoveries: number;
+  rewards: number;
+  events: ZoneEvent[];
+  /** Accelerometer magnitude RMS in the 4-12 Hz micro-movement band, milli-g; null unless still. */
+  tremor_mg: Measured;
+}
+
+export type PositionLabel = 'upright' | 'back' | 'left' | 'right' | 'front';
+
+export interface PositionBlock {
+  /** Degrees; positive = chin up / reclined. */
+  pitch_deg: Measured;
+  /** Degrees; positive = tilted toward the right ear. */
+  roll_deg: Measured;
+  /** Confirmed head position (with dwell); null while moving. */
+  label: PositionLabel | null;
+  label_for_s: number;
+  /** Seconds with each confirmed position. */
+  totals_s: Record<PositionLabel, number>;
+}
+
+export type BreathSource = 'accel' | 'heart' | 'fused' | 'none';
+export type PacerSegment = 'in' | 'hold_in' | 'out' | 'hold_out';
+
+/** The breath pacer: a guide, not a measurement. */
+export interface PacerState {
+  bpm: number;
+  in_s: number;
+  hold_in_s: number;
+  out_s: number;
+  hold_out_s: number;
+  /** Fraction of the cycle, 0..1 (0 = start of breathing in). */
+  cycle: number;
+  segment: PacerSegment;
+  /** Fraction of the current segment, 0..1. */
+  segment_progress: number;
+}
+
+export type HarmonyBand = 'low' | 'medium' | 'high';
+
+export interface RespirationBlock {
+  /** Breathing rate from the head's breathing movement (accelerometer), only while still. */
+  accel_bpm: Measured;
+  /** Phase of that movement, radians (0 = maximum along its main axis). */
+  accel_phase: Measured;
+  accel_quality: Measured;
+  accel_amp_mg: Measured;
+  /** Breathing rate from the heart rhythm (same as breath_bpm). */
+  heart_bpm: Measured;
+  /** Combined rate and phase, and where each came from. */
+  bpm: Measured;
+  phase: Measured;
+  source: BreathSource;
+  phase_source: BreathSource;
+  /** Both estimates present and within heart.breath_fuse_tol_bpm; null unless both present. */
+  agree: boolean | null;
+  pacer: PacerState | null;
+  /** 0..1: how closely measured breathing follows the pacer. Null when the pacer is off. */
+  harmony: Measured;
+  /** low < 0.5, medium 0.5-0.9, high >= 0.9 (heart.harmony_medium_at, heart.harmony_high_at). */
+  harmony_band: HarmonyBand | null;
+}
+
+export type HrZoneKind = 'low' | 'neutral' | 'high';
+
+export interface HrZoneBlock {
+  /** Median heart rate in the calibration window. */
+  calibration_bpm: Measured;
+  /** hr_bpm minus calibration_bpm. */
+  delta_bpm: Measured;
+  zone: HrZoneKind | null;
+  zone_for_s: number;
+  session_low_bpm: Measured;
+  session_high_bpm: Measured;
+  session_mean_bpm: Measured;
+  /** Seconds in each zone since the calibration window ended. */
+  low_s: number;
+  neutral_s: number;
+  high_s: number;
+  recoveries: number;
+  rewards: number;
+  events: ZoneEvent[];
+}
+
+export interface PulseLeak {
+  channel: string;
+  /** Beat-locked EEG RMS over its time-shifted surrogate mean. */
+  ratio: Measured;
+  p: Measured;
+  suspect: boolean;
 }
 
 export interface Coupling {

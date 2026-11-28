@@ -108,6 +108,14 @@ export class WorkerEngineClient implements EngineClient {
     this.send({ op: 'baseline', t0, t1 });
   }
 
+  setPacerPattern(pattern: [number, number, number, number] | null): void {
+    this.send({ op: 'pacer_pattern', pattern });
+  }
+
+  markCalibration(t0: number, t1: number): void {
+    this.send({ op: 'calibration', t0, t1 });
+  }
+
   subscribe(listener: (frame: Frame) => void): () => void {
     this.listeners.add(listener);
     return () => {

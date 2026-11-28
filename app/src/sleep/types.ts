@@ -19,14 +19,16 @@ export type PositionLabel = 'upright' | 'back' | 'left' | 'right' | 'front';
  * `movement` is the per-second movement level (any monotonic unit; the sleep module only uses it
  * relative to the night). `still` is A's stillness decision with hysteresis and dwell.
  */
+/** Body block as read here: package A's `BodyBlock.level` is the movement level; `movement` is accepted too. */
 export interface AssumedBodyBlock {
+  level?: Measured | number | null;
   movement?: Measured | number | null;
   still?: boolean | null;
 }
 export interface AssumedPositionBlock {
   label?: PositionLabel | null;
 }
-export type HeartFrameWithBody = HeartFrame & { body?: AssumedBodyBlock | null; position?: AssumedPositionBlock | null };
+export type HeartFrameWithBody = Omit<HeartFrame, 'body' | 'position'> & { body?: AssumedBodyBlock | null; position?: AssumedPositionBlock | null };
 
 /** Spectral features of one site over one epoch: medians over the epoch's usable slow frames. */
 export interface SiteEpochFeatures {
