@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { buildSessionResults, ResultsCollector, type SessionResults } from '../../results';
 import { encodeHeart } from '../../stream/protocol';
-import { headsetReadouts, LiveHeadset } from '../components/LiveHeadset';
+import { LiveHeadset } from '../components/LiveHeadset';
+import { headsetReadouts } from '../components/headsetReadouts';
 import { SessionResultsView } from '../components/ResultsView';
 import { heartFrame } from '../../training/test-fixtures';
 import { headsetHeart } from './headsetFrames';
@@ -86,5 +87,20 @@ describe('stream out', () => {
     const m = encodeHeart(headsetHeart(3, { stillness: 0.7, harmony: null, focus: 55, spo2: 96, position: 'back' }));
     expect(m.headset).toMatchObject({ body_stillness: 0.7, still: true, harmony: 'not_available', position: 'back', focus_level: 55, spo2_pct: 96 });
     expect(encodeHeart(heartFrame(3)).headset).toBeUndefined();
+  });
+});
+
+describe('mode availability', async () => {
+  const { modeAvailability } = await import('../state/modes');
+  const base = { link: { kind: 'live' as const, heartOnly: false }, engine: 'ready' as const, session: null,
+    muse: { state: 'streaming' as const, detail: null, attempt: null, retryInMs: null, name: 'Muse', battery: 80 },
+    strap: { state: 'none' as const, detail: null, attempt: null, retryInMs: null, name: null, battery: null } };
+  it('headset only: everything but Focus on a Muse 2, Focus on an Athena, nothing before connecting', () => {
+    const m2 = modeAvailability({ ...base, streams: { eeg: null, ppg: { channels: ['ambient', 'infrared', 'red'], rate_hz: 64 }, motion: { rate_hz: 52 }, chest_strap: null } });
+    expect(Object.entries(m2).filter(([, v]) => v === null).map(([k]) => k)).toEqual(['mind', 'heart', 'body', 'breath', 'timer']);
+    const ath = modeAvailability({ ...base, streams: { eeg: null, ppg: { channels: ['LO_NIR', 'LO_IR'], rate_hz: 64 }, motion: { rate_hz: 52 }, chest_strap: null } });
+    expect(ath.focus).toBeNull();
+    const none = modeAvailability({ ...base, link: null, engine: 'none', streams: null, muse: { ...base.muse, state: 'none' } } as never);
+    expect(Object.values(none).every((v) => v !== null)).toBe(true);
   });
 });

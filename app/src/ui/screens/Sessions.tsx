@@ -8,24 +8,11 @@ import type { BreathPatternId } from '../../audio/settings';
 import { Button, Card, Field, Note, PageHeader, Segmented } from '../components/kit';
 import { BREATH_PATTERN_LABEL, SESSION_MODE_COPY, SESSIONS_COPY } from '../copy';
 import { MODE_DURATION_LIMITS_MIN, MODE_DURATIONS_MIN, MODE_NAMES, SESSION_MODE_IDS, type SessionModeId } from '../session/plan';
+import { modeAvailability } from '../state/modes';
 import { useController } from '../state/app';
 import { useStarter } from '../state/start';
 
 const PATTERNS: BreathPatternId[] = ['resonance', 'box', 'balanced', '478', 'custom'];
-
-/** Which modes the connected headset can run, and why not. Pure. */
-export function modeAvailability(st: Pick<ReturnType<typeof useController>, 'link' | 'engine' | 'muse' | 'strap' | 'streams' | 'session'>): Record<SessionModeId, string | null> {
-  const museOn = /streaming|reconnecting/.test(st.muse.state);
-  const ready = st.link?.kind === 'live' && st.engine === 'ready' && museOn && !st.link.heartOnly && !st.session;
-  const out = {} as Record<SessionModeId, string | null>;
-  for (const m of SESSION_MODE_IDS) out[m] = ready ? null : SESSIONS_COPY.connectFirst;
-  if (ready) {
-    const strapOn = /streaming|reconnecting/.test(st.strap.state);
-    if (!st.streams?.ppg && !strapOn) out.heart = SESSIONS_COPY.heartNeedsPulse;
-    if (!(st.streams?.ppg?.channels ?? []).some((c) => /NIR/i.test(c))) out.focus = SESSIONS_COPY.focusNeedsAthena;
-  }
-  return out;
-}
 
 export function Sessions({ navigate }: { navigate: (to: string) => void }) {
   const st = useController();

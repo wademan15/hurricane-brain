@@ -21,6 +21,15 @@ Read `results.totals` (`ProgressTotals`), and `startedAt`, `profileId`, `session
 Contract: changes are additive; a breaking change bumps `RESULTS_SCHEMA` and `normalizeResults`
 migrates older records. Null always means "not measured", never zero.
 
+## Additive fields (headset integration)
+
+`heart.zones` (seconds low, neutral, high against the calibration level, new lows, low-rate rewards,
+recoveries), `body.zones` (relaxed, neutral, active seconds and stillness rewards), `focus` (Athena:
+the engine's session score, mean and peak level, boosts, recoveries), `spo2` (min, max, mean of the
+per-second blood oxygen) and `totals.focusScore`. All per measured second of this session, counted
+from the session's own heart frames; null when not measured. The results screen leads with the
+section of the session's mode.
+
 ## How each part is computed
 
 - Per-second samples, by frame time from the session start (`ResultsCollector`, heart frames):

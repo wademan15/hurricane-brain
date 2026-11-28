@@ -64,6 +64,13 @@ zones harder to reach than with today's calibration. Needs real data.
   `settings.fitCheck.contactLossS`, default 10 s). The soft dip of the soundscape comes from
   package C: a null mind index fades its layer out, which is what happens while contact is lost.
 
+- The engine is told the calibration window: when calibration finishes (done or failed, not off) the
+  controller calls `markCalibration(t0, t1)` (body stillness and heart rate zones) and
+  `markHeartBaseline(t0, t1)` (heart measures and the optics baseline). Both calls are written into
+  the recording as `{ type: 'engine', call }` notes, so a replay makes them at the same place.
+- Sound: `ui/session/feedback.ts` turns `calm01` and the zone (plus body, heart, breath, focus and
+  sleep) into `FeedbackInputs` about once a second; mind rewards and recoveries play as calm events.
+
 ## Verified and not
 
 - Verified: unit tests on synthetic slow and heart frames (`mind.test.ts`): calibration length and
