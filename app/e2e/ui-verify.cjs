@@ -167,6 +167,15 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
 
     // ---- Settings: the label bug, theme, the single privacy sentence ----
     await go(page, '#/settings');
+    // A child's profile locks Settings behind a grown-up sum.
+    const gateQ = await page.getByText(/What is \d+ \+ \d+\?/).textContent().catch(() => null);
+    if (gateQ) {
+      const [, a, b] = /(\d+) \+ (\d+)/.exec(gateQ);
+      await page.locator('main input').first().fill(String(Number(a) + Number(b)));
+      await page.getByRole('button', { name: 'Unlock settings' }).click();
+      await page.waitForTimeout(300);
+      check(`${tag}: the grown-up gate opens Settings`, await page.getByRole('heading', { name: 'Sound' }).count() > 0);
+    }
     await page.screenshot({ path: OUT + `${tag}-60-settings.png` });
     await page.getByRole('heading', { name: 'Picture and screen' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: OUT + `${tag}-60b-settings-visuals.png` });
