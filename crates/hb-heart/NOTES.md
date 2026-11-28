@@ -133,3 +133,75 @@ seeded by the session seed. There is no HashMap iteration. Byte-identical JSON o
   the device layer). The clock model only assumes notifications follow their beats.
 - Typical Muse PPG channel layout (3 channels on Muse S/Athena, 64 Hz). Channel count is taken per push.
 - The sine-taper resolution figure (K+1)/(2T) is approximate.
+
+## Optics (optics.rs): fNIRS prefrontal oxygenation and blood oxygen estimate
+
+Owner: heart and breath engineer with the Muse device engineer. Output: `HeartFrame.optics`
+(`Optics` in `app/src/engine/frames.ts`). The key is absent when the optical stream names no known
+wavelengths (Polar-only sessions, unnamed channels), so older frames and goldens are unchanged.
+Nothing here has run on real hardware. Every number is in the parameter table (`heart.optics_*`).
+
+**Routing.** The device pipeline already declares the optical channel names in the stream
+description (`ppg.channels`): Athena `LO|LI|RI|RO` x `NIR|IR|RED|AMB` (16-channel mode: all; 8-channel:
+NIR and IR at four sites, no ambient; 4-channel: NIR and IR at the inner sites), Classic
+`ambient, infrared, red`. `hb-wasm` passed only the count; it now also calls
+`HeartEngine::set_optics_channels(names)`, so the engine knows which channel is which. It also
+forwards the EEG engine's motion artifact (any channel's `artifacts` containing `motion` in a slow
+frame) to `set_optics_motion`. Package A's movement-sensor gate should call
+`set_optics_motion(t, moving)` too (accepted input, documented, optional).
+
+**Method.**
+1. Ambient subtraction per site when an ambient channel exists (`optics_ambient_subtract`).
+2. Block mean into 4 Hz bins on a fixed time grid (`resample_hz`), natural log of intensity.
+3. Motion: a log-intensity step above `optics_motion_step` (3%) between bins, a stream gap, or the
+   external flag gates the optics for `optics_motion_hold_s` after the last trigger. After a gated
+   stretch each series is shifted to continue from its last good value (offset correction), so a
+   sensor that settles in a new place is not read as a haemoglobin change.
+4. Causal second-order Butterworth low-pass at 0.2 Hz (haemodynamic band; removes the pulse).
+5. Modified Beer-Lambert law, dOD = ln(I0/I) = ln(10) d DPF (eps_HbO dHbO + eps_HbR dHbR), least squares
+   over the wavelengths in use (NIR 730 + IR 850 by default; red 660 optional with
+   `optics_use_red_for_hb`, poor penetration). I0 = mean over the baseline window. Extinction
+   coefficients: Prahl's compilation (Gratzer and Kollias), cm^-1/M base 10: 660 nm 319.6 / 3226.56,
+   730 nm 390 / 1102.2, 850 nm 1058 / 691.32 (HbO / HbR). DPF from the Scholkmann and Wolf (2014)
+   general equation at age 30: 6.31 (730), 5.23 (850), 6.45 (660, outside the equation's fitted range).
+   Separation assumed 3.0 cm outer, 1.5 cm inner. Output is micromolar under these assumptions: a
+   relative change, comparable within one session only. The Classic site is too close to its
+   source for fNIRS, so Classic gives only the blood oxygen estimate.
+6. Baseline: `mark_baseline(t0, t1)` (the heart baseline call) or `mark_optics_baseline`. With
+   neither, the first `optics_auto_baseline_s` (60 s) becomes the baseline (`source: "auto"`); a later
+   marked window replaces it. Each site and wavelength needs 60% of the window clean.
+7. Focus ("mental strength", Muse-style): m = mean over sides of the side HbO (mean of its sites).
+   z = m / SD of m over the baseline window (floor 0.05 uM). level = 100 x clip(0.5 + z / (2 z_full), 0, 1),
+   z_full = 3. Focused state: enter at z >= 1.0 held 5 s (a **boost**), leave at z < 0.5. A boost within
+   60 s of leaving counts also as a **recovery**. **Score /100** = mean level over valid 4 Hz bins since
+   the baseline (only bins in effort when the app calls `set_optics_effort(Some(true/false))`). So a
+   session at baseline scores 50 and one held 3 SD above scores 100. A new baseline resets the focus.
+8. SpO2 (uncalibrated estimate): per site with red and infrared, over 8 s, both band-passed
+   0.5-5 Hz zero-phase; AC ratio = regression slope of red on infrared (robust to noise), R =
+   slope x DC_ir / DC_red, SpO2 = 110 - 25 R (textbook linear approximation, not calibrated for this
+   sensor). Null when perfusion index (2 sqrt 2 x RMS AC / DC, %) < 0.05, red-infrared correlation < 0.7,
+   motion in the window, or the result outside 60-100 % (never clipped). Best site by correlation.
+9. Frontier (labelled in frames.ts): hemispheric asymmetry (left minus right HbO); short-separation
+   regression per side (outer HbO minus beta x inner HbO, beta fitted over 120 s, refitted every 5 s;
+   `optics_focus_use_deep` uses it for focus, off by default because the inner sites' depth is
+   unknown); Mayer-wave share (0.07-0.13 Hz power over 0.02-0.4 Hz of raw HbO, 120 s sine multitaper,
+   peak frequency only when 3x the background median); neurovascular coupling: HbO against each slow
+   brain series lagged 5 s, through the same `coupling::couple` (band-pass, correlation and phase
+   locking, time-shifted surrogates) as brain-heart coupling.
+
+**Verified (synthetic only, `tests/optics.rs`, `tests/optics.rs` in hb-wasm):** MBLL forward/inverse
+round trip (2 and 3 wavelengths); planted +1.0 / -0.3 uM HbO/HbR recovered within 0.12 / 0.08 uM at
+every Athena site under a large drifting ambient light (and wrong by 0.47 uM without ambient
+subtraction); boosts, recovery and score; a 15% motion burst settling 6% off is gated and the series
+rejoins within 0.2 uM; the external motion flag gates; SpO2 at R = 0.52, 0.6, 0.8 within 0.02 in R and
+0.6 points; low perfusion is null; Athena 8 has no estimate; Mayer peak at 0.1 Hz; NVC r < -0.8 with
+p < 0.05 for planted coupling; determinism; routing for all four layouts through `hb-wasm`.
+
+**Not verified / open:** the Athena channel names and wavelengths (OpenMuse's, unverified by us;
+red and Classic infrared wavelengths assumed), source-detector separations, whether AMB is truly
+LEDs-off ambient, the SpO2 calibration (needs a reference oximeter), real motion artifacts, and
+frame latency (bins close when the next bin's first sample arrives, so a frame lags the newest
+optical sample by up to one chunk). The external motion flag only gates bins closed after it arrives.
+`setOpticsEffort` exists on the wasm class but is not yet wired through the worker protocol
+(`app/src/engine/protocol.ts`), and the app does not yet call `markHeartBaseline` at the calibration
+minute (package B / lead integration).

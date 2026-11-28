@@ -317,6 +317,8 @@ export interface HeartFrame {
   corrected_fraction: number;
   high_hrv: { active: boolean; for_s: number; stat: Measured; enter_at: number | null; exit_at: number | null };
   coupling: Coupling[];
+  /** Headset optics (fNIRS, blood oxygen estimate). Absent when the stream names no known wavelengths. */
+  optics?: Optics;
 }
 
 export interface Coupling {
@@ -388,4 +390,86 @@ export interface EngineApi {
   drain(): Frame[];
   version(): string;
   params(): Record<string, number | string | boolean>;
+}
+
+// ---------------------------------------------------------------------------
+// Headset optics (hb-heart optics.rs): prefrontal oxygenation and blood oxygen estimate
+// ---------------------------------------------------------------------------
+
+/** One optical site: 'LO' | 'LI' | 'RI' | 'RO' (left/right, outer/inner). */
+export interface OpticsSite {
+  site: string;
+  /**
+   * Haemoglobin change from the baseline window, micromolar under an assumed source-detector
+   * separation and pathlength factor. Relative: compare within one session only.
+   */
+  hbo_um: Measured;
+  hbr_um: Measured;
+  hbt_um: Measured;
+  /** Wavelengths in the fit, e.g. ['NIR', 'IR']. */
+  wavelengths: string[];
+}
+
+export interface OpticsSide {
+  hbo_um: Measured;
+  hbr_um: Measured;
+  hbt_um: Measured;
+  /** Frontier: outer HbO minus beta x inner HbO (short-separation regression). */
+  hbo_deep_um: Measured;
+}
+
+export interface OpticsEvent {
+  t: number;
+  kind: 'boost' | 'recovery';
+}
+
+/** "Mental strength" focus from rising prefrontal oxygenation. */
+export interface OpticsFocus {
+  /** 0..100; 50 = baseline level; 100 at optics_focus_z_full baseline SDs above. */
+  level: Measured;
+  /** HbO change in baseline standard deviations. */
+  z: Measured;
+  active: boolean;
+  for_s: number;
+  boosts: number;
+  recoveries: number;
+  /** Session score out of 100: mean level since the baseline (during effort if marked). */
+  score: Measured;
+  /** Events since the previous heart frame. */
+  events: OpticsEvent[];
+}
+
+/** Blood oxygen by ratio of ratios. An uncalibrated estimate, not a medical reading. */
+export interface Spo2Estimate {
+  pct: Measured;
+  /** R = (AC/DC red) / (AC/DC infrared). */
+  ratio: Measured;
+  /** Infrared perfusion index, percent. */
+  perfusion_pct: Measured;
+  /** Correlation of red and infrared pulse waveforms, 0..1. */
+  quality: Measured;
+  site: string | null;
+}
+
+export interface Optics {
+  layout: 'athena16' | 'athena8' | 'athena4' | 'classic' | 'other';
+  ambient_subtracted: boolean;
+  /** True while the optics are gated for motion. */
+  motion: boolean;
+  baseline: { state: 'none' | 'collecting' | 'set' | 'insufficient'; source: 'marked' | 'auto' | null; t0: number | null; t1: number | null };
+  sites: OpticsSite[];
+  left: OpticsSide;
+  right: OpticsSide;
+  /** Mean of the sides. */
+  hbo_um: Measured;
+  hbr_um: Measured;
+  /** Frontier: left minus right HbO. */
+  asymmetry_um: Measured;
+  focus: OpticsFocus;
+  spo2: Spo2Estimate;
+  /** Frontier: share of 0.02-0.4 Hz HbO power in the Mayer band (0.07-0.13 Hz), and its confirmed peak. */
+  mayer_share: Measured;
+  mayer_hz: Measured;
+  /** Frontier: neurovascular coupling of HbO with EEG series, against time-shifted surrogates. */
+  nvc: Coupling[];
 }

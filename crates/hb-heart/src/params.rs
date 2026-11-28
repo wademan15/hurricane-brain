@@ -206,6 +206,89 @@ heart_params! {
     ppg_switch_margin: 0.1,
     /// Longest pulse period considered in the quality measure, s.
     ppg_max_period_s: 1.5,
+
+    // ---- optics: fNIRS prefrontal oxygenation, blood oxygen estimate (optics.rs) ----
+    /// 1: run the optics analysis when the PPG stream names its wavelengths; 0: off.
+    optics_enable: 1.0,
+    /// 1: subtract the ambient (LEDs off) channel of the same site before anything else, when present.
+    optics_ambient_subtract: 1.0,
+    /// An ambient-subtracted intensity at or below this (raw device units) is unusable.
+    optics_min_intensity: 1.0,
+    /// A 4 Hz bin needs this fraction of its expected samples.
+    optics_bin_min_frac: 0.5,
+    /// 1: include the red channel in the haemoglobin fit (three wavelengths, least squares); 0: NIR and IR only.
+    optics_use_red_for_hb: 0.0,
+    /// Haemodynamic low-pass, Hz (second-order Butterworth, causal). Removes the pulse and most breathing.
+    optics_lowpass_hz: 0.2,
+    /// Assumed source-detector separation of the outer and inner sites, cm (unverified for the headset).
+    optics_sep_outer_cm: 3.0,
+    optics_sep_inner_cm: 1.5,
+    /// Differential pathlength factors (Scholkmann and Wolf 2014 general equation, age 30) at 730, 850 and 660 nm.
+    optics_dpf_nir: 6.31,
+    optics_dpf_ir: 5.23,
+    optics_dpf_red: 6.45,
+    /// Molar extinction coefficients, cm^-1 / M, base 10 (Prahl's compilation of Gratzer and Kollias).
+    /// NIR channel 730 nm, IR channel 850 nm, red channel 660 nm (wavelengths unverified for the headset).
+    optics_eps_hbo_nir: 390.0,
+    optics_eps_hbr_nir: 1102.2,
+    optics_eps_hbo_ir: 1058.0,
+    optics_eps_hbr_ir: 691.32,
+    optics_eps_hbo_red: 319.6,
+    optics_eps_hbr_red: 3226.56,
+    /// A change of natural-log intensity larger than this between consecutive 4 Hz bins is a motion artifact.
+    optics_motion_step: 0.03,
+    /// Optics stay gated this long after the last motion (internal or external), s.
+    optics_motion_hold_s: 2.0,
+    /// 1: after a motion stretch, shift the series so it continues from the last good value (offset correction).
+    optics_motion_offset_correct: 1.0,
+    /// With no baseline marked, the first this many seconds of optics become the baseline, s. 0: never automatic.
+    optics_auto_baseline_s: 60.0,
+    /// A baseline needs this fraction of its window clean, per site and wavelength.
+    optics_baseline_min_frac: 0.6,
+    /// History of 4 Hz optics bins kept, s (baseline windows further back are cut to it).
+    optics_history_s: 600.0,
+    /// Focus ("mental strength"): z = prefrontal HbO change / baseline SD of the same series.
+    /// Enter the focused state at z >= enter after dwell; leave at z < exit.
+    optics_focus_z_enter: 1.0,
+    optics_focus_z_exit: 0.5,
+    optics_focus_dwell_s: 5.0,
+    /// z at which the focus level reaches 100 (level = 50 + 50 z / z_full, clipped to 0..100).
+    optics_focus_z_full: 3.0,
+    /// Smallest baseline SD used for z, micromolar (keeps a very flat baseline from inflating z).
+    optics_focus_sd_floor_um: 0.05,
+    /// Re-entering focus within this long after leaving it counts as a recovery, s.
+    optics_focus_recovery_window_s: 60.0,
+    /// 1: focus uses the short-separation corrected (deep) HbO where available. Frontier; default off.
+    optics_focus_use_deep: 0.0,
+    /// Window of the short-separation regression (outer on inner HbO), s.
+    optics_deep_window_s: 120.0,
+    /// Blood oxygen estimate: ratio-of-ratios window, s, pulse band, Hz.
+    optics_spo2_window_s: 8.0,
+    optics_spo2_band_lo_hz: 0.5,
+    optics_spo2_band_hi_hz: 5.0,
+    /// SpO2 = a - b R. Textbook linear approximation, NOT calibrated for this sensor.
+    optics_spo2_a: 110.0,
+    optics_spo2_b: 25.0,
+    /// Null when the infrared perfusion index is below this, percent.
+    optics_spo2_min_pi_pct: 0.05,
+    /// Null when the red and infrared pulse waveforms correlate less than this.
+    optics_spo2_min_corr: 0.7,
+    /// Estimates outside this range are null (unresolved), never clipped, percent.
+    optics_spo2_min_pct: 60.0,
+    optics_spo2_max_pct: 100.0,
+    /// Slow optics measures (Mayer waves, neurovascular coupling, short-separation fit) update this often, s.
+    optics_slow_update_s: 5.0,
+    /// Mayer waves (Frontier): band share of HbO power over the window.
+    optics_mayer_window_s: 120.0,
+    optics_mayer_lo_hz: 0.07,
+    optics_mayer_hi_hz: 0.13,
+    optics_mayer_total_lo_hz: 0.02,
+    optics_mayer_total_hi_hz: 0.4,
+    optics_mayer_min_cover: 0.9,
+    /// The Mayer peak frequency is given only when its density is this many times the background median.
+    optics_mayer_min_peak_ratio: 3.0,
+    /// Neurovascular coupling (Frontier): HbO is compared with the brain series this much earlier, s.
+    optics_nvc_lag_s: 5.0,
 }
 
 impl HeartParams {

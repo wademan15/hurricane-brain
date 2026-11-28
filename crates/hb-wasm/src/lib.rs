@@ -118,7 +118,14 @@ impl Core {
             None
         };
         let hp = HeartParams::with_overrides(&heart_params)?;
-        let heart = HeartEngine::new(HeartConfig { seed, params: hp });
+        let mut heart = HeartEngine::new(HeartConfig { seed, params: hp });
+        // Optics: the channel names tell the heart engine which channel is which wavelength and site.
+        let ppg_names: Vec<String> = ppg
+            .and_then(|p| p.get("channels"))
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect())
+            .unwrap_or_default();
+        heart.set_optics_channels(&ppg_names);
         Ok(Core { eeg, heart, heart_active: strap || ppg.is_some(), ppg_channels, pending: Vec::new() })
     }
 
@@ -174,6 +181,10 @@ impl Core {
         self.heart.mark_baseline(t0, t1);
     }
 
+    pub fn set_optics_effort(&mut self, effort: Option<bool>) {
+        self.heart.set_optics_effort(effort);
+    }
+
     /// Every frame since the last call, merged in time order, as a JSON array.
     pub fn drain_json(&mut self) -> String {
         let mut frames = std::mem::take(&mut self.pending);
@@ -225,6 +236,9 @@ impl Core {
         for f in frames {
             if self.heart_active {
                 if let EegFrame::Slow(s) = &f {
+                    // The EEG engine's motion artifact gates the optics too.
+                    let moving = s.quality.iter().any(|q| q.artifacts.contains(&hb_engine::types::ArtifactKind::Motion));
+                    self.heart.set_optics_motion(s.t, moving);
                     let vals = brain_values(s);
                     for (name, v) in BRAIN_SERIES.iter().zip(vals) {
                         self.heart.push_brain(s.t, name, v);
@@ -307,6 +321,12 @@ impl Session {
     #[wasm_bindgen(js_name = markHeartBaseline)]
     pub fn mark_heart_baseline(&mut self, t0: f64, t1: f64) {
         self.0.mark_heart_baseline(t0, t1);
+    }
+
+    /// Effort marking for the optics focus score: true during effort, false at rest, undefined = all.
+    #[wasm_bindgen(js_name = setOpticsEffort)]
+    pub fn set_optics_effort(&mut self, effort: Option<bool>) {
+        self.0.set_optics_effort(effort);
     }
 
     /// All frames since the last call, in time order, as a JSON array string.

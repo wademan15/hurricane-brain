@@ -130,4 +130,7 @@ pub struct HeartFrame {
     pub corrected_fraction: f64,
     pub high_hrv: HighHrv,
     pub coupling: Vec<Coupling>,
+    /// Headset optics (fNIRS, blood oxygen estimate). Absent when the stream names no wavelengths.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optics: Option<crate::optics::Optics>,
 }
