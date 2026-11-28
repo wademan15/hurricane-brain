@@ -692,7 +692,7 @@ export class SessionController {
     a.view.programName = programName;
     this.lastSleepScape = null;
     this.active = a;
-    if (mode === 'live' && this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec));
+    if (this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec));
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
       link.sessions.push({ sessionId: id, kind: spec.kind, programId: spec.programId, programName, tStart: t0, tEnd: null });
