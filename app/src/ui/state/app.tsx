@@ -59,7 +59,7 @@ export async function createServices(storage: Storage = createStorage()): Promis
   let last = settings.get();
   settings.subscribe(() => {
     const now = settings.get();
-    if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver) controller.applyAudioSettings();
+    if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver || now.headsetFeedback !== last.headsetFeedback) controller.applyAudioSettings();
     if (now.stream !== last.stream) controller.applyStreamSettings();
     last = now;
   });

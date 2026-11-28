@@ -15,6 +15,7 @@
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
+import { headsetFeedbackToAudioPatch } from '../../audio/settings.ts';
 import {
   MuseDevice, PolarH10, ReplaySource, SessionClock, bluetoothAvailable, describeError, mergeStreams, readRecording,
   type ConnectionState, type DeviceSource, type ParsedRecording, type StatusEvent,
@@ -663,6 +664,7 @@ export class SessionController {
   private async startAudio(settings: AppSettings): Promise<void> {
     if (!this.audio) this.audio = this.deps.createAudio();
     this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
+    this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });
     await this.audio.start();
   }
@@ -679,6 +681,7 @@ export class SessionController {
   applyAudioSettings(): void {
     const s = this.deps.getSettings();
     this.audio?.setSettings({ ...s.audio, bloomChance: s.chanceDriver });
+    this.audio?.setSettings(headsetFeedbackToAudioPatch(s.headsetFeedback));
   }
 
   /** Called from a tap on the live screen to make sure sound is running (for example after a reload). */

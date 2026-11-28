@@ -3,6 +3,7 @@
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
+import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
 import { DEFAULT_CALIBRATION_SETTINGS, DEFAULT_MIND_SETTINGS, normalizeCalibrationSettings, normalizeMindSettings, type CalibrationSettings, type MindSettings } from '../mind/settings';
@@ -290,6 +291,12 @@ export interface AppSettings {
   fitCheck: FitCheckSettings;
   /** Sleep sessions (app/src/sleep). Older saved settings get `DEFAULT_SLEEP_SETTINGS`. */
   sleep: SleepSettings;
+  /**
+   * Headset feedback sound: soundscape, feedback mode, reward sound, output mode, volumes, breath
+   * pattern, session fades, sleep sound. Read through `mergeHeadsetFeedback` (tolerates older
+   * stored blocks) and hand to the audio engine with `headsetFeedbackToAudioPatch`.
+   */
+  headsetFeedback: HeadsetFeedbackSettings;
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */
@@ -412,4 +419,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   mind: DEFAULT_MIND_SETTINGS,
   fitCheck: DEFAULT_FIT_CHECK_SETTINGS,
   sleep: DEFAULT_SLEEP_SETTINGS,
+  headsetFeedback: DEFAULT_HEADSET_FEEDBACK,
 };

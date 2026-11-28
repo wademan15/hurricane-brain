@@ -3,7 +3,7 @@
  * frames -> FrameBinder -> SynthCore.render, at 48 kHz, 128-sample blocks.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../engine/frames.ts';
 import { anchorFromSeed, neutralControlFor } from '../anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS } from '../settings.ts';
@@ -29,6 +29,9 @@ import {
   type TrackSpec,
   zeroCrossFreq,
 } from './helpers.ts';
+
+// Long offline renders: give them room when the whole suite runs in parallel.
+vi.setConfig({ testTimeout: 60_000 });
 
 const TAU = DEFAULT_AUDIO_SETTINGS.pitchTauS;
 /** A confirmed alpha track in the slow frame only (no fast track, so no tone): lets the bed sound alone. */

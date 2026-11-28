@@ -28,7 +28,10 @@
  */
 
 import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
-import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, mergeSettings } from './settings.ts';
+import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtSeconds, pacerAt, sameTiming } from './breath-pacer.ts';
+import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
+import type { FeedbackControl } from './feedback-types.ts';
+import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 
 // ---------------------------------------------------------------------------------------------
 // Control stream (what the frame binder sends; everything here is already measured or gated)
@@ -97,6 +100,10 @@ export interface SynthStatus {
   bed: { gate: number; warmth: number; steadiness: number; thin: number };
   heart: { activePulses: number; pending: number; played: number };
   breath: { gate: number; phase: number; enabled: boolean; bpm: number };
+  /** The breath pacer as it is running (pattern, stage, lung curve). See breath-pacer.ts. */
+  pacer: PacerState;
+  /** Headset feedback layers (soundscape, heart layer, drops, harmony, rewards, sleep, session fade). */
+  feedback: FeedbackStatus;
   anchor: { playing: boolean; level: number };
   /** Peak absolute output sample since the previous status call, and the ceiling. */
   peak: number;
@@ -375,6 +382,14 @@ export class SynthCore {
   // breath
   private breathGate = new Fade();
   private breathPhase = 0;
+  private breathTiming: BreathTiming = { inS: 5, holdInS: 0, outS: 5, holdOutS: 0 };
+  private breathCycleN = 480000;
+  private pendingTiming: BreathTiming | null = null;
+  private breathCycleStartN = 0;
+  private brTonePh = 0;
+  /** Consecutive exactly-silent output samples (a new core is silent). */
+  private silentRun = 128;
+  private fb: FeedbackCore;
   private brLp1 = 0;
   private brLp2 = 0;
   private brHp = 0;
@@ -399,6 +414,9 @@ export class SynthCore {
     this.noise = new Noise(this.s.seed * 2654435761);
     this.room = new Room(sampleRate);
     this.thin.reset(1);
+    this.fb = new FeedbackCore(sampleRate, this.s);
+    this.breathTiming = breathTiming(this.s.breathGuide);
+    this.breathCycleN = cycleSeconds(this.breathTiming) * sampleRate;
     this.applySettings(true);
   }
 
@@ -443,7 +461,14 @@ export class SynthCore {
     this.bedGate.setDuration(s.bedFadeS, sr);
     this.thin.setDuration(s.thinFadeS, sr);
     this.breathGate.setDuration(s.breathFadeS, sr);
-    this.breathGate.setLevel(s.breathGuide.enabled ? 1 : 0);
+    this.breathGate.setLevel(s.breathGuide.enabled || this.fb.pacerWanted ? 1 : 0);
+    this.fb.setSettings(s);
+    const timing = breathTiming(s.breathGuide);
+    if (!sameTiming(timing, this.breathTiming)) {
+      // A new pattern or rate takes effect at the next cycle start (never mid-breath), or at once while silent.
+      if (this.breathGate.idle) this.setBreathTiming(timing);
+      else this.pendingTiming = timing;
+    }
     while (this.voices.length < s.maxVoices) {
       const gate = new Fade();
       this.voices.push({ id: null, gate, logF: 0, logFTarget: 0, phase: 0, loud: 0, loudTarget: 0, phi: 0, phiTarget: 0, oct: 0, octTarget: 0, both: 0, bothTarget: 0, pres: 0 });
@@ -463,6 +488,50 @@ export class SynthCore {
       this.bedA = lpCoef(1500, sr);
       this.brA = lpCoef(300, sr);
     }
+  }
+
+  private setBreathTiming(t: BreathTiming): void {
+    this.breathTiming = t;
+    this.breathCycleN = cycleSeconds(t) * this.sampleRate;
+    this.pendingTiming = null;
+  }
+
+  /** Headset feedback targets (from FeedbackBinder). Events in it play now. */
+  setFeedback(c: FeedbackControl): void {
+    this.fb.setControl(c);
+  }
+
+  /** Session fade-in over feedback.sessionFadeInS (from silence if the output is silent now). */
+  beginSession(): void {
+    this.fb.beginSession(this.silentRun >= 128);
+  }
+
+  /** Session fade-out over feedback.sessionFadeOutS. */
+  endSession(): void {
+    this.fb.endSession();
+  }
+
+  /** Preview a soundscape (Settings screen): sweeps calm to active and back over `seconds`. Labelled, not a measurement. */
+  previewSoundscape(id: SoundscapeId, seconds = 10): void {
+    this.fb.preview(id, seconds);
+  }
+
+  stopPreview(): void {
+    this.fb.stopPreview();
+  }
+
+  /** The pacer now (pattern, stage, lung). */
+  pacer(): PacerState {
+    const ph = pacerAt(this.breathTiming, this.breathPhase);
+    return {
+      ...ph,
+      enabled: this.s.breathGuide.enabled || this.fb.pacerWanted,
+      gate: this.breathGate.value,
+      pattern: this.s.breathGuide.pattern,
+      timing: { ...this.breathTiming },
+      timeS: this.timeS,
+      cycleStartS: this.breathCycleStartN / this.sampleRate,
+    };
   }
 
   /** New control targets from the binder. Takes effect smoothly inside render(). */
@@ -562,6 +631,7 @@ export class SynthCore {
     this.lastControl = SILENT_CONTROL;
     this.lastControlN = this.n;
     this.watchdog = false;
+    this.fb.newSession();
   }
 
   /**
@@ -647,6 +717,8 @@ export class SynthCore {
       bed: { gate: this.bedGate.value, warmth: this.warm, steadiness: this.steady, thin: this.thin.value },
       heart: { activePulses: this.pulses.length, pending: this.pending.length, played: this.beatsPlayed },
       breath: { gate: this.breathGate.value, phase: this.breathPhase, enabled: this.s.breathGuide.enabled, bpm: this.s.breathGuide.bpm },
+      pacer: this.pacer(),
+      feedback: this.fb.status(),
       anchor: { playing: this.anchors.length > 0, level: anchorLevel },
       peak,
       ceiling: this.ceiling,
@@ -687,7 +759,10 @@ export class SynthCore {
     const ceiling = this.ceiling;
     const thr = ceiling * 0.8;
     const knee = ceiling * 0.6;
-    const breathRate = s.breathGuide.bpm / 60 / sr;
+    const fb = this.fb;
+    const pacerOn = s.breathGuide.enabled || fb.pacerWanted;
+    this.breathGate.setLevel(pacerOn ? 1 : 0);
+    const voice = s.breathGuide.voice;
     const pulseLen = s.heartPulseS * sr;
     const pulseAtk = 0.04 * sr;
     const hf0 = s.heartPitchHz;
@@ -711,6 +786,8 @@ export class SynthCore {
 
       let dry = 0;
       let send = 0;
+      fb.tick();
+      const mR = fb.mRhythm;
 
       // ---- a + b(blooms): tracking tones ----
       for (let vi = 0; vi < voices.length; vi++) {
@@ -746,9 +823,9 @@ export class SynthCore {
         const s1 = Math.sin(p);
         const s2 = Math.sin(2 * p);
         const amp = gate * v.loud;
-        dry += g.tones * LAYER_LEVELS.tone * amp * (r1 * s1 + h2 * r2 * s2);
+        dry += g.tones * mR * LAYER_LEVELS.tone * amp * (r1 * s1 + h2 * r2 * s2);
         if (v.phi > 0 || v.oct > 0 || v.both > 0) {
-          const bl = g.bloom * LAYER_LEVELS.bloom * v.pres;
+          const bl = g.bloom * mR * LAYER_LEVELS.bloom * v.pres;
           // The blooms are dry and phase-locked to their tone. No room: any reverb (comb or allpass)
           // turns the measured pitch's natural wander into level swings that are not in the data
           // (both_phi_octave_12db: 52.7% of peak per 250 ms with the old comb room, 36% with a flat
@@ -794,7 +871,7 @@ export class SynthCore {
       if (bedG > 0) {
         const airy = this.bedLp2 - this.bedHp;
         const body = this.bodyLp2 - this.bodyHp;
-        const lvl = g.bed * LAYER_LEVELS.bed * bedG * thin;
+        const lvl = g.bed * mR * LAYER_LEVELS.bed * bedG * thin;
         dry += lvl * ((0.55 + 0.9 * this.warm) * airy + 2.4 * this.steady * body);
       }
 
@@ -803,6 +880,7 @@ export class SynthCore {
         const b = this.pending.shift() as { at: number; level: number };
         if (this.pulses.length < 3) this.pulses.push({ age: 0, phase: 0, level: b.level });
         this.beatsPlayed++;
+        fb.onBeat(b.level);
       }
       for (let k = this.pulses.length - 1; k >= 0; k--) {
         const pu = this.pulses[k];
@@ -820,23 +898,43 @@ export class SynthCore {
         pu.phase += f * inv;
         if (pu.phase >= 1) pu.phase -= 1;
         const ph = TWO_PI * pu.phase;
-        dry += g.heart * LAYER_LEVELS.heart * pu.level * e * (Math.sin(ph) + 0.3 * Math.sin(2 * ph));
+        dry += g.heart * fb.mHeartbeat * LAYER_LEVELS.heart * pu.level * e * (Math.sin(ph) + 0.3 * Math.sin(2 * ph));
         pu.age++;
       }
 
       // ---- d: breath guide (not a measurement) ----
       const brG = this.breathGate.tick();
       if (brG > 0) {
-        this.breathPhase += breathRate;
-        if (this.breathPhase >= 1) this.breathPhase -= 1;
-        const a = 0.5 - 0.5 * Math.cos(TWO_PI * this.breathPhase);
-        if ((i & 31) === 0) this.brA = lpCoef(260 + 700 * a, sr);
-        this.brLp1 += (pink - this.brLp1) * this.brA;
-        this.brLp2 += (this.brLp1 - this.brLp2) * this.brA;
-        this.brHp += (this.brLp2 - this.brHp) * this.hpA;
-        dry += g.breath * LAYER_LEVELS.breath * brG * a * (this.brLp2 - this.brHp);
-      } else if (this.breathGate.idle && this.s.breathGuide.enabled === false) {
+        this.breathPhase += 1 / this.breathCycleN;
+        if (this.breathPhase >= 1) {
+          this.breathPhase -= 1;
+          this.breathCycleStartN = this.n;
+          if (this.pendingTiming) {
+            this.setBreathTiming(this.pendingTiming);
+            this.breathPhase = 0;
+          }
+        }
+        // The lung curve: raised cosine up (in), 1 (hold), raised cosine down (out), 0 (hold).
+        const a = lungAtSeconds(this.breathTiming, this.breathPhase * cycleSeconds(this.breathTiming));
+        const bl = g.breath * fb.mBreath * LAYER_LEVELS.breath * brG * a;
+        if (voice !== 'tone') {
+          if ((i & 31) === 0) this.brA = lpCoef(260 + 700 * a, sr);
+          this.brLp1 += (pink - this.brLp1) * this.brA;
+          this.brLp2 += (this.brLp1 - this.brLp2) * this.brA;
+          this.brHp += (this.brLp2 - this.brHp) * this.hpA;
+          dry += bl * (this.brLp2 - this.brHp);
+        }
+        if (voice !== 'air') {
+          // A warm low tone (110 Hz with its fifth and octave, exact ratios) that swells with the breath.
+          this.brTonePh += 110 * inv;
+          if (this.brTonePh >= 2) this.brTonePh -= 2;
+          const ph = TWO_PI * this.brTonePh;
+          dry += bl * 0.12 * (Math.sin(ph) + 0.35 * a * Math.sin(1.5 * ph) + 0.2 * Math.sin(2 * ph));
+        }
+      } else if (this.breathGate.idle && !pacerOn) {
         this.breathPhase = 0;
+        this.breathCycleStartN = this.n;
+        if (this.pendingTiming) this.setBreathTiming(this.pendingTiming);
       }
 
       // ---- e: anchors ----
@@ -847,10 +945,23 @@ export class SynthCore {
           this.anchors.splice(k, 1);
           continue;
         }
-        const lvl = g.anchor * LAYER_LEVELS.anchor * an.p.level;
+        const lvl = g.anchor * fb.mAnchor * LAYER_LEVELS.anchor * an.p.level;
         dry += lvl * out;
         send += lvl * out * an.p.space * 0.8;
       }
+
+      // ---- headset feedback: soundscape, feedback layers, rewards, wake rise ----
+      fb.renderLayers();
+      dry += fb.dry;
+      send += fb.send;
+      // Session fade (fade-in at start, fade-out at end) over everything but the preview.
+      const sg = fb.sessionGain;
+      if (sg !== 1) {
+        dry *= sg;
+        send *= sg;
+      }
+      dry += fb.previewDry;
+      send += fb.previewSend;
 
       // ---- room ----
       this.room.run(send);
@@ -871,6 +982,7 @@ export class SynthCore {
       r = softClip(r, knee, ceiling);
       const ap = Math.max(Math.abs(l), Math.abs(r));
       if (ap > this.peak) this.peak = ap;
+      this.silentRun = ap === 0 ? this.silentRun + 1 : 0;
       left[i] = l;
       if (right) right[i] = r;
       this.n++;
