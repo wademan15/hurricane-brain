@@ -167,6 +167,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
                   : 'Connect a headset (or chest strap) to start. Without a device you can replay a recording below.'}
           </p>
           <div className="row">
+            <Button variant="primary" onClick={() => navigate('sessions')}>Sessions: Mind, Heart, Body, Breath, Focus, Timer</Button>
             <Button onClick={() => navigate('fit')}>Check fit and signal</Button>
             {st.engine === 'error' ? <Badge tone="bad">Engine problem</Badge> : null}
           </div>

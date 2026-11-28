@@ -160,3 +160,127 @@ export const CHILD_LINES = {
   fading: 'It was lining up a moment ago and is easing off now.',
   quiet: 'That is normal. Keep breathing slowly and keep going.',
 } as const;
+
+// ---- Mind index, calibration minute, sturdier fit check, results (headset features B and E) ----
+
+/** Plain names of the calibration measures. */
+export const CAL_MEASURE_WORDS: Record<string, string> = {
+  mind: 'mind index level',
+  alpha: 'alpha rhythm',
+  theta: 'theta rhythm',
+  beta: 'beta activity',
+  emg: 'muscle tension',
+  hr: 'heart rate',
+  breath: 'breathing rate',
+  movement: 'movement',
+};
+
+export const MIND_ZONE_WORDS: Record<'calm' | 'neutral' | 'active', string> = { calm: 'Calm', neutral: 'Neutral', active: 'Active' };
+
+export const CALIBRATION_COPY = {
+  title: 'Calibrating',
+  running: (leftS: number) => `Let your mind wander for ${leftS} more seconds. This sets today's own reference.`,
+  extended: 'The signal was unsettled, so the calibration is running a little longer.',
+  doneToday: "Calibration done. Calm and active are measured against today's reference.",
+  doneProfile: "Today's calibration did not get enough clean signal, so your stored Discovery reference is used instead.",
+  doneNone: 'There was not enough clean signal to set a reference, and there is no stored one yet, so calm and active are not measured in this session.',
+  off: 'No calibration for this kind of session. Calm and active use your stored Discovery reference when there is one.',
+  same: 'Today looks like your usual level.',
+  differs: (measure: string, direction: 'higher' | 'lower') =>
+    `Your ${measure} is ${direction} than your usual level from Discovery today. That is fine: today's level is used as the reference, so the session adapts to how you are now.`,
+};
+
+export const MIND_COPY = {
+  heading: 'Mind',
+  what: 'Calm, neutral and active follow your own calibration: alpha rising above the background, with beta and muscle settling, reads as calmer.',
+  notMeasured: 'Not measured right now',
+  recoveries: 'Recoveries (active back to calm)',
+  rewards: 'Rewards for sustained calm',
+};
+
+export const FIT_COPY = {
+  tense: (db: string, limit: number) => `Muscle tension is high (${db}, the limit is ${limit} dB). Unclench the jaw, soften the forehead.`,
+  muscleNotMeasured: 'muscle not measured',
+  pulseTitle: 'Pulse sensor',
+  pulseNone: 'The pulse sensor quality is not reported yet.',
+  pulseGood: 'The pulse is readable.',
+  pulsePoor: 'The pulse is hard to read. Keep the head still, and make sure the forehead sensor sits flat on the skin.',
+  required: 'The fit check is required before sessions (Settings). Start becomes available once the signal is good.',
+  contactLost: (names: string[]) =>
+    `${names.join(' and ')} ${names.length > 1 ? 'have' : 'has'} lost contact for a while. When you are ready, press the band gently into place. Calm and active pause until the signal returns.`,
+  batteryLow: (pct: number) => `The headset battery is at ${pct}%. A long session may not finish; consider charging first.`,
+  batteryCritical: (pct: number) => `The headset battery is at ${pct}%. It may switch off soon.`,
+  childSuggests: 'Suggested for children: a good fit matters even more with smaller heads and more movement.',
+};
+
+export const RESULTS_COPY = {
+  title: 'Results',
+  refreshedQ: 'How refreshed do you feel?',
+  refreshedLo: 'stressed',
+  refreshedMid: 'neutral',
+  refreshedHi: 'calm',
+  notMeasured: 'not measured in this session',
+  stillWhat: 'Still: from the headset movement sensor.',
+  harmonyWhat: 'Breath harmony: how closely your measured breathing followed the guide. Low under 50%, medium 50 to 90%, high 90% and up.',
+  heartWhat: 'Heart rate from the headset pulse sensor (or a chest strap), per second.',
+  focus: 'Focus',
+  focusWhat: 'Focus: oxygen rising behind the forehead, read by light. 50 is your calibration level, 100 is a strong lift.',
+  oxygen: 'Blood oxygen',
+};
+
+// ---- Session modes and the live headset readouts ----
+
+export const SESSION_MODE_COPY: Record<'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer', { title: string; line: string }> = {
+  mind: { title: 'Mind', line: 'The soundscape swells with an active mind and softens as you settle. Birds come when calm holds.' },
+  heart: { title: 'Heart', line: 'Your pulse becomes night crickets. The soundscape slows and darkens as your heart eases below today’s level.' },
+  body: { title: 'Body', line: 'Water drops gather with movement and thin to silence as you become still.' },
+  breath: { title: 'Breath', line: 'Breathe with the guide. A warm chord blooms as your breath settles into its rhythm.' },
+  focus: { title: 'Focus', line: 'Light reads the oxygen rising behind your forehead. The soundscape fills out as focus builds.' },
+  timer: { title: 'Timer', line: 'Silence. Everything is tracked, nothing plays.' },
+};
+
+export const SESSIONS_COPY = {
+  title: 'Sessions',
+  sub: 'Choose a mode, choose a length, tap once. Then close your eyes.',
+  length: 'Length',
+  custom: 'Custom',
+  customMinutes: 'Minutes',
+  pattern: 'Breath pattern',
+  start: (name: string) => `Begin ${name}`,
+  connectFirst: 'Connect the headset on Home to begin.',
+  focusNeedsAthena: 'Focus opens with a Muse S Athena.',
+  heartNeedsPulse: 'Heart opens with a headset that has a pulse sensor.',
+  more: 'More ways in',
+  free: 'Free session',
+  freeLine: 'Every rhythm, open ended.',
+  programs: 'Programs',
+  programsLine: 'Guided journeys, block by block.',
+  sleep: 'Sleep',
+  sleepLine: 'Overnight, with smart fade and a gentle wake-up.',
+};
+
+export const BREATH_PATTERN_LABEL: Record<'box' | 'balanced' | '478' | 'resonance' | 'custom' | 'rate', string> = {
+  box: 'Box 4-4-4-4',
+  balanced: 'Balanced 4-4',
+  '478': '4-7-8',
+  resonance: 'Resonance 5-5',
+  custom: 'Your own',
+  rate: 'Even',
+};
+
+export const HEADSET_LIVE = {
+  mind: 'Mind',
+  stillness: 'Stillness',
+  heart: 'Heart',
+  pulseWeak: 'pulse faint',
+  breath: 'Breath',
+  harmony: 'Harmony',
+  position: 'Head',
+  focus: 'Focus',
+  oxygen: 'Oxygen',
+  still: 'still',
+  moving: 'moving',
+};
+
+export const HARMONY_WORDS: Record<'low' | 'medium' | 'high', string> = { low: 'low', medium: 'medium', high: 'high' };
+export const POSITION_WORDS: Record<'upright' | 'back' | 'left' | 'right' | 'front', string> = { upright: 'upright', back: 'on back', left: 'left side', right: 'right side', front: 'front' };

@@ -11,6 +11,8 @@ import type { EvidenceGrade } from '../training';
 import { LEARN_SENTICS } from '../sentics/info';
 import { LADDER_INFO } from '../polyvagal/labels';
 import { EVIDENCE_WORDS, HEART_INFO } from '../heart-training/info';
+import { LEARN_HEADSET_INFO, LEARN_MIND_INFO, LEARN_SOUND_INFO } from '../ui/learn/info';
+import { SLEEP_INFO, SLEEP_INFO_TITLE } from '../sleep/ui/sleep.info';
 
 export interface LearnTopic {
   id: string;
@@ -103,4 +105,8 @@ export const EXTRA_TOPICS: LearnTopic[] = [
     paragraphs: HEART_INFO.map((e) => `${e.title}. ${e.what} ${e.how} ${EVIDENCE_WORDS[e.evidence]}: ${e.evidenceText}`),
     sources: [...new Set(HEART_INFO.flatMap((e) => e.sources))],
   },
+  { id: 'mind-index', title: 'Calm, neutral and active', blurb: 'How the mind feedback reads calm from your brainwaves.', paragraphs: LEARN_MIND_INFO },
+  { id: 'headset-body', title: 'Body, breath, pulse and light', blurb: 'Stillness, breathing, head position, pulse, focus and blood oxygen from the headset.', paragraphs: LEARN_HEADSET_INFO },
+  { id: 'soundscapes', title: 'Soundscapes and feedback', blurb: 'What each sound follows, and what this app never does with sound.', paragraphs: LEARN_SOUND_INFO },
+  { id: 'sleep', title: SLEEP_INFO_TITLE, blurb: 'How the night is read: stages, smart fade and smart wake-up.', paragraphs: SLEEP_INFO },
 ];

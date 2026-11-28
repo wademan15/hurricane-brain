@@ -43,7 +43,7 @@ export const RESONANCE_FINDING: Program = program({
       b.rest({ id: `rest_${String(rate).replace('.', '_')}`, dur: { var: 'rest_s' }, text: 'Breathe naturally for a moment.' }),
     ]),
   ],
-  bindings: { sound: [sound('breath_pacer', 'pacer', 'A guide, labelled as the one element that is not a measurement.'), sound('heartbeat', F.hr)], visual: [visual('pacer_visual', 'pacer'), ...HEART_VISUAL], display: HEART_DISPLAY },
+  bindings: { sound: [sound('breath_pacer', 'pacer', 'A pacing guide that sets the breathing rhythm.'), sound('heartbeat', F.hr)], visual: [visual('pacer_visual', 'pacer'), ...HEART_VISUAL], display: HEART_DISPLAY },
   observe: [F.lf, F.resStrength, F.resHz, F.adherence, F.rmssd, F.hr, F.breathBpm],
   variables: [v.settle(60), v.baseline(120), { id: 'trial_s', label: 'Time at each rate', description: 'Longer gives a steadier reading; the heart measures need at least a minute of clean beats.', kind: 'number', default: 150, min: 120, max: 240, step: 30, unit: 's' }, v.rest(45)],
   ladder: false,
@@ -78,7 +78,7 @@ export const RESONANCE_BREATHING: Program = program({
     b.transfer('any', 'The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there.', 'breath_resonance'),
     b.closing('Breathe naturally. Notice how you feel.'),
   ],
-  bindings: { sound: [...HEART_SOUND, sound('breath_pacer', 'pacer', 'A guide, not a measurement.')], visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: HEART_DISPLAY },
+  bindings: { sound: [...HEART_SOUND, sound('breath_pacer', 'pacer', 'A pacing guide.')], visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: HEART_DISPLAY },
   observe: [F.resStrength, F.rmssd, F.lf, F.hf, F.hr, F.adherence, F.breathBpm],
   variables: [
     { id: 'hrv_metric', label: 'What the sound follows', description: 'Resonance follows the single slow wave (best with paced breathing). RMSSD follows beat-to-beat variability. Slow-band power follows the 0.1 Hz rhythm.', kind: 'choice', default: F.resStrength, options: [{ value: F.resStrength, label: 'Resonance' }, { value: F.rmssd, label: 'RMSSD' }, { value: F.lf, label: 'Slow-band power' }] },
@@ -150,7 +150,7 @@ export const BRAIN_HEART: Program = program({
     train: b.train({ eyes: 'closed', strategy: 'breath_resonance', pacer: 'resonance', title: 'Brain and heart', text: 'Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.', cues: [{ atS: 90, text: 'Slow breath, easy mind.', sparse: true }] }),
   }),
   bindings: {
-    sound: [...COMMON_SOUND, ...HEART_SOUND.slice(2), sound('alpha_warmth', F.alphaT), sound('breath_pacer', 'pacer', 'A guide, not a measurement.')],
+    sound: [...COMMON_SOUND, ...HEART_SOUND.slice(2), sound('alpha_warmth', F.alphaT), sound('breath_pacer', 'pacer', 'A pacing guide.')],
     visual: [...HEART_VISUAL, visual('arm_brightness', F.alphaHeight), visual('scattered_cloud', F.artifact), visual('pacer_visual', 'pacer')],
     display: [F.alphaT, F.resStrength, F.coupling, F.couplingChance, F.couplingP, F.rmssd],
   },

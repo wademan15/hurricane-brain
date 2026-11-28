@@ -6,7 +6,9 @@ import { HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
+import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
 import { fmtBytes } from '../measured';
+import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
 import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
 
@@ -276,8 +278,13 @@ function SettingsBody() {
         <h3>Breath guide</h3>
         <label className="check">
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It keeps time with the pacer rather than following your signals. Off by default.</div></span>
+          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
         </label>
+      </Card>
+
+      <Card>
+        <h2>Soundscapes and feedback</h2>
+        <HeadsetSoundSettings />
       </Card>
 
       <Card>
@@ -353,6 +360,8 @@ function SettingsBody() {
         <h3>The engine</h3>
         <EngineParams />
       </Card>
+
+      <CalibrationMindSettings />
 
       <StreamSettings />
 

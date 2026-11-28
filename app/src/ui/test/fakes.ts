@@ -66,7 +66,26 @@ export class FakeEngine implements EngineClient {
   setIaf(hz: number | null): void {
     this.iaf.push(hz);
   }
-  markHeartBaseline(): void {}
+  baselines: [number, number][] = [];
+  calibrations: [number, number][] = [];
+  pacerPatterns: ([number, number, number, number] | null)[] = [];
+  opticsEffort: (boolean | null)[] = [];
+  markHeartBaseline(t0: number, t1: number): void {
+    this.baselines.push([t0, t1]);
+  }
+  markCalibration(t0: number, t1: number): void {
+    this.calibrations.push([t0, t1]);
+  }
+  setPacerPattern(p: [number, number, number, number] | null): void {
+    this.pacerPatterns.push(p);
+  }
+  setOpticsEffort(e: boolean | null): void {
+    this.opticsEffort.push(e);
+  }
+  /** Extra frames (for example heart frames) a test sends through the engine's listeners. */
+  inject(f: Frame): void {
+    this.emit(f);
+  }
   subscribe(l: (f: Frame) => void): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
@@ -85,7 +104,7 @@ export class FakeEngine implements EngineClient {
 }
 
 export function fakeAudio() {
-  const calls = { start: 0, stop: 0, frames: 0, anchors: [] as unknown[], settings: [] as unknown[], baseline: [] as unknown[] };
+  const calls = { start: 0, stop: 0, endSession: 0, frames: 0, anchors: [] as unknown[], settings: [] as unknown[], baseline: [] as unknown[], feedback: [] as unknown[] };
   const audio = {
     start: vi.fn(async () => { calls.start++; }),
     stop: vi.fn(async () => { calls.stop++; }),
@@ -95,6 +114,8 @@ export function fakeAudio() {
     setBaseline: vi.fn((b: unknown) => { calls.baseline.push(b); }),
     playAnchor: vi.fn((p: unknown) => { calls.anchors.push(p); }),
     stopAnchor: vi.fn(),
+    setFeedback: vi.fn((i: unknown) => { calls.feedback.push(i); }),
+    endSession: vi.fn(async () => { calls.endSession++; }),
   };
   return { audio: audio as unknown as AudioEngine, calls };
 }

@@ -57,7 +57,7 @@ One WebSocket, two message kinds. `protocol.ts` is the source of truth; `bridge.
 | `marker` | `t`, `marker` (the Marker type), `label` |
 | `slow` | `t`, `window_s`, `quality[]`, `bands[]` (site, band, above_bg_db, power), `tracks[]`, `dominant`, `pairs[]` (phi and octave only), `cascades.{phi,octave}` (with chance A and B), `states.{phi,octave,both}`, `iaf_hz`, `mains_hz`. The full spectra (psd, flat) are not sent |
 | `fast` | `t`, `artifact`, `tracks[]` (id, freq, amp_uv, height_db, phase, locked) |
-| `heart` | `t`, `source`, `beats[]`, hr_bpm, rmssd_ms, sdnn_ms, lf_power, hf_power, resonance_hz, resonance_strength, breath_bpm, breath_phase, pacer_adherence, corrected_fraction, `high_hrv`, `coupling[]` |
+| `heart` | `t`, `source`, `beats[]`, hr_bpm, rmssd_ms, sdnn_ms, lf_power, hf_power, resonance_hz, resonance_strength, breath_bpm, breath_phase, pacer_adherence, corrected_fraction, `high_hrv`, `coupling[]`, and (additive) `headset`: ppg_quality, body_level, body_stillness, still, body_zone, breath_bpm, breath_source, harmony, harmony_band, pitch_deg, roll_deg, position, hr_delta_bpm, hr_zone, focus_level, focus_score, focus_active, spo2_pct |
 
 ### Nulls
 
@@ -108,6 +108,12 @@ Everything else is under `/hb/`. Units as in `engine/frames.ts`.
 | `/hb/heart/{hr_bpm,rmssd_ms,sdnn_ms,lf_power,hf_power,resonance_hz,resonance_strength,breath_bpm,breath_phase,pacer_adherence,corrected_fraction}` | f | |
 | `/hb/heart/high_hrv`, `/hb/heart/high_hrv/for_s`, `.../stat` | i, f, f | |
 | `/hb/heart/beat` | f i | ibi_ms, flagged (0/1) |
+| `/hb/heart/ppg_quality`, `/hb/heart/delta_bpm` | f, f | headset pulse quality 0..1; heart rate minus the calibration level |
+| `/hb/body/level`, `/hb/body/stillness`, `/hb/body/still` | f, f, i | movement level; stillness 0..1 relative to calibration; still (0/1) |
+| `/hb/breath/bpm`, `/hb/breath/harmony`, `/hb/breath/harmony_band` | f, f, s | fused breathing rate; harmony with the pacer 0..1; low, medium, high |
+| `/hb/position/pitch_deg`, `/hb/position/roll_deg`, `/hb/position/label` | f, f, s | head angles; upright, back, left, right, front |
+| `/hb/focus/level`, `/hb/focus/score` | f, f | Athena optics focus 0..100 and session score |
+| `/hb/spo2/pct` | f | blood oxygen, percent |
 | `/hb/coupling/{brain}/{measure}/{value,chance,p}` | f | `suspect_artifact` as i |
 | `/hb/rr` | f | chest strap interval, ms |
 | `/hb/battery` | f | percent |
@@ -154,7 +160,9 @@ are NaN.** Values are never held from an earlier frame. NaN also means "not meas
 `dominant_height_db`, `{phi,octave}_{active,for_s,stat,steps,closeness,excess_a,excess_b,chance_a_closeness,chance_a_p,chance_b_closeness,chance_b_p}`,
 `both_active`, `both_for_s`, `iaf_hz`, `hr_bpm`, `rmssd_ms`, `sdnn_ms`, `lf_power`, `hf_power`,
 `resonance_hz`, `resonance_strength`, `breath_bpm`, `pacer_adherence`, `high_hrv_active`,
-`high_hrv_for_s`, `rr_ms`, `battery_percent`. The fast tracker, pairs and coupling are OSC only.
+`high_hrv_for_s`, `rr_ms`, `battery_percent`, then (appended, additive) `body_stillness`, `body_still`,
+`breath_bpm_fused`, `breath_harmony`, `head_pitch_deg`, `head_roll_deg`, `focus_level`, `focus_score`,
+`spo2_pct`, `ppg_quality`. The fast tracker, pairs and coupling are OSC only.
 
 ### Timestamps and their limit
 

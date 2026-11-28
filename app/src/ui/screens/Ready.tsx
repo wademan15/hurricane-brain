@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
-import { useFitHold } from '../state/fit';
+import { batteryLevel, useFitHold } from '../state/fit';
+import { FIT_COPY, CALIBRATION_COPY } from '../copy';
 import { usesHeadset, useStarter } from '../state/start';
 import { useController, useProfileInfo, useServices, useSettings } from '../state/app';
 import { getProgram } from '../../training';
+import { sessionTypeOf } from '../../mind';
+import { MODE_NAMES } from '../session/plan';
 
 /** Before every session: look at the fit, then start. Skipping is always possible. */
 export function Ready({ navigate }: { navigate: (to: string) => void }) {
@@ -14,7 +17,9 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const p = pending.get();
   const { startNow } = useStarter(navigate);
-  const { slow, hold, good, lost } = useFitHold(settings.fitHoldS);
+  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
+  const required = settings.fitCheck.required;
+  const battery = batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +46,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       </div>
     );
   }
-  const name = p.kind === 'free' ? 'Free session' : (getProgram(p.req.programId)?.name ?? 'Session');
+  const name = p.kind === 'free' ? 'Free session' : p.kind === 'mode' ? `${MODE_NAMES[p.req.mode]} session` : (getProgram(p.req.programId)?.name ?? 'Session');
   const go = async () => {
     setBusy(true);
     setError(null);
@@ -54,15 +59,18 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
     }
   };
   const noHeadset = !usesHeadset(p) || st.muse.state === 'none';
+  const calibrates = settings.calibration.byType[p.kind === 'mode' ? p.req.mode : sessionTypeOf({ kind: p.kind })];
   return (
     <div>
       <PageHeader title="Get ready" sub={`${name}. Check the headband first, then start. Most sessions are eyes closed, so a good fit now means you will not need the screen.`} />
       {error ? <Note tone="bad">{error}</Note> : null}
       {noHeadset ? <Note tone="warn">No headset is connected, so there is no signal to check.</Note> : null}
-      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} />
+      {battery && st.muse.battery !== null ? <Note tone="warn">{battery === 'critical' ? FIT_COPY.batteryCritical(st.muse.battery) : FIT_COPY.batteryLow(st.muse.battery)}</Note> : null}
+      {calibrates ? <Note>{CALIBRATION_COPY.title}: the session starts with {settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.</Note> : null}
+      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} required={required && !noHeadset} />
       <div className="row" style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: 'var(--bg)' }}>
         <Button variant="primary" size="big" disabled={!good || busy} onClick={() => void go()}>Start session</Button>
-        <Button disabled={busy} onClick={() => void go()}>Skip the check and start</Button>
+        {required && !noHeadset ? null : <Button disabled={busy} onClick={() => void go()}>Skip the check and start</Button>}
         <Button variant="ghost" onClick={() => { pending.replace(null); navigate('home'); }}>Back</Button>
       </div>
     </div>

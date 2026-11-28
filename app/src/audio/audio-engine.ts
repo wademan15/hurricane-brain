@@ -15,8 +15,11 @@
 import type { Frame } from '../engine/frames.ts';
 import type { AnchorSynthParams } from './anchors.ts';
 import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.ts';
+import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
+import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
+import type { FeedbackInputs } from './feedback-types.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
-import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, mergeSettings } from './settings.ts';
+import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthStatus, VoiceStatus } from './synth-core.ts';
 import workletUrl from './worklet.ts?worker&url';
 
@@ -48,6 +51,10 @@ export interface AudioDebug {
   bindings: BindingTrace[];
   status: SynthStatus | null;
   settings: AudioSettings;
+  /** Every headset feedback layer and the input behind it (or why it is silent). */
+  feedback: FeedbackTrace[];
+  /** Reward and recovery events not played because they were stale (older than feedback.eventMaxAgeS). */
+  skippedEvents: number;
 }
 
 export interface AudioEngineOptions {
@@ -60,6 +67,8 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
   private binder: FrameBinder;
+  private feedbackBinder: FeedbackBinder;
+  private pacerListeners = new Set<(p: PacerState) => void>();
   private settings: AudioSettings;
   private status: SynthStatus | null = null;
   /** ctx.currentTime minus core time (min over status messages). */
@@ -71,6 +80,7 @@ export class AudioEngine {
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
     this.binder = new FrameBinder(this.settings);
+    this.feedbackBinder = new FeedbackBinder(stripReadonly(this.settings));
     this.createContext = opts.createContext ?? (() => new AudioContext({ latencyHint: 'interactive' }));
   }
 
@@ -86,6 +96,7 @@ export class AudioEngine {
    */
   reset(): void {
     this.binder.reset();
+    this.feedbackBinder.reset();
     this.post({ type: 'reset' });
   }
 
@@ -95,7 +106,10 @@ export class AudioEngine {
    */
   start(): Promise<void> {
     this.reset();
-    if (this.node) return Promise.resolve();
+    if (this.node) {
+      this.post({ type: 'sessionStart' });
+      return Promise.resolve();
+    }
     if (this.starting) return this.starting;
     const p = (async () => {
       const ctx = this.ctx ?? this.createContext();
@@ -114,11 +128,17 @@ export class AudioEngine {
           this.status = e.data.status;
           const off = ctx.currentTime - e.data.status.timeS;
           if (off < this.coreOffset) this.coreOffset = off;
+          if (this.pacerListeners.size) {
+            const p = e.data.status.pacer;
+            for (const l of [...this.pacerListeners]) l(p);
+          }
         }
       };
       node.connect(ctx.destination);
       this.startedAt = ctx.currentTime;
       this.node = node;
+      // Session fade-in (feedback.sessionFadeInS) from silence.
+      this.post({ type: 'sessionStart' });
     })();
     this.starting = p;
     const clear = () => {
@@ -147,7 +167,74 @@ export class AudioEngine {
   setSettings(patch: AudioSettingsPatch): void {
     this.settings = mergeSettings(this.settings, patch);
     this.binder.setSettings(patch);
+    this.feedbackBinder.setSettings(patch);
     this.post({ type: 'settings', patch });
+  }
+
+  /**
+   * Headset feedback inputs (mind index, zone, stillness, movement, heart, breath harmony, reward
+   * and recovery events, sleep). Every field is nullable; a null input fades its layer out over
+   * feedback.layerFadeS. Call on every change, about once per second; if it stops for
+   * feedback.watchdogS, every measured feedback layer fades. Safe before start().
+   */
+  setFeedback(inputs: FeedbackInputs): void {
+    const control = this.feedbackBinder.handle(inputs);
+    this.post({ type: 'feedback', control });
+  }
+
+  /**
+   * Choose the breath pattern the guide (and the pacer clock) follows. Keeps `enabled` and `bpm`
+   * as they are. The new timing starts at the next cycle start, never mid-breath.
+   */
+  setBreathPattern(pattern: BreathPatternId, custom?: Partial<BreathCustomTiming>): void {
+    this.setSettings({ breathGuide: { pattern, ...(custom ? { custom } : {}) } });
+  }
+
+  /**
+   * The breath pacer as the worklet runs it, extrapolated to now from the last status (sent every
+   * 100 ms). null before start(). Use `lung` (0..1) for a visual pacer and `stage` for its label.
+   */
+  getPacer(): PacerState | null {
+    const st = this.status;
+    if (!st || !this.ctx) return null;
+    const p = st.pacer;
+    const nowCore = this.coreNow();
+    const dt = Math.max(0, nowCore - st.timeS);
+    if (p.gate === 0 && !p.enabled) return { ...p, timeS: nowCore };
+    const phase = p.phase + dt / p.cycleS;
+    const wraps = Math.floor(phase);
+    return { ...p, ...pacerAt(p.timing, phase), timeS: nowCore, cycleStartS: p.cycleStartS + wraps * p.cycleS };
+  }
+
+  /** Subscribe to pacer updates (every status message, about 10 per second). Returns an unsubscribe function. */
+  onPacer(listener: (p: PacerState) => void): () => void {
+    this.pacerListeners.add(listener);
+    return () => this.pacerListeners.delete(listener);
+  }
+
+  /** The timing the current breath settings imply (no engine needed). */
+  breathTiming() {
+    return breathTiming(this.settings.breathGuide);
+  }
+
+  /** Preview a soundscape (Settings screen). Sweeps calm to active and back over `seconds` (default 10). */
+  previewSoundscape(id: SoundscapeId, seconds = 10): void {
+    this.post({ type: 'preview', id, seconds });
+  }
+
+  /** Fade the preview out. */
+  stopPreview(): void {
+    this.post({ type: 'previewStop' });
+  }
+
+  /**
+   * Fade the whole session out over feedback.sessionFadeOutS. Resolves when the fade has finished.
+   * Call before stop() for a long, gentle ending (stop() alone fades over about 1.5 s).
+   */
+  async endSession(): Promise<void> {
+    if (!this.node) return;
+    this.post({ type: 'sessionEnd' });
+    await new Promise((r) => setTimeout(r, this.settings.feedback.sessionFadeOutS * 1000 + 100));
   }
 
   getSettings(): AudioSettings {
@@ -209,7 +296,7 @@ export class AudioEngine {
         }
       }
       if (st.anchor.playing) {
-        sounding.push({ element: 'anchor', level: st.anchor.level, fields: {}, mapping: 'personal anchor, explicitly played (not a measurement)', smoothing: 'its own attack and release', why: 'ok' });
+        sounding.push({ element: 'anchor', level: st.anchor.level, fields: {}, mapping: 'personal anchor, explicitly played (not a measurement)', smoothing: 'its own attack and release', why: 'ok' }); // immersion-ok: debug trace, never shown
       }
     }
     return {
@@ -222,6 +309,8 @@ export class AudioEngine {
       bindings: traces,
       status: st,
       settings: this.settings,
+      feedback: this.feedbackBinder.traceAll(),
+      skippedEvents: this.feedbackBinder.skippedEvents,
     };
   }
 

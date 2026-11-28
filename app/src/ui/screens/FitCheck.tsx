@@ -8,7 +8,7 @@ export function FitCheck({ navigate }: { navigate: (to: string) => void }) {
   const st = useController();
   const settings = useSettings();
   const info = useProfileInfo();
-  const { slow, hold, good, lost } = useFitHold(settings.fitHoldS);
+  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
   const live = st.link !== null;
   return (
     <div>
@@ -19,7 +19,7 @@ export function FitCheck({ navigate }: { navigate: (to: string) => void }) {
           <Button size="small" onClick={() => navigate('home')}>Go to Home</Button>
         </Note>
       ) : null}
-      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} />
+      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} />
       <Card>
         <h2>Fitting the headband</h2>
         <ol className="steps">

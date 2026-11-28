@@ -9,20 +9,38 @@
 //! (`mark_baseline`) and the pulse-artifact flag (`set_suspect_artifact`).
 //! Output: `HeartFrame`s from `drain()`: one whenever beats are detected, and at least once a
 //! second (`frame_max_interval_s`) once any input has arrived.
+//!
+//! Headset inputs (headset features A): the movement sensor (`push_motion`) gates the pulse sensor
+//! and drives body stillness, head position and breathing from movement; raw EEG (`set_eeg_layout`,
+//! `push_eeg`) drives the automatic pulse-artifact check for coupling; `mark_calibration` (or
+//! `mark_baseline` when no calibration was marked) sets the window that body zones and heart rate
+//! zones are relative to; `set_pacer_pattern` gives the pacer as in/hold/out/hold seconds.
 
 pub mod beats;
 pub mod coherence;
 pub mod coupling;
 pub mod dsp;
 pub mod hrv;
+pub mod optics;
 pub mod params;
 pub mod ppg;
 pub mod state;
 pub mod types;
+pub mod accel_breath;
+pub mod body;
+pub mod hr_zone;
+pub mod motion;
+pub mod position;
+pub mod pulse_artifact;
 pub mod vagal;
 
 pub use params::{HeartParams, ParamValue};
+pub use optics::{Optics, OpticsEngine};
 pub use types::{Beat, Coupling, HeartFrame, HeartKind, HeartSource, HighHrv, Measured, Reason, SCHEMA_VERSION};
+pub use types::{
+    Body, BodyZone, BreathSource, EventKind, HarmonyBand, HrZone, HrZoneKind, MotionInfo, PacerOut, PacerSegment, Position,
+    PositionLabel, PositionTotals, PulseLeak, Respiration, ZoneEvent,
+};
 
 use beats::{BeatSeries, RrClock};
 use hrv::{SeriesKind, TimeDomain};
@@ -78,6 +96,20 @@ pub struct HeartEngine {
     coupling_slot: Option<i64>,
 
     out: Vec<HeartFrame>,
+
+    optics: OpticsEngine,
+    // ---- headset package A ----
+    motion: motion::MotionTracker,
+    body: body::BodyState,
+    position: position::PositionState,
+    hr_zone: hr_zone::HrZoneState,
+    pacer_pattern: Option<accel_breath::Pacer>,
+    harmony: accel_breath::Harmony,
+    calibration_explicit: bool,
+    leak: pulse_artifact::PulseLeakDetector,
+    leak_out: Vec<types::PulseLeak>,
+    accel_slot: Option<i64>,
+    accel: Option<accel_breath::AccelBreath>,
 }
 
 impl HeartEngine {
@@ -101,6 +133,18 @@ impl HeartEngine {
             coupling: Vec::new(),
             coupling_slot: None,
             out: Vec::new(),
+            optics: OpticsEngine::new(),
+            motion: motion::MotionTracker::new(),
+            body: body::BodyState::default(),
+            position: position::PositionState::default(),
+            hr_zone: hr_zone::HrZoneState::default(),
+            pacer_pattern: None,
+            harmony: accel_breath::Harmony::default(),
+            calibration_explicit: false,
+            leak: pulse_artifact::PulseLeakDetector::default(),
+            leak_out: Vec::new(),
+            accel_slot: None,
+            accel: None,
         }
     }
 
@@ -164,7 +208,11 @@ impl HeartEngine {
         }
         let t_last = t_first + (n - 1) as f64 / self.p.ppg_rate_hz;
         self.advance(t_last, false);
+        if self.p.ppg_motion_gate != 0.0 {
+            self.ppg.gates = self.motion.gates.iter().copied().collect();
+        }
         let pulses = self.ppg.push(&self.p, t_first, interleaved, n_channels);
+        self.optics.push(&self.p, t_first, interleaved, n_channels);
         let before = self.ppg_beats.total;
         for pl in pulses {
             if let Some(prev) = self.ppg_last_pulse {
@@ -209,19 +257,129 @@ impl HeartEngine {
         let bpm = bpm.filter(|b| b.is_finite() && *b > 0.0);
         match (self.pacer, bpm) {
             (Some((old, _)), Some(new)) if old == new => {}
-            (_, Some(new)) => self.pacer = Some((new, self.now.max(self.start_t.unwrap_or(0.0)))),
-            (_, None) => self.pacer = None,
+            (_, Some(new)) => {
+                let since = self.now.max(self.start_t.unwrap_or(0.0));
+                self.pacer = Some((new, since));
+                // A plain rate is the even pattern: breathe in for half the cycle, out for half.
+                self.pacer_pattern = accel_breath::Pacer::new(30.0 / new, 0.0, 30.0 / new, 0.0, since);
+                self.harmony.reset(since);
+            }
+            (_, None) => {
+                self.pacer = None;
+                self.pacer_pattern = None;
+            }
         }
+    }
+
+    /// Breath pacer as a pattern: breathe in, hold, breathe out, hold, in seconds (box 4-4-4-4,
+    /// balanced 4-0-4-0, 4-7-8-0, ...). None turns the pacer off; an invalid pattern (a negative or
+    /// non-finite part, or zero in or out) is ignored. The same pattern again keeps the running cycle.
+    /// Pacer adherence and harmony use the pattern's rate, 60 / (in + hold + out + hold).
+    pub fn set_pacer_pattern(&mut self, pattern: Option<[f64; 4]>) {
+        let Some([a, b, c, d]) = pattern else {
+            self.set_pacer(None);
+            return;
+        };
+        let since = self.now.max(self.start_t.unwrap_or(0.0));
+        let Some(pc) = accel_breath::Pacer::new(a, b, c, d, since) else { return };
+        if self.pacer_pattern.is_some_and(|old| old.same_pattern(&pc)) {
+            return;
+        }
+        self.pacer = Some((pc.bpm(), since));
+        self.pacer_pattern = Some(pc);
+        self.harmony.reset(since);
+    }
+
+    /// The pacer pattern in force: [in, hold, out, hold] seconds.
+    pub fn pacer_pattern(&self) -> Option<[f64; 4]> {
+        self.pacer_pattern.map(|p| [p.in_s, p.hold_in_s, p.out_s, p.hold_out_s])
+    }
+
+    /// Movement sensor sample: accelerometer in g, gyroscope in deg/s, at session time t.
+    /// Gates the pulse sensor and drives body, position and breathing from movement.
+    pub fn push_motion(&mut self, t: f64, acc: [f32; 3], gyro: [f32; 3]) {
+        if !t.is_finite() || acc.iter().chain(gyro.iter()).any(|v| !v.is_finite()) {
+            return;
+        }
+        if self.motion.last_t.is_some_and(|lt| t < lt) {
+            return;
+        }
+        // Seconds that ended at or before t are final: fold them in before frames up to t are made.
+        let done = self.motion.close_before(&self.p, t);
+        for s in done {
+            self.body.push_second(&self.p, s);
+            let still = self.body.is_still();
+            self.position.push_second(&self.p, &s, still);
+        }
+        self.advance(t, false);
+        let a = [acc[0] as f64, acc[1] as f64, acc[2] as f64];
+        let g = [gyro[0] as f64, gyro[1] as f64, gyro[2] as f64];
+        self.motion.push(&self.p, t, a, g);
+        self.motion.prune(&self.p, t);
+    }
+
+    /// EEG channel names and rate, for the automatic pulse-artifact check. Call before `push_eeg`.
+    pub fn set_eeg_layout(&mut self, channels: Vec<String>, rate_hz: f64) {
+        self.leak.set_layout(channels, rate_hz);
+    }
+
+    /// Raw EEG (interleaved by channel, microvolts) for the pulse-artifact check. Produces no frames
+    /// and does not advance the clock.
+    pub fn push_eeg(&mut self, first_index: u64, samples: &[f32]) {
+        if self.p.pulse_leak_auto != 0.0 {
+            self.leak.push(&self.p, first_index, samples);
+        }
+    }
+
+    /// Set the calibration window that body zones and heart rate zones are relative to (the
+    /// session's calibration minute). Takes precedence over `mark_baseline`.
+    pub fn mark_calibration(&mut self, t0: f64, t1: f64) {
+        self.calibration_explicit = true;
+        self.body.mark_calibration(t0, t1);
+        self.hr_zone.mark_calibration(t0, t1);
+    }
+
+    pub fn clear_calibration(&mut self) {
+        self.calibration_explicit = false;
+        self.body.clear_calibration();
+        self.hr_zone.clear_calibration();
     }
 
     /// Set the baseline window for the high variability state. May be called before, during or
     /// after the window; thresholds are fixed once frame time passes t1.
     pub fn mark_baseline(&mut self, t0: f64, t1: f64) {
         self.high.mark_baseline(t0, t1);
+        self.optics.mark_baseline(t0, t1);
+        if !self.calibration_explicit {
+            self.body.mark_calibration(t0, t1);
+            self.hr_zone.mark_calibration(t0, t1);
+        }
     }
 
     pub fn clear_baseline(&mut self) {
         self.high.clear_baseline();
+        self.optics.clear_baseline();
+    }
+
+    /// Names of the optical channels in `push_ppg` order (the stream description's `ppg.channels`).
+    /// Enables the optics analysis (`HeartFrame.optics`) when wavelengths are recognised.
+    pub fn set_optics_channels<S: AsRef<str>>(&mut self, names: &[S]) {
+        self.optics.set_channels(names);
+    }
+
+    /// Motion flag for the optics, effective from `t` (movement sensor or EEG motion artifact).
+    pub fn set_optics_motion(&mut self, t: f64, moving: bool) {
+        self.optics.set_motion(t, moving);
+    }
+
+    /// Optics baseline only (the heart baseline is unchanged).
+    pub fn mark_optics_baseline(&mut self, t0: f64, t1: f64) {
+        self.optics.mark_baseline(t0, t1);
+    }
+
+    /// Effort marking for the optics focus score (None: every valid second counts).
+    pub fn set_optics_effort(&mut self, effort: Option<bool>) {
+        self.optics.set_effort(effort);
     }
 
     /// All frames produced since the last call, in time order.
@@ -336,8 +494,12 @@ impl HeartEngine {
         let slot = (t / p.coupling_update_s).floor() as i64;
         if self.coupling_slot != Some(slot) {
             self.coupling_slot = Some(slot);
+            self.leak_out = self.compute_leak(t, source, slot);
             self.coupling = self.compute_coupling(t, source);
         }
+
+        // ---- headset package A ----
+        let ext = self.headset_blocks(t, source, hr, fd.breath_bpm, fd.breath_phase);
 
         HeartFrame {
             kind: HeartKind::Heart,
@@ -358,9 +520,101 @@ impl HeartEngine {
             corrected_fraction: td.corrected_fraction,
             high_hrv,
             coupling: self.coupling.clone(),
+            optics: {
+                let brain: Vec<(&str, &BTreeMap<i64, Option<f64>>, bool)> =
+                    self.brain.iter().map(|(k, b)| (k.as_str(), &b.vals, b.suspect_artifact)).collect();
+                self.optics.frame(&p, self.seed, t, &brain)
+            },
+            ppg_quality: ext.ppg_quality,
+            ppg_channel: ext.ppg_channel,
+            motion: ext.motion,
+            body: ext.body,
+            position: ext.position,
+            respiration: ext.respiration,
+            hr_zone: ext.hr_zone,
+            pulse_leak: self.leak_out.clone(),
+            rsa_bpm: ext.rsa_bpm,
             vagal: vag,
             coherence: coh,
         }
+    }
+
+    fn series_of(&self, source: HeartSource) -> Option<&BeatSeries> {
+        match source {
+            HeartSource::ChestStrap => Some(&self.strap),
+            HeartSource::HeadsetPpg => Some(&self.ppg_beats),
+            HeartSource::None => None,
+        }
+    }
+
+    fn compute_leak(&self, t: f64, source: HeartSource, slot: i64) -> Vec<types::PulseLeak> {
+        let p = &self.p;
+        match self.series_of(source) {
+            Some(s) if p.pulse_leak_auto != 0.0 && self.leak.active() => {
+                let bt: Vec<f64> = s.window(t - p.pulse_leak_window_s, t).iter().map(|b| b.t).collect();
+                self.leak.compute(p, self.seed, slot, &bt, t)
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn headset_blocks(&mut self, t: f64, source: HeartSource, hr: Measured, heart_bpm: Measured, heart_phase: Measured) -> HeadsetBlocks {
+        let p = self.p.clone();
+        let present = self.motion.present();
+        let gated = present && self.motion.moving_now;
+        // Pulse quality: best channel.
+        let best = self.ppg.quality.iter().filter_map(|q| *q).fold(None::<f64>, |a, q| Some(a.map_or(q, |x| x.max(q))));
+        let ppg_quality = if self.ppg.quality.is_empty() {
+            Measured::null(Reason::NoData)
+        } else if present && self.motion.is_gated(t) {
+            Measured::null(Reason::Artifact)
+        } else {
+            match best {
+                Some(q) => Measured::ok(q),
+                None => Measured::null(Reason::WarmingUp),
+            }
+        };
+        let motion = types::MotionInfo { present, gated, gated_s_60: self.motion.gated_s_60(t) };
+        let body = self.body.frame(t, present);
+        let position = self.position.frame(t);
+
+        // Breathing from movement, recomputed once per whole second.
+        let aslot = t.floor() as i64;
+        if self.accel_slot != Some(aslot) || self.accel.is_none() {
+            self.accel_slot = Some(aslot);
+            self.accel = Some(accel_breath::estimate(&p, &self.motion.grid, t, self.body.is_still(), present));
+        }
+        let accel = self.accel.unwrap();
+        let (bpm, phase, bsource, phase_source, agree) = accel_breath::fuse(&p, &accel, heart_bpm, heart_phase);
+        let pacer = self.pacer_pattern.map(|pc| pc.at(t));
+        let (harmony, harmony_band) = self.harmony.update(&p, t, self.pacer_pattern.as_ref(), bpm, phase);
+        let respiration = types::Respiration {
+            accel_bpm: accel.bpm,
+            accel_phase: accel.phase,
+            accel_quality: accel.quality,
+            accel_amp_mg: accel.amp_mg,
+            heart_bpm,
+            bpm,
+            phase,
+            source: bsource,
+            phase_source,
+            agree,
+            pacer,
+            harmony,
+            harmony_band,
+        };
+        let hr_zone = self.hr_zone.update(&p, t, hr);
+        let rsa_bpm = match (self.series_of(source), bpm.v) {
+            (None, _) => Measured::null(Reason::NoData),
+            (Some(_), None) => Measured::null(bpm.why),
+            (Some(s), Some(b)) => rsa_amplitude(&p, s, t, b / 60.0),
+        };
+        HeadsetBlocks { ppg_quality, ppg_channel: self.ppg.active_channel(), motion, body, position, respiration, hr_zone, rsa_bpm }
+    }
+
+    fn suspect_auto(&self, name: &str) -> bool {
+        let chans = pulse_artifact::channels_for(name, &self.leak.names);
+        self.leak_out.iter().any(|l| l.suspect && chans.contains(&l.channel))
     }
 
     fn compute_coupling(&self, t: f64, source: HeartSource) -> Vec<types::Coupling> {
@@ -394,8 +648,63 @@ impl HeartEngine {
                     br_ok[(g - g0) as usize] = true;
                 }
             }
-            out.extend(coupling::couple(p, self.seed, name, g_end, fs, &hr, &hr_ok, &br, &br_ok, bs.suspect_artifact, warming));
+            let suspect = bs.suspect_artifact || self.suspect_auto(name);
+            out.extend(coupling::couple(p, self.seed, name, g_end, fs, &hr, &hr_ok, &br, &br_ok, suspect, warming));
         }
         out
     }
+}
+
+struct HeadsetBlocks {
+    ppg_quality: Measured,
+    ppg_channel: Option<usize>,
+    motion: types::MotionInfo,
+    body: types::Body,
+    position: types::Position,
+    respiration: types::Respiration,
+    hr_zone: types::HrZone,
+    rsa_bpm: Measured,
+}
+
+/// Frontier: respiratory sinus arrhythmia amplitude, peak to trough in bpm: a sinusoid at the
+/// breathing frequency fitted (least squares) to the 4 Hz heart rate series of the last
+/// `rsa_window_s`. Null unless every sample of the window is valid and not bridged.
+fn rsa_amplitude(p: &HeartParams, s: &BeatSeries, t: f64, f: f64) -> Measured {
+    let fs = p.resample_hz;
+    // The series ends at the last clean beat (nothing can be interpolated after it).
+    let Some(t_last) = s.beats.iter().rev().find(|b| b.clean() && b.t <= t).map(|b| b.t) else {
+        return Measured::null(Reason::NoData);
+    };
+    if t - t_last > p.spec_max_bridge_s {
+        return Measured::null(Reason::Gap);
+    }
+    let g1 = (t_last * fs).floor() as i64;
+    let g0 = g1 - (p.rsa_window_s * fs).round() as i64 + 1;
+    if !(f > 0.0) || g1 <= g0 + 8 {
+        return Measured::null(Reason::Unresolved);
+    }
+    let win = s.window(g0 as f64 / fs - p.clean_max_rr_ms / 1000.0, t);
+    let r = hrv::resample(win, SeriesKind::HeartRateBpm, fs, g0, g1, p.resample_cubic != 0.0);
+    if r.v.is_empty() || r.valid.iter().zip(&r.bridged).any(|(v, b)| !v || *b) {
+        return Measured::null(Reason::Gap);
+    }
+    let y = dsp::detrend(&r.v, None);
+    let w = 2.0 * std::f64::consts::PI * f;
+    let (mut scc, mut sss, mut scs, mut syc, mut sys) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (i, &v) in y.iter().enumerate() {
+        let tau = i as f64 / fs;
+        let (c, sn) = (dsp::cos(w * tau), dsp::sin(w * tau));
+        scc += c * c;
+        sss += sn * sn;
+        scs += c * sn;
+        syc += v * c;
+        sys += v * sn;
+    }
+    let det = scc * sss - scs * scs;
+    if det.abs() < 1e-12 {
+        return Measured::null(Reason::Unresolved);
+    }
+    let a = (syc * sss - sys * scs) / det;
+    let b = (sys * scc - syc * scs) / det;
+    Measured::ok(2.0 * (a * a + b * b).sqrt())
 }

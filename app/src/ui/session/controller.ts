@@ -15,6 +15,7 @@
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
+import { headsetFeedbackToAudioPatch } from '../../audio/settings.ts';
 import {
   MuseDevice, PolarH10, ReplaySource, SessionClock, bluetoothAvailable, describeError, mergeStreams, readRecording,
   type ConnectionState, type DeviceSource, type ParsedRecording, type StatusEvent,
@@ -23,6 +24,7 @@ import type { EngineClient } from '../../engine/client';
 import type { EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
+import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
   createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD,
@@ -34,7 +36,13 @@ import { CHILD_RSA_BAND } from '../../heart-training/params';
 import { FrameHub } from './hub';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
-import { freeSessionSpec, newSessionId, prepareProgramSession, type ProgramRequest, type SessionSpec } from './plan';
+import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
+import { breathTimingFor, eventKindsFor, FeedbackTracker, modeAudioPatch, pacerPattern, sleepSoundscapeId } from './feedback';
+import type { FeedbackInputs } from '../../audio/feedback-types';
+import { mergeHeadsetFeedback } from '../../audio/settings';
+import type { SleepSoundCommand } from '../../sleep/control';
+import { MindSession, mindConfigFor, sessionTypeOf, type MindEvent, type MindView, type SessionType } from '../../mind';
+import { buildSessionResults, makeReflection, ResultsCollector, type Reflection, type SessionResults } from '../../results';
 
 export const APP_VERSION = '1.1.0';
 
@@ -59,6 +67,8 @@ export function enginePrefs(settings: Pick<AppSettings, 'responseSpeed' | 'harmo
 }
 const ALPHA_FIELD = 'spectra[temporal].bands.alpha.above_bg_db';
 
+export { MODE_NAMES } from './plan';
+
 export interface ControllerDeps {
   createEngine: () => EngineClient;
   createAudio: () => AudioEngine;
@@ -74,6 +84,10 @@ export interface ControllerDeps {
     sessionFinished: (record: SessionRecord) => Promise<void>;
     /** The journal entry for a saved session was written; fold it into the profile. */
     sessionJournal?: (sessionId: string, journal: Journal) => Promise<void>;
+    /** Save the session's results record (app/src/results); may return it with the person's history added. */
+    saveResults?: (r: SessionResults) => Promise<SessionResults | void>;
+    /** Save the "how refreshed" reflection of a saved session's results. */
+    saveReflection?: (sessionId: string, r: Reflection | null) => Promise<void>;
   };
   now?: () => Date;
   random?: () => number;
@@ -116,6 +130,13 @@ export interface SessionView {
   ratingRequest: { blockIndex: number; keys: RatingKey[] } | null;
   finished: boolean;
   completed: boolean;
+  /** Calibration minute and mind index (app/src/mind). */
+  mind?: MindView | null;
+  /** Session type (free, program, a headset mode, sleep). */
+  sessionType?: SessionType;
+  /** Headset session mode and its planned length (null runs until stopped). */
+  sessionMode?: SessionModeId | null;
+  durationS?: number | null;
 }
 
 export interface FinishedView {
@@ -130,6 +151,8 @@ export interface FinishedView {
   journalOpen: boolean;
   journal: Journal | null;
   elapsedS: number;
+  /** The session's results record (saved for live sessions; computed but not saved for replays). */
+  results?: SessionResults | null;
 }
 
 export interface ControllerState {
@@ -199,6 +222,29 @@ interface ActiveSession {
   lastRunnerT: number;
   tetherUntil: number;
   finishing: boolean;
+  /** Calibration minute and mind index, and the per-second results samples. */
+  mind?: MindSession | null;
+  collector?: ResultsCollector | null;
+  /** Headset feedback inputs for the sound (ui/session/feedback.ts). */
+  feedback?: FeedbackTracker | null;
+  /** Session clock time at which a timed mode ends, or null. */
+  endAtT?: number | null;
+}
+
+/** Engine calls the controller makes during a session. Written into the recording, so a replay makes them at the same place. */
+export type EngineCall =
+  | { op: 'calibration'; t0: number; t1: number }
+  | { op: 'baseline'; t0: number; t1: number }
+  | { op: 'pacer_pattern'; pattern: [number, number, number, number] | null }
+  | { op: 'optics_effort'; effort: boolean | null };
+
+export function applyEngineCall(en: EngineClient, c: EngineCall): void {
+  switch (c.op) {
+    case 'calibration': en.markCalibration?.(c.t0, c.t1); break;
+    case 'baseline': en.markHeartBaseline(c.t0, c.t1); break;
+    case 'pacer_pattern': en.setPacerPattern?.(c.pattern); break;
+    case 'optics_effort': en.setOpticsEffort?.(c.effort); break;
+  }
 }
 
 export class SessionController {
@@ -226,6 +272,8 @@ export class SessionController {
   private replayClosed: Link | null = null;
   private replayNotes: { tUs: number; json: Record<string, unknown> }[] = [];
   private replayWanted: string | null = null;
+  /** A sleep night riding on the current free session (app/src/sleep). */
+  private sleepRun: SleepRunHooks | null = null;
 
   constructor(deps: ControllerDeps) {
     this.deps = deps;
@@ -498,6 +546,9 @@ export class SessionController {
     this.lastFrameWall = performance.now();
     const a = this.active;
     if (f.kind === 'slow' && a && !a.finishing) a.cascades.push(f);
+    if (a && !a.finishing) this.pushMind(a, f);
+    if (a && !a.finishing && this.sleepRun) this.sleepRun.push(f);
+    if (a && !a.finishing) this.pushFeedback(a, f);
     this.stream?.handleFrame(f);
     if (a?.runner) {
       a.runner.push(f);
@@ -541,6 +592,38 @@ export class SessionController {
     await this.beginSession(link, freeSessionSpec(), this.nextSessionId(now, null), 'live');
   }
 
+  /**
+   * A headset session mode (Mind, Heart, Body, Breath, Focus, Timer), from the Sessions screen.
+   * Works with the headset alone: heart from its pulse sensor, body and breath from its movement
+   * sensor, focus from Athena's optics.
+   */
+  async startMode(req: ModeRequest): Promise<void> {
+    const link = this.requireLive();
+    this.checkModeRequirements(req.mode, link);
+    const now = this.now();
+    await this.beginSession(link, modeSessionSpec(req), this.nextSessionId(now, null), 'live');
+  }
+
+  private checkModeRequirements(mode: SessionModeId, link: Link): void {
+    const museOn = !!this.state.muse.state.match(/streaming|reconnecting/);
+    const strapOn = !!this.state.strap.state.match(/streaming|reconnecting/);
+    if (mode === 'mind' && (link.heartOnly || !museOn)) throw new Error('Mind sessions need the headset. Connect it on Home first.');
+    if ((mode === 'body' || mode === 'breath' || mode === 'focus' || mode === 'timer') && !museOn) throw new Error('Connect the headset on Home first.');
+    if (mode === 'heart' && !strapOn && !(museOn && link.streams.ppg)) throw new Error('Heart sessions need a pulse. Connect a headset with a pulse sensor.');
+    if (mode === 'focus' && !(link.streams.ppg?.channels ?? []).some((c) => /NIR/i.test(c))) throw new Error('Focus sessions need a Muse S Athena headset.');
+  }
+
+  /** A sleep night: a session whose frames also go to the sleep adapter. */
+  async startSleep(run: SleepRunHooks, opts: { soundscape?: string; fadeS?: number } = {}): Promise<void> {
+    const link = this.requireLive();
+    await this.beginSession(link, { ...freeSessionSpec(), sessionType: 'sleep' }, this.nextSessionId(this.now(), null), 'live');
+    const a = this.active;
+    if (!a) return;
+    if (opts.soundscape !== undefined) this.setSleepSound({ soundscape: opts.soundscape, fadedOut: null, fadeS: opts.fadeS ?? 900, wakeRise: 0 });
+    this.sleepRun = run;
+    run.begin({ sessionId: a.id, tStart: a.tStart, startedAt: a.startedAtIso, recordingId: this.link?.recordingId ?? null });
+  }
+
   /** A session id that cannot repeat within this page load, whatever the clock and the random source do. */
   private sessionCount = 0;
   private nextSessionId(now: Date, programId: string | null): string {
@@ -558,7 +641,12 @@ export class SessionController {
   private checkRequirements(req: { eeg: boolean; heart: 'none' | 'optional' | 'required' }, link: Link): void {
     if (req.eeg && link.heartOnly) throw new Error('This program needs the headset. You are connected to the chest strap only.');
     if (req.eeg && !this.state.muse.state.match(/streaming|reconnecting/)) throw new Error('Connect the headset first.');
-    if (req.heart === 'required' && !this.state.strap.state.match(/streaming|reconnecting/)) throw new Error('This program needs the chest strap. Connect it first.');
+    if (req.heart === 'required') {
+      const strap = !!this.state.strap.state.match(/streaming|reconnecting/);
+      // The headset's own pulse sensor counts as a heart source (Muse 2, Muse S, Athena).
+      const headsetPulse = !!link.streams.ppg && !!this.state.muse.state.match(/streaming|reconnecting/);
+      if (!strap && !headsetPulse) throw new Error('This program needs a heart signal. Connect a headset with a pulse sensor, or the chest strap.');
+    }
   }
 
   private async beginSession(link: Link, spec: SessionSpec, id: string, mode: 'live' | 'replay', startT?: number): Promise<void> {
@@ -577,6 +665,10 @@ export class SessionController {
       link.engine.setPacer(null);
     }
     const t0 = startT ?? this.sessionNow(link);
+    // The calibration minute and mind index config is fixed now and kept in the spec (so a replay is identical).
+    if (!spec.mind) {
+      spec = { ...spec, mind: mindConfigFor({ sessionType: sessionTypeOf(spec), calibration: mode === 'live' ? settings.calibration : null, mind: mode === 'live' ? settings.mind : null, profile: mode === 'live' ? this.deps.getProfile() : null }) };
+    }
     const sampler = new KeyRowSampler();
     sampler.start(t0);
     this.finishedCtx = null;
@@ -588,7 +680,24 @@ export class SessionController {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), sentMarkers: new Set(), notes: [],
       sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false,
     };
+    a.mind = spec.mind ? new MindSession(spec.mind, t0) : null;
+    a.collector = new ResultsCollector(t0);
+    a.view.mind = a.mind?.view() ?? null;
+    const sessionType = sessionTypeOf(spec);
+    const modeSpec: ModeSpec | null = spec.mode ?? null;
+    a.view.sessionType = sessionType;
+    a.view.sessionMode = modeSpec?.mode ?? null;
+    a.view.durationS = modeSpec?.durationS ?? null;
+    a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : null;
+    const hf = mergeHeadsetFeedback(settings.headsetFeedback);
+    a.feedback = new FeedbackTracker({ kinds: eventKindsFor(sessionType, hf.mode), focusDrivesIndex: sessionType === 'focus' });
+    if (programName === 'Free session' && modeSpec) programName = MODE_NAMES[modeSpec.mode];
+    if (programName === 'Free session' && sessionType === 'sleep') programName = 'Sleep';
+    a.programName = programName;
+    a.view.programName = programName;
+    this.lastSleepScape = null;
     this.active = a;
+    if (this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec));
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
       link.sessions.push({ sessionId: id, kind: spec.kind, programId: spec.programId, programName, tStart: t0, tEnd: null });
@@ -606,11 +715,80 @@ export class SessionController {
       }
     }
     this.audioActive = mode === 'live' ? settings.soundOn : this.audioActive;
+    if (mode === 'live') {
+      // The engine measures breath harmony against the pacer the person hears.
+      if (sessionType === 'breath') {
+        a.view.pacerBpm = null;
+        this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, null)) });
+      }
+      // Focus sessions: the whole session is the effort, so the score counts all of it.
+      if (sessionType === 'focus') this.engineCall(link, { op: 'optics_effort', effort: true });
+    }
     if (runner) {
       runner.start(t0);
       this.afterRunner(link, a);
     }
-    this.set({ session: view, finished: null });
+    this.set({ session: a.view, finished: null });
+  }
+
+  /** Make an engine call now, and in a live session write it into the recording for the replay. */
+  private engineCall(link: Link, c: EngineCall): void {
+    if (link.kind !== 'live') return; // a replay makes the recorded calls at their recorded place (flushNotes)
+    this.push(link, (en) => applyEngineCall(en, c));
+    link.recorder?.note({ type: 'engine', call: c });
+  }
+
+  /** The breath timing the guide plays now: a breath session's own pattern, else the person's breath settings at `bpm`. */
+  private breathTimingNow(a: ActiveSession, bpm: number | null) {
+    const settings = this.deps.getSettings();
+    const hf = mergeHeadsetFeedback(settings.headsetFeedback);
+    const defBpm = bpm ?? mergeSettings(DEFAULT_AUDIO_SETTINGS, settings.audio ?? {}).breathGuide.bpm;
+    const m = a.spec.mode;
+    if (m?.mode === 'breath' && m.breathPattern) return breathTimingFor(m.breathPattern, m.breathCustom ?? hf.breath.custom, defBpm);
+    return breathTimingFor(hf.breath.pattern, hf.breath.custom, defBpm);
+  }
+
+  /** Keep the engine's pacer in step with the guide sound (breath sessions, and any running guide). */
+  private syncPacer(link: Link, a: ActiveSession): void {
+    if (a.mode !== 'live' || a.finishing) return;
+    if (a.view.sessionType === 'breath') this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, null)) });
+    else if (a.view.pacerBpm !== null) this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, a.view.pacerBpm)) });
+  }
+
+  // ---- headset feedback (ui/session/feedback.ts) ----------------------------------------------
+  private feedbackListeners = new Set<(i: FeedbackInputs) => void>();
+  private lastSleepScape: string | null = null;
+
+  /** The feedback inputs handed to the sound, about once a second (for tests and the stream). */
+  subscribeFeedback(fn: (i: FeedbackInputs) => void): () => void {
+    this.feedbackListeners.add(fn);
+    return () => {
+      this.feedbackListeners.delete(fn);
+    };
+  }
+
+  private pushFeedback(a: ActiveSession, f: Frame): void {
+    const fb = a.feedback;
+    if (!fb) return;
+    fb.pushFrame(f);
+    if (f.t >= a.tStart && fb.due(f.t)) {
+      const inputs = fb.build(f.t, a.mind?.view() ?? null);
+      if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
+      for (const l of [...this.feedbackListeners]) l(inputs);
+    }
+    if (a.endAtT != null && f.t >= a.endAtT && a.mode === 'live' && !a.finishing) void this.finishSession(true);
+  }
+
+  /** The sleep adapter's sound command (smart fade, wake rise, the night's soundscape). */
+  setSleepSound(cmd: SleepSoundCommand): void {
+    const a = this.active;
+    if (!a) return;
+    a.feedback?.setSleep({ asleep: cmd.fadedOut, wakeRise: cmd.wakeRise });
+    const key = `${cmd.soundscape}|${cmd.fadeS}`;
+    if (key !== this.lastSleepScape) {
+      this.lastSleepScape = key;
+      this.audio?.setSettings({ feedback: { soundscape: sleepSoundscapeId(cmd.soundscape), sleep: { fadeOutS: cmd.fadeS } } });
+    }
   }
 
   private snapshotSettings(settings: AppSettings): SessionSettings {
@@ -638,22 +816,38 @@ export class SessionController {
   private async startAudio(settings: AppSettings): Promise<void> {
     if (!this.audio) this.audio = this.deps.createAudio();
     this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
+    this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });
+    const a = this.active;
+    if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null));
     await this.audio.start();
   }
 
   /** Fade the current session's sound out and forget the engine. */
-  private releaseAudio(): void {
+  private releaseAudio(gentle = false): void {
     const au = this.audio;
     this.audio = null;
     this.audioActive = false;
-    if (au) void au.stop().catch(() => {});
+    if (!au) return;
+    // At the end of a session the sound fades out over feedback.sessionFadeOutS, then stops.
+    if (gentle && typeof au.endSession === 'function') void au.endSession().catch(() => {}).then(() => au.stop()).catch(() => {});
+    else void au.stop().catch(() => {});
   }
 
   /** Settings changed: apply the sound settings to a sound that is running. */
   applyAudioSettings(): void {
     const s = this.deps.getSettings();
     this.audio?.setSettings({ ...s.audio, bloomChance: s.chanceDriver });
+    this.audio?.setSettings(headsetFeedbackToAudioPatch(s.headsetFeedback));
+    const a = this.active;
+    if (a && !a.finishing) {
+      this.audio?.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null));
+      if (this.lastSleepScape) {
+        const [scape, fade] = this.lastSleepScape.split('|');
+        this.audio?.setSettings({ feedback: { soundscape: sleepSoundscapeId(scape), sleep: { fadeOutS: Number(fade) } } });
+      }
+      if (this.link) this.syncPacer(this.link, a);
+    }
   }
 
   /** Called from a tap on the live screen to make sure sound is running (for example after a reload). */
@@ -682,6 +876,10 @@ export class SessionController {
   private onTick(link: Link): void {
     const a = this.active;
     if (!a || this.link !== link) return;
+    if (a.endAtT != null && !a.finishing && this.sessionNow(link) >= a.endAtT) {
+      void this.finishSession(true);
+      return;
+    }
     if (a.runner && !a.finishing) {
       const t = Math.max(this.sessionNow(link), a.lastRunnerT);
       // With no frames arriving the session clock still moves, and values are then null.
@@ -742,6 +940,8 @@ export class SessionController {
           this.audio.setSettings({ breathGuide: { enabled: e.bpm !== null && guideOn, ...(e.bpm !== null ? { bpm: e.bpm } : {}) } });
         }
         v.guideOffNotice = e.bpm !== null && !guideOn;
+        if (e.bpm !== null) this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, e.bpm)) });
+        else this.engineCall(link, { op: 'pacer_pattern', pattern: null });
         break;
       }
       case 'play_anchor':
@@ -780,6 +980,7 @@ export class SessionController {
     const t = frameT ?? Math.max(this.sessionNow(link), a.lastRunnerT);
     const tether = a.view.tether && t > a.tetherUntil ? null : a.view.tether;
     a.view = { ...a.view, tether, elapsedS: Math.max(0, t - a.tStart) };
+    if (a.mind) a.view = { ...a.view, mind: a.mind.view() };
     if (this.active === a) this.set({ session: a.view });
   }
 
@@ -822,6 +1023,7 @@ export class SessionController {
     link.engine.setPacer(bpm);
     this.audio?.setSettings({ breathGuide: { enabled: bpm !== null, ...(bpm !== null ? { bpm } : {}) } });
     this.sendMarker(link, { t: this.sessionNow(link), type: 'instruction', label: bpm === null ? 'breath guide off' : `breath guide ${bpm} breaths per minute`, data: { guide: true } });
+    this.engineCall(link, { op: 'pacer_pattern', pattern: bpm === null ? null : pacerPattern(this.breathTimingNow(this.active, bpm)) });
     this.active.view = { ...this.active.view, pacerBpm: bpm };
     this.set({ session: this.active.view });
   }
@@ -847,7 +1049,11 @@ export class SessionController {
     const record = a.runner ? a.runner.record() : null;
     const done = record ? record.completed : completed;
     const endIso = this.now().toISOString();
+    a.mind?.finish(t);
+    let results: SessionResults | null = null;
     if (a.mode === 'live') {
+      if (a.view.sessionType === 'breath' || a.view.pacerBpm !== null) this.engineCall(link, { op: 'pacer_pattern', pattern: null });
+      if (a.view.sessionType === 'focus') this.engineCall(link, { op: 'optics_effort', effort: null });
       link.recorder?.note({ type: 'session_end', id: a.id, t, completed: done });
       const ref = link.sessions.find((s) => s.sessionId === a.id);
       if (ref) ref.tEnd = t;
@@ -860,21 +1066,28 @@ export class SessionController {
         profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null,
       };
       this.finishedCtx = { runner: a.runner, stored, t };
+      results = this.sessionResults(a, stored.profileId, endIso, done, t, stored.cascadeEvents);
       try {
         await this.saveRecordingSnapshot(link, false);
         await this.deps.persist.saveSession(stored);
+        if (results && this.deps.persist.saveResults) results = (await this.deps.persist.saveResults(results)) ?? results;
         if (record) await this.deps.persist.sessionFinished(record);
       } catch (e) {
         this.set({ notice: `The session could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
       }
-      this.releaseAudio();
+      this.releaseAudio(true);
+    } else {
+      results = this.sessionResults(a, this.deps.getProfile()?.userId ?? 'local', endIso, done, t, a.cascades.finish());
     }
+    const sleepRun = this.sleepRun;
+    this.sleepRun = null;
+    if (sleepRun) await sleepRun.end({ tEnd: t, endedAt: endIso, session: this.finishedCtx?.stored ?? null }).catch(() => {});
     this.active = null;
     this.set({
       session: null,
       finished: {
         sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart),
+        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results,
       },
     });
   }
@@ -914,6 +1127,64 @@ export class SessionController {
       this.set({ notice: `The journal entry could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
     }
     this.set({ finished: { ...fin, journalOpen: false, journal, record } });
+  }
+
+  // ---- calibration minute, mind index and results (app/src/mind, app/src/results) --------------
+  private mindListeners = new Set<(e: MindEvent) => void>();
+
+  /** Mind events (calibration done, zone changes, recoveries, rewards) as they happen; for the sound layer. */
+  subscribeMind(fn: (e: MindEvent) => void): () => void {
+    this.mindListeners.add(fn);
+    return () => {
+      this.mindListeners.delete(fn);
+    };
+  }
+
+  private pushMind(a: ActiveSession, f: Frame): void {
+    a.collector?.push(f);
+    if (!a.mind) return;
+    a.mind.push(f);
+    const events = a.mind.drainEvents();
+    if (!events.length) return;
+    for (const e of events) {
+      a.feedback?.pushMind(e);
+      // The calibration window is the session's own reference for body stillness, heart rate
+      // zones and (through the heart baseline) the optics.
+      if (e.kind === 'calibration_done' && e.result.status !== 'off' && this.link && e.result.tEnd > e.result.tStart) {
+        this.engineCall(this.link, { op: 'calibration', t0: e.result.tStart, t1: e.result.tEnd });
+        this.engineCall(this.link, { op: 'baseline', t0: e.result.tStart, t1: e.result.tEnd });
+      }
+    }
+    for (const e of events) for (const l of [...this.mindListeners]) l(e);
+    a.view = { ...a.view, mind: a.mind.view() };
+    if (this.active === a) this.set({ session: a.view });
+  }
+
+  private sessionResults(a: ActiveSession, profileId: string, endIso: string, completed: boolean, t: number, cascadeEvents: StoredSession['cascadeEvents']): SessionResults {
+    return buildSessionResults({
+      meta: {
+        sessionId: a.id, profileId, startedAt: a.startedAtIso, endedAt: endIso, kind: a.spec.kind, programId: a.spec.programId, programName: a.programName,
+        sessionType: sessionTypeOf(a.spec), completed, tStart: a.tStart, tEnd: t,
+      },
+      mind: a.mind?.summary() ?? null,
+      collector: a.collector ?? null,
+      cascadeEvents,
+    });
+  }
+
+  /** The "how refreshed" slider after a session (0 stressed .. 100 calm, or null to clear). */
+  async submitReflection(feeling: number | null): Promise<void> {
+    const fin = this.state.finished;
+    if (!fin?.results) return;
+    const reflection = feeling === null ? null : makeReflection(feeling, this.now().toISOString());
+    const results = { ...fin.results, reflection };
+    this.set({ finished: { ...fin, results } });
+    if (!fin.stored) return;
+    try {
+      await this.deps.persist.saveReflection?.(fin.sessionId, reflection);
+    } catch (e) {
+      this.set({ notice: `The reflection could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
+    }
   }
 
   // ---- live stream out ------------------------------------------------------------------------
@@ -1014,6 +1285,8 @@ export class SessionController {
       const j = n.json;
       if (j.type === 'marker' && j.marker) {
         this.push(link, (en) => en.pushMarker(j.marker as Marker));
+      } else if (j.type === 'engine' && j.call) {
+        this.push(link, (en) => applyEngineCall(en, j.call as EngineCall));
       } else if (j.type === 'session_start' && String(j.id) === this.replayWanted && !this.active) {
         const spec = j.spec as SessionSpec;
         void this.beginSession(link, spec, String(j.id), 'replay', Number(j.t)).catch((e: unknown) => this.set({ notice: e instanceof Error ? e.message : String(e) }));

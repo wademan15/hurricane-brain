@@ -7,6 +7,8 @@ import {
   bestStrategy, deriveSeed, getProgram, planDiscoverySession, planProbeOrder,
   type BaselineSummary, type CheckIn, type InstantiateOptions, type Posture, type RunnerOptions, type UserProfile, type VarValue,
 } from '../../training';
+import type { MindConfig, SessionType } from '../../mind';
+import type { BreathCustomTiming, BreathPatternId } from '../../audio/settings';
 
 export interface ProgramRequest {
   programId: string;
@@ -27,6 +29,59 @@ export interface SessionSpec {
   instantiate: InstantiateOptions | null;
   /** Everything the runner needs except frames. JSON-safe. */
   runner: RunnerOptions | null;
+  /**
+   * The calibration minute and mind index config (app/src/mind), fixed at session start from the
+   * settings and the profile's Discovery baselines. Stored with the spec so a replay is identical.
+   * Absent in recordings made before it existed (a replay then uses the defaults).
+   */
+  mind?: MindConfig | null;
+  /** Session type for the per-type calibration switch; absent means free or program by `kind`. */
+  sessionType?: SessionType | null;
+  /** A headset session mode (Mind, Heart, Body, Breath, Focus, Timer): its length and breath pattern. */
+  mode?: ModeSpec | null;
+}
+
+/** The headset session modes started from the Sessions screen. */
+export type SessionModeId = 'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer';
+export const SESSION_MODE_IDS: readonly SessionModeId[] = ['mind', 'heart', 'body', 'breath', 'focus', 'timer'];
+
+/** Names of the headset session modes (the session title). */
+export const MODE_NAMES: Record<SessionModeId, string> = { mind: 'Mind', heart: 'Heart', body: 'Body', breath: 'Breath', focus: 'Focus', timer: 'Timer' };
+
+/** Durations offered, minutes. "Custom" takes any whole number of minutes from 1 to 180. */
+export const MODE_DURATIONS_MIN: readonly number[] = [5, 10, 15, 20, 30];
+export const MODE_DURATION_LIMITS_MIN = [1, 180] as const;
+
+export interface ModeRequest {
+  mode: SessionModeId;
+  /** Session length, seconds; null runs until stopped. */
+  durationS: number | null;
+  /** Breath sessions: the pattern the guide and the engine's pacer follow. */
+  breathPattern?: BreathPatternId;
+  breathCustom?: BreathCustomTiming;
+}
+
+/** Stored in the spec (and so in the recording): what the mode was started with. */
+export interface ModeSpec {
+  mode: SessionModeId;
+  durationS: number | null;
+  breathPattern: BreathPatternId | null;
+  breathCustom: BreathCustomTiming | null;
+}
+
+export function modeSessionSpec(req: ModeRequest): SessionSpec {
+  const lim = MODE_DURATION_LIMITS_MIN;
+  const durationS = req.durationS === null || !Number.isFinite(req.durationS) ? null : Math.round(Math.min(lim[1] * 60, Math.max(lim[0] * 60, req.durationS)));
+  return {
+    kind: 'free', programId: null, instantiate: null, runner: null,
+    sessionType: req.mode,
+    mode: {
+      mode: req.mode,
+      durationS,
+      breathPattern: req.mode === 'breath' ? (req.breathPattern ?? 'resonance') : null,
+      breathCustom: req.mode === 'breath' && req.breathPattern === 'custom' && req.breathCustom ? { ...req.breathCustom } : null,
+    },
+  };
 }
 
 function resolveState(state: string, values: Record<string, VarValue>): string {
