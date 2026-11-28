@@ -82,6 +82,11 @@ export function App() {
   // One title per screen, and focus on the new screen's heading after a route change.
   const route = path.join('/');
   const first = useRef(true);
+  // On a phone the bottom bar scrolls sideways: keep the current section in view.
+  useEffect(() => {
+    document.querySelector<HTMLElement>('nav.nav a[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [section]);
+
   useEffect(() => {
     if (!settings.onboarded || !profile) return;
     // A program or a past session names its own page (its heading may arrive a moment after the

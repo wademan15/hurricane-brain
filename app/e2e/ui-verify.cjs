@@ -182,7 +182,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
       (await pressed('Mains frequency', 'Auto')) === beforeM && (await pressed('Alignment response speed', /Steady/)) === beforeS && (await pressed('Picture quality', 'Medium')) === 'true');
     const setText = await page.innerText('main');
     check(`${tag}: settings says the same privacy sentence in Your data and About, and no contradiction`, (setText.match(/stays on this device unless you export it or turn on live stream out/g) || []).length >= 2 && !/Nothing is sent anywhere|never sent anywhere/.test(setText));
-    await go(page, '#/learn'); check(`${tag}: Learn has the glossary of live words`, /Random peaks did this well/.test(await page.innerText('main'))); await go(page, '#/settings');
+    await go(page, '#/learn/words'); check(`${tag}: Learn has the glossary of live words`, /Random peaks did this well/.test(await page.innerText('main'))); await go(page, '#/settings');
     // dialog: focus stays in, Escape closes, focus returns
     const del = page.getByRole('button', { name: 'Delete everything' });
     await del.click();
