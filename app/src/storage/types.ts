@@ -6,6 +6,8 @@ import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
 
+import type { SenticSettings } from '../sentics/profile';
+
 export type ResponseSpeed = 'quicker' | 'steady' | 'slower';
 export type AgeGroup = 'child' | 'teen' | 'adult';
 
@@ -281,6 +283,8 @@ export interface AppSettings {
   keepScreenOn: boolean;
   /** Appearance carried over from the round-3 global settings; each person's own choices sit on top. */
   appearanceBase: Partial<Appearance>;
+  /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
+  sentic?: Partial<SenticSettings>;
 }
 
 /** Settings of round 3 that moved into the per-person Appearance. */
