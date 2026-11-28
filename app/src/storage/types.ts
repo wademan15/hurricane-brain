@@ -288,6 +288,8 @@ export interface AppSettings {
   mind: MindSettings;
   /** The sturdier fit check and in-session contact and battery notices. */
   fitCheck: FitCheckSettings;
+  /** Sleep sessions (app/src/sleep). Older saved settings get `DEFAULT_SLEEP_SETTINGS`. */
+  sleep: SleepSettings;
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */
@@ -314,6 +316,49 @@ export function normalizeFitCheckSettings(s: Partial<FitCheckSettings> | null | 
     lowBatteryPct: n(s?.lowBatteryPct, d.lowBatteryPct, 5, 50),
   };
 }
+
+/** Settings of sleep sessions (app/src/sleep). Each is a preference with a default. */
+export interface SleepSettings {
+  /** Fade the soundscape out when sleep onset is detected, and back in softly on waking. */
+  smartFade: boolean;
+  /** Length of that fade, minutes. */
+  fadeMin: number;
+  /** Smart wake-up on or off. */
+  smartWake: boolean;
+  /** Latest wake time, local "HH:MM". */
+  wakeAt: string;
+  /** Smart wake-up window before `wakeAt`, minutes: the rise starts in light sleep inside it, or at its end. */
+  wakeWindowMin: number;
+  /** Length of the gentle wake rise, minutes. */
+  riseMin: number;
+  /** Keep the raw overnight stream (large). Off keeps only the 30 s epoch features. */
+  keepRaw: boolean;
+  /** Soundscape for the night, as the sound module's soundscape id ('silence' for none). */
+  soundscape: string;
+  /** Sleep length that earns all duration points in the sleep score, hours. */
+  targetHours: number;
+  /** The person's usual heart rate for "below usual", or null to use this night's pre-sleep wake. */
+  usualHrBpm: number | null;
+  /** Show the Frontier readings (lucid-dream windows, hypnagogic onset, cycles) in the results. */
+  showFrontier: boolean;
+  /** Frontier: raise a live lucid-dream window flag in REM (a detection only; no sound). */
+  lucidCue: boolean;
+}
+
+export const DEFAULT_SLEEP_SETTINGS: SleepSettings = {
+  smartFade: true,
+  fadeMin: 15,
+  smartWake: false,
+  wakeAt: '07:00',
+  wakeWindowMin: 30,
+  riseMin: 10,
+  keepRaw: false,
+  soundscape: 'rain',
+  targetHours: 8,
+  usualHrBpm: null,
+  showFrontier: true,
+  lucidCue: false,
+};
 
 /** Settings of round 3 that moved into the per-person Appearance. */
 export interface LegacyAppearanceSettings {
@@ -366,4 +411,5 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   calibration: DEFAULT_CALIBRATION_SETTINGS,
   mind: DEFAULT_MIND_SETTINGS,
   fitCheck: DEFAULT_FIT_CHECK_SETTINGS,
+  sleep: DEFAULT_SLEEP_SETTINGS,
 };

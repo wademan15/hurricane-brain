@@ -30,11 +30,15 @@ export class Storage {
   constructor(kv: KvBackend) {
     this.kv = kv;
   }
+  /** The key-value backend, for modules with their own store (sleep nights). */
+  get backend(): KvBackend {
+    return this.kv;
+  }
 
   // ---- settings -----------------------------------------------------------------------------
   async loadSettings(): Promise<AppSettings> {
     const s = await this.kv.get<Partial<AppSettings>>('settings', SETTINGS_KEY);
-    return { ...DEFAULT_APP_SETTINGS, ...migrateSettings(s ?? {}), stream: { ...DEFAULT_APP_SETTINGS.stream, ...(s?.stream ?? {}) }, version: 1 };
+    return { ...DEFAULT_APP_SETTINGS, ...migrateSettings(s ?? {}), stream: { ...DEFAULT_APP_SETTINGS.stream, ...(s?.stream ?? {}) }, sleep: { ...DEFAULT_APP_SETTINGS.sleep, ...(s?.sleep ?? {}) }, version: 1 };
   }
   async saveSettings(s: AppSettings): Promise<void> {
     await this.kv.put('settings', SETTINGS_KEY, s);

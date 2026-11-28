@@ -3,9 +3,9 @@
  * `MemoryBackend` has the same behaviour for tests (values are structured-cloned on the way in
  * and out, as IndexedDB does).
  */
-export type StoreName = 'recordings' | 'recordingMeta' | 'sessions' | 'profiles' | 'settings' | 'results';
-/** `results` (per-session results records, app/src/results) was added in database version 2. */
-export const STORE_NAMES: StoreName[] = ['recordings', 'recordingMeta', 'sessions', 'profiles', 'settings', 'results'];
+export type StoreName = 'recordings' | 'recordingMeta' | 'sessions' | 'profiles' | 'settings' | 'results' | 'sleepNights';
+/** `results` (app/src/results) and `sleepNights` (app/src/sleep) were added in database version 2; version 3 makes sure both exist. */
+export const STORE_NAMES: StoreName[] = ['recordings', 'recordingMeta', 'sessions', 'profiles', 'settings', 'results', 'sleepNights'];
 
 export interface KvBackend {
   get<T>(store: StoreName, key: string): Promise<T | undefined>;
@@ -50,7 +50,8 @@ export class MemoryBackend implements KvBackend {
 }
 
 const DB_NAME = 'hurricane-brain';
-const DB_VERSION = 2;
+/** 3: 'results' and 'sleepNights'. The upgrade only creates missing stores, so any higher version keeps all data. */
+const DB_VERSION = 3;
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {

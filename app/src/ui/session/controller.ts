@@ -23,6 +23,7 @@ import type { EngineClient } from '../../engine/client';
 import type { EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
+import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
   createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD,
@@ -235,6 +236,8 @@ export class SessionController {
   private replayClosed: Link | null = null;
   private replayNotes: { tUs: number; json: Record<string, unknown> }[] = [];
   private replayWanted: string | null = null;
+  /** A sleep night riding on the current free session (app/src/sleep). */
+  private sleepRun: SleepRunHooks | null = null;
 
   constructor(deps: ControllerDeps) {
     this.deps = deps;
@@ -507,6 +510,7 @@ export class SessionController {
     const a = this.active;
     if (f.kind === 'slow' && a && !a.finishing) a.cascades.push(f);
     if (a && !a.finishing) this.pushMind(a, f);
+    if (a && !a.finishing && this.sleepRun) this.sleepRun.push(f);
     this.stream?.handleFrame(f);
     if (a?.runner) {
       a.runner.push(f);
@@ -548,6 +552,15 @@ export class SessionController {
     const link = this.requireLive();
     const now = this.now();
     await this.beginSession(link, freeSessionSpec(), this.nextSessionId(now, null), 'live');
+  }
+
+  /** A sleep night: a free session whose frames also go to the sleep adapter. */
+  async startSleep(run: SleepRunHooks): Promise<void> {
+    await this.startFree();
+    const a = this.active;
+    if (!a) return;
+    this.sleepRun = run;
+    run.begin({ sessionId: a.id, tStart: a.tStart, startedAt: a.startedAtIso, recordingId: this.link?.recordingId ?? null });
   }
 
   /** A session id that cannot repeat within this page load, whatever the clock and the random source do. */
@@ -886,6 +899,9 @@ export class SessionController {
     } else {
       results = this.sessionResults(a, this.deps.getProfile()?.userId ?? 'local', endIso, done, t, a.cascades.finish());
     }
+    const sleepRun = this.sleepRun;
+    this.sleepRun = null;
+    if (sleepRun) await sleepRun.end({ tEnd: t, endedAt: endIso, session: this.finishedCtx?.stored ?? null }).catch(() => {});
     this.active = null;
     this.set({
       session: null,

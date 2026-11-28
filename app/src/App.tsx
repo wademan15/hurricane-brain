@@ -13,6 +13,7 @@ import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
+import { SleepHome, SleepResults } from './sleep/ui/Sleep';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
@@ -23,11 +24,13 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
+  { to: 'sleep', label: 'Sleep', icon: 'sleep' },
   { to: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
+  sleep: 'Sleep',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -130,6 +133,9 @@ export function App() {
       break;
     case 'results':
       screen = path[1] ? <Results id={path[1]} navigate={navigate} /> : <HistoryList navigate={navigate} />;
+      break;
+    case 'sleep':
+      screen = path[1] ? <SleepResults id={path[1]} navigate={navigate} /> : <SleepHome navigate={navigate} />;
       break;
     default:
       screen = <Home navigate={navigate} />;
