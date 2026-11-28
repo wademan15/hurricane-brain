@@ -1,5 +1,5 @@
 /**
- * The sound of Hurricane Brain: a pure, dependency-free DSP core.
+ * The sound of Cohereah: a pure, dependency-free DSP core.
  *
  * It renders audio sample by sample from a stream of control values. It runs unchanged inside the
  * AudioWorkletProcessor (worklet.ts) and in unit tests (offline, in Node). Nothing in here reads a

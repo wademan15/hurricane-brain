@@ -5,6 +5,10 @@ import { FitCheck } from './ui/screens/FitCheck';
 import { Discover } from './ui/screens/Discover';
 import { HistoryDetail, HistoryList } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
+import { HeartLab } from './ui/screens/HeartLab';
+import { HeartInfo } from './ui/screens/HeartInfo';
+import { Progress } from './ui/screens/Progress';
+import { Learn } from './ui/screens/Learn';
 import { Onboarding } from './ui/screens/Onboarding';
 import { Profiles } from './ui/screens/Profiles';
 import { Ready } from './ui/screens/Ready';
@@ -12,10 +16,10 @@ import { Results } from './ui/screens/Results';
 import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Sessions } from './ui/screens/Sessions';
-import { Learn } from './ui/learn/Learn';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
+import { Sentic } from './ui/screens/Sentic';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
@@ -24,7 +28,10 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
   { to: 'sessions', label: 'Sessions', icon: 'sessions' },
   { to: 'programs', label: 'Programs', icon: 'programs' },
+  { to: 'progress', label: 'Progress', icon: 'progress' },
+  { to: 'heart', label: 'Heart', icon: 'heart' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
+  { to: 'sentic', label: 'Sentic', icon: 'sentic' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
   { to: 'sleep', label: 'Sleep', icon: 'sleep' },
@@ -33,8 +40,8 @@ const NAV: { to: string; label: string; icon: string }[] = [
 ];
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions', learn: 'Learn',
+  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
+  sleep: 'Sleep', sessions: 'Sessions',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -82,7 +89,7 @@ export function App() {
     const named = (section === 'programs' || section === 'history') && !!path[1];
     const setTitle = () => {
       const heading = document.querySelector<HTMLElement>('main h1')?.textContent?.trim();
-      document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Hurricane Brain`;
+      document.title = `${named && heading ? heading : (TITLES[section] ?? 'Home')} · Cohereah`;
     };
     setTitle();
     const main = named ? document.querySelector('main') : null;
@@ -114,9 +121,6 @@ export function App() {
     case 'sessions':
       screen = <Sessions navigate={navigate} />;
       break;
-    case 'learn':
-      screen = <Learn />;
-      break;
     case 'ready':
       screen = <Ready navigate={navigate} />;
       break;
@@ -129,14 +133,26 @@ export function App() {
     case 'programs':
       screen = path[1] ? <ProgramDetail id={path[1]} navigate={navigate} /> : <ProgramList navigate={navigate} />;
       break;
+    case 'progress':
+      screen = <Progress navigate={navigate} />;
+      break;
+    case 'heart':
+      screen = path[1] === 'info' ? <HeartInfo navigate={navigate} /> : <HeartLab navigate={navigate} />;
+      break;
     case 'discover':
       screen = <Discover navigate={navigate} />;
       break;
     case 'signatures':
       screen = <Signatures navigate={navigate} />;
       break;
+    case 'sentic':
+      screen = <Sentic navigate={navigate} />;
+      break;
     case 'history':
       screen = path[1] ? <HistoryDetail id={path[1]} navigate={navigate} /> : <HistoryList navigate={navigate} />;
+      break;
+    case 'learn':
+      screen = <Learn path={path} />;
       break;
     case 'settings':
       screen = <Settings />;
@@ -168,7 +184,7 @@ export function App() {
         </div>
       </main>
       <nav className="nav" aria-label="Main" inert={covered}>
-        <div className="brand">Hurricane Brain</div>
+        <div className="brand">Cohereah</div>
         {NAV.map((n) => (
           <a key={n.to} href={`#/${n.to}`} aria-current={section === n.to ? 'page' : undefined}>
             <Icon name={n.icon} />

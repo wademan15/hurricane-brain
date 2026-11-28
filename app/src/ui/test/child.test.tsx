@@ -12,7 +12,7 @@ import { lockedReason } from '../screens/Programs';
 describe('child settings', () => {
   it('the child preset values live in one place and merge with the speed', () => {
     expect(CHILD_ENGINE_PARAMS).toEqual({ quality_sd_max_uv: 200 });
-    expect(enginePrefs({ responseSpeed: 'quicker', harmonicsCount: false }, 'child')).toEqual({ quality_sd_max_uv: 200, integration_s: 15 });
+    expect(enginePrefs({ responseSpeed: 'quicker', harmonicsCount: false }, 'child')).toEqual({ quality_sd_max_uv: 200, 'heart.vagal_lo_hz': 0.24, 'heart.vagal_hi_hz': 1.04, integration_s: 15 });
     expect(enginePrefs({ responseSpeed: 'steady', harmonicsCount: false }, 'adult')).toEqual({});
     expect(enginePrefs({ responseSpeed: 'steady', harmonicsCount: false })).toEqual({});
   });

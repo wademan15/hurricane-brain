@@ -10,13 +10,13 @@
  */
 import { GENERAL_SAFETY, PHOTOSENSITIVITY } from '../copy';
 
-export const LEARN_INTRO = 'How Hurricane Brain reads you, where its readings come from, and where they stop.';
+export const LEARN_INTRO = 'How Cohereah reads you, where its readings come from, and where they stop.';
 
 export const LEARN_WELLNESS_INFO =
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and it does not replace care from a professional. If something worries you about your health, talk with a professional.';
+  'Cohereah is for wellness and self-exploration. It is not a medical device, and it does not replace care from a professional. If something worries you about your health, talk with a professional.';
 
 export const LEARN_WHAT_IT_DOES_NOT_CLAIM_INFO: string[] = [
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and nothing it shows is medical advice.',
+  'Cohereah is for wellness and self-exploration. It is not a medical device, and nothing it shows is medical advice.',
   'Four dry sensors cannot read specific emotions or thoughts. Anything the app calls your signature is built from your own marked blocks and tested before it is called reliable.',
   'When a value cannot be measured the app says so. It never shows a made-up or old number in its place.',
 ];

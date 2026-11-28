@@ -8,6 +8,8 @@ import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
 import { DEFAULT_CALIBRATION_SETTINGS, DEFAULT_MIND_SETTINGS, normalizeCalibrationSettings, normalizeMindSettings, type CalibrationSettings, type MindSettings } from '../mind/settings';
 
+import type { SenticSettings } from '../sentics/profile';
+
 export type ResponseSpeed = 'quicker' | 'steady' | 'slower';
 export type AgeGroup = 'child' | 'teen' | 'adult';
 
@@ -44,6 +46,10 @@ export interface Appearance {
   technicalNames: boolean;
   /** A grown-up gate (a sum) in front of Settings. */
   lock: boolean;
+  /** The calm / revved-up / low state ladder on the session screen, and which names it uses. Kid view always uses kid names. */
+  stateLadder: 'off' | 'plain' | 'polyvagal';
+  /** Quiet prompts for a grown-up sitting with a child. Automatic means on in the kid view. */
+  coregPrompts: 'auto' | 'on' | 'off';
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -59,6 +65,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   kidView: 'auto',
   technicalNames: false,
   lock: false,
+  stateLadder: 'plain',
+  coregPrompts: 'auto',
 };
 
 /** Defaults, then the base carried over from older settings, then what this person chose. A child's profile starts in Night Garden. */
@@ -297,6 +305,12 @@ export interface AppSettings {
    * stored blocks) and hand to the audio engine with `headsetFeedbackToAudioPatch`.
    */
   headsetFeedback: HeadsetFeedbackSettings;
+  /** Heart training choices (competitor-gap work). Optional: filled from defaults by heartTrainingSettings(). */
+  heartTraining?: Partial<HeartTrainingSettings>;
+  /** Progress and habit choices. Optional: filled from defaults by progressSettings(). */
+  progress?: Partial<ProgressSettings>;
+  /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
+  sentic?: Partial<SenticSettings>;
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */
@@ -366,6 +380,64 @@ export const DEFAULT_SLEEP_SETTINGS: SleepSettings = {
   showFrontier: true,
   lucidCue: false,
 };
+
+
+export interface HeartTrainingSettings {
+  /** Show breath patterns with holds (box, 4-7-8). Off by default: the app's rule is no breath holding. */
+  allowBreathHolds: boolean;
+  /** Default breath pattern id for Breath Patterns. */
+  breathPattern: string;
+  /** Coherence challenge level 1-4. */
+  coherenceLevel: 1 | 2 | 3 | 4;
+  /** Suggest moving coherence levels up or down automatically. */
+  autoCoherenceLevel: boolean;
+  /** Show the Morning Readiness card on Home. */
+  readinessCard: boolean;
+  /** Show Frontier readouts (brain-heart state, heart-brain ratio map, heartbeat-evoked probe) in the Heart lab. */
+  showFrontier: boolean;
+}
+
+export const DEFAULT_HEART_TRAINING: HeartTrainingSettings = {
+  allowBreathHolds: false,
+  breathPattern: 'coherent_6',
+  coherenceLevel: 2,
+  autoCoherenceLevel: true,
+  readinessCard: true,
+  showFrontier: true,
+};
+
+export interface ProgressSettings {
+  /** Weekly practice goal, minutes. */
+  weeklyMinutes: number;
+  /** Weekly goal, sessions. */
+  weeklySessions: number;
+  /** Show streaks (some people find them pressuring). */
+  showStreaks: boolean;
+  /** Rest days a week that do not break a streak. */
+  streakGraceDays: number;
+  /** Show milestones. */
+  showMilestones: boolean;
+  /** Ask for the short weekly check-in. */
+  weeklyCheckIn: boolean;
+  /** The course the person is following, or null. */
+  courseId: string | null;
+  /** Day the course started, YYYY-MM-DD. */
+  courseStart: string | null;
+}
+
+export const DEFAULT_PROGRESS: ProgressSettings = {
+  weeklyMinutes: 60,
+  weeklySessions: 5,
+  showStreaks: true,
+  streakGraceDays: 1,
+  showMilestones: true,
+  weeklyCheckIn: true,
+  courseId: null,
+  courseStart: null,
+};
+
+export const heartTrainingSettings = (s: Pick<AppSettings, 'heartTraining'>): HeartTrainingSettings => ({ ...DEFAULT_HEART_TRAINING, ...(s.heartTraining ?? {}) });
+export const progressSettings = (s: Pick<AppSettings, 'progress'>): ProgressSettings => ({ ...DEFAULT_PROGRESS, ...(s.progress ?? {}) });
 
 /** Settings of round 3 that moved into the per-person Appearance. */
 export interface LegacyAppearanceSettings {

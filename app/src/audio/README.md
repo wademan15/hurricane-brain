@@ -1,6 +1,6 @@
 # Sound layer (`app/src/audio`)
 
-The sound of Hurricane Brain. Most sessions are eyes closed, so the sound alone carries the state.
+The sound of Cohereah. Most sessions are eyes closed, so the sound alone carries the state.
 It is designed to calm: a warm mid register (tones roughly 100 to 1,000 Hz, rolled off above 700 Hz),
 slow predictable change, no beeps, chimes, clicks or sudden changes, and no penalty sound. Leaving a
 state is a gentle thinning. This borrows the design instinct of the Safe and Sound Protocol without

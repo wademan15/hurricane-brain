@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HurricaneView, SpectrumView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
-import { CascadeStates, GoldenRatioInfo, StateStrip } from '../components/Cascades';
+import { CascadeStates, StateStrip } from '../components/Cascades';
 import { JournalForm } from '../components/Journal';
 import { GLOSSARY, PHOTOSENSITIVITY } from '../copy';
 import { Button, Card, Modal, Note, PageHeader, Segmented, StateIcon } from '../components/kit';
+import { StateLadderPanel } from '../components/StateLadder';
 import { AlignmentDetails, AlignmentTrio, HeartLine, PeaksLine, SignalLine, useLive } from '../components/LiveReadout';
 import { AlignmentBars, CascadeChips, OneLine, StepStones, WordsTrio } from '../components/LiveVariants';
 import { plainSentence } from '../stateStatus';
@@ -14,6 +15,9 @@ import { HemisphereTable, PairTable } from '../components/LiveDetails';
 import { summarizeSignal, fmtDuration } from '../measured';
 import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings } from '../state/app';
 import { isChild, profileIaf, simpleViewOn } from '../session/child';
+import { KidsGarden } from '../components/KidsGarden';
+import { getProgram } from '../../training';
+import { levelReached } from '../../heart-training';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
 import { SessionResultsView } from '../components/ResultsView';
@@ -29,6 +33,7 @@ const RATING_TEXT: Record<RatingKey, { q: string; lo: string; hi: string }> = {
   emotion_intensity: { q: 'How strongly did you feel it?', lo: 'barely', hi: 'strongly' },
   calm: { q: 'How calm do you feel?', lo: 'not calm', hi: 'very calm' },
   alertness: { q: 'How alert do you feel?', lo: 'drowsy', hi: 'alert' },
+  heartbeat_count: { q: 'How many heartbeats did you count?', lo: '', hi: '' },
 };
 
 function RatingSheet({ keys, onDone }: { keys: RatingKey[]; onDone: (r: Partial<Record<RatingKey, number>>) => void }) {
@@ -39,7 +44,14 @@ function RatingSheet({ keys, onDone }: { keys: RatingKey[]; onDone: (r: Partial<
   const complete = keys.every((x) => vals[x] !== undefined);
   return (
     <div className="stack" role="group" aria-label="Rate the last block">
-      {keys.map((k) => (
+      {keys.map((k) => k === 'heartbeat_count' ? (
+        <label key={k} className="stack" style={{ gap: 6 }}>
+          <span>{RATING_TEXT[k].q}</span>
+          <input type="number" inputMode="numeric" min={0} max={400} step={1} data-testid="heartbeat-count"
+            value={vals[k] ?? ''} onChange={(e) => { const n = Number(e.target.value); if (e.target.value !== '' && Number.isFinite(n) && n >= 0) set(k, Math.round(n)); }} />
+          <span className="small" style={{ color: 'var(--live-subtle)' }}>Your own count, without touching your pulse. A guess is fine.</span>
+        </label>
+      ) : (
         <div key={k}>
           <div style={{ marginBottom: 6 }}>{RATING_TEXT[k].q}</div>
           <div className="ratebtns">
@@ -302,8 +314,14 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Note>
       ) : null}
-      {needIaf && !isReplay ? <Note>This child's alpha rhythm has not been measured yet, so the band names and the chance level are rough. Run the Calibration program first.</Note> : null}
-      {s?.guideOffNotice ? <Note>This block breathes with a guide at {s.pacerBpm} breaths a minute. The guide sound is off; you can turn it on in Settings.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
+      {needIaf && !isReplay ? <Note>Run the Calibration program first to tune the bands to this child's own alpha rhythm.</Note> : null}
+      {s?.guideOffNotice ? <Note>This block breathes at {s.pacerBpm} breaths a minute. Turn on the guide sound in Settings to hear it.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
+      {ap.stateLadder !== 'off' ? (
+        <StateLadderPanel names={simple ? 'kid' : ap.stateLadder} coreg={ap.coregPrompts === 'on' || (ap.coregPrompts === 'auto' && simple)} simple={simple} />
+      ) : null}
+      {s?.programId && getProgram(s.programId)?.family === 'kids' ? (
+        <KidsGarden level={levelReached(live.heart?.coherence?.score.v ?? null)} measured={live.heart?.coherence?.score.v != null} sessionKey={s.id} />
+      ) : null}
       {s?.ratingRequest && !isReplay ? (
         <div style={{ margin: '8px 0 12px' }}>
           <RatingSheet keys={s.ratingRequest.keys} onDone={(r) => controller.rate(r)} />
@@ -387,7 +405,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           <HeartLine live={live} heartExpected={heartExpected} />
         </div>
       ) : null}
-      <div style={{ marginTop: 8 }} className="small"><GoldenRatioInfo /></div>
         </>
       )}
 

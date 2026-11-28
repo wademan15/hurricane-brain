@@ -4,7 +4,8 @@ import { ProfileForm, type NewPerson } from '../components/ProfileForm';
 import {
   FIT_STEPS, GENERAL_SAFETY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, WHAT_IT_MEASURES, techniqueCautions,
 } from '../copy';
-import { LEARN_GOLDEN_RATIO_INFO, LEARN_WELLNESS_INFO, LEARN_WHAT_IT_DOES_NOT_CLAIM_INFO } from '../learn/info';
+// Consent: the wellness notes are required reading at setup, and live in Learn afterwards.
+import { WELLBEING_POINTS, WELLBEING_TITLE, WELLNESS } from '../../learn/content';
 import { useServices } from '../state/app';
 
 const STEPS = ['What it measures', 'Who is this for', 'Golden ratio alignment', 'Headphones', 'Safety and the screen', 'Privacy', 'Fitting the headband'] as const;
@@ -20,7 +21,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const first = useRef(true);
   // After Next or Back the new step's heading takes focus, so a screen reader announces it.
   useEffect(() => {
-    document.title = `${STEPS[i]} · Hurricane Brain`;
+    document.title = `${STEPS[i]} · Cohereah`;
     if (first.current) first.current = false;
     else h1.current?.focus();
   }, [i]);
@@ -47,7 +48,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <div className="app-main-inner">
         <header className="hero">
           <p className="dim small" aria-live="polite">Step {i + 1} of {STEPS.length}</p>
-          <h1 ref={h1} tabIndex={-1}>{i === 0 ? 'Welcome to Hurricane Brain' : STEPS[i]}</h1>
+          <h1 ref={h1} tabIndex={-1}>{i === 0 ? 'Welcome to Cohereah' : STEPS[i]}</h1>
         </header>
         <div className="meter" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={i + 1} aria-label="Setup progress" style={{ marginBottom: 20 }}>
           <i style={{ width: `${((i + 1) / STEPS.length) * 100}%` }} />
@@ -59,10 +60,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               <h2>What the app measures</h2>
               <ul>{WHAT_IT_MEASURES.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
-            <Note>{LEARN_WELLNESS_INFO}</Note>
+            <Note>{WELLNESS}</Note>
             <Card>
-              <h2>What it does not claim</h2>
-              <ul>{LEARN_WHAT_IT_DOES_NOT_CLAIM_INFO.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
+              <h2>{WELLBEING_TITLE}</h2>
+              <ul>{WELLBEING_POINTS.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
           </>
         ) : null}
@@ -78,11 +79,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {i === 2 ? (
           <Card>
             <p>{GOLDEN_RATIO_TEXT.measurement}</p>
-            <Note>{LEARN_GOLDEN_RATIO_INFO.research}</Note>
-            <h2>Two readings</h2>
-            <p>{LEARN_GOLDEN_RATIO_INFO.winter}</p>
-            <p>{LEARN_GOLDEN_RATIO_INFO.mainstream}</p>
-            <Note>{LEARN_GOLDEN_RATIO_INFO.stance}</Note>
+            <p className="dim">The story behind it, and the ideas it comes from, are in Learn whenever you want them.</p>
           </Card>
         ) : null}
 

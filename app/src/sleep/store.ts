@@ -64,7 +64,7 @@ export function sleepNightCsv(n: SleepNight): string {
     'hr_bpm', 'rmssd_ms', 'movement', 'still_frac', 'position',
   ];
   const lines = [
-    `# Hurricane Brain sleep night ${n.id}, started ${n.startedAt}. Stages are an estimate from a consumer headset, not a medical sleep test.`,
+    `# Cohereah sleep night ${n.id}, started ${n.startedAt}. Stages are an estimate from a consumer headset, not a medical sleep test.`,
     `# params ${n.paramsId}; score ${n.results.score.v ?? ''} (${n.results.score.why})`,
     head.join(','),
   ];

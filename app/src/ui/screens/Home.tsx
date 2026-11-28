@@ -6,7 +6,9 @@ import { BLUETOOTH_UNAVAILABLE, WIRED_NOTE } from '../copy';
 import { fmtDateTime, fmtDuration } from '../measured';
 import { useController, useProfile, useProfileInfo, useServices, useSettings, useAsync } from '../state/app';
 import { useStarter } from '../state/start';
-import { NEEDS_IAF_TEXT, needsIaf } from '../session/child';
+import { NEEDS_IAF_TEXT, needsIaf, isChild } from '../session/child';
+import { ReadinessCard } from './Progress';
+import { heartTrainingSettings } from '../../storage';
 
 export function Home({ navigate }: { navigate: (to: string) => void }) {
   const { controller, storage } = useServices();
@@ -53,7 +55,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Hurricane Brain" sub="Brainwave and heart biofeedback. Measured values only: when something cannot be measured, the app says so." />
+      <PageHeader title="Cohereah" sub="Brainwave and heart biofeedback. Measured values only: when something cannot be measured, the app says so." />
       <div className="row split" style={{ marginBottom: 12 }}>
         <span data-testid="active-person">Training as <strong>{info.name}</strong></span>
         <Button size="small" variant="ghost" onClick={() => navigate('profiles')}>Change person</Button>
@@ -68,6 +70,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Card>
       ) : null}
+
+      {heartTrainingSettings(settings).readinessCard && !isChild(info.ageGroup) && !st.session ? <ReadinessCard navigate={navigate} /> : null}
 
       {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}

@@ -2,9 +2,10 @@ import { useRef, useState } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { VIZ_SMOOTHING } from '../../viz';
 import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } from '../components/kit';
-import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
+import { HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
+import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
@@ -358,6 +359,8 @@ function SettingsBody() {
 
       <StreamSettings />
 
+      <HeartSettings />
+
       <Card>
         <h2>People</h2>
         <p className="dim">Everyone who trains on this device has their own calibration, history, signatures and anchors.</p>
@@ -368,14 +371,10 @@ function SettingsBody() {
 
       <Card>
         <h2>About</h2>
-        <p>Hurricane Brain {APP_VERSION}. Brainwave, heart, breath and body biofeedback for Muse headbands. Everything stays on your device.</p>
-        <p><a className="btn" href="#/learn">Learn: how it all works</a></p>
-        <h3>Golden ratio alignment</h3>
-        <p>{GOLDEN_RATIO_TEXT.measurement}</p>
+        <p>Cohereah {APP_VERSION}.</p>
         <h3>Privacy</h3>
         <ul>{PRIVACY.map((t) => <li key={t}>{t}</li>)}</ul>
-        <h3>Words used on the live screen</h3>
-        <dl>{GLOSSARY.map((g) => <div key={g.term} style={{ marginBottom: 8 }}><dt><strong>{g.term}</strong></dt><dd style={{ margin: 0 }} className="dim">{g.text}</dd></div>)}</dl>
+        <p><a href="#/learn">Learn</a> holds the tutorial, the science behind every program, safety and wellbeing, and the precise terms.</p>
       </Card>
     </div>
   );

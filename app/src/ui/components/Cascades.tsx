@@ -5,7 +5,6 @@
  */
 import type { Cascade, SlowFrame } from '../../engine/frames';
 import type { CascadeEvent, CascadeSnapshot, KeyCell } from '../../storage';
-import { GOLDEN_RATIO_TEXT } from '../copy';
 import { fmtDuration, measuredLine, notMeasuredText, numberLine, reasonPlain } from '../measured';
 import { chainText, type Live } from './LiveReadout';
 import { StateIcon } from './kit';
@@ -90,16 +89,6 @@ export function CascadeStates({ live }: { live: Live }) {
       <StateCell kind="octave" cascades={oct ? [oct] : []} status={f ? statusesOf(f.states).octave : null} forS={f ? f.states.octave.for_s : null} live={live} />
       <StateCell kind="both" cascades={phi && oct ? [phi, oct] : []} status={f ? statusesOf(f.states).both : null} forS={f ? f.states.both.for_s : null} live={live} />
     </div>
-  );
-}
-
-/** What golden ratio alignment measures. The research background and the readings of it are in Learn. */
-export function GoldenRatioInfo() {
-  return (
-    <details>
-      <summary>About golden ratio alignment</summary>
-      <p className="small">{GOLDEN_RATIO_TEXT.measurement}</p>
-    </details>
   );
 }
 

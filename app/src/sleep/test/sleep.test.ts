@@ -373,7 +373,7 @@ describe('night results', () => {
 describe('Frontier readings', () => {
   const f = easy.results.frontier;
   it('lucid-dream windows only in REM late in the night (detection only)', () => {
-    expect(f.label).toBe('Frontier');
+    expect(f.label).toBe('night_signals');
     expect(f.lucidWindows.length).toBeGreaterThan(0);
     const onset = easy.results.onsetT as number;
     for (const w of f.lucidWindows) {

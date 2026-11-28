@@ -175,7 +175,7 @@ export interface HypnagogicResult {
 }
 
 export interface FrontierResults {
-  label: 'Frontier';
+  label: 'night_signals';
   /** Epoch indices flagged as lucid-dream windows. */
   lucidWindows: { t0: number; t1: number }[];
   hypnagogic: HypnagogicResult;

@@ -201,7 +201,7 @@ The 20% deep and 22% REM targets are adult textbook shares (recalled, not checke
 source); deep sleep falls with age, so an older adult loses deep points for a normal night. The
 weights are a design choice, not a validated index. The parts are shown under the score.
 
-## Frontier readings (shown in the app as "Night signals"; `frontier.label = 'Frontier'` in the data)
+## Frontier readings (shown in the app as "Night signals"; `frontier.label = 'night_signals'` in the data)
 
 - **Lucid-dream windows** (detection only, no sound): late-night REM (>= 3 h after onset) in a
   REM run of >= 2 epochs with eye-movement density >= 20% of frames. Rationale: lucid dreams are

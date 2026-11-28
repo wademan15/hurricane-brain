@@ -149,6 +149,10 @@ pub struct HeartFrame {
     /// Frontier: respiratory sinus arrhythmia amplitude, peak to trough, bpm, from the heart rate
     /// series of the current source at the measured breathing rate.
     pub rsa_bpm: Measured,
+    /// Vagal tone readouts (vagal.rs).
+    pub vagal: crate::vagal::Vagal,
+    /// Heart rhythm coherence (coherence.rs).
+    pub coherence: crate::coherence::Coherence,
 }
 
 /// Events carried by the frame in which they happened.

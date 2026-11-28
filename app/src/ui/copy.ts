@@ -1,6 +1,8 @@
 /**
  * Plain-language text shown in the app. No medical claims (CLAUDE.md rule 7): the app measures
- * and reports; interpretations are offered as readings, not facts.
+ * and reports; interpretations are offered as readings, not facts. This text is immersive
+ * (src/immersion/rules.ts): evidence notes, research context and disclaimers live in
+ * src/learn/content.ts and are shown in the Learn section and at onboarding.
  */
 import { STRATEGIES, type SafetyFlag } from '../training';
 
@@ -21,7 +23,7 @@ export const HEADPHONES = [
   'Keep the volume comfortable. The app limits how loud it can get, and you can lower it further in Settings.',
 ];
 
-/** The one privacy sentence, used in onboarding, Settings and About. */
+/** The one privacy sentence, used in onboarding, Settings and Learn. */
 export const PRIVACY_SENTENCE =
   'Your data stays on this device unless you export it or turn on live stream out, which sends it only to the address you enter.';
 

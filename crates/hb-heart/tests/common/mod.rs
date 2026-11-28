@@ -71,6 +71,14 @@ pub fn all_measured(f: &HeartFrame) -> Vec<(String, Measured)> {
         ("breath_phase".into(), f.breath_phase),
         ("pacer_adherence".into(), f.pacer_adherence),
         ("high_hrv.stat".into(), f.high_hrv.stat),
+        ("vagal.ln_rmssd".into(), f.vagal.ln_rmssd),
+        ("vagal.ln_rsa".into(), f.vagal.ln_rsa),
+        ("vagal.rsa_amp_ms".into(), f.vagal.rsa_amp_ms),
+        ("vagal.vagal_index".into(), f.vagal.vagal_index),
+        ("coherence.ratio".into(), f.coherence.ratio),
+        ("coherence.score".into(), f.coherence.score),
+        ("coherence.level".into(), f.coherence.level),
+        ("coherence.peak_hz".into(), f.coherence.peak_hz),
     ];
     for c in &f.coupling {
         v.push((format!("{}:{}:value", c.brain, c.measure), c.value));

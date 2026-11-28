@@ -15,7 +15,7 @@ const line = (cells: unknown[]): string => cells.map(csvCell).join(',');
 
 export function sessionSummaryCsv(s: StoredSession): string {
   const out: string[] = [];
-  out.push(`# Hurricane Brain session export`);
+  out.push(`# Cohereah session export`);
   out.push(`# session,${csvCell(s.id)}`);
   out.push(`# program,${csvCell(s.programName)}`);
   out.push(`# started,${csvCell(s.startedAt)}`);

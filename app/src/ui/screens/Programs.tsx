@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  availablePrograms, getProgram, getStrategy, instantiateProgram, LADDER, NOT_OFFERED, planDiscoverySession, PROGRAMS, strategiesFor,
-  type EvidenceGrade, type Posture, type Program, type UserProfile, type VarValue, type VariableSpec,
+  availablePrograms, getProgram, getStrategy, instantiateProgram, LADDER, planDiscoverySession, PROGRAMS, strategiesFor,
+  type Posture, type Program, type UserProfile, type VarValue, type VariableSpec,
 } from '../../training';
 import { Badge, Button, Card, Field, Note, PageHeader } from '../components/kit';
 import { fmtDuration } from '../measured';
-import { useController, useProfile, useProfileInfo } from '../state/app';
+import { useController, useProfile, useProfileInfo, useSettings } from '../state/app';
+import { bpmOf, getPattern, hasHold } from '../../heart-training';
+import { heartTrainingSettings } from '../../storage';
 import { NEEDS_IAF_TEXT, needsIaf } from '../session/child';
 import type { AgeGroup } from '../../storage';
 import { useStarter } from '../state/start';
@@ -13,26 +15,13 @@ import { useStarter } from '../state/start';
 const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] = [
   { title: 'Getting started', blurb: 'Teach the app your signals and find what suits you.', families: ['calibration', 'profiling'] },
   { title: 'Calm and stillness', blurb: 'Quieten the body and raise calm alpha.', families: ['stillness', 'alpha'] },
-  { title: 'Deeper states', blurb: 'Slower rhythms, drowsy and dreamlike states. Often the least certain evidence.', families: ['theta', 'alpha_theta', 'sleep_onset'] },
+  { title: 'Deeper states', blurb: 'Slower rhythms, drowsy and dreamlike states.', families: ['theta', 'alpha_theta', 'sleep_onset'] },
   { title: 'Alignment', blurb: 'Golden ratio, octave and left-right balance. Always shown with the chance level.', families: ['alignment', 'hemisphere', 'asymmetry'] },
-  { title: 'Heart', blurb: 'Breathing rate, heart rhythm and variability. Needs a chest strap for most programs.', families: ['heart', 'brain_heart'] },
+  { title: 'Daily checks', blurb: 'Morning readiness, the vagal brake test and the heartbeat counting trainer. Measured with the headset\'s pulse sensor.', families: ['assessment'] },
+  { title: 'Heart', blurb: 'Breathing rate, heart rhythm, coherence and variability.', families: ['heart', 'brain_heart'] },
+  { title: 'For kids', blurb: 'Short, playful heart and calm practice for children, with no scores shown to the child.', families: ['kids'] },
   { title: 'Feelings, signatures and anchors', blurb: 'Personal states, learned from your own marked blocks.', families: ['emotion', 'signature', 'anchor'] },
 ];
-
-const GRADE_TEXT: Record<EvidenceGrade, string> = {
-  A: 'Grade A: well established',
-  'A-B': 'Grade A to B: well supported',
-  B: 'Grade B: supported, with limits',
-  'B-C': 'Grade B to C: some support, some doubt',
-  C: 'Grade C: weak or mixed evidence',
-  'C-D': 'Grade C to D: very weak',
-  D: 'Grade D: exploratory, no good evidence of a benefit',
-};
-const gradeTone = (g: EvidenceGrade): 'ok' | 'warn' | 'bad' | 'accent' => (g.startsWith('A') ? 'ok' : g === 'B' ? 'accent' : g === 'D' || g === 'C-D' ? 'bad' : 'warn');
-
-export function GradeBadge({ g }: { g: EvidenceGrade }) {
-  return <Badge tone={gradeTone(g)} title={GRADE_TEXT[g]}>Evidence {g}</Badge>;
-}
 
 export function lockedReason(p: Program, profile: UserProfile | null, ageGroup: AgeGroup | null = null): string | null {
   if (!profile) return 'Set up a profile first.';
@@ -57,11 +46,9 @@ function ProgramCard({ p, profile, ageGroup }: { p: Program; profile: UserProfil
         <h3 style={{ margin: 0 }}>
           <a href={`#/programs/${p.id}`} className="stretch">{p.name}</a>
         </h3>
-        <GradeBadge g={p.evidence.grade} />
       </div>
       <p className="dim" style={{ margin: '6px 0' }}>{p.summary}</p>
       <div className="tag-row">
-        {p.experimental ? <Badge tone="warn">Experimental</Badge> : null}
         {p.requires.eeg ? <Badge>Headset</Badge> : null}
         {p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : p.requires.heart === 'optional' ? <Badge>Chest strap optional</Badge> : null}
         {locked ? <Badge tone="warn">{locked}</Badge> : null}
@@ -75,7 +62,7 @@ export function ProgramList(_props: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   return (
     <div>
-      <PageHeader title="Programs" sub="Each program says how strong its evidence is, and where it is weak. Grades run from A (well established) to D (exploratory)." />
+      <PageHeader title="Programs" sub="Practices that adapt to you as you go. The science behind each one is in Learn." />
       {GROUPS.map((g) => {
         const items = PROGRAMS.filter((p) => g.families.includes(p.family));
         if (!items.length) return null;
@@ -89,17 +76,6 @@ export function ProgramList(_props: { navigate: (to: string) => void }) {
           </div>
         );
       })}
-      <h2>Not offered, and why</h2>
-      <Card>
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          {NOT_OFFERED.map((n) => (
-            <li key={n.target} style={{ marginBottom: 10 }}>
-              <strong>{n.target.replace(/_/g, ' ')}</strong>
-              <div className="dim">{n.reason}</div>
-            </li>
-          ))}
-        </ul>
-      </Card>
     </div>
   );
 }
@@ -160,6 +136,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
   const info = useProfileInfo();
   const program = getProgram(id);
   const [values, setValues] = useState<Record<string, VarValue>>({});
+  const allowHolds = heartTrainingSettings(useSettings()).allowBreathHolds;
   const [level, setLevel] = useState<number | null>(null);
   const [strategy, setStrategy] = useState('');
   const [posture, setPosture] = useState<Posture>('upright');
@@ -241,8 +218,6 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       <nav aria-label="Breadcrumb"><a className="crumb" href="#/programs">Programs</a></nav>
       <PageHeader title={program.name} sub={program.summary} />
       <div className="tag-row">
-        <GradeBadge g={program.evidence.grade} />
-        {program.experimental ? <Badge tone="warn">Experimental</Badge> : null}
         {program.requires.eeg ? <Badge>Headset</Badge> : null}
         {program.requires.heart !== 'none' ? <Badge>Chest strap {program.requires.heart}</Badge> : null}
         {plannedS !== null ? <Badge>About {fmtDuration(plannedS)}</Badge> : null}
@@ -252,13 +227,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       <Card>
         <h2>What it is</h2>
         <p>{program.description}</p>
-      </Card>
-
-      <Card>
-        <h2>The evidence, honestly</h2>
-        <p><strong>{GRADE_TEXT[program.evidence.grade]}.</strong> {program.evidence.summary}</p>
-        {program.evidence.sources.length ? <p className="small dim">Sources named in the research brief (not independently re-checked by the app): {program.evidence.sources.join('; ')}.</p> : null}
-        {program.experimental ? <Note tone="warn">This program is experimental. It is offered for exploration, and the app does not claim it helps.</Note> : null}
+        <p className="small"><a href={`#/learn/programs/${program.id}`}>The science behind {program.name}</a></p>
       </Card>
 
       <Card>
@@ -281,9 +250,18 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
             </select>
           </Field>
         ) : null}
-        {program.variables.map((v) => (
-          <VariableInput key={v.id} v={v} value={merged[v.id]} onChange={(x) => setValues((s) => ({ ...s, [v.id]: x }))} />
-        ))}
+        {program.variables.map((v) => {
+          // Breath patterns: hide patterns with holds unless allowed, and set the pacer rate from the pattern.
+          const vv = v.id === 'breath_pattern' && !allowHolds ? { ...v, options: v.options?.filter((o) => { const pt = getPattern(String(o.value)); return !pt || !hasHold(pt); }) } : v;
+          return (
+            <VariableInput key={v.id} v={vv} value={merged[v.id]} onChange={(x) => setValues((s) => {
+              const next = { ...s, [v.id]: x };
+              const pt = v.id === 'breath_pattern' ? getPattern(String(x)) : undefined;
+              if (pt) next.pacer_bpm = Math.round(bpmOf(pt, profile?.resonance?.bpm ?? null) * 10) / 10;
+              return next;
+            })} />
+          );
+        })}
         {usesUserChoice ? (
           <Field label="Technique" hint="Which way you bring on the state. Leave on 'best so far' to use what your profile has found.">
             <select value={strategy} onChange={(e) => setStrategy(e.target.value)}>

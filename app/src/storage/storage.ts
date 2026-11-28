@@ -44,6 +44,15 @@ export class Storage {
     await this.kv.put('settings', SETTINGS_KEY, s);
   }
 
+  // ---- progress (readiness readings, assessments, tags, check-ins) ---------------------------
+  /** One record per person, kept in the settings store under `progress:<profileId>`. */
+  async loadProgress<T>(profileId: string): Promise<T | null> {
+    return (await this.kv.get<T>('settings', `progress:${profileId}`)) ?? null;
+  }
+  async saveProgress<T>(profileId: string, data: T): Promise<void> {
+    await this.kv.put('settings', `progress:${profileId}`, data);
+  }
+
   // ---- profiles -----------------------------------------------------------------------------
   async listProfiles(): Promise<UserProfile[]> {
     return this.kv.getAll<UserProfile>('profiles');
@@ -57,6 +66,7 @@ export class Storage {
   /** Delete a profile and every session that belongs to it (recordings go with their last session). */
   async deleteProfile(userId: string): Promise<void> {
     for (const s of await this.listSessions(userId)) await this.deleteSession(s.id);
+    await this.kv.delete('settings', `progress:${userId}`);
     await this.kv.delete('profiles', userId);
   }
   exportProfileJson(p: UserProfile, appearance?: Partial<Appearance>): string {
@@ -78,7 +88,7 @@ export class Storage {
     try {
       p = parseProfile(text);
     } catch (e) {
-      throw new Error(e instanceof Error ? e.message : 'not a Hurricane Brain profile');
+      throw new Error(e instanceof Error ? e.message : 'not a Cohereah profile');
     }
     if (typeof p.userId !== 'string' || !p.userId) throw new Error('the profile file has no user id');
     await this.saveProfile(p);

@@ -129,7 +129,7 @@ describe('SessionController replay path', () => {
   it('refuses a file that is not a recording, with a plain message', async () => {
     const { deps } = makeDeps();
     const c = new SessionController(deps);
-    await expect(c.startReplay(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { label: 'bad' })).rejects.toThrow(/not a Hurricane Brain raw recording/);
+    await expect(c.startReplay(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), { label: 'bad' })).rejects.toThrow(/not a Cohereah raw recording/);
   });
 });
 
@@ -284,7 +284,7 @@ describe('settings that reach the engine', () => {
     const s1 = new ManualSource('muse');
     const h1 = makeDeps({ museFactory: () => s1, getProfileInfo: () => ({ name: 'Kid', ageGroup: 'child' }), settings: { responseSpeed: 'slower' } });
     await connected(h1, s1);
-    expect(h1.engines[0].configs[0].params).toEqual({ quality_sd_max_uv: 200, integration_s: 60 });
+    expect(h1.engines[0].configs[0].params).toEqual({ quality_sd_max_uv: 200, 'heart.vagal_lo_hz': 0.24, 'heart.vagal_hi_hz': 1.04, integration_s: 60 });
 
     const s2 = new ManualSource('muse');
     const h2 = makeDeps({ museFactory: () => s2, getProfileInfo: () => ({ name: 'Grown-up', ageGroup: 'adult' }) });

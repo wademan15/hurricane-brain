@@ -256,5 +256,5 @@ export function frontierResults(epochs: EpochFeatures[], staged: StagedEpoch[], 
     return e ? Math.max(e.frontal.spindleFrac ?? -1, e.temporal.spindleFrac ?? -1) : -1;
   }).filter((v) => v >= 0);
 
-  return { label: 'Frontier', lucidWindows: lucid, hypnagogic, cycles, swaByHour, swaSlopeDbPerH: slope, spindleDensity: mean(lightSp) };
+  return { label: 'night_signals', lucidWindows: lucid, hypnagogic, cycles, swaByHour, swaSlopeDbPerH: slope, spindleDensity: mean(lightSp) };
 }

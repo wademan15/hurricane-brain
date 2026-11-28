@@ -52,7 +52,7 @@ async function onboard(page, { name, child, shots, tag }) {
   await page.goto(URL_);
   await page.getByRole('heading', { name: /Welcome/ }).waitFor();
   const title0 = await page.title();
-  check(`${tag}: onboarding sets a page title`, /Hurricane Brain/.test(title0), title0);
+  check(`${tag}: onboarding sets a page title`, /Cohereah/.test(title0), title0);
   for (let step = 1; step <= 7; step++) {
     if (step === 2) {
       if (name) await page.getByPlaceholder('Me').fill(name);
@@ -137,7 +137,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     page.on('pageerror', (e) => errs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await onboard(page, { name: 'Sam', child: true, shots: true, tag });
-    check(`${tag}: home has its own page title`, /^Home · Hurricane Brain$/.test(await page.title()), await page.title());
+    check(`${tag}: home has its own page title`, /^Home · Cohereah$/.test(await page.title()), await page.title());
     await page.screenshot({ path: OUT + `${tag}-10-home.png`, fullPage: true });
     await axe(page, `${tag} home`);
     check(`${tag}: home has no horizontal overflow`, !(await overflow(page)));
@@ -146,7 +146,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     // ---- get ready (nothing pending), and the plain screens ----
     for (const [name, r, title] of [['11-get-ready', 'ready', 'Get ready'], ['12-fit', 'fit', 'Fit and signal check'], ['13-programs', 'programs', 'Programs'], ['14-program', 'programs/calibration', ''], ['15-discover', 'discover', 'Discover'], ['16-signatures', 'signatures', 'Signatures'], ['17-people', 'profiles', 'People'], ['18-session-none', 'session', 'Session']]) {
       await go(page, '#/' + r);
-      if (title) check(`${tag}: ${r} page title`, (await page.title()) === `${title} · Hurricane Brain`, await page.title());
+      if (title) check(`${tag}: ${r} page title`, (await page.title()) === `${title} · Cohereah`, await page.title());
       if (name === '11-get-ready' || name === '13-programs') await page.screenshot({ path: OUT + `${tag}-${name}.png`, fullPage: true });
       await axe(page, `${tag} ${r}`);
       check(`${tag}: ${r} has no horizontal overflow`, !(await overflow(page)));
@@ -302,7 +302,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     await go(page, '#/history/s_seed_phi3', 800);
     await page.getByTestId('event-log').scrollIntoViewIfNeeded();
     await page.screenshot({ path: OUT + `${tag}-51-history-events.png` });
-    check(`${tag}: history detail names its page`, /Hurricane Brain$/.test(await page.title()) && !/^History · /.test(await page.title()), await page.title());
+    check(`${tag}: history detail names its page`, /Cohereah$/.test(await page.title()) && !/^History · /.test(await page.title()), await page.title());
     await axe(page, `${tag} history detail with event log`);
     const hist = await page.innerText('body');
     check(`${tag}: history shows the cascade event log and the journal`, /Golden ratio, octave and both at once/.test(hist) && /Felt settled/.test(hist) && /theta/.test(hist));

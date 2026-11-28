@@ -17,6 +17,7 @@
 //! zones are relative to; `set_pacer_pattern` gives the pacer as in/hold/out/hold seconds.
 
 pub mod beats;
+pub mod coherence;
 pub mod coupling;
 pub mod dsp;
 pub mod hrv;
@@ -31,6 +32,7 @@ pub mod hr_zone;
 pub mod motion;
 pub mod position;
 pub mod pulse_artifact;
+pub mod vagal;
 
 pub use params::{HeartParams, ParamValue};
 pub use optics::{Optics, OpticsEngine};
@@ -474,6 +476,11 @@ impl HeartEngine {
             }
         };
 
+        let (vag, coh) = match series {
+            None => (vagal::Vagal::null(Reason::NoData), coherence::Coherence::null(Reason::NoData)),
+            Some(s) => (vagal::compute(&p, &s.beats, s.first_t, t, td.rmssd), coherence::compute(&p, &s.beats, s.first_t, t)),
+        };
+
         let measure = match p.high_hrv_measure.as_str() {
             "sdnn" => td.sdnn,
             "lf_power" => fd.lf,
@@ -527,6 +534,8 @@ impl HeartEngine {
             hr_zone: ext.hr_zone,
             pulse_leak: self.leak_out.clone(),
             rsa_bpm: ext.rsa_bpm,
+            vagal: vag,
+            coherence: coh,
         }
     }
 

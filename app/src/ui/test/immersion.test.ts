@@ -26,7 +26,7 @@ const SURFACES = (rel: string): boolean => {
   if (rel.startsWith('viz/')) return true;
   if (rel.startsWith('sleep/ui/')) return true;
   if (rel.startsWith('ui/components/')) return rel !== 'ui/components/IntervalBar.tsx'; // Discover and Signatures only
-  if (rel.startsWith('ui/screens/')) return !/\/(Programs|Discover|Signatures)\.tsx$/.test(rel);
+  if (rel.startsWith('ui/screens/')) return !/\/(Programs|Discover|Signatures|Learn|HeartInfo)\.tsx$/.test(rel);
   return false;
 };
 
