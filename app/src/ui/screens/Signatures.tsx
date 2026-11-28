@@ -271,7 +271,7 @@ export function Signatures({ navigate }: { navigate: (to: string) => void }) {
     <div>
       <PageHeader title="Signatures" sub="A signature is what a feeling looks like in your own brain and heart measurements. It is personal, and it is tested before it is called reliable." />
       <Note>
-        Four dry sensors cannot read emotions in general, and the evidence for doing so is weak. Everything here is learned from blocks you mark yourself and checked on sessions it has not seen. Until then it says "still learning".
+        Every signature is learned from blocks you mark yourself and checked on sessions it has not seen. Until then it says "still learning".
       </Note>
       <h2>Your signatures</h2>
       {states.length ? states.map((s) => <SignatureCard key={s} profile={profile} state={s} sig={profile.signatures.find((x) => x.state === s) ?? null} navigate={navigate} />) : <Card><p className="dim">No feeling practised yet.</p></Card>}

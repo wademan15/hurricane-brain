@@ -1,6 +1,8 @@
 /**
  * Plain-language text shown in the app. No medical claims (CLAUDE.md rule 7): the app measures
- * and reports; interpretations are offered as readings, not facts.
+ * and reports; interpretations are offered as readings, not facts. This text is immersive
+ * (src/immersion/rules.ts): evidence notes, research context and disclaimers live in
+ * src/learn/content.ts and are shown in the Learn section and at onboarding.
  */
 import { STRATEGIES, type SafetyFlag } from '../training';
 
@@ -10,22 +12,9 @@ export const WHAT_IT_MEASURES = [
   'With a chest strap: heart rate, beat-to-beat variability (RMSSD), the rhythm of your heart and an estimate of your breathing.',
 ];
 
-export const WHAT_IT_DOES_NOT_CLAIM = [
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and nothing it shows is medical advice.',
-  'Four dry sensors cannot read specific emotions or thoughts. Anything the app calls your signature is built from your own marked blocks and tested before it is called reliable.',
-  'When a value cannot be measured the app says "not measured" and why. It never shows a made-up or old number in its place.',
-];
-
 export const GOLDEN_RATIO_TEXT = {
   measurement:
     'Golden ratio alignment is a measurement. It asks how closely the frequency ratios between your confirmed rhythm peaks sit near 1.618. The app always shows it beside octave alignment (ratios near 2) and the chance level, so you can see whether a reading is more than the app would find in random peaks.',
-  winter:
-    'One reading, associated with Dan Winter, takes a high golden ratio alignment to indicate coherent, well-organised rhythmic activity.',
-  mainstream:
-    'The mainstream reading is that golden-ratio spacing is the most "irrational" spacing, and rhythms with such spacing are the least likely to lock onto one another, which keeps them from synchronizing.',
-  research:
-    'What the published research tested: ratios of 2 to 1 (octave) and 3 to 1 between rhythms such as theta and alpha. The golden ratio has not been tested in that research. Looking for golden ratio alignment is this app\'s own hypothesis, a frontier idea that you can explore with the chance level beside it.',
-  stance: 'The app measures the alignment and takes no side between these readings.',
 };
 
 export const HEADPHONES = [
@@ -34,7 +23,7 @@ export const HEADPHONES = [
   'Keep the volume comfortable. The app limits how loud it can get, and you can lower it further in Settings.',
 ];
 
-/** The one privacy sentence, used in onboarding, Settings and About. */
+/** The one privacy sentence, used in onboarding, Settings and Learn. */
 export const PRIVACY_SENTENCE =
   'Your data stays on this device unless you export it or turn on live stream out, which sends it only to the address you enter.';
 
@@ -79,12 +68,6 @@ export const BLUETOOTH_UNAVAILABLE =
   'This browser cannot connect to Bluetooth devices. Connecting works in Chrome or Edge on Windows, Mac, Linux and Android. It does not work in Safari or Firefox, or in any browser on an iPhone or iPad. You can still replay recorded sessions and look at your history here.';
 
 export const WIRED_NOTE = 'A Muse must not be paired in your system settings or connected to another app. Close the Muse phone app, then choose the headset in the list.';
-
-export const WELLNESS =
-  'Hurricane Brain is for wellness and self-exploration. It is not a medical device, and it does not replace care from a professional. If something worries you about your health, talk with a professional.';
-
-export const STORE_DESCRIPTION =
-  'A brainwave and heart biofeedback app for Muse headbands and the Polar H10 chest strap. See your own rhythms as a slowly moving picture and a gentle sound. Wellness and self-exploration, not a medical device. Everything stays on your device.';
 
 export const PHOTOSENSITIVITY = [
   'The picture on screen does not flash. It moves slowly, and nothing on it changes faster than a few times a second.',
@@ -162,7 +145,7 @@ export const GLOSSARY: { term: string; text: string }[] = [
   { term: 'Random peaks did this well', text: 'The fraction of chance draws that scored at least as well as your reading, written as "3 in 100". Small means your reading beat most of the chance draws.' },
   { term: 'Cascade', text: 'A chain of rhythm peaks, each about 1.618 times (golden) or 2 times (octave) the one below it. A "chain of 3 peaks" has two steps.' },
   { term: 'Fading', text: 'The app keeps a state for a few seconds after the reading drops, so it does not flicker on and off. While the reading is already below the level that ends the state, the badge says Fading, and the picture and the sound have already eased.' },
-  { term: 'Holding', text: 'The reading has cleared the evidence bar for long enough to count as a state. It leaves the state only when it falls clearly below that bar, so it does not flicker.' },
+  { term: 'Holding', text: 'The reading has cleared the bar for long enough to count as a state. It leaves the state only when it falls clearly below that bar, so it does not flicker.' },
   { term: 'Not measured', text: 'The app could not measure it right now, and says why. It never shows zero or an old number in its place.' },
   { term: 'Possible harmonic, not counted', text: 'A peak whose frequency is a whole-number multiple of a lower peak. It may be an echo of that peak, so it is not counted toward octave alignment unless you change that in Settings.' },
 ];

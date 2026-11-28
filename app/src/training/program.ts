@@ -275,7 +275,7 @@ function collectText(p: Program): { path: string; text: string }[] {
     { path: 'name', text: p.name },
     { path: 'summary', text: p.summary },
     { path: 'description', text: p.description },
-    { path: 'evidence.summary', text: p.evidence.summary },
+    { path: 'evidence.summary', text: p.evidence.summary }, // immersion-ok: validation path
   ];
   p.safetyNotes.forEach((t, i) => out.push({ path: `safetyNotes[${i}]`, text: t }));
   p.contraindications.forEach((t, i) => out.push({ path: `contraindications[${i}]`, text: t }));
@@ -298,8 +298,8 @@ export function validateProgram(p: Program): ValidationIssue[] {
   if (!ID_RE.test(p.id)) err('id', 'must be snake_case');
   if (!(Number.isInteger(p.version) && p.version >= 1)) err('version', 'must be a positive integer');
   for (const k of ['name', 'summary', 'description'] as const) if (!p[k]?.trim()) err(k, 'must not be empty');
-  if (!['A', 'A-B', 'B', 'B-C', 'C', 'C-D', 'D', 'F'].includes(p.evidence?.grade)) err('evidence.grade', 'invalid grade');
-  if (!p.evidence?.summary?.trim()) err('evidence.summary', 'must state the evidence honestly');
+  if (!['A', 'A-B', 'B', 'B-C', 'C', 'C-D', 'D', 'F'].includes(p.evidence?.grade)) err('evidence.grade', 'invalid grade'); // immersion-ok: developer error
+  if (!p.evidence?.summary?.trim()) err('evidence.summary', 'must state the evidence honestly'); // immersion-ok: developer error
 
   // Variables
   const varIds = new Set<string>();
@@ -342,7 +342,7 @@ export function validateProgram(p: Program): ValidationIssue[] {
         try {
           for (const path of pathExpansions(t.field, p.variables)) {
             compileField(path);
-            if (FORBIDDEN_TARGET_RE.test(path)) err(at, `'${path}' cannot be trained honestly on this headset (gamma, waking delta and SMR are not offered)`);
+            if (FORBIDDEN_TARGET_RE.test(path)) err(at, `'${path}' cannot be trained on this headset (gamma, waking delta and SMR are not offered)`);
           }
         } catch (e) {
           err(at, (e as Error).message);

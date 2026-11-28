@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Note } from '../components/kit';
 import { ProfileForm, type NewPerson } from '../components/ProfileForm';
 import {
-  FIT_STEPS, GENERAL_SAFETY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, WELLNESS, WHAT_IT_DOES_NOT_CLAIM, WHAT_IT_MEASURES, techniqueCautions,
+  FIT_STEPS, GENERAL_SAFETY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, WHAT_IT_MEASURES, techniqueCautions,
 } from '../copy';
+// Consent: the wellness notes are required reading at setup, and live in Learn afterwards.
+import { WELLBEING_POINTS, WELLBEING_TITLE, WELLNESS } from '../../learn/content';
 import { useServices } from '../state/app';
 
 const STEPS = ['What it measures', 'Who is this for', 'Golden ratio alignment', 'Headphones', 'Safety and the screen', 'Privacy', 'Fitting the headband'] as const;
@@ -60,8 +62,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             </Card>
             <Note>{WELLNESS}</Note>
             <Card>
-              <h2>What it does not claim</h2>
-              <ul>{WHAT_IT_DOES_NOT_CLAIM.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
+              <h2>{WELLBEING_TITLE}</h2>
+              <ul>{WELLBEING_POINTS.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>
             </Card>
           </>
         ) : null}
@@ -77,11 +79,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         {i === 2 ? (
           <Card>
             <p>{GOLDEN_RATIO_TEXT.measurement}</p>
-            <Note>{GOLDEN_RATIO_TEXT.research}</Note>
-            <h2>Two readings</h2>
-            <p>{GOLDEN_RATIO_TEXT.winter}</p>
-            <p>{GOLDEN_RATIO_TEXT.mainstream}</p>
-            <Note>{GOLDEN_RATIO_TEXT.stance}</Note>
+            <p className="dim">The story behind it, and the ideas it comes from, are in Learn whenever you want them.</p>
           </Card>
         ) : null}
 

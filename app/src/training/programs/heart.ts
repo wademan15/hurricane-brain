@@ -39,7 +39,7 @@ export const RESONANCE_FINDING: Program = program({
     b.baseline('any', 'Breathe naturally. This is your resting heart rhythm for today.'),
     ...[6.5, 6.0, 5.5, 5.0, 4.5].flatMap((rate) => [
       { id: `pace_${String(rate).replace('.', '_')}`, kind: 'strategy' as const, durationS: { var: 'trial_s' }, feedback: false, eyes: 'any' as const, strategy: 'breath_resonance', pacer: rate, ratings: ['ease' as const],
-        guidance: { title: `${rate} breaths a minute`, start: `Follow the pacer at ${rate} breaths a minute: in as it rises, out as it falls. Easy, not too deep. The pacer is a guide, not a measurement.` } },
+        guidance: { title: `${rate} breaths a minute`, start: `Follow the pacer at ${rate} breaths a minute: in as it rises, out as it falls. Easy, not too deep.` } },
       b.rest({ id: `rest_${String(rate).replace('.', '_')}`, dur: { var: 'rest_s' }, text: 'Breathe naturally for a moment.' }),
     ]),
   ],

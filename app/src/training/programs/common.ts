@@ -160,7 +160,7 @@ export const COMMON_VISUAL: Binding<VisualElement>[] = [
 ];
 
 export const SAFETY = {
-  general: 'This is a relaxation and self-awareness practice, not a medical device. Stop if you feel unwell.',
+  general: 'Stop whenever you like: open your eyes, feel your feet on the floor and breathe out slowly. Stop if you feel unwell.',
   epilepsy: 'If you have epilepsy or a seizure history, check with your doctor before using biofeedback.',
   deepStates: 'Deep relaxed states can bring up strong images, memories or feelings. You can stop at any time: open your eyes, feel your feet on the floor, and take a long slow breath out. The sound fades out gently.',
   psych: 'If you have a history of psychosis or a bipolar condition, talk with a clinician before doing deep-state practice.',

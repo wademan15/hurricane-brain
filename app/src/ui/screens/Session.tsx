@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { HurricaneView, SpectrumView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
-import { CascadeStates, GoldenRatioInfo, StateStrip } from '../components/Cascades';
+import { CascadeStates, StateStrip } from '../components/Cascades';
 import { JournalForm } from '../components/Journal';
 import { GLOSSARY, PHOTOSENSITIVITY } from '../copy';
 import { Button, Card, Modal, Note, PageHeader, Segmented, StateIcon } from '../components/kit';
@@ -303,8 +303,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Note>
       ) : null}
-      {needIaf && !isReplay ? <Note>This child's alpha rhythm has not been measured yet, so the band names and the chance level are rough. Run the Calibration program first.</Note> : null}
-      {s?.guideOffNotice ? <Note>This block uses a breathing guide at {s.pacerBpm} breaths a minute. The guide sound is off; you can turn it on in Settings. It is a guide, not a measurement.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute (a guide, not a measurement).</Note> : null}
+      {needIaf && !isReplay ? <Note>Run the Calibration program first to tune the bands to this child's own alpha rhythm.</Note> : null}
+      {s?.guideOffNotice ? <Note>This block breathes at {s.pacerBpm} breaths a minute. Turn on the guide sound in Settings to hear it.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
       {ap.stateLadder !== 'off' ? (
         <StateLadderPanel names={simple ? 'kid' : ap.stateLadder} coreg={ap.coregPrompts === 'on' || (ap.coregPrompts === 'auto' && simple)} simple={simple} />
       ) : null}
@@ -394,7 +394,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           <HeartLine live={live} heartExpected={heartExpected} />
         </div>
       ) : null}
-      <div style={{ marginTop: 8 }} className="small"><GoldenRatioInfo /></div>
         </>
       )}
 

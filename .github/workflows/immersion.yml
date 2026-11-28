@@ -1,0 +1,29 @@
+name: Immersion guard
+
+# Fails when a hedge, evidence label or caveat ("Frontier", "contested", "Grade C",
+# "experimental", "research suggests" ...) reaches an immersive surface of the app.
+# That context belongs in the Learn section. Rule and conventions: app/src/immersion/rules.ts
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  immersion:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:immersion

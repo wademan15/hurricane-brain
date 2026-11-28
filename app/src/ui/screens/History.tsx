@@ -146,7 +146,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
 
       <Card>
         <h2>Golden ratio, octave and both at once</h2>
-        <p className="small dim">Each stretch in which the state held, from the engine's own frames, with the chance level alongside. The published research tested 2:1 and 3:1; golden ratio alignment is this app's own hypothesis.</p>
+        <p className="small dim">Each stretch in which the state held, from the engine's own frames, with the chance level alongside.</p>
         <CascadeEventLog events={s.cascadeEvents} tStart={s.tStart} />
       </Card>
 
