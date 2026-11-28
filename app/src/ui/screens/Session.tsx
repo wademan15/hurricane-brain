@@ -6,6 +6,7 @@ import { CascadeStates, GoldenRatioInfo, StateStrip } from '../components/Cascad
 import { JournalForm } from '../components/Journal';
 import { GLOSSARY, PHOTOSENSITIVITY } from '../copy';
 import { Button, Card, Modal, Note, PageHeader, Segmented, StateIcon } from '../components/kit';
+import { StateLadderPanel } from '../components/StateLadder';
 import { AlignmentDetails, AlignmentTrio, HeartLine, PeaksLine, SignalLine, useLive } from '../components/LiveReadout';
 import { AlignmentBars, CascadeChips, OneLine, StepStones, WordsTrio } from '../components/LiveVariants';
 import { plainSentence } from '../stateStatus';
@@ -293,6 +294,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       ) : null}
       {needIaf && !isReplay ? <Note>This child's alpha rhythm has not been measured yet, so the band names and the chance level are rough. Run the Calibration program first.</Note> : null}
       {s?.guideOffNotice ? <Note>This block uses a breathing guide at {s.pacerBpm} breaths a minute. The guide sound is off; you can turn it on in Settings. It is a guide, not a measurement.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute (a guide, not a measurement).</Note> : null}
+      {ap.stateLadder !== 'off' ? (
+        <StateLadderPanel names={simple ? 'kid' : ap.stateLadder} coreg={ap.coregPrompts === 'on' || (ap.coregPrompts === 'auto' && simple)} simple={simple} />
+      ) : null}
       {s?.ratingRequest && !isReplay ? (
         <div style={{ margin: '8px 0 12px' }}>
           <RatingSheet keys={s.ratingRequest.keys} onDone={(r) => controller.rate(r)} />

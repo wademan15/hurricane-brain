@@ -200,6 +200,8 @@ textarea { resize: vertical; }
 .person[aria-current='true'] .avatar { background: var(--accent); color: var(--accent-ink); }
 .live-banner { background: var(--live-chip-bg); border: var(--border-w) solid var(--live-control-on-border); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-2); }
 .live-sub { color: var(--live-dim); }
+.ladder { background: var(--live-chip-bg); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-2); }
+.ladder-prompt { margin: var(--space-2) 0 0; font-size: 1.05em; }
 
 /* chance list inside the alignment trio, and the narrow-screen arrangement of the live dock */
 .chance-list { display: grid; grid-template-columns: max-content 1fr; gap: 0 var(--space-2); margin: var(--space-1) 0 0; font-size: 0.74rem; line-height: 1.3; }
