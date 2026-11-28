@@ -160,7 +160,7 @@ export class FeedbackBinder {
       element: 'pacer',
       on: breathMode || this.s.breathGuide.enabled,
       fields: { 'settings.breathGuide.pattern': this.s.breathGuide.pattern, 'settings.breathGuide.enabled': this.s.breathGuide.enabled, mode },
-      mapping: 'GUIDE, NOT A MEASUREMENT: swell follows the pacer lung curve',
+      mapping: 'GUIDE, NOT A MEASUREMENT: swell follows the pacer lung curve', // immersion-ok: debug trace, never shown
       smoothing: `on/off fade ${this.s.breathFadeS} s`,
       why: breathMode || this.s.breathGuide.enabled ? 'ok' : 'disabled',
     });
