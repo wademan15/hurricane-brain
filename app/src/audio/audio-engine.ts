@@ -209,7 +209,7 @@ export class AudioEngine {
         }
       }
       if (st.anchor.playing) {
-        sounding.push({ element: 'anchor', level: st.anchor.level, fields: {}, mapping: 'personal anchor, explicitly played (not a measurement)', smoothing: 'its own attack and release', why: 'ok' });
+        sounding.push({ element: 'anchor', level: st.anchor.level, fields: {}, mapping: 'personal anchor, explicitly played (not a measurement)', smoothing: 'its own attack and release', why: 'ok' }); // immersion-ok: debug trace, never shown
       }
     }
     return {
