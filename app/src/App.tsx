@@ -15,6 +15,7 @@ import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
+import { Sentic } from './ui/screens/Sentic';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
@@ -25,13 +26,14 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'progress', label: 'Progress', icon: 'progress' },
   { to: 'heart', label: 'Heart', icon: 'heart' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
+  { to: 'sentic', label: 'Sentic', icon: 'sentic' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
   { to: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
+  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', settings: 'Settings',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session',
 };
 
@@ -131,6 +133,9 @@ export function App() {
       break;
     case 'signatures':
       screen = <Signatures navigate={navigate} />;
+      break;
+    case 'sentic':
+      screen = <Sentic navigate={navigate} />;
       break;
     case 'history':
       screen = path[1] ? <HistoryDetail id={path[1]} navigate={navigate} /> : <HistoryList navigate={navigate} />;

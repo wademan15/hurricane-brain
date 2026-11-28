@@ -171,6 +171,8 @@ export interface UserProfile {
   resonance: ResonanceResult | null;
   programs: Record<string, { level: number; history: { sessionId: string; day: string; met: boolean }[] }>;
   discoverySessions: number;
+  /** Sentic touch practice: personal forms and cycle summaries (app/src/sentics). */
+  sentic?: import('../sentics/profile').SenticProfile;
 }
 
 export function createProfile(userId: string, createdAt: string, seed: number, safety: SafetyAnswers = {}, questionnaire: Questionnaire | null = null): UserProfile {

@@ -6,6 +6,8 @@ import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
 
+import type { SenticSettings } from '../sentics/profile';
+
 export type ResponseSpeed = 'quicker' | 'steady' | 'slower';
 export type AgeGroup = 'child' | 'teen' | 'adult';
 
@@ -291,6 +293,8 @@ export interface AppSettings {
   heartTraining?: Partial<HeartTrainingSettings>;
   /** Progress and habit choices. Optional: filled from defaults by progressSettings(). */
   progress?: Partial<ProgressSettings>;
+  /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
+  sentic?: Partial<SenticSettings>;
 }
 
 export interface HeartTrainingSettings {
