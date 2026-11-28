@@ -2,6 +2,8 @@
 
 import type { AnchorSynthParams } from './anchors.ts';
 import type { AudioSettingsPatch } from './settings.ts';
+import type { FeedbackControl } from './feedback-types.ts';
+import type { SoundscapeId } from './settings.ts';
 import type { SynthControl, SynthStatus } from './synth-core.ts';
 
 export const PROCESSOR_NAME = 'hurricane-brain-synth';
@@ -13,7 +15,16 @@ export type ToWorklet =
   | { type: 'anchor'; params: AnchorSynthParams }
   | { type: 'anchorStop' }
   /** A new session: retire everything measured from the previous one (fades, no click). */
-  | { type: 'reset' };
+  | { type: 'reset' }
+  /** Headset feedback targets (FeedbackBinder output). */
+  | { type: 'feedback'; control: FeedbackControl }
+  /** Session fade-in (feedback.sessionFadeInS). */
+  | { type: 'sessionStart' }
+  /** Session fade-out (feedback.sessionFadeOutS). */
+  | { type: 'sessionEnd' }
+  /** Preview a soundscape for `seconds` (Settings screen). */
+  | { type: 'preview'; id: SoundscapeId; seconds: number }
+  | { type: 'previewStop' };
 
 export type FromWorklet = { type: 'status'; status: SynthStatus };
 
