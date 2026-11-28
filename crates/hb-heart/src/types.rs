@@ -130,4 +130,8 @@ pub struct HeartFrame {
     pub corrected_fraction: f64,
     pub high_hrv: HighHrv,
     pub coupling: Vec<Coupling>,
+    /// Vagal tone readouts (vagal.rs).
+    pub vagal: crate::vagal::Vagal,
+    /// Heart rhythm coherence (coherence.rs).
+    pub coherence: crate::coherence::Coherence,
 }

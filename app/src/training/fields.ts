@@ -108,6 +108,8 @@ function parseSelector(raw: string, allowed: readonly string[] | null, what: str
 const TRACK_FIELDS = ['freq', 'freq_integrated', 'height_db', 'width_hz', 'age_s'] as const;
 const FAST_TRACK_FIELDS = ['freq', 'amp_uv', 'height_db'] as const;
 const COMPARISON_FIELDS = ['freq_diff', 'balance', 'locking_excess', 'match'] as const;
+const HEART_VAGAL = ['ln_rmssd', 'ln_rsa', 'rsa_amp_ms', 'vagal_index'] as const;
+const HEART_COHERENCE = ['ratio', 'score', 'level', 'peak_hz'] as const;
 const HEART_MEASURED = ['hr_bpm', 'rmssd_ms', 'sdnn_ms', 'lf_power', 'hf_power', 'resonance_hz', 'resonance_strength', 'breath_bpm', 'breath_phase', 'pacer_adherence'] as const;
 const QUALITY_FIELDS = ['emg_db', 'sd_uv', 'mains_uv', 'railed', 'clean_fraction'] as const;
 
@@ -117,6 +119,7 @@ const UNITS: Record<string, string> = {
   excess_a: '', excess_b: '', p: '', p_steps: '', active: '', for_s: 's', stat: '', freq_diff: 'Hz', balance: '', locking_excess: '', match: '',
   hr_bpm: 'bpm', rmssd_ms: 'ms', sdnn_ms: 'ms', lf_power: 'ms²', hf_power: 'ms²', resonance_hz: 'Hz', resonance_strength: '', breath_bpm: '/min',
   pacer_adherence: '', corrected_fraction: '', iaf_hz: 'Hz', artifact: '',
+  ln_rmssd: 'ln ms', ln_rsa: 'ln ms²', rsa_amp_ms: 'ms', vagal_index: '', ratio: '', score: '', level: '', peak_hz: 'Hz',
 };
 
 function unitOf(path: string): string {
@@ -357,6 +360,24 @@ function compileUncached(path: string): FieldRef {
         if (!c) return nul('not_available');
         if (c.suspect_artifact) return nul('artifact');
         return copy(c[which]);
+      },
+    };
+  }
+  // heart.vagal.FIELD and heart.coherence.FIELD (competitor-gap readouts)
+  if ((m = path.match(/^heart\.(vagal|coherence)\.(\w+)$/))) {
+    const group = m[1] as 'vagal' | 'coherence';
+    const which = m[2];
+    const allowed = group === 'vagal' ? HEART_VAGAL : HEART_COHERENCE;
+    if (!(allowed as readonly string[]).includes(which)) throw new FieldPathError(`unknown heart ${group} field '${which}'`);
+    return {
+      path, kinds: ['heart'], clock: 'heart', unit: unitOf(path), boolean: false,
+      resolve(ctx) {
+        const h = freshHeart(ctx);
+        if (isMeasured(h)) return h;
+        if (h.source === 'none') return nul('no_data');
+        const g = (h as unknown as Record<string, Record<string, Measured> | undefined>)[group];
+        if (!g || !g[which]) return nul('not_available');
+        return copy(g[which]);
       },
     };
   }

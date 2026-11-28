@@ -317,6 +317,29 @@ export interface HeartFrame {
   corrected_fraction: number;
   high_hrv: { active: boolean; for_s: number; stat: Measured; enter_at: number | null; exit_at: number | null };
   coupling: Coupling[];
+  /** Vagal tone readouts (hb-heart vagal.rs). Null with a reason until the window is clean. Optional: absent in frames from engines before this field. */
+  vagal?: HeartVagal;
+  /** Heart rhythm coherence (hb-heart coherence.rs): the published coherence ratio, scored ln(1 + ratio). */
+  coherence?: HeartCoherence;
+}
+
+export interface HeartVagal {
+  /** Natural log of RMSSD, ln(ms). */
+  ln_rmssd: Measured;
+  /** Natural log of heart-rhythm power in the respiratory band (RSA), ln(ms^2). */
+  ln_rsa: Measured;
+  /** Peak-to-trough size of the breathing wave in the beat intervals, ms. */
+  rsa_amp_ms: Measured;
+  /** ln RMSSD on a 0-100 scale. A reading, not a diagnosis. */
+  vagal_index: Measured;
+}
+
+export interface HeartCoherence {
+  ratio: Measured;
+  score: Measured;
+  /** 0 low, 1 medium, 2 high. */
+  level: Measured;
+  peak_hz: Measured;
 }
 
 export interface Coupling {

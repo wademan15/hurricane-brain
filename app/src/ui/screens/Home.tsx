@@ -6,7 +6,9 @@ import { BLUETOOTH_UNAVAILABLE, WIRED_NOTE } from '../copy';
 import { fmtDateTime, fmtDuration } from '../measured';
 import { useController, useProfile, useProfileInfo, useServices, useSettings, useAsync } from '../state/app';
 import { useStarter } from '../state/start';
-import { NEEDS_IAF_TEXT, needsIaf } from '../session/child';
+import { NEEDS_IAF_TEXT, needsIaf, isChild } from '../session/child';
+import { ReadinessCard } from './Progress';
+import { heartTrainingSettings } from '../../storage';
 
 export function Home({ navigate }: { navigate: (to: string) => void }) {
   const { controller, storage } = useServices();
@@ -68,6 +70,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Card>
       ) : null}
+
+      {heartTrainingSettings(settings).readinessCard && !isChild(info.ageGroup) && !st.session ? <ReadinessCard navigate={navigate} /> : null}
 
       {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}

@@ -14,7 +14,8 @@ import { TRAINING_PARAMS } from './params';
 export const PROGRAM_FORMAT = 'hurricane-brain/program';
 export const PROGRAM_FORMAT_VERSION = 1;
 
-export type EvidenceGrade = 'A' | 'A-B' | 'B' | 'B-C' | 'C' | 'C-D' | 'D';
+/** 'F' = Frontier: plausible, observed by us or a few groups, not yet established; kept and labelled. */
+export type EvidenceGrade = 'A' | 'A-B' | 'B' | 'B-C' | 'C' | 'C-D' | 'D' | 'F';
 export type StateId = string;
 export type VarValue = number | string | boolean;
 /** A number, or a reference to a numeric program variable. */
@@ -22,7 +23,11 @@ export type Num = number | { var: string };
 
 export type ProgramFamily =
   | 'stillness' | 'alpha' | 'theta' | 'alpha_theta' | 'sleep_onset' | 'alignment' | 'hemisphere'
-  | 'asymmetry' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration';
+  | 'asymmetry' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
+  /** Measured checks with no feedback (readiness, vagal brake, interoception). */
+  | 'assessment'
+  /** Child-first play. */
+  | 'kids';
 
 export interface Evidence {
   grade: EvidenceGrade;
@@ -116,7 +121,8 @@ export interface Bindings {
 }
 
 export type BlockKind = 'settle' | 'baseline' | 'rest' | 'strategy' | 'train' | 'transfer' | 'probe' | 'rating' | 'calibration';
-export type RatingKey = 'ease' | 'depth' | 'pleasantness' | 'emotion_intensity' | 'calm' | 'alertness';
+/** 'heartbeat_count' is a number the person enters (interoception trainer), not a 1-5 rating. */
+export type RatingKey = 'ease' | 'depth' | 'pleasantness' | 'emotion_intensity' | 'calm' | 'alertness' | 'heartbeat_count';
 export type StrategyRef = string | 'profile_best' | 'user_choice' | { slot: number };
 
 export interface Guidance {
@@ -292,7 +298,7 @@ export function validateProgram(p: Program): ValidationIssue[] {
   if (!ID_RE.test(p.id)) err('id', 'must be snake_case');
   if (!(Number.isInteger(p.version) && p.version >= 1)) err('version', 'must be a positive integer');
   for (const k of ['name', 'summary', 'description'] as const) if (!p[k]?.trim()) err(k, 'must not be empty');
-  if (!['A', 'A-B', 'B', 'B-C', 'C', 'C-D', 'D'].includes(p.evidence?.grade)) err('evidence.grade', 'invalid grade');
+  if (!['A', 'A-B', 'B', 'B-C', 'C', 'C-D', 'D', 'F'].includes(p.evidence?.grade)) err('evidence.grade', 'invalid grade');
   if (!p.evidence?.summary?.trim()) err('evidence.summary', 'must state the evidence honestly');
 
   // Variables
@@ -323,7 +329,7 @@ export function validateProgram(p: Program): ValidationIssue[] {
   };
 
   // Targets
-  if (!p.targets.length && p.family !== 'calibration' && p.family !== 'profiling' && p.family !== 'anchor' && p.family !== 'emotion') err('targets', 'a training program needs at least one target');
+  if (!p.targets.length && p.family !== 'calibration' && p.family !== 'profiling' && p.family !== 'anchor' && p.family !== 'emotion' && p.family !== 'assessment') err('targets', 'a training program needs at least one target');
   const targetIds = new Set<string>();
   p.targets.forEach((t, i) => {
     const at = `targets[${i}]`;

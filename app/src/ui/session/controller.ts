@@ -30,6 +30,7 @@ import {
 } from '../../training';
 import { CascadeLogger } from './cascadeLog';
 import { CHILD_ENGINE_PARAMS } from './child';
+import { CHILD_RSA_BAND } from '../../heart-training/params';
 import { FrameHub } from './hub';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
@@ -49,6 +50,8 @@ export function enginePrefs(settings: Pick<AppSettings, 'responseSpeed' | 'harmo
   const out: Record<string, number | boolean> = {};
   // A child's profile starts from the engine's child preset, then the speed choice on top (spec 5.4).
   if (ageGroup === 'child') Object.assign(out, CHILD_ENGINE_PARAMS);
+  // Children breathe faster, so their vagal (RSA) band sits higher (heart-training params).
+  if (ageGroup === 'child') Object.assign(out, CHILD_RSA_BAND);
   const s = RESPONSE_SPEED_INTEGRATION_S[settings.responseSpeed];
   if (s !== null) out.integration_s = s;
   if (settings.harmonicsCount) out.exclude_harmonics = false;

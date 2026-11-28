@@ -284,7 +284,7 @@ describe('settings that reach the engine', () => {
     const s1 = new ManualSource('muse');
     const h1 = makeDeps({ museFactory: () => s1, getProfileInfo: () => ({ name: 'Kid', ageGroup: 'child' }), settings: { responseSpeed: 'slower' } });
     await connected(h1, s1);
-    expect(h1.engines[0].configs[0].params).toEqual({ quality_sd_max_uv: 200, integration_s: 60 });
+    expect(h1.engines[0].configs[0].params).toEqual({ quality_sd_max_uv: 200, 'heart.vagal_lo_hz': 0.24, 'heart.vagal_hi_hz': 1.04, integration_s: 60 });
 
     const s2 = new ManualSource('muse');
     const h2 = makeDeps({ museFactory: () => s2, getProfileInfo: () => ({ name: 'Grown-up', ageGroup: 'adult' }) });

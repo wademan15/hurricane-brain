@@ -5,6 +5,9 @@ import { FitCheck } from './ui/screens/FitCheck';
 import { Discover } from './ui/screens/Discover';
 import { HistoryDetail, HistoryList } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
+import { HeartLab } from './ui/screens/HeartLab';
+import { HeartInfo } from './ui/screens/HeartInfo';
+import { Progress } from './ui/screens/Progress';
 import { Onboarding } from './ui/screens/Onboarding';
 import { Profiles } from './ui/screens/Profiles';
 import { Ready } from './ui/screens/Ready';
@@ -19,6 +22,8 @@ import { useRoute } from './ui/state/router';
 const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
   { to: 'programs', label: 'Programs', icon: 'programs' },
+  { to: 'progress', label: 'Progress', icon: 'progress' },
+  { to: 'heart', label: 'Heart', icon: 'heart' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
@@ -26,7 +31,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 ];
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
+  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session',
 };
 
@@ -114,6 +119,12 @@ export function App() {
       break;
     case 'programs':
       screen = path[1] ? <ProgramDetail id={path[1]} navigate={navigate} /> : <ProgramList navigate={navigate} />;
+      break;
+    case 'progress':
+      screen = <Progress navigate={navigate} />;
+      break;
+    case 'heart':
+      screen = path[1] === 'info' ? <HeartInfo navigate={navigate} /> : <HeartLab navigate={navigate} />;
       break;
     case 'discover':
       screen = <Discover navigate={navigate} />;

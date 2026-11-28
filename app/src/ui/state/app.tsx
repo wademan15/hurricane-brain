@@ -5,7 +5,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AudioEngine } from '../../audio';
 import { createEngineClient } from '../../engine';
-import { createStorage, type Appearance, type AppSettings, type Storage } from '../../storage';
+import { createStorage, heartTrainingSettings, type Appearance, type AppSettings, type Storage } from '../../storage';
+import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import type { FrameHub } from '../session/hub';
@@ -21,6 +22,8 @@ export interface Services {
   view: FrameHub;
   /** A session waiting on the get-ready (fit coaching) screen. */
   pending: Store<PendingStart | null>;
+  /** Morning readings, assessments, tags, check-ins (heart training and progress). */
+  progress: ProgressService;
 }
 
 export async function createServices(storage: Storage = createStorage()): Promise<Services> {
@@ -28,6 +31,8 @@ export async function createServices(storage: Storage = createStorage()): Promis
   const profiles = await storage.listProfiles();
   const settings = new SettingsStore(loaded, (s) => storage.saveSettings(s));
   const profile = new ProfileStore(profiles, settings, { save: (p) => storage.saveProfile(p), remove: (id) => storage.deleteProfile(id) });
+  // Created before the controller so its heart log is listening; the hub is attached below.
+  let progress: ProgressService | null = null;
   const controller: SessionController = new SessionController({
     createEngine: createEngineClient,
     createAudio: () => new AudioEngine({ settings: { ...settings.get().audio, bloomChance: settings.get().chanceDriver } }),
@@ -40,6 +45,7 @@ export async function createServices(storage: Storage = createStorage()): Promis
       sessionFinished: async (record) => {
         const p = profile.get();
         if (p) await profile.put(profileAfterSession(p, record, new Date().toISOString()));
+        await progress?.sessionFinished(record).catch((e) => console.error('could not save progress', e));
       },
       sessionJournal: async (sessionId, journal) => {
         const p = profile.get();
@@ -56,13 +62,29 @@ export async function createServices(storage: Storage = createStorage()): Promis
   });
   controller.applyStreamSettings();
   const view = controller.hub;
-  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null) };
+  progress = new ProgressService(storage, () => profile.get()?.userId ?? null, controller.hub, () => heartTrainingSettings(settings.get()).coherenceLevel);
+  void progress.load();
+  let lastProfile = profile.get()?.userId ?? null;
+  profile.subscribe(() => {
+    const id = profile.get()?.userId ?? null;
+    if (id !== lastProfile) {
+      lastProfile = id;
+      void progress?.load();
+    }
+  });
+  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress };
 }
 
 export const ServicesContext = createContext<Services | null>(null);
 
 export function ServicesProvider({ services, children }: { services: Services; children: ReactNode }) {
   return <ServicesContext.Provider value={services}>{children}</ServicesContext.Provider>;
+}
+
+/** The active person's progress data (null before it loads or with no profile). */
+export function useProgress() {
+  const { progress } = useServices();
+  return useSyncExternalStore(progress.subscribe, progress.get);
 }
 
 export function useServices(): Services {

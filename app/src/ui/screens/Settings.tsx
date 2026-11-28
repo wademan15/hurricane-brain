@@ -5,6 +5,7 @@ import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } fro
 import { GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE, STORE_DESCRIPTION, WELLNESS, WHAT_IT_DOES_NOT_CLAIM } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
+import { HeartSettings } from '../components/HeartSettings';
 import { fmtBytes } from '../measured';
 import { APP_VERSION } from '../session/controller';
 import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
@@ -348,6 +349,8 @@ function SettingsBody() {
       </Card>
 
       <StreamSettings />
+
+      <HeartSettings />
 
       <Card>
         <h2>People</h2>

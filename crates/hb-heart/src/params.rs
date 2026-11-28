@@ -206,6 +206,32 @@ heart_params! {
     ppg_switch_margin: 0.1,
     /// Longest pulse period considered in the quality measure, s.
     ppg_max_period_s: 1.5,
+
+    // ---- vagal tone (vagal.rs) ----
+    /// Window for the respiratory-band (RSA) readings, s.
+    vagal_window_s: 60.0,
+    /// RSA band, Hz. Adults 0.12-0.40 (Porges / Mindware convention); the child preset widens it
+    /// (children breathe faster), e.g. 0.24-1.04.
+    vagal_lo_hz: 0.12,
+    vagal_hi_hz: 0.40,
+    /// Seconds trimmed from each end of the band-passed series before the RSA envelope is averaged.
+    vagal_edge_s: 6.0,
+    /// ln RMSSD that maps to 100 on the vagal index (ln 6.5 x 100 / 6.5 = 100; RMSSD about 665 ms).
+    vagal_index_ln_max: 6.5,
+
+    // ---- coherence (coherence.rs) ----
+    /// Window for the coherence ratio, s (64 s as published).
+    coherence_window_s: 64.0,
+    /// Half-width of the peak window, Hz (0.030 Hz wide as published).
+    coherence_halfwidth_hz: 0.015,
+    /// Sine tapers for the coherence spectrum (1 = a single windowed periodogram, closest to the
+    /// published method). The peak window widens to the spectral half resolution if needed.
+    coherence_tapers: 1.0,
+    /// Lower edge of the total power band, Hz.
+    coherence_total_lo_hz: 0.0033,
+    /// Score ln(1 + ratio) at which coherence counts as medium / high.
+    coherence_medium: 0.69,
+    coherence_high: 1.39,
 }
 
 impl HeartParams {
