@@ -34,6 +34,8 @@ import { FrameHub } from './hub';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, newSessionId, prepareProgramSession, type ProgramRequest, type SessionSpec } from './plan';
+import { MindSession, mindConfigFor, sessionTypeOf, type MindEvent, type MindView } from '../../mind';
+import { buildSessionResults, makeReflection, ResultsCollector, type Reflection, type SessionResults } from '../../results';
 
 export const APP_VERSION = '1.1.0';
 
@@ -71,6 +73,10 @@ export interface ControllerDeps {
     sessionFinished: (record: SessionRecord) => Promise<void>;
     /** The journal entry for a saved session was written; fold it into the profile. */
     sessionJournal?: (sessionId: string, journal: Journal) => Promise<void>;
+    /** Save the session's results record (app/src/results); may return it with the person's history added. */
+    saveResults?: (r: SessionResults) => Promise<SessionResults | void>;
+    /** Save the "how refreshed" reflection of a saved session's results. */
+    saveReflection?: (sessionId: string, r: Reflection | null) => Promise<void>;
   };
   now?: () => Date;
   random?: () => number;
@@ -113,6 +119,8 @@ export interface SessionView {
   ratingRequest: { blockIndex: number; keys: RatingKey[] } | null;
   finished: boolean;
   completed: boolean;
+  /** Calibration minute and mind index (app/src/mind). */
+  mind?: MindView | null;
 }
 
 export interface FinishedView {
@@ -127,6 +135,8 @@ export interface FinishedView {
   journalOpen: boolean;
   journal: Journal | null;
   elapsedS: number;
+  /** The session's results record (saved for live sessions; computed but not saved for replays). */
+  results?: SessionResults | null;
 }
 
 export interface ControllerState {
@@ -196,6 +206,9 @@ interface ActiveSession {
   lastRunnerT: number;
   tetherUntil: number;
   finishing: boolean;
+  /** Calibration minute and mind index, and the per-second results samples. */
+  mind?: MindSession | null;
+  collector?: ResultsCollector | null;
 }
 
 export class SessionController {
@@ -493,6 +506,7 @@ export class SessionController {
     this.lastFrameWall = performance.now();
     const a = this.active;
     if (f.kind === 'slow' && a && !a.finishing) a.cascades.push(f);
+    if (a && !a.finishing) this.pushMind(a, f);
     this.stream?.handleFrame(f);
     if (a?.runner) {
       a.runner.push(f);
@@ -572,6 +586,10 @@ export class SessionController {
       link.engine.setPacer(null);
     }
     const t0 = startT ?? this.sessionNow(link);
+    // The calibration minute and mind index config is fixed now and kept in the spec (so a replay is identical).
+    if (!spec.mind) {
+      spec = { ...spec, mind: mindConfigFor({ sessionType: sessionTypeOf(spec), calibration: mode === 'live' ? settings.calibration : null, mind: mode === 'live' ? settings.mind : null, profile: mode === 'live' ? this.deps.getProfile() : null }) };
+    }
     const sampler = new KeyRowSampler();
     sampler.start(t0);
     this.finishedCtx = null;
@@ -583,6 +601,9 @@ export class SessionController {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), sentMarkers: new Set(), notes: [],
       sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false,
     };
+    a.mind = spec.mind ? new MindSession(spec.mind, t0) : null;
+    a.collector = new ResultsCollector(t0);
+    a.view.mind = a.mind?.view() ?? null;
     this.active = a;
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
@@ -766,6 +787,7 @@ export class SessionController {
     const t = frameT ?? Math.max(this.sessionNow(link), a.lastRunnerT);
     const tether = a.view.tether && t > a.tetherUntil ? null : a.view.tether;
     a.view = { ...a.view, tether, elapsedS: Math.max(0, t - a.tStart) };
+    if (a.mind) a.view = { ...a.view, mind: a.mind.view() };
     if (this.active === a) this.set({ session: a.view });
   }
 
@@ -831,6 +853,8 @@ export class SessionController {
     const record = a.runner ? a.runner.record() : null;
     const done = record ? record.completed : completed;
     const endIso = this.now().toISOString();
+    a.mind?.finish(t);
+    let results: SessionResults | null = null;
     if (a.mode === 'live') {
       link.recorder?.note({ type: 'session_end', id: a.id, t, completed: done });
       const ref = link.sessions.find((s) => s.sessionId === a.id);
@@ -844,21 +868,25 @@ export class SessionController {
         profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null,
       };
       this.finishedCtx = { runner: a.runner, stored, t };
+      results = this.sessionResults(a, stored.profileId, endIso, done, t, stored.cascadeEvents);
       try {
         await this.saveRecordingSnapshot(link, false);
         await this.deps.persist.saveSession(stored);
+        if (results && this.deps.persist.saveResults) results = (await this.deps.persist.saveResults(results)) ?? results;
         if (record) await this.deps.persist.sessionFinished(record);
       } catch (e) {
         this.set({ notice: `The session could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
       }
       this.releaseAudio();
+    } else {
+      results = this.sessionResults(a, this.deps.getProfile()?.userId ?? 'local', endIso, done, t, a.cascades.finish());
     }
     this.active = null;
     this.set({
       session: null,
       finished: {
         sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart),
+        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results,
       },
     });
   }
@@ -898,6 +926,55 @@ export class SessionController {
       this.set({ notice: `The journal entry could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
     }
     this.set({ finished: { ...fin, journalOpen: false, journal, record } });
+  }
+
+  // ---- calibration minute, mind index and results (app/src/mind, app/src/results) --------------
+  private mindListeners = new Set<(e: MindEvent) => void>();
+
+  /** Mind events (calibration done, zone changes, recoveries, rewards) as they happen; for the sound layer. */
+  subscribeMind(fn: (e: MindEvent) => void): () => void {
+    this.mindListeners.add(fn);
+    return () => {
+      this.mindListeners.delete(fn);
+    };
+  }
+
+  private pushMind(a: ActiveSession, f: Frame): void {
+    a.collector?.push(f);
+    if (!a.mind) return;
+    a.mind.push(f);
+    const events = a.mind.drainEvents();
+    if (!events.length) return;
+    for (const e of events) for (const l of [...this.mindListeners]) l(e);
+    a.view = { ...a.view, mind: a.mind.view() };
+    if (this.active === a) this.set({ session: a.view });
+  }
+
+  private sessionResults(a: ActiveSession, profileId: string, endIso: string, completed: boolean, t: number, cascadeEvents: StoredSession['cascadeEvents']): SessionResults {
+    return buildSessionResults({
+      meta: {
+        sessionId: a.id, profileId, startedAt: a.startedAtIso, endedAt: endIso, kind: a.spec.kind, programId: a.spec.programId, programName: a.programName,
+        sessionType: sessionTypeOf(a.spec), completed, tStart: a.tStart, tEnd: t,
+      },
+      mind: a.mind?.summary() ?? null,
+      collector: a.collector ?? null,
+      cascadeEvents,
+    });
+  }
+
+  /** The "how refreshed" slider after a session (0 stressed .. 100 calm, or null to clear). */
+  async submitReflection(feeling: number | null): Promise<void> {
+    const fin = this.state.finished;
+    if (!fin?.results) return;
+    const reflection = feeling === null ? null : makeReflection(feeling, this.now().toISOString());
+    const results = { ...fin.results, reflection };
+    this.set({ finished: { ...fin, results } });
+    if (!fin.stored) return;
+    try {
+      await this.deps.persist.saveReflection?.(fin.sessionId, reflection);
+    } catch (e) {
+      this.set({ notice: `The reflection could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
+    }
   }
 
   // ---- live stream out ------------------------------------------------------------------------

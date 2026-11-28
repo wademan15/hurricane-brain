@@ -5,6 +5,7 @@
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import type { Reason } from '../engine/frames';
 import type { SessionRecord } from '../training';
+import { DEFAULT_CALIBRATION_SETTINGS, DEFAULT_MIND_SETTINGS, normalizeCalibrationSettings, normalizeMindSettings, type CalibrationSettings, type MindSettings } from '../mind/settings';
 
 export type ResponseSpeed = 'quicker' | 'steady' | 'slower';
 export type AgeGroup = 'child' | 'teen' | 'adult';
@@ -281,6 +282,37 @@ export interface AppSettings {
   keepScreenOn: boolean;
   /** Appearance carried over from the round-3 global settings; each person's own choices sit on top. */
   appearanceBase: Partial<Appearance>;
+  /** The calibration minute at the start of sessions (app/src/mind). */
+  calibration: CalibrationSettings;
+  /** The mind index: calm, neutral, active, rewards (app/src/mind). */
+  mind: MindSettings;
+  /** The sturdier fit check and in-session contact and battery notices. */
+  fitCheck: FitCheckSettings;
+}
+
+/** Fit check settings beyond `fitCoaching` and `fitHoldS`. */
+export interface FitCheckSettings {
+  /** The fit check cannot be skipped. Off by default; suggested for a child's profile. */
+  required: boolean;
+  /** Muscle level (engine `emg_db`, dB above the fitted background) at or under which a sensor counts as relaxed enough for "good" (3 to 20). */
+  maxEmgDb: number;
+  /** A sensor unusable for longer than this during a session gives a gentle notice, s (3 to 60). */
+  contactLossS: number;
+  /** Battery at or below this, percent, gives a notice before a session (5 to 50). */
+  lowBatteryPct: number;
+}
+
+export const DEFAULT_FIT_CHECK_SETTINGS: FitCheckSettings = { required: false, maxEmgDb: 8, contactLossS: 10, lowBatteryPct: 20 };
+
+export function normalizeFitCheckSettings(s: Partial<FitCheckSettings> | null | undefined): FitCheckSettings {
+  const d = DEFAULT_FIT_CHECK_SETTINGS;
+  const n = (v: unknown, def: number, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def);
+  return {
+    required: typeof s?.required === 'boolean' ? s.required : d.required,
+    maxEmgDb: n(s?.maxEmgDb, d.maxEmgDb, 3, 20),
+    contactLossS: n(s?.contactLossS, d.contactLossS, 3, 60),
+    lowBatteryPct: n(s?.lowBatteryPct, d.lowBatteryPct, 5, 50),
+  };
 }
 
 /** Settings of round 3 that moved into the per-person Appearance. */
@@ -299,7 +331,13 @@ export function migrateSettings<T extends Partial<AppSettings> & LegacyAppearanc
   if (textSize && base.textSize === undefined && textSize !== 'normal') base.textSize = textSize === 'large' ? 'larger' : 'largest';
   if (childView && base.kidView === undefined && childView !== 'auto') base.kidView = childView;
   if (showFieldNames && base.technicalNames === undefined) base.technicalNames = true;
-  return { ...rest, appearanceBase: base } as Omit<T, keyof LegacyAppearanceSettings>;
+  // Nested feature blocks: fill defaults for settings saved before they existed (or partly).
+  const blocks = {
+    calibration: normalizeCalibrationSettings(rest.calibration),
+    mind: normalizeMindSettings(rest.mind),
+    fitCheck: normalizeFitCheckSettings(rest.fitCheck),
+  };
+  return { ...rest, appearanceBase: base, ...blocks } as Omit<T, keyof LegacyAppearanceSettings>;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -325,4 +363,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   replaySpeed: 1,
   keepScreenOn: true,
   appearanceBase: {},
+  calibration: DEFAULT_CALIBRATION_SETTINGS,
+  mind: DEFAULT_MIND_SETTINGS,
+  fitCheck: DEFAULT_FIT_CHECK_SETTINGS,
 };
