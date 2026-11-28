@@ -5,7 +5,9 @@ import {
 } from '../../training';
 import { Badge, Button, Card, Field, Note, PageHeader } from '../components/kit';
 import { fmtDuration } from '../measured';
-import { useController, useProfile, useProfileInfo } from '../state/app';
+import { useController, useProfile, useProfileInfo, useSettings } from '../state/app';
+import { bpmOf, getPattern, hasHold } from '../../heart-training';
+import { heartTrainingSettings } from '../../storage';
 import { NEEDS_IAF_TEXT, needsIaf } from '../session/child';
 import type { AgeGroup } from '../../storage';
 import { useStarter } from '../state/start';
@@ -15,7 +17,9 @@ const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] 
   { title: 'Calm and stillness', blurb: 'Quieten the body and raise calm alpha.', families: ['stillness', 'alpha'] },
   { title: 'Deeper states', blurb: 'Slower rhythms, drowsy and dreamlike states. Often the least certain evidence.', families: ['theta', 'alpha_theta', 'sleep_onset'] },
   { title: 'Alignment', blurb: 'Golden ratio, octave and left-right balance. Always shown with the chance level.', families: ['alignment', 'hemisphere', 'asymmetry'] },
-  { title: 'Heart', blurb: 'Breathing rate, heart rhythm and variability. Needs a chest strap for most programs.', families: ['heart', 'brain_heart'] },
+  { title: 'Daily checks', blurb: 'Morning readiness, the vagal brake test and the heartbeat counting trainer. Measured with the headset\'s pulse sensor.', families: ['assessment'] },
+  { title: 'Heart', blurb: 'Breathing rate, heart rhythm, coherence and variability.', families: ['heart', 'brain_heart'] },
+  { title: 'For kids', blurb: 'Short, playful heart and calm practice for children, with no scores shown to the child.', families: ['kids'] },
   { title: 'Feelings, signatures and anchors', blurb: 'Personal states, learned from your own marked blocks.', families: ['emotion', 'signature', 'anchor'] },
 ];
 
@@ -27,6 +31,7 @@ const GRADE_TEXT: Record<EvidenceGrade, string> = {
   C: 'Grade C: weak or mixed evidence',
   'C-D': 'Grade C to D: very weak',
   D: 'Grade D: exploratory, no good evidence of a benefit',
+  F: 'Frontier: our own or very new idea, explored openly with the chance level beside it',
 };
 const gradeTone = (g: EvidenceGrade): 'ok' | 'warn' | 'bad' | 'accent' => (g.startsWith('A') ? 'ok' : g === 'B' ? 'accent' : g === 'D' || g === 'C-D' ? 'bad' : 'warn');
 
@@ -160,6 +165,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
   const info = useProfileInfo();
   const program = getProgram(id);
   const [values, setValues] = useState<Record<string, VarValue>>({});
+  const allowHolds = heartTrainingSettings(useSettings()).allowBreathHolds;
   const [level, setLevel] = useState<number | null>(null);
   const [strategy, setStrategy] = useState('');
   const [posture, setPosture] = useState<Posture>('upright');
@@ -280,9 +286,18 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
             </select>
           </Field>
         ) : null}
-        {program.variables.map((v) => (
-          <VariableInput key={v.id} v={v} value={merged[v.id]} onChange={(x) => setValues((s) => ({ ...s, [v.id]: x }))} />
-        ))}
+        {program.variables.map((v) => {
+          // Breath patterns: hide patterns with holds unless allowed, and set the pacer rate from the pattern.
+          const vv = v.id === 'breath_pattern' && !allowHolds ? { ...v, options: v.options?.filter((o) => { const pt = getPattern(String(o.value)); return !pt || !hasHold(pt); }) } : v;
+          return (
+            <VariableInput key={v.id} v={vv} value={merged[v.id]} onChange={(x) => setValues((s) => {
+              const next = { ...s, [v.id]: x };
+              const pt = v.id === 'breath_pattern' ? getPattern(String(x)) : undefined;
+              if (pt) next.pacer_bpm = Math.round(bpmOf(pt, profile?.resonance?.bpm ?? null) * 10) / 10;
+              return next;
+            })} />
+          );
+        })}
         {usesUserChoice ? (
           <Field label="Technique" hint="Which way you bring on the state. Leave on 'best so far' to use what your profile has found.">
             <select value={strategy} onChange={(e) => setStrategy(e.target.value)}>

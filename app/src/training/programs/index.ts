@@ -15,6 +15,7 @@ import { ALPHA_THETA, SLEEP_ONSET, THETA } from './deep';
 import { ANCHOR_PAIRING, ANCHOR_PROBE, EMOTION_PRACTICE, SIGNATURE_PRACTICE } from './emotion';
 import { BRAIN_HEART, HIGH_HRV, RESONANCE_BREATHING, RESONANCE_FINDING } from './heart';
 import { CALIBRATION, DISCOVERY } from './profiling';
+import { DAILY_PROGRAMS } from './daily';
 
 export const PROGRAMS: Program[] = [
   CALIBRATION,
@@ -38,6 +39,7 @@ export const PROGRAMS: Program[] = [
   SIGNATURE_PRACTICE,
   ANCHOR_PAIRING,
   ANCHOR_PROBE,
+  ...DAILY_PROGRAMS,
 ];
 
 const BY_ID = new Map(PROGRAMS.map((p) => [p.id, p]));
