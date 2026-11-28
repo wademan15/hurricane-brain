@@ -5,6 +5,7 @@ import { FitCheck } from './ui/screens/FitCheck';
 import { Discover } from './ui/screens/Discover';
 import { HistoryDetail, HistoryList } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
+import { Learn } from './ui/screens/Learn';
 import { Onboarding } from './ui/screens/Onboarding';
 import { Profiles } from './ui/screens/Profiles';
 import { Ready } from './ui/screens/Ready';
@@ -22,11 +23,12 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
   { to: 'history', label: 'History', icon: 'history' },
+  { to: 'learn', label: 'Learn', icon: 'learn' },
   { to: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', settings: 'Settings',
+  home: 'Home', programs: 'Programs', discover: 'Discover', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session',
 };
 
@@ -123,6 +125,9 @@ export function App() {
       break;
     case 'history':
       screen = path[1] ? <HistoryDetail id={path[1]} navigate={navigate} /> : <HistoryList navigate={navigate} />;
+      break;
+    case 'learn':
+      screen = <Learn path={path} />;
       break;
     case 'settings':
       screen = <Settings />;

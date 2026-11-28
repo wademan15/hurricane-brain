@@ -70,7 +70,6 @@ export function HemisphereTable({ slow }: { slow: SlowFrame | null }) {
           })}
         </tbody>
       </table>
-      <p className="small dim">All sensors share one reference electrode, which inflates measured locking between them, and locking at zero delay cannot be told apart from that shared reference. Read the match as a rough guide, not as proof of two sides working together.</p>
     </div>
   );
 }

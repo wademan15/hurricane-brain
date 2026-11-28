@@ -37,7 +37,7 @@ function Estimates({ profile }: { profile: UserProfile }) {
             <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
               <table>
                 <thead>
-                  <tr><th>Technique</th><th>Effect (95% interval)</th><th>Evidence so far</th><th>Label</th></tr>
+                  <tr><th>Technique</th><th>Effect (95% interval)</th><th>Data so far</th><th>Label</th></tr>
                 </thead>
                 <tbody>
                   {ests.map((e: StrategyEstimate) => (
