@@ -82,7 +82,7 @@ export function isLiveFile(rel: string): boolean {
   const p = rel.replace(/\\/g, '/');
   return (
     /^(viz|audio)\//.test(p) ||
-    /^ui\/screens\/Session\.tsx$/.test(p) ||
+    /^ui\/screens\/(Session|Sentic|Kid[^/]*|Child[^/]*)\.tsx$/.test(p) ||
     /^ui\/session\//.test(p) ||
     /^ui\/components\/(Live[^/]*|Cascades|StateLadder|Kid[^/]*|Child[^/]*)\.tsx$/.test(p)
   );
