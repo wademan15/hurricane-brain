@@ -315,6 +315,39 @@ params! {
     /// Excess alignment is zero unless the observed cascade beats all but this fraction of
     /// the surrogates (spec 8.5).
     excess_level: f64 = 0.05,
+
+    // ---- Depth measures (crate::depth; docs/research/frontier-measures.md) -------------
+    /// Compute depth frames at all.
+    depth_enabled: bool = true,
+    /// Depth frame interval, s (a whole number of slow updates).
+    depth_update_s: f64 = 1.0,
+    /// Clean stretch the complexity measures use, s.
+    depth_window_s: f64 = 4.0,
+    /// Sample entropy embedding dimension and tolerance (times the SD).
+    depth_sampen_m: usize = 2,
+    depth_sampen_r: f64 = 0.15,
+    /// Multiscale entropy scales.
+    depth_mse_scales: usize = 5,
+    /// Downsampling before sample entropy (256 Hz / 2 = 128 Hz keeps 0 to 45 Hz content).
+    depth_mse_decimate: usize = 2,
+    /// Higuchi largest k.
+    depth_hfd_kmax: usize = 10,
+    /// Long-range temporal correlations: envelope span, minimum clean seconds, box sizes in s.
+    depth_dfa_span_s: f64 = 300.0,
+    depth_dfa_min_s: f64 = 120.0,
+    depth_dfa_box_min_s: f64 = 5.0,
+    depth_dfa_box_max_s: f64 = 30.0,
+    /// Phase-amplitude coupling: shortest joint clean stretch, s; phase bins; surrogates;
+    /// edge trimmed from each end after filtering, s; smallest surrogate shift, s; z threshold.
+    depth_pac_min_s: f64 = 6.0,
+    depth_pac_bins: usize = 18,
+    depth_pac_surrogates: usize = 50,
+    depth_pac_edge_s: f64 = 0.5,
+    depth_pac_min_shift_s: f64 = 1.0,
+    depth_pac_z: f64 = 3.0,
+    /// Lagged synchrony: segment length, s (power of two samples), minimum segments.
+    depth_sync_seg_s: f64 = 1.0,
+    depth_sync_min_segs: usize = 4,
 }
 
 impl Params {

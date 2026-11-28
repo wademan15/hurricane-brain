@@ -5,7 +5,7 @@
  * Frames are delivered in time order. There is no simulated or demo implementation of
  * this interface: when no device or replay is feeding the engine, no frames arrive.
  */
-import type { EngineConfig, Frame, Marker } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker } from './frames';
 
 export interface EngineClient {
   /** Start a fresh engine for a session. Resolves when the WebAssembly module is ready. */
@@ -33,6 +33,8 @@ export interface EngineClient {
   setOpticsEffort?(effort: boolean | null): void;
   /** Subscribe to frames. Returns an unsubscribe function. */
   subscribe(listener: (frame: Frame) => void): () => void;
+  /** Subscribe to depth frames (once a second). They never arrive through `subscribe`. */
+  subscribeDepth?(listener: (frame: DepthFrame) => void): () => void;
   /** Engine version and the parameter set in force, for the session record. */
   info(): Promise<{ version: string; params: Record<string, number | string | boolean> }>;
   /** Stop and release the engine. */

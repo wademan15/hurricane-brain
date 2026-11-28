@@ -2,6 +2,7 @@
  * Building the results record. `ResultsCollector` is fed the session's frames (deterministic, by
  * frame time); `buildSessionResults` and `withHistory` are pure.
  */
+import type { DepthResults } from '../depth/session';
 import type { Frame } from '../engine/frames';
 import { heartExtras, mv, type MindSummary, type SessionType } from '../mind';
 import type { CascadeEvent } from '../storage/types';
@@ -227,6 +228,7 @@ export function buildSessionResults(args: {
   mind: MindSummary | null;
   collector: ResultsCollector | null;
   cascadeEvents?: readonly CascadeEvent[] | null;
+  depth?: DepthResults | null;
 }): SessionResults {
   const { meta } = args;
   const secs = args.collector ? args.collector.samples(meta.tEnd) : [];
@@ -243,6 +245,7 @@ export function buildSessionResults(args: {
     reflection: null,
     focus: focusResults(secs, args.collector?.counts),
     spo2: spo2Results(secs),
+    depth: args.depth ?? null,
   };
   return { ...base, totals: totalsOf(base) };
 }
@@ -279,6 +282,6 @@ export function makeReflection(feeling: number | null, writtenAt: string): Refle
 
 /** Defaults for records written by an older schema (none yet). Safe to run twice. */
 export function normalizeResults(r: SessionResults): SessionResults {
-  const base = { ...r, reflection: r.reflection ?? null, alignment: r.alignment ?? null, mind: r.mind ?? null, heart: r.heart ?? null, body: r.body ?? null, breath: r.breath ?? null, focus: r.focus ?? null, spo2: r.spo2 ?? null };
+  const base = { ...r, reflection: r.reflection ?? null, alignment: r.alignment ?? null, mind: r.mind ?? null, heart: r.heart ?? null, body: r.body ?? null, breath: r.breath ?? null, focus: r.focus ?? null, spo2: r.spo2 ?? null, depth: r.depth ?? null };
   return { ...base, totals: r.totals ?? totalsOf(base) };
 }

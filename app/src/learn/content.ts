@@ -9,6 +9,7 @@
  */
 import type { EvidenceGrade } from '../training';
 import { LEARN_SENTICS } from '../sentics/info';
+import { LEARN_DEPTHS } from '../depth/info';
 import { LADDER_INFO } from '../polyvagal/labels';
 import { EVIDENCE_WORDS, HEART_INFO } from '../heart-training/info';
 import { LEARN_HEADSET_INFO, LEARN_MIND_INFO, LEARN_SOUND_INFO } from '../ui/learn/info';
@@ -91,6 +92,7 @@ export const CHILD_CALIBRATION_NOTE =
  */
 export const EXTRA_TOPICS: LearnTopic[] = [
   LEARN_SENTICS,
+  LEARN_DEPTHS,
   {
     id: 'calm-ladder',
     title: LADDER_INFO.title,

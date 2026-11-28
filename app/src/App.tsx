@@ -20,6 +20,7 @@ import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
 import { Sentic } from './ui/screens/Sentic';
+import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
@@ -30,6 +31,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'progress', label: 'Progress', icon: 'progress' },
   { to: 'heart', label: 'Heart', icon: 'heart' },
+  { to: 'depths', label: 'Depths', icon: 'depths' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'sentic', label: 'Sentic', icon: 'sentic' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
@@ -40,7 +42,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 ];
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
+  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
   sleep: 'Sleep', sessions: 'Sessions',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
@@ -143,6 +145,9 @@ export function App() {
       break;
     case 'heart':
       screen = path[1] === 'info' ? <HeartInfo navigate={navigate} /> : <HeartLab navigate={navigate} />;
+      break;
+    case 'depths':
+      screen = <Depths navigate={navigate} />;
       break;
     case 'discover':
       screen = <Discover navigate={navigate} />;

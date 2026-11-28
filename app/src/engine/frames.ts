@@ -513,6 +513,68 @@ export interface Coupling {
 export type Frame = SlowFrame | FastFrame | HeartFrame;
 
 // ---------------------------------------------------------------------------
+// Depth frames (hb-engine `depth` module). Once a second. Delivered on their own channel
+// (`EngineClient.subscribeDepth`), never through `subscribe`, so every consumer of `Frame`
+// keeps seeing only slow, fast and heart frames. Research: docs/research/frontier-measures.md.
+// ---------------------------------------------------------------------------
+
+export interface ChannelDepth {
+  name: string;
+  why: Reason;
+  /** Lempel-Ziv complexity, normalised: about 1 for random, near 0 for a pure tone. */
+  lzc: Measured;
+  /** Sample entropy at scales 1..5 (of the signal at 128 Hz). */
+  mse: Measured[];
+  /** Sum of `mse`: the complexity index. */
+  mse_ci: Measured;
+  /** Higuchi fractal dimension, 1 smooth to 2 noise. */
+  hfd: Measured;
+}
+
+export interface CouplingPair {
+  phase_band: BandName;
+  amp_band: BandName;
+  /** Tort modulation index. */
+  mi: Measured;
+  /** Mean modulation index of circular-shift surrogates through the same code. */
+  chance: Measured;
+  /** (mi - chance) / surrogate SD. */
+  z: Measured;
+  /** z at or above the engine's `depth_pac_z`. */
+  coupled: boolean;
+}
+
+export interface SyncPair {
+  a: string;
+  b: string;
+  /** Weighted phase lag index, alpha band, 0..1. */
+  wpli: Measured;
+}
+
+export interface DepthFrame {
+  kind: 'depth';
+  schema: number;
+  t: number;
+  /** Seconds of clean signal behind the complexity measures. */
+  window_s: number;
+  channels: ChannelDepth[];
+  /** Medians over measured channels. */
+  lzc: Measured;
+  mse_ci: Measured;
+  hfd: Measured;
+  /** Aperiodic (1/f) exponent of the all-channel site. */
+  aperiodic: Measured;
+  /** DFA exponent of the alpha amplitude envelope (0.5 none, 0.6 to 0.9 long memory). */
+  lrtc: Measured;
+  /** Clean seconds of envelope behind `lrtc`. */
+  lrtc_span_s: number;
+  coupling: CouplingPair[];
+  sync: SyncPair[];
+  /** Kuramoto order parameter of the four alpha phases (includes shared-reference coupling). */
+  kuramoto: Measured;
+}
+
+// ---------------------------------------------------------------------------
 // Engine input (what the device layer hands over)
 // ---------------------------------------------------------------------------
 

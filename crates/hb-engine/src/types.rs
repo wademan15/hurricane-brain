@@ -398,6 +398,80 @@ pub struct FastFrame {
     pub artifact: bool,
 }
 
+/// The constant `kind` tag of a depth frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DepthKind {
+    #[serde(rename = "depth")]
+    Depth,
+}
+
+/// Complexity measures of one channel's latest clean stretch (`depth` module).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChannelDepth {
+    pub name: String,
+    pub why: Reason,
+    /// Lempel-Ziv complexity, normalised (about 1 for random, near 0 for a pure tone).
+    pub lzc: Measured,
+    /// Sample entropy at scales 1..=depth_mse_scales.
+    pub mse: Vec<Measured>,
+    /// Complexity index: sum of `mse` (null unless every scale is measured).
+    pub mse_ci: Measured,
+    /// Higuchi fractal dimension, 1 (smooth) to 2 (noise).
+    pub hfd: Measured,
+}
+
+/// Phase-amplitude coupling of one band pair on the temporal signal, with its chance level
+/// from circular-shift surrogates through the same code.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CouplingPair {
+    pub phase_band: BandName,
+    pub amp_band: BandName,
+    /// Tort modulation index.
+    pub mi: Measured,
+    /// Mean modulation index of the surrogates.
+    pub chance: Measured,
+    /// (mi - chance) / surrogate SD.
+    pub z: Measured,
+    /// z at or above `depth_pac_z`.
+    pub coupled: bool,
+}
+
+/// Lagged alpha synchrony of one channel pair.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SyncPair {
+    pub a: String,
+    pub b: String,
+    /// Weighted phase lag index in the alpha band (blind to zero-lag, reference-driven coupling).
+    pub wpli: Measured,
+}
+
+/// Depth measures, once per `depth_update_s`. See `crate::depth` and
+/// `docs/research/frontier-measures.md`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct DepthFrame {
+    pub kind: DepthKind,
+    pub schema: u32,
+    pub t: f64,
+    /// Length of the stretch the complexity measures use, s.
+    pub window_s: f64,
+    pub channels: Vec<ChannelDepth>,
+    /// Medians over the measured channels.
+    pub lzc: Measured,
+    pub mse_ci: Measured,
+    pub hfd: Measured,
+    /// Aperiodic (1/f) exponent of the all-channel site, copied from the slow frame.
+    pub aperiodic: Measured,
+    /// DFA exponent of the alpha amplitude envelope (long-range temporal correlations).
+    pub lrtc: Measured,
+    /// Seconds of envelope behind `lrtc` (clean seconds within the last `depth_dfa_span_s`).
+    pub lrtc_span_s: f64,
+    pub coupling: Vec<CouplingPair>,
+    pub sync: Vec<SyncPair>,
+    /// Time-averaged Kuramoto order parameter of the alpha phases of all usable channels.
+    /// Includes zero-lag coupling from the shared reference, so it reads high on any headset.
+    pub kuramoto: Measured,
+}
+
 /// A frame from this engine. Serializes untagged: each variant carries its own `kind`.
 /// (Heart frames come from hb-heart; a wrapper there or in the wasm crate can add them.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -405,6 +479,7 @@ pub struct FastFrame {
 pub enum Frame {
     Slow(Box<SlowFrame>),
     Fast(FastFrame),
+    Depth(Box<DepthFrame>),
 }
 
 impl Frame {
@@ -412,6 +487,7 @@ impl Frame {
         match self {
             Frame::Slow(s) => s.t,
             Frame::Fast(f) => f.t,
+            Frame::Depth(d) => d.t,
         }
     }
 }

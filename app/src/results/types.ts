@@ -6,6 +6,7 @@
  * Measured or null: every percentage and heart value is null when nothing was measured; never 0
  * in place of "not measured". Percentages are 0..100 of the MEASURED seconds of that part.
  */
+import type { DepthResults } from '../depth/session';
 import type { CalibrationResult } from '../mind';
 import type { SessionType } from '../mind';
 
@@ -157,4 +158,6 @@ export interface SessionResults {
   /** Additive: Athena focus and blood oxygen (absent in older records). */
   focus?: FocusResults | null;
   spo2?: Spo2Results | null;
+  /** Additive: depth readings (absent in older records). */
+  depth?: DepthResults | null;
 }
