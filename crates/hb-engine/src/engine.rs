@@ -274,6 +274,17 @@ pub struct Engine {
     marker_log: Vec<Marker>,
     out: Vec<Frame>,
     diag: Diagnostics,
+    /// Alpha amplitude of the temporal signal, one entry per depth update (None: not clean).
+    depth_env: VecDeque<Option<f64>>,
+    depth_part: DepthPart,
+}
+
+/// Parts of the depth frame computed so far in the current interval.
+#[derive(Default)]
+struct DepthPart {
+    channels: Option<Vec<ChannelDepth>>,
+    coupling: Option<Vec<CouplingPair>>,
+    sync: Option<(Vec<SyncPair>, Measured)>,
 }
 
 fn hann(n: usize) -> Vec<f64> {
@@ -425,6 +436,8 @@ impl Engine {
             marker_log: Vec::new(),
             out: Vec::new(),
             diag: Diagnostics::default(),
+            depth_env: VecDeque::new(),
+            depth_part: DepthPart::default(),
             p,
         };
         e.update_response();
@@ -1568,7 +1581,294 @@ impl Engine {
             iaf_hz: self.iaf,
             band_edges: edges,
         };
+        let aperiodic = frame.spectra.iter().find(|s| s.site == "all").map(|s| s.bg_exponent).unwrap_or(Measured::null(Reason::NoData));
         self.out.push(Frame::Slow(Box::new(frame)));
+        self.depth_update(t, end, u, aperiodic, &p);
+    }
+
+    /// Number of samples clean on every listed channel counting back from `end`.
+    fn clean_tail(&self, chans: &[usize], end: u64, max: usize) -> usize {
+        let mut n = 0usize;
+        while n < max {
+            let i = match end.checked_sub(n as u64 + 1) {
+                Some(i) => i,
+                None => break,
+            };
+            let ok = chans.iter().all(|&c| {
+                let ch = &self.chans[c];
+                ch.usable && ch.flags.contains(i) && ch.flags.get(i) & flag::GATED == 0
+            });
+            if !ok {
+                break;
+            }
+            n += 1;
+        }
+        n
+    }
+
+    /// Depth measures (crate::depth), one frame per `depth_update_s`. The work is spread over
+    /// the slow updates of that interval so no single update carries all of it: complexity on
+    /// the first, coupling on the second, synchrony on the third, the alpha envelope and the
+    /// frame on the last (with one update per interval, all of it at once). Each part uses the
+    /// clean samples at its own update, so the parts of one frame are up to
+    /// `depth_update_s - slow_update_s` apart.
+    fn depth_update(&mut self, t: f64, end: u64, u: u64, aperiodic: Measured, p: &Params) {
+        if !p.depth_enabled {
+            return;
+        }
+        let every = (m::round(p.depth_update_s / p.slow_update_s) as u64).max(1);
+        let phase = u % every;
+        if phase == 0 {
+            self.depth_part = DepthPart::default();
+        }
+        if phase == 0 {
+            let r = self.depth_complexity(end, p);
+            self.depth_part.channels = Some(r);
+        }
+        if phase == 1 % every {
+            let r = self.depth_coupling(end, u, p);
+            self.depth_part.coupling = Some(r);
+        }
+        if phase == 2 % every {
+            let r = self.depth_sync(end, p);
+            self.depth_part.sync = Some(r);
+        }
+        if phase == every - 1 {
+            self.depth_emit(t, end, aperiodic, p);
+        }
+    }
+
+    fn depth_have(&self, end: u64) -> u64 {
+        self.first_idx.map(|f| end.saturating_sub(f)).unwrap_or(0)
+    }
+
+    fn depth_temporal(&self) -> Vec<usize> {
+        self.temporal_site
+            .map(|ts| self.sites[ts].members.iter().copied().filter(|&c| self.chans[c].usable).collect())
+            .unwrap_or_default()
+    }
+
+    /// Per channel complexity on the latest clean stretch of `depth_window_s`.
+    fn depth_complexity(&self, end: u64, p: &Params) -> Vec<ChannelDepth> {
+        use crate::depth;
+        let fs = self.rate;
+        let wn = ((p.depth_window_s * fs) as usize).max(64);
+        let have = self.depth_have(end);
+        let mut channels = Vec::with_capacity(self.nch);
+        for c in 0..self.nch {
+            let ch = &self.chans[c];
+            let name = ch.name.clone();
+            let nulls = |why: Reason| ChannelDepth {
+                name: name.clone(),
+                why,
+                lzc: Measured::null(why),
+                mse: vec![Measured::null(why); p.depth_mse_scales],
+                mse_ci: Measured::null(why),
+                hfd: Measured::null(why),
+            };
+            if have < self.wlen as u64 {
+                channels.push(nulls(Reason::WarmingUp));
+                continue;
+            }
+            if !ch.usable {
+                channels.push(nulls(ch.q_why));
+                continue;
+            }
+            let Some((s0, len)) = self.joint_run(&[c], end).filter(|r| r.1 >= wn) else {
+                channels.push(nulls(Reason::InsufficientClean));
+                continue;
+            };
+            let s2 = s0 + (len - wn) as u64;
+            let x: Vec<f64> = (s2..s2 + wn as u64).map(|i| ch.x.get(i) as f64).collect();
+            let lzc = depth::lempel_ziv(&x).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable));
+            let hfd = depth::higuchi_fd(&x, p.depth_hfd_kmax).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable));
+            let xd = depth::coarse_grain(&x, p.depth_mse_decimate.max(1));
+            let mse_v = depth::multiscale_entropy(&xd, p.depth_sampen_m, p.depth_sampen_r, p.depth_mse_scales);
+            let mse: Vec<Measured> = mse_v.iter().map(|v| v.map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable))).collect();
+            let mse_ci = if !mse_v.is_empty() && mse_v.iter().all(|v| v.is_some()) {
+                Measured::ok(mse_v.iter().map(|v| v.unwrap_or(0.0)).sum())
+            } else {
+                Measured::null(Reason::NotAvailable)
+            };
+            channels.push(ChannelDepth { name, why: Reason::Ok, lzc, mse, mse_ci, hfd });
+        }
+        channels
+    }
+
+    /// Phase-amplitude coupling on the temporal signal, with its chance level.
+    fn depth_coupling(&self, end: u64, u: u64, p: &Params) -> Vec<CouplingPair> {
+        use crate::depth;
+        let fs = self.rate;
+        let edges = self.band_edges();
+        let temporal = self.depth_temporal();
+        let pac_pairs = [(BandName::Theta, BandName::Beta), (BandName::Theta, BandName::Gamma)];
+        let pac_min = (p.depth_pac_min_s * fs) as usize;
+        let run = if temporal.is_empty() { None } else { self.joint_run(&temporal, end).filter(|r| r.1 >= pac_min) };
+        let xs_pac = run.map(|(s0, len)| self.signal(&temporal, s0, len));
+        let why_null = if self.depth_have(end) < self.wlen as u64 {
+            Reason::WarmingUp
+        } else if temporal.is_empty() {
+            Reason::BadContact
+        } else {
+            Reason::InsufficientClean
+        };
+        let mut coupling = Vec::with_capacity(pac_pairs.len());
+        for (k, (lb, hb)) in pac_pairs.iter().enumerate() {
+            let res = xs_pac.as_ref().and_then(|xs| {
+                let mut rng = Rng::derive(self.seed, 0xDE97, u * 8 + k as u64);
+                depth::pac_test(
+                    xs,
+                    fs,
+                    *edges.get(*lb),
+                    *edges.get(*hb),
+                    p.depth_pac_bins,
+                    (p.depth_pac_edge_s * fs) as usize,
+                    p.depth_pac_surrogates,
+                    (p.depth_pac_min_shift_s * fs) as usize,
+                    &mut rng,
+                )
+            });
+            coupling.push(match res {
+                Some(r) => CouplingPair {
+                    phase_band: *lb,
+                    amp_band: *hb,
+                    mi: Measured::ok(r.mi),
+                    chance: Measured::ok(r.chance_mean),
+                    z: Measured::ok(r.z),
+                    coupled: r.z >= p.depth_pac_z,
+                },
+                None => CouplingPair {
+                    phase_band: *lb,
+                    amp_band: *hb,
+                    mi: Measured::null(why_null),
+                    chance: Measured::null(why_null),
+                    z: Measured::null(why_null),
+                    coupled: false,
+                },
+            });
+        }
+        coupling
+    }
+
+    /// Lagged alpha synchrony of channel pairs and the Kuramoto order parameter.
+    fn depth_sync(&self, end: u64, p: &Params) -> (Vec<SyncPair>, Measured) {
+        use crate::depth;
+        let fs = self.rate;
+        let edges = self.band_edges();
+        let warming = self.depth_have(end) < self.wlen as u64;
+        let segn = crate::dsp::fft::next_pow2(((p.depth_sync_seg_s * fs) as usize).max(8));
+        let need = segn * p.depth_sync_min_segs.max(1);
+        let names: Vec<String> = self.chans.iter().map(|c| c.name.to_ascii_uppercase()).collect();
+        let find = |n: &str| names.iter().position(|c| c == n);
+        let mut sync = Vec::new();
+        for (a, b) in [("TP9", "TP10"), ("AF7", "AF8"), ("AF7", "TP9"), ("AF8", "TP10")] {
+            let (Some(ia), Some(ib)) = (find(a), find(b)) else { continue };
+            let w = if warming {
+                Measured::null(Reason::WarmingUp)
+            } else if !self.chans[ia].usable || !self.chans[ib].usable {
+                Measured::null(Reason::BadContact)
+            } else {
+                match self.joint_run(&[ia, ib], end).filter(|r| r.1 >= need) {
+                    Some((s0, len)) => {
+                        let xa = self.signal(&[ia], s0, len);
+                        let xb = self.signal(&[ib], s0, len);
+                        depth::wpli(&xa, &xb, fs, edges.alpha[0], edges.alpha[1], segn, p.depth_sync_min_segs)
+                            .map(Measured::ok)
+                            .unwrap_or(Measured::null(Reason::NotAvailable))
+                    }
+                    None => Measured::null(Reason::InsufficientClean),
+                }
+            };
+            sync.push(SyncPair { a: self.chans[ia].name.clone(), b: self.chans[ib].name.clone(), wpli: w });
+        }
+        let usable: Vec<usize> = (0..self.nch).filter(|&c| self.chans[c].usable).collect();
+        let edge = (p.depth_pac_edge_s * fs) as usize;
+        let wn = ((p.depth_window_s * fs) as usize).max(64);
+        let kuramoto = if warming {
+            Measured::null(Reason::WarmingUp)
+        } else if usable.len() < 2 {
+            Measured::null(Reason::BadContact)
+        } else {
+            match self.joint_run(&usable, end).filter(|r| r.1 >= wn + 2 * edge) {
+                Some((s0, len)) => {
+                    let phases: Vec<Vec<f64>> = usable
+                        .iter()
+                        .map(|&c| {
+                            let x = self.signal(&[c], s0, len);
+                            depth::analytic_band(&x, fs, edges.alpha[0], edges.alpha[1])[edge..len - edge].iter().map(|z| z.arg()).collect()
+                        })
+                        .collect();
+                    depth::kuramoto(&phases).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable))
+                }
+                None => Measured::null(Reason::InsufficientClean),
+            }
+        };
+        (sync, kuramoto)
+    }
+
+    /// The alpha envelope sample of the last interval, long-range correlations, and the frame.
+    fn depth_emit(&mut self, t: f64, end: u64, aperiodic: Measured, p: &Params) {
+        use crate::depth;
+        let fs = self.rate;
+        let edges = self.band_edges();
+        let have = self.depth_have(end);
+        let warming = have < self.wlen as u64;
+        let temporal = self.depth_temporal();
+        let seg = (p.depth_update_s * fs) as usize;
+        let env = if !temporal.is_empty() && seg >= 8 && have >= seg as u64 && self.clean_tail(&temporal, end, seg) >= seg {
+            let n2 = crate::dsp::fft::next_pow2(seg);
+            let take = if n2 == seg { seg } else { n2 / 2 };
+            let xs = self.signal(&temporal, end - take as u64, take);
+            depth::band_amplitude(&xs, fs, edges.alpha[0], edges.alpha[1])
+        } else {
+            None
+        };
+        self.depth_env.push_back(env);
+        let cap = (p.depth_dfa_span_s / p.depth_update_s).max(1.0) as usize;
+        while self.depth_env.len() > cap {
+            self.depth_env.pop_front();
+        }
+        let vals: Vec<f64> = self.depth_env.iter().filter_map(|v| *v).collect();
+        let lrtc_span_s = vals.len() as f64 * p.depth_update_s;
+        let lrtc = if lrtc_span_s >= p.depth_dfa_min_s {
+            let b0 = (p.depth_dfa_box_min_s / p.depth_update_s).max(4.0);
+            let b1 = (p.depth_dfa_box_max_s / p.depth_update_s).max(b0 + 1.0);
+            let nb = 6usize;
+            let mut boxes: Vec<usize> = (0..nb).map(|k| m::round(b0 * m::pow(b1 / b0, k as f64 / (nb - 1) as f64)) as usize).collect();
+            boxes.dedup();
+            depth::dfa_exponent(&vals, &boxes).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable))
+        } else {
+            Measured::null(if warming { Reason::WarmingUp } else { Reason::InsufficientClean })
+        };
+        let part = std::mem::take(&mut self.depth_part);
+        let wn = ((p.depth_window_s * fs) as usize).max(64);
+        let channels = part.channels.unwrap_or_default();
+        let med = |v: Vec<f64>| -> Measured {
+            match m::median(&v) {
+                Some(x) => Measured::ok(x),
+                None => Measured::null(if warming { Reason::WarmingUp } else { Reason::InsufficientClean }),
+            }
+        };
+        let lzc = med(channels.iter().filter_map(|c| c.lzc.v).collect());
+        let mse_ci = med(channels.iter().filter_map(|c| c.mse_ci.v).collect());
+        let hfd = med(channels.iter().filter_map(|c| c.hfd.v).collect());
+        let (sync, kuramoto) = part.sync.unwrap_or((Vec::new(), Measured::null(Reason::WarmingUp)));
+        self.out.push(Frame::Depth(Box::new(DepthFrame {
+            kind: DepthKind::Depth,
+            schema: SCHEMA_VERSION,
+            t,
+            window_s: wn as f64 / fs,
+            channels,
+            lzc,
+            mse_ci,
+            hfd,
+            aperiodic,
+            lrtc,
+            lrtc_span_s,
+            coupling: part.coupling.unwrap_or_default(),
+            sync,
+            kuramoto,
+        })));
     }
 
     fn link_tracks(&mut self, t: f64, obs: Vec<Obs>, p: &Params) {

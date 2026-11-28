@@ -4,7 +4,7 @@
  * kind (with the wall time it arrived) so a screen that mounts mid-session can show it at once.
  * It never produces, smooths or fills in a frame.
  */
-import type { FastFrame, Frame, HeartFrame, SlowFrame } from '../../engine/frames';
+import type { DepthFrame, FastFrame, Frame, HeartFrame, SlowFrame } from '../../engine/frames';
 import type { FrameSource } from '../../viz';
 
 export interface LatestFrames {
@@ -19,6 +19,8 @@ export class FrameHub implements FrameSource {
   private readonly listeners = new Set<(f: Frame) => void>();
   private latestFrames: LatestFrames = { slow: null, slowAt: null, fast: null, heart: null, heartAt: null };
   private readonly clock: () => number;
+  private readonly depthListeners = new Set<(f: DepthFrame) => void>();
+  private latestDepthFrame: { frame: DepthFrame; at: number } | null = null;
 
   constructor(clock: () => number = () => performance.now() / 1000) {
     this.clock = clock;
@@ -51,8 +53,32 @@ export class FrameHub implements FrameSource {
     }
   }
 
+  /** Depth frames (once a second) travel on their own channel, beside the others. */
+  subscribeDepth(listener: (f: DepthFrame) => void): () => void {
+    this.depthListeners.add(listener);
+    return () => {
+      this.depthListeners.delete(listener);
+    };
+  }
+
+  latestDepth(): { frame: DepthFrame; at: number } | null {
+    return this.latestDepthFrame;
+  }
+
+  emitDepth(f: DepthFrame): void {
+    this.latestDepthFrame = { frame: f, at: this.clock() };
+    for (const fn of [...this.depthListeners]) {
+      try {
+        fn(f);
+      } catch (e) {
+        console.error('depth listener failed', e);
+      }
+    }
+  }
+
   /** Forget everything (a new link session). Listeners stay. */
   reset(): void {
     this.latestFrames = { slow: null, slowAt: null, fast: null, heart: null, heartAt: null };
+    this.latestDepthFrame = null;
   }
 }

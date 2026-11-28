@@ -21,7 +21,8 @@ import {
   type ConnectionState, type DeviceSource, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
-import type { EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
+import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
 import type { SleepRunHooks } from '../../sleep/adapter';
@@ -215,6 +216,8 @@ interface ActiveSession {
   programName: string;
   sampler: KeyRowSampler;
   cascades: CascadeLogger;
+  /** Depth readings of this session (once a second, on their own channel). */
+  depth: DepthSession;
   sentMarkers: Set<string>;
   notes: { t: number; text: string }[];
   sessionSettings: SessionSettings | null;
@@ -347,7 +350,12 @@ export class SessionController {
       engineReady: false, queue: [], initChain: Promise.resolve(), initGen: 0,
       sources: [], offs: [], eegT: 0, eegRate: 256, sessions: [], lastSavedBytes: 0,
     };
-    link.unsubEngine = engine.subscribe((f) => this.onFrame(link, f));
+    const offFrames = engine.subscribe((f) => this.onFrame(link, f));
+    const offDepth = engine.subscribeDepth?.((d) => this.onDepth(link, d)) ?? (() => {});
+    link.unsubEngine = () => {
+      offFrames();
+      offDepth();
+    };
     this.link = link;
     this.hub.reset();
     this.replayClosed = null;
@@ -540,6 +548,13 @@ export class SessionController {
   }
 
   // ---- frames -------------------------------------------------------------------------------
+  private onDepth(link: Link, d: DepthFrame): void {
+    if (this.link !== link || this.replayClosed === link) return;
+    const a = this.active;
+    if (a && !a.finishing) a.depth.push(d);
+    this.hub.emitDepth(d);
+  }
+
   private onFrame(link: Link, f: Frame): void {
     if (this.link !== link || this.replayClosed === link) return;
     if (f.t > this.lastFrameT) this.lastFrameT = f.t;
@@ -677,7 +692,7 @@ export class SessionController {
       guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false,
     };
     const a: ActiveSession = {
-      spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), sentMarkers: new Set(), notes: [],
+      spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
       sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false,
     };
     a.mind = spec.mind ? new MindSession(spec.mind, t0) : null;
@@ -1169,7 +1184,13 @@ export class SessionController {
       mind: a.mind?.summary() ?? null,
       collector: a.collector ?? null,
       cascadeEvents,
+      depth: a.depth.summary(),
     });
+  }
+
+  /** The running session's depth view (start comparison included), or null outside a session. */
+  depthView(): DepthView | null {
+    return this.active?.depth.view() ?? null;
   }
 
   /** The "how refreshed" slider after a session (0 stressed .. 100 calm, or null to clear). */

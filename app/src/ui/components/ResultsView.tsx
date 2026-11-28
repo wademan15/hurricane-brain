@@ -10,6 +10,7 @@ import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
 import { fmtDuration } from '../measured';
 import { calibrationLines } from './MindStatus';
 import { Button, Card } from './kit';
+import { DepthResultsCard } from './DepthResultsCard';
 
 const pctText = (v: number | null | undefined) => (v === null || v === undefined ? RESULTS_COPY.notMeasured : `${Math.round(v)}%`);
 const bpm = (v: number | null | undefined) => (v === null || v === undefined ? 'not measured' : `${Math.round(v)} bpm`);
@@ -102,6 +103,7 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
         </dl>
       </Card>
       {order.map((k) => sections[k])}
+      {r.depth ? <DepthResultsCard d={r.depth} /> : null}
       {r.spo2 ? (
         <Card>
           <h3>{RESULTS_COPY.oxygen}</h3>

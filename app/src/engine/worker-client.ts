@@ -8,7 +8,7 @@
  * - There is no simulated implementation: if nothing is pushed, no frames arrive.
  */
 import type { EngineClient } from './client';
-import type { EngineConfig, Frame, Marker } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker } from './frames';
 import type { FromWorker, ToWorker } from './protocol';
 
 /** Delivery statistics, for diagnostics and the end-to-end test. Not part of EngineClient. */
@@ -49,6 +49,7 @@ function push<T>(arr: T[], v: T): void {
 export class WorkerEngineClient implements EngineClient {
   private worker: Worker | null;
   private listeners = new Set<(frame: Frame) => void>();
+  private depthListeners = new Set<(frame: DepthFrame) => void>();
   private seq = 0;
   private sentAt = new Float64Array(RING);
   private pendingInit: { resolve: () => void; reject: (e: Error) => void } | null = null;
@@ -127,6 +128,13 @@ export class WorkerEngineClient implements EngineClient {
     };
   }
 
+  subscribeDepth(listener: (frame: DepthFrame) => void): () => void {
+    this.depthListeners.add(listener);
+    return () => {
+      this.depthListeners.delete(listener);
+    };
+  }
+
   info(): Promise<{ version: string; params: Record<string, number | string | boolean> }> {
     if (!this.worker) return Promise.reject(new Error('engine disposed'));
     const id = ++this.infoId;
@@ -179,7 +187,13 @@ export class WorkerEngineClient implements EngineClient {
       }
       case 'frames': {
         const t0 = performance.now();
-        const frames = JSON.parse(msg.json) as Frame[];
+        const all = JSON.parse(msg.json) as (Frame | DepthFrame)[];
+        const frames: Frame[] = [];
+        const depth: DepthFrame[] = [];
+        for (const f of all) {
+          if (f.kind === 'depth') depth.push(f);
+          else frames.push(f);
+        }
         const t1 = performance.now();
         const s = this.s;
         s.messages++;
@@ -196,6 +210,15 @@ export class WorkerEngineClient implements EngineClient {
               l(f);
             } catch (e) {
               console.error('engine frame listener failed', e);
+            }
+          }
+        }
+        for (const d of depth) {
+          for (const l of this.depthListeners) {
+            try {
+              l(d);
+            } catch (e) {
+              console.error('engine depth listener failed', e);
             }
           }
         }

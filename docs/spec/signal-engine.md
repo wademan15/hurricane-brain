@@ -447,7 +447,7 @@ Golden ratio alignment, octave alignment, the controls, and the chance level, si
 
 ## 9. Outputs: the measurement frame
 
-The engine emits two kinds of frames. Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
+The engine emits two kinds of frames, plus a once-a-second depth frame (end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
 
 **Slow frame, 4 per second**
 
@@ -503,6 +503,15 @@ Hurricane, from the plan's table:
 | Pulse through the eye wall | Detected heartbeat (section 13) |
 | Slow swell | Measured breathing rhythm (section 13) |
 | Scattered cloud, no structure | Null, with the reason shown |
+
+**Depth frame, 1 per second** (added 28 November 2026; research and evidence in `docs/research/frontier-measures.md`)
+
+- Per channel, on its latest 4 s clean stretch: Lempel-Ziv complexity (median-binarised, normalised), multiscale sample entropy at 5 scales and their sum, Higuchi fractal dimension. Medians over measured channels.
+- The all-channel aperiodic exponent, copied from the slow frame.
+- Long-range temporal correlations: DFA exponent of the temporal alpha amplitude (one value per clean second, last 300 s), null until 120 clean seconds exist.
+- Phase-amplitude coupling on the temporal signal, theta phase to beta and to gamma amplitude: Tort modulation index, the mean of 50 circular-shift surrogates through the same code (seeded from the session seed and update count), z, and coupled at z of 3 or more.
+- Weighted phase lag index in the alpha band for TP9-TP10, AF7-AF8, AF7-TP9 and AF8-TP10, and the Kuramoto order parameter of all usable channels' alpha phases.
+- Every value measured or null with a reason. The app receives depth frames on their own channel (`EngineClient.subscribeDepth`), so every consumer of slow, fast and heart frames is unchanged. `depth_enabled` switches them off.
 
 ## 10. Choosing the methods: the bake-off
 
@@ -689,6 +698,13 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | History needed for chance B | 3 correlation times (114 s at 30 s integration) | 8.5 |
 | Response speed presets | steady 30 s, quicker 15 s, slower 60 s integration | 15 |
 | Slow update time budget | 50 ms | 11 |
+| Depth frame interval | 1 s (work spread over the 4 slow updates) | 9 |
+| Depth complexity window | 4 s clean, per channel | 9 |
+| Sample entropy m, r; scales; decimation | 2, 0.15 SD; 5; 2 (128 Hz) | 9 |
+| Higuchi largest k | 10 | 9 |
+| Alpha envelope DFA span, minimum, boxes | 300 s, 120 s clean, 5 to 30 s | 9 |
+| Coupling: shortest clean stretch, bins, surrogates, edge, smallest shift, threshold | 6 s, 18, 50, 0.5 s, 1 s, z 3 | 9 |
+| Lagged synchrony segment, minimum segments | 1 s, 4 | 9 |
 
 ## 15. User settings and things to verify
 
