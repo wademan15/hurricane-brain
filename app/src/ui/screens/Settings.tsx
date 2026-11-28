@@ -272,7 +272,7 @@ function SettingsBody() {
         <h3>Breath guide</h3>
         <label className="check">
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. It is a guide, not a measurement, and the only sound that does not come from your signals. Off by default.</div></span>
+          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
         </label>
       </Card>
 

@@ -336,7 +336,7 @@ export class FrameBinder {
       element: 'breath_guide',
       on: s.breathGuide.enabled,
       fields: { 'settings.breathGuide.bpm': s.breathGuide.bpm, 'settings.breathGuide.enabled': s.breathGuide.enabled },
-      mapping: 'GUIDE, NOT A MEASUREMENT: slow swell at the pacer rate',
+      mapping: 'GUIDE, NOT A MEASUREMENT: slow swell at the pacer rate', // immersion-ok: debug trace, never shown
       smoothing: `on/off fade ${s.breathFadeS} s`,
       why: s.breathGuide.enabled ? 'ok' : 'disabled',
     });

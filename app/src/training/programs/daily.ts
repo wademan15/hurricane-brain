@@ -157,7 +157,7 @@ export const BREATH_PATTERN_PRACTICE: Program = program({
     ] },
     b.closing('Breathe naturally. Notice how you feel.'),
   ],
-  bindings: { sound: [...HEART_SOUND, sound('breath_pacer', 'pacer', 'A guide, not a measurement.')], visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: [H.coherence, H.rsaAmp, F.hr, F.adherence] },
+  bindings: { sound: [...HEART_SOUND, sound('breath_pacer', 'pacer', 'A pacing guide.')], visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: [H.coherence, H.rsaAmp, F.hr, F.adherence] },
   observe: [...HEART_OBSERVE, F.adherence],
   variables: [
     { id: 'breath_pattern', label: 'Pattern', description: 'The breathing pattern the pacer shows. Patterns with holds need Settings, Heart, Allow breath holds.', kind: 'choice', default: 'coherent_6', options: [

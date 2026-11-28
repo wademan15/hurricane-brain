@@ -43,6 +43,7 @@ export const BANNED: Banned[] = [
   { re: /\bnot\s+(been\s+)?(yet\s+)?(proven|tested|established|validated)\b/i, why: 'hedge' },
   { re: /\b(weak|mixed|limited|little)\s+(science|research|support)\b/i, why: 'hedge' },
   { re: /\bhonestly\b/i, why: 'hedge' },
+  { re: /\bnot\s+a\s+measurement\b/i, why: 'caveat' },
   { re: /\(labs?\)|\brough\s+guide\b|\bnot\s+(as\s+)?proof\b|\btake\s+(this|it)\s+with\b/i, why: 'hedge' },
   { re: /\bmay\s+or\s+may\s+not\b|\bno\s+one\s+knows\b|\bwe\s+don'?t\s+know\b/i, why: 'hedge' },
   { re: /\bdoes\s+not\s+claim\b|\bno\s+claims?\b|\bwhat\s+it\s+does\s+not\s+claim\b/i, why: 'caveat' },
