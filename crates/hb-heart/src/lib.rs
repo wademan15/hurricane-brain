@@ -11,6 +11,7 @@
 //! second (`frame_max_interval_s`) once any input has arrived.
 
 pub mod beats;
+pub mod coherence;
 pub mod coupling;
 pub mod dsp;
 pub mod hrv;
@@ -18,6 +19,7 @@ pub mod params;
 pub mod ppg;
 pub mod state;
 pub mod types;
+pub mod vagal;
 
 pub use params::{HeartParams, ParamValue};
 pub use types::{Beat, Coupling, HeartFrame, HeartKind, HeartSource, HighHrv, Measured, Reason, SCHEMA_VERSION};
@@ -316,6 +318,11 @@ impl HeartEngine {
             }
         };
 
+        let (vag, coh) = match series {
+            None => (vagal::Vagal::null(Reason::NoData), coherence::Coherence::null(Reason::NoData)),
+            Some(s) => (vagal::compute(&p, &s.beats, s.first_t, t, td.rmssd), coherence::compute(&p, &s.beats, s.first_t, t)),
+        };
+
         let measure = match p.high_hrv_measure.as_str() {
             "sdnn" => td.sdnn,
             "lf_power" => fd.lf,
@@ -351,6 +358,8 @@ impl HeartEngine {
             corrected_fraction: td.corrected_fraction,
             high_hrv,
             coupling: self.coupling.clone(),
+            vagal: vag,
+            coherence: coh,
         }
     }
 
