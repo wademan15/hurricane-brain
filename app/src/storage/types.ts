@@ -42,6 +42,10 @@ export interface Appearance {
   technicalNames: boolean;
   /** A grown-up gate (a sum) in front of Settings. */
   lock: boolean;
+  /** The calm / revved-up / low state ladder on the session screen, and which names it uses. Kid view always uses kid names. */
+  stateLadder: 'off' | 'plain' | 'polyvagal';
+  /** Quiet prompts for a grown-up sitting with a child. Automatic means on in the kid view. */
+  coregPrompts: 'auto' | 'on' | 'off';
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -57,6 +61,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   kidView: 'auto',
   technicalNames: false,
   lock: false,
+  stateLadder: 'plain',
+  coregPrompts: 'auto',
 };
 
 /** Defaults, then the base carried over from older settings, then what this person chose. A child's profile starts in Night Garden. */
