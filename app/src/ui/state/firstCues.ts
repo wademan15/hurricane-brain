@@ -3,7 +3,7 @@
  * Each step moves on a measured event or on the session clock, never on a wall-clock timer, so a
  * replay of the same recording walks the same cues (rules 1 and 4).
  */
-import type { SlowFrame, Track } from '../../engine/frames';
+import type { SlowFrame } from '../../engine/frames';
 import { TRAINING_PARAMS } from '../../training';
 
 export type FirstCue = 'blink' | 'soften' | 'eyes' | 'done';
@@ -41,20 +41,4 @@ export function stepFirstCue(prev: FirstCueState, f: SlowFrame, p = TRAINING_PAR
     default:
       return prev;
   }
-}
-
-/**
- * The ratio of the two strongest confirmed peaks (higher over lower frequency), or null when
- * fewer than two are confirmed. Strength is height above the fitted background.
- */
-export function strongestPairRatio(tracks: readonly Track[]): number | null {
-  const ok = tracks
-    .filter((k) => k.state === 'confirmed' && k.freq.v != null && k.freq.v > 0 && k.height_db.v != null)
-    .sort((a, b) => (b.height_db.v as number) - (a.height_db.v as number) || a.id - b.id)
-    .slice(0, 2);
-  if (ok.length < 2) return null;
-  const [a, b] = [ok[0].freq.v as number, ok[1].freq.v as number];
-  const lo = Math.min(a, b);
-  const hi = Math.max(a, b);
-  return hi / lo;
 }

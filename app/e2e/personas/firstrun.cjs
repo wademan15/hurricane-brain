@@ -59,7 +59,7 @@ const kid = process.argv[3] === 'kid';
   await page.waitForSelector('[data-testid=live-session]', { timeout: 20000 }).catch(() => console.log('no live-session testid'));
   // the first session: Blink, Soften your face, Close your eyes, with the rings on the two strongest peaks
   const guide = async () => page.locator('[data-testid=first-guide]').getAttribute('data-cue', { timeout: 500 }).catch(() => 'gone');
-  const ringR = async () => page.locator('[data-testid=first-rings]').getAttribute('data-ratio', { timeout: 500 }).catch(() => '-');
+  const ringR = async () => page.locator('[data-testid=cascade-rings]').evaluate((e) => `phi ${e.dataset.phiSteps} steps, octave ${e.dataset.octSteps} steps, rings ${e.querySelectorAll('.cr-phi').length} gold ${e.querySelectorAll('.cr-oct').length} violet ${e.querySelectorAll('.cr-peak').length} other, locked ${e.querySelectorAll('.cr-lock').length}`, null, { timeout: 500 }).catch(() => '-');
   console.log('title:', (await page.locator('.live-top .title').innerText()).replace(/\n/g, ' | '));
   const seen = [];
   for (let i = 0; i < 160; i++) {
@@ -69,7 +69,7 @@ const kid = process.argv[3] === 'kid';
       console.log('cue:', c, 'ratio:', await ringR(), 'dim veil:', await page.locator('[data-testid=dim-veil]').count());
       if (c !== 'gone') await shot('first-' + c);
     }
-    if (c === 'eyes' && (await ringR())) break;
+    if (c === 'done') break;
     await sleep(250);
   }
   await sleep(4000);
