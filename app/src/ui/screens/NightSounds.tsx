@@ -111,7 +111,7 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
       </Card>
 
       <Card>
-        <h2>Story</h2>
+        <h2 data-info="Stories are read in your guidance voice, a little slower and lower. Change the voice in Settings, under Spoken guidance.">Story</h2>
         <div className="night-stories" role="group" aria-label="Story">
           <button type="button" className="night-story" aria-pressed={storyId === null} onClick={() => pickStory(null)}>
             <strong>No story</strong>
@@ -127,15 +127,13 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
         {story && st.playing && st.storyId === story.id && st.passage !== null ? (
           <p className="night-passage" aria-live="polite">{story.passages[st.passage]}</p>
         ) : null}
-        <p className="small dim">Read in your guidance voice, a little slower and lower. Change the voice in Settings, under Spoken guidance.</p>
       </Card>
 
       <Card>
-        <h2>Timer</h2>
+        <h2 data-info="When the timer ends, the sound fades out over a minute and a half.">Timer</h2>
         <div className="chip-grid three">
           <Segmented label="Timer" value={minutes} options={TIMERS} onChange={pickTimer} />
         </div>
-        <p className="small dim">When the timer ends, the sound fades out over a minute and a half.</p>
       </Card>
 
       <div className="coupling-dock">

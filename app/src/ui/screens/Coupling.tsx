@@ -53,10 +53,13 @@ function CascadeLine({ r }: { r: CouplingReading }) {
   const H = Math.round(Math.max(340, Math.min(W * 1.05, 560, vh * 0.55)));
   const pad = 28;
   const inner = W - 2 * pad;
+  // The brain takes the whole width until a heart rhythm is measured; then the heart gets its share.
+  const hasHeart = r.cascade.rhythms.some((rh) => !rh.id.startsWith('eeg_'));
+  const share = hasHeart ? HEART_SHARE : 0;
   const xOf = (hz: number) => {
     const f = Math.min(BRAIN_HI, Math.max(HEART_LO, hz));
-    if (f < SPLIT_HZ) return pad + (Math.log10(f / HEART_LO) / Math.log10(SPLIT_HZ / HEART_LO)) * inner * HEART_SHARE;
-    return pad + inner * HEART_SHARE + (Math.log10(f / SPLIT_HZ) / Math.log10(BRAIN_HI / SPLIT_HZ)) * inner * (1 - HEART_SHARE);
+    if (f < SPLIT_HZ) return pad + (Math.log10(f / HEART_LO) / Math.log10(SPLIT_HZ / HEART_LO)) * inner * share;
+    return pad + inner * share + (Math.log10(f / SPLIT_HZ) / Math.log10(BRAIN_HI / SPLIT_HZ)) * inner * (1 - share);
   };
   const base = H - 120;
   const rel = r.relations;
@@ -66,15 +69,18 @@ function CascadeLine({ r }: { r: CouplingReading }) {
   return (
     <div ref={ref} className="coupling-line-wrap">
       <svg className="coupling-line" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Heart and brain rhythms on one frequency line, with arcs between rhythms on a golden ratio or octave step">
-        <rect x={0} y={0} width={split} height={H} className="cl-zone-bg heart" />
-        <rect x={split} y={0} width={W - split} height={H} className="cl-zone-bg brain" />
-        <text x={split / 2} y={30} className="cl-zone" textAnchor="middle">Heart</text>
+        {hasHeart ? (
+          <>
+            <line x1={split} x2={split} y1={16} y2={H - 16} className="cl-divide" />
+            <text x={split / 2} y={30} className="cl-zone" textAnchor="middle">Heart</text>
+          </>
+        ) : null}
         <text x={split + (W - split) / 2} y={30} className="cl-zone" textAnchor="middle">Brain</text>
         <line x1={pad} x2={W - pad} y1={base} y2={base} className="cl-axis" />
-        {[0.1, 1, 5, 10, 20, 40].map((f) => (
+        {(hasHeart ? [0.1, 1, 5, 10, 20, 40] : [3, 5, 10, 20, 40]).map((f) => (
           <g key={f}>
             <line x1={xOf(f)} x2={xOf(f)} y1={base - 5} y2={base + 5} className="cl-axis" />
-            <text x={xOf(f)} y={base + 22} className="cl-tick" textAnchor="middle">{f === 0.1 ? '0.1 Hz' : f}</text>
+            <text x={xOf(f)} y={base + 22} className="cl-tick" textAnchor="middle">{f === (hasHeart ? 0.1 : 3) ? `${f} Hz` : f}</text>
           </g>
         ))}
         {pairs.map((p) => {
@@ -156,6 +162,13 @@ export function Coupling({ navigate }: { navigate: (to: string) => void }) {
   };
   const phi = r.relations.cascade_phi;
   const oct = r.relations.cascade_octave;
+  const members = (kind: 'phi' | 'octave'): string => {
+    const hz = new Map(r.cascade.rhythms.map((rh) => [rh.id, rh.hz]));
+    const ids = new Set<string>();
+    for (const p of r.cascade.map?.pairs ?? []) if (p[kind].hit) ids.add(p.a).add(p.b);
+    const fs = [...ids].map((id) => hz.get(id)).filter((f): f is number => f !== undefined).sort((a, b) => a - b);
+    return fs.length ? `${fs.map((f) => (f < 1 ? f.toFixed(2) : f.toFixed(1))).join(' · ')} Hz` : '';
+  };
   const shown = REL.filter((x) => !x.id.startsWith('cascade_') && r.relations[x.id].value !== null);
   const waiting = REL.filter((x) => !x.id.startsWith('cascade_') && r.relations[x.id].value === null);
   return (
@@ -171,15 +184,21 @@ export function Coupling({ navigate }: { navigate: (to: string) => void }) {
             <span className="k">Golden ratio</span>
             <strong>{phi.value ?? '—'}</strong>
             <span className="small">{phi.value === 1 ? 'step' : 'steps'} · chance {fmt(phi.chance, 2)}</span>
+            {members('phi') ? <span className="small members">{members('phi')}</span> : null}
           </div>
           <div className={`coupling-score octave ${oct.active ? 'on' : ''}`} data-info={oct.p !== null ? `Octave steps beyond chance, p ${oct.p.toFixed(3)}` : undefined}>
             <span className="k">Octave</span>
             <strong>{oct.value ?? '—'}</strong>
             <span className="small">{oct.value === 1 ? 'step' : 'steps'} · chance {fmt(oct.chance, 2)}</span>
+            {members('octave') ? <span className="small members">{members('octave')}</span> : null}
           </div>
         </div>
         {r.t === null ? <p className="coupling-hint">Put the headset on and settle in. Your heart and brain rhythms land on the line as they are measured.</p> : null}
       </section>
+      <div className="coupling-dock inline">
+        <Button variant="primary" block aria-pressed={hear} onClick={() => void toggle()}>{hear ? 'Silence the coupling' : 'Hear the coupling'}</Button>
+        <Button variant="ghost" onClick={() => navigate('programs/brain_heart_coherence')}>Train it</Button>
+      </div>
       {shown.length ? (
         <div className="coupling-grid">
           {shown.map((x) => {
@@ -204,10 +223,6 @@ export function Coupling({ navigate }: { navigate: (to: string) => void }) {
       {waiting.length ? (
         <p className="coupling-waiting">Still gathering: {waiting.map((x) => x.short).join(', ')}.</p>
       ) : null}
-      <div className="coupling-dock">
-        <Button variant="primary" block aria-pressed={hear} onClick={() => void toggle()}>{hear ? 'Silence the coupling' : 'Hear the coupling'}</Button>
-        <Button variant="ghost" onClick={() => navigate('programs/brain_heart_coherence')}>Train it</Button>
-      </div>
     </div>
   );
 }

@@ -13,7 +13,7 @@ const kind = process.argv[2] || 'laptop';
   await page.getByRole('button', { name: 'Connect headset' }).first().click();
   await page.waitForFunction(() => window.__fm && window.__fm.isStreaming(), null, { timeout: 15000 });
   await sleep(2500);
-  await page.getByRole('button', { name: /Look around first/ }).click();
+  await page.getByRole('button', { name: /^(Look around|Explore)$/ }).first().click();
   await sleep(800);
   await page.evaluate(() => { location.hash = '#/signal'; });
   await sleep(14000);
