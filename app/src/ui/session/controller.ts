@@ -102,6 +102,12 @@ export interface ControllerDeps {
   notifyMs?: number;
 }
 
+/** Raw device samples, as delivered (EEG in microvolts, PPG in sensor units, motion in g and deg/s). */
+export type RawTap =
+  | { kind: 'eeg'; link: 'live' | 'replay'; firstIndex: number; nChannels: number; samples: Float32Array; rateHz: number; channels: string[] }
+  | { kind: 'ppg'; link: 'live' | 'replay'; t: number; nChannels: number; samples: Float32Array; rateHz: number }
+  | { kind: 'motion'; link: 'live' | 'replay'; t: number; acc: Float32Array; gyro: Float32Array };
+
 export interface DeviceView {
   state: ConnectionState | 'none';
   detail: string | null;
@@ -138,6 +144,8 @@ export interface SessionView {
   /** Headset session mode and its planned length (null runs until stopped). */
   sessionMode?: SessionModeId | null;
   durationS?: number | null;
+  /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
+  spoken?: boolean;
 }
 
 export interface FinishedView {
@@ -315,6 +323,24 @@ export class SessionController {
   private rand(): number {
     return (this.deps.random ?? Math.random)();
   }
+  private readonly rawListeners = new Set<(e: RawTap) => void>();
+  /** Raw samples as they arrive from the devices, for the Signal screen. Returns unsubscribe. */
+  subscribeRaw(fn: (e: RawTap) => void): () => void {
+    this.rawListeners.add(fn);
+    return () => {
+      this.rawListeners.delete(fn);
+    };
+  }
+  private tapRaw(e: RawTap): void {
+    for (const fn of this.rawListeners) {
+      try {
+        fn(e);
+      } catch (err) {
+        console.error('raw listener failed', err);
+      }
+    }
+  }
+
   dismissNotice(): void {
     this.set({ notice: null });
   }
@@ -424,15 +450,18 @@ export class SessionController {
         this.lastDataWall = performance.now();
         if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, e.samples);
         this.push(link, (en) => en.pushEeg(e.firstIndex, e.samples));
+        this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
         this.set({ clockS: link.eegT });
       }),
       src.on('ppg', (e) => {
         if (this.streamRaw()) this.stream?.handlePpg(e.t, e.samples);
         this.push(link, (en) => en.pushPpg(e.t, e.samples));
+        this.tapRaw({ kind: 'ppg', link: link.kind, t: e.t, nChannels: e.nChannels, samples: e.samples, rateHz: link.streams.ppg?.rate_hz ?? 64 });
       }),
       src.on('motion', (e) => {
         if (this.streamRaw()) this.stream?.handleMotion(e.t, e.acc, e.gyro);
         this.push(link, (en) => en.pushMotion(e.t, e.acc, e.gyro));
+        this.tapRaw({ kind: 'motion', link: link.kind, t: e.t, acc: e.acc, gyro: e.gyro });
       }),
       src.on('rr', (e) => {
         this.lastDataWall = performance.now();
@@ -668,11 +697,13 @@ export class SessionController {
     const settings = this.deps.getSettings();
     let runner: SessionRunner | null = null;
     let programName = 'Free session';
+    let spoken = true;
     if (spec.kind === 'program' && spec.programId && spec.runner) {
       const program = getProgram(spec.programId);
       if (!program) throw new Error(`unknown program '${spec.programId}'`);
       programName = program.name;
       const plan = instantiateProgram(program, spec.instantiate ?? {});
+      spoken = plan.variables.voice !== false;
       runner = createSessionRunner(plan, spec.runner);
     }
     if (mode === 'live') {
@@ -689,7 +720,7 @@ export class SessionController {
     this.finishedCtx = null;
     const view: SessionView = {
       id, kind: spec.kind, mode, programId: spec.programId, programName, tStart: t0, elapsedS: 0, output: null, blockTitle: null,
-      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false,
+      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
     };
     const a: ActiveSession = {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],

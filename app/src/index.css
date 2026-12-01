@@ -299,3 +299,24 @@ textarea { resize: vertical; }
 .state-badge.fade { color: var(--live-text); border-style: dashed; border-color: var(--c); background: transparent; }
 .state-badge.fade .state-icon { color: var(--c); }
 :root[data-colour="shape"] .state-badge.fade { text-decoration: underline dotted; }
+
+/* Cue sounds and reminders (Settings) */
+.cue-editor { border-top: 1px solid var(--border); padding: 4px 0; }
+.cue-editor > summary { gap: 8px; flex-wrap: wrap; }
+.cue-editor[open] { padding-bottom: 12px; }
+.reminder { border-top: 1px solid var(--border); padding: 8px 0 4px; }
+.reminder .row { align-items: flex-end; flex-wrap: wrap; }
+.reminder input[type="time"] { min-height: 44px; font: inherit; }
+
+/* Signal screen */
+.signal-trace { display: block; width: 100%; height: 220px; background: var(--surface-2); border-radius: var(--radius-sm); }
+.signal-trace.ppg { height: 140px; }
+.signal-trace.motion { height: 200px; }
+.signal-spec { position: relative; padding-left: 44px; }
+.signal-spec canvas { display: block; width: 100%; height: 220px; image-rendering: auto; border-radius: var(--radius-sm); background: var(--surface-2); }
+.signal-spec-axis { position: absolute; left: 0; top: 0; bottom: 0; width: 40px; font-size: 11px; color: var(--dim); }
+.signal-spec-axis span { position: absolute; right: 4px; transform: translateY(-50%); }
+.signal-bands { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.signal-bands th, .signal-bands td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.signal-bands th:first-child { text-align: left; }
+.signal-bands tr[aria-current='true'] th { color: var(--accent); }

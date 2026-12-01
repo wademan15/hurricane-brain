@@ -1,0 +1,43 @@
+// Signal screen, cue and reminder settings, and a Delta Deep Rest start, against the browser fake Muse 2.
+// Usage: PREVIEW_URL=http://localhost:4455 node e2e/features.cjs phone|laptop
+const { open, sleep, URL } = require('./personas/lib.cjs');
+const kind = process.argv[2] || 'laptop';
+(async () => {
+  const out = `${__dirname}/out/features-${kind}`;
+  const { browser, page, log, shot, text } = await open(kind, out);
+  await page.goto(URL);
+  await page.waitForLoadState('networkidle');
+  await page.fill('input[type=number]', '34').catch(() => {});
+  await page.getByRole('button', { name: /Let.s go/ }).click();
+  await page.waitForSelector('[data-testid=golden-tuner]');
+  const sb = await page.getByRole('slider').boundingBox();
+  const at = (r) => sb.x + ((r - 1.2) / 1.2) * sb.width;
+  await page.mouse.move(at(1.4), sb.y + sb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at(1.618), sb.y + sb.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await sleep(300);
+  await page.getByRole('button', { name: /find it in you/ }).click();
+  await page.getByRole('button', { name: 'Connect headset' }).first().click();
+  await page.waitForFunction(() => window.__fm && window.__fm.isStreaming(), null, { timeout: 15000 });
+  await sleep(2500);
+  await page.getByRole('button', { name: /Look around first/ }).click();
+  await sleep(800);
+  await page.evaluate(() => { location.hash = '#/signal'; });
+  await sleep(14000);
+  await shot('signal');
+  const sig = await text();
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await sleep(1200);
+  await page.locator('details.cue-editor').first().click();
+  await sleep(300);
+  await shot('settings');
+  await page.evaluate(() => { location.hash = '#/programs/delta_deep_rest'; });
+  await sleep(1500);
+  await shot('delta-program');
+  const prog = await text();
+  const res = { kind, signalHasBands: /Band power/.test(sig) && /dB/.test(sig), signalWaiting: /Connect the headset/.test(sig), deltaListed: /Delta Deep Rest/.test(prog), errors: log.filter((l) => l.includes('pageerror')) };
+  require('fs').writeFileSync(`${out}/text.txt`, `${sig}\n\n===== PROGRAM =====\n${prog}\n\n===== CONSOLE =====\n${log.join('\n')}`);
+  console.log('RESULT ' + JSON.stringify(res));
+  await browser.close();
+})();

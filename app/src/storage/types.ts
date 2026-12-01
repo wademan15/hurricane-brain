@@ -2,7 +2,7 @@
  * Shapes stored on the device. Everything here stays in this browser's IndexedDB; nothing is
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
-import type { CueSettingsPatch, Reminder } from '../cues';
+import type { CueSettingsPatch, MediaFeedbackSettings, Reminder, VoiceGuideSettings } from '../cues';
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
@@ -317,6 +317,10 @@ export interface AppSettings {
   cues?: CueSettingsPatch;
   /** Practice reminders (app/src/cues/reminders.ts): read through sanitizeReminders. */
   reminders?: Reminder[];
+  /** Spoken guidance voice (app/src/cues/voice.ts): read through sanitizeVoiceGuide. */
+  voiceGuide?: Partial<VoiceGuideSettings>;
+  /** Own music as feedback (app/src/cues/media.ts): read through sanitizeMediaFeedback. */
+  mediaFeedback?: Partial<MediaFeedbackSettings>;
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */

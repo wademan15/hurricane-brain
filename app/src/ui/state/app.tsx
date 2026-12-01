@@ -10,7 +10,7 @@ import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
-import { CueBridge, CuePlayer, ReminderService, sanitizeCueSettings, sanitizeReminders } from '../../cues';
+import { CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -98,6 +98,27 @@ export async function createServices(storage: Storage = createStorage()): Promis
     play: (id) => void cues.play(id),
   });
   bridge.start();
+  const liveSession = () => {
+    const st = controller.getState().session;
+    return st && st.mode === 'live' ? st : null;
+  };
+  new VoiceBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const v = liveSession();
+      return { sessionId: v?.id ?? null, spoken: v?.spoken !== false && !!v, guidance: v ? (v.tether ?? v.guidance) : null };
+    },
+    settings: () => sanitizeVoiceGuide(settings.get().voiceGuide),
+  }).start();
+  new MediaBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const v = liveSession();
+      const r = v?.output?.reward;
+      return { sessionId: v && !v.completed ? v.id : null, program: v?.kind === 'program', level: r && !r.gated ? r.level : null };
+    },
+    settings: () => sanitizeMediaFeedback(settings.get().mediaFeedback),
+  }).start();
   const reminders = new ReminderService({ getReminders: () => sanitizeReminders(settings.get().reminders), playCue: () => void cues.play('reminder'), title: 'Cohereah', icon: './icon-192.png' });
   reminders.refresh();
   let lastReminders = settings.get().reminders;

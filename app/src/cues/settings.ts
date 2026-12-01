@@ -48,11 +48,11 @@ export const DEFAULT_CUE_SETTINGS: CueSettings = {
   enabled: true,
   volume: 0.7,
   events: {
-    reminder: { on: true, voice: 'hum', contour: 'lilt', pitchSt: 0, warmth: 0.6, volume: 0.8, onsetS: 1.2, lengthS: 2.2 },
-    block: { on: true, voice: 'bowl', contour: 'still', pitchSt: -2, warmth: 0.65, volume: 0.55, onsetS: 1.5, lengthS: 1.8 },
-    fit: { on: true, voice: 'hum', contour: 'call', pitchSt: -3, warmth: 0.7, volume: 0.6, onsetS: 0.8, lengthS: 2.0 },
-    battery: { on: true, voice: 'breath', contour: 'settle', pitchSt: -5, warmth: 0.75, volume: 0.5, onsetS: 1.4, lengthS: 2.0 },
-    session_end: { on: true, voice: 'chord', contour: 'settle', pitchSt: -5, warmth: 0.55, volume: 0.75, onsetS: 2.2, lengthS: 3.2 },
+    reminder: { on: true, voice: 'hum', contour: 'lilt', pitchSt: 0, warmth: 0.4, volume: 0.8, onsetS: 1.2, lengthS: 2.2 },
+    block: { on: true, voice: 'bowl', contour: 'still', pitchSt: -2, warmth: 0.45, volume: 0.55, onsetS: 1.5, lengthS: 1.8 },
+    fit: { on: true, voice: 'hum', contour: 'call', pitchSt: -3, warmth: 0.45, volume: 0.6, onsetS: 0.8, lengthS: 2.0 },
+    battery: { on: true, voice: 'breath', contour: 'settle', pitchSt: -5, warmth: 0.5, volume: 0.5, onsetS: 1.4, lengthS: 2.0 },
+    session_end: { on: true, voice: 'chord', contour: 'settle', pitchSt: -5, warmth: 0.4, volume: 0.75, onsetS: 2.2, lengthS: 3.2 },
   },
 };
 

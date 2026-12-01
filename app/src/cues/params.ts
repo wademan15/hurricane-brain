@@ -34,8 +34,8 @@ export const CUE_LIMITS = {
   roomDecay: 0.78,
 } as const;
 
-/** Root note of every voice before the person's pitch offset, Hz (a warm speaking pitch). */
-export const CUE_ROOT_HZ = 174.61;
+/** Root note of every voice before the pitch offset, Hz: A3, in the warm middle of a speaking voice, so its harmonics sit in the 400 to 1,200 Hz band where prosody lives and small phone speakers still carry it. */
+export const CUE_ROOT_HZ = 220;
 
 /** Spacing between in-session cues, so they never pile up, s. */
 export const CUE_SPACING = {
