@@ -1,6 +1,6 @@
 # Cohereah design bar
 
-Every screen is scored against this list before anyone shows it to the owner. A screen passes only when every item in sections 1 to 11 is a yes. One no is a fail. The gate thread ("Hold every screen to a premium bar") does the scoring at phone size first (412 x 915, Pixel 7), then laptop (1366 x 768).
+Every screen is scored against this list before anyone shows it to the owner. A screen passes only when every item in sections 1 to 15 is a yes. One no is a fail. The gate thread ("Hold every screen to a premium bar") does the scoring at phone size first (412 x 915, Pixel 7), then laptop (1366 x 768).
 
 The engine rules in `CLAUDE.md` still win: measured or null, no idle animation, gentle sound, no medical claims. The immersion rule also holds: no hedges or evidence labels on immersive screens. Explanations live in Info mode.
 
@@ -97,14 +97,42 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] Landscape and laptop are designed layouts, not a stretched phone.
 - [ ] Text stays readable at arm's length in a dim room and in daylight.
 
-### 12. The squint test (final judgement)
+### 12. Intuitive
+- [ ] A new person goes from opening the app to live feedback in under one minute, with no reading.
+- [ ] Every screen answers "what do I do now" with one obvious control.
+- [ ] Nothing needs a tutorial. If a control needs explaining, it is redesigned.
+- [ ] Back, stop and home are always reachable in one tap and always in the same place.
+
+### 13. Informative biofeedback
+- [ ] Within three seconds of looking, the person can tell if they are moving toward or away from the target.
+- [ ] The visual and the sound say the same thing at the same moment.
+- [ ] One primary signal per screen. Secondary numbers are small and stay out of the way.
+- [ ] A change in the measured value is visible within one second, smoothed, never jumpy.
+- [ ] Poor signal looks different from a poor score, so nobody trains on noise.
+
+### 14. Fun
+- [ ] The first thirty seconds contain a moment of delight caused by the person's own brain or touch.
+- [ ] Reaching a state is rewarded with something that feels earned: the visual blooms, the sound warms.
+- [ ] Progress is visible across sessions (streak, a personal best, something that grows).
+- [ ] It is an instrument made engaging, not a game. No points popping up, no cartoon rewards, nothing that feels dangerous.
+
+### 15. Sound
+- [ ] Every sound is musical: tuned intervals, soft attack (50 ms or more), long release, a warm timbre with gentle harmonics. No raw sine, square or saw tone on its own.
+- [ ] There is space in the sound (reverb or a soft pad bed), so it never feels dry or clinical.
+- [ ] State changes are slow changes in a continuous sound (engine rule 5). No beeps, chimes, clicks or sudden level changes.
+- [ ] No binaural, monaural or isochronic beating (engine rule 6).
+- [ ] Alpha training, the golden ratio chord, the octave chord, the breath guide and the heartbeat each sound good alone and together, on phone speakers and on headphones.
+- [ ] Loudness is level across all sounds, with no clipping and no pumping. Twenty minutes of listening is pleasant, not tiring.
+- [ ] Silence when there is no confirmed peak (engine rule 2) fades out gently, never cuts.
+
+### 16. The squint test (final judgement)
 - [ ] Shrunk to a thumbnail beside Oura, Endel and Calm, it does not look like the cheap one.
 - [ ] A stranger can say what the screen is for in three seconds.
 - [ ] There is one thing on the screen someone would want to screenshot.
 
 ## Scoring
 
-Score each section 0 (fails), 1 (passes with flaws) or 2 (clean). A screen ships at 22 of 24 or better with no zeros. Results are logged per screen in `/mnt/project-files/design-bar/`.
+Score each section 0 (fails), 1 (passes with flaws) or 2 (clean). A screen ships at 29 of 32 or better with no zeros. Sound is scored by listening to a rendered session, not by reading the code. Results are logged per screen in `/mnt/project-files/design-bar/`.
 
 ## Sources
 
