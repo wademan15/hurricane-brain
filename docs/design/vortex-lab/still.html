@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000;height:100%}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas id="c"></canvas>
+<script src="vortex.js"></script>
+<script>
+  // Still renderer: runs the simulation for `secs` of sample time, then draws.
+  // ?take=1&phi=1&oct=0&rungs=4&view=2&secs=40   optional: from=phi,oct,rungs,secs (a state to start from)
+  const q = new URLSearchParams(location.search);
+  const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
+  const take = Vortex.TAKES.find((t) => t.id === num('take', 1));
+  const c = document.getElementById('c');
+  const dpr = num('dpr', window.devicePixelRatio);
+  c.width = Math.round(innerWidth * dpr); c.height = Math.round(innerHeight * dpr);
+  try {
+    const v = Vortex.create(c, take);
+    const dt = 1 / num('hz', 15);
+    let time = 0;
+    const run = (p, secs) => { for (let i = 0; i < secs / dt; i++) { v.step(Vortex.sampleDrive(p, time), dt); time += dt; } };
+    if (q.has('from')) { const f = q.get('from').split(',').map(Number); run({ phi: f[0], oct: f[1], rungs: f[2] }, f[3]); }
+    const p = { phi: num('phi', 1), oct: num('oct', 0), rungs: num('rungs', 4) };
+    if (q.has('noise')) p.noise = num('noise', 0);
+    run(p, num('secs', 40));
+    v.draw(num('view', 2));
+    document.title = 'ok';
+  } catch (e) { document.title = 'err'; console.error(e.message); }
+</script>
