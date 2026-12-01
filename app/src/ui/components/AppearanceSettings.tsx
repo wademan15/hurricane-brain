@@ -81,7 +81,6 @@ export function AppearanceSettings() {
             <ThemeCard key={t.id} id={t.id} name={t.name} feel={t.feel} mode={mode} on={ap.theme === t.id} onPick={() => set({ theme: t.id })} />
           ))}
         </div>
-        <span className="hint">Still Water is the default for grown-ups and Night Garden for a child's profile.</span>
       </div>
 
       <Field label="Light or dark" group>
@@ -111,22 +110,12 @@ export function AppearanceSettings() {
         <input type="checkbox" checked={ap.reduceColour} onChange={(e) => set({ reduceColour: e.target.checked })} />
         <span><strong>Reduce colour reliance</strong><div className="small dim">Adds a shape or a word to anything that is otherwise told apart by colour alone.</div></span>
       </label>
-      <Field label="Kid version of the session screen" hint="Big words, short sentences, fewer numbers and bigger buttons, in whichever theme you use. Automatic means on for a child's profile." group>
-        <Segmented label="Kid version of the session screen" value={ap.kidView} onChange={(v) => set({ kidView: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
-      </Field>
       <Field label="Calm ladder on the session screen" hint="Reads your heart, and your brain for the sleepy rung, against your own usual: settled, revved up, or low and slow. Polyvagal names use ventral, sympathetic and dorsal." group>
         <Segmented label="Calm ladder on the session screen" value={ap.stateLadder} onChange={(v) => set({ stateLadder: v })} options={[{ value: 'plain', label: 'Plain names' }, { value: 'polyvagal', label: 'Polyvagal names' }, { value: 'off', label: 'Off' }]} />
-      </Field>
-      <Field label="Prompts for a grown-up sitting with a child" hint="One quiet line at a time, at most once a minute, such as slow your voice or breathe out long with them. Automatic means on in the kid version." group>
-        <Segmented label="Prompts for a grown-up sitting with a child" value={ap.coregPrompts} onChange={(v) => set({ coregPrompts: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
       </Field>
       <label className="check">
         <input type="checkbox" checked={ap.technicalNames} onChange={(e) => set({ technicalNames: e.target.checked })} />
         <span><strong>Show technical names in the picture's readout</strong><div className="small dim">Adds the engine's field names under each row when you tap the picture.</div></span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={ap.lock} onChange={(e) => set({ lock: e.target.checked })} />
-        <span><strong>Grown-up lock for Settings</strong><div className="small dim">Asks a grown-up to add two numbers before Settings opens. It locks again when the app is reloaded or the person changes.</div></span>
       </label>
     </Card>
   );

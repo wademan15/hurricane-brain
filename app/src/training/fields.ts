@@ -254,6 +254,20 @@ function compileUncached(path: string): FieldRef {
       return rangeAboveBg(sp, lo, hi);
     });
   }
+  // spectra[SITE].iaf_range(LO,HI,FLO,FHI).above_bg_db: the same over IAF+LO to IAF+HI, so the band
+  // follows the person's own alpha; FLO to FHI (fixed Hz) while no IAF is set.
+  if ((m = path.match(/^spectra\[([^\]]+)\]\.iaf_range\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)\.above_bg_db$/))) {
+    const site = m[1];
+    const [lo, hi, flo, fhi] = [m[2], m[3], m[4], m[5]].map(Number);
+    if (!(hi > lo && flo > 0 && fhi > flo)) throw new FieldPathError(`bad iaf_range '${m[2]},${m[3]},${m[4]},${m[5]}'`);
+    return slowRef(path, 'dB', false, (s) => {
+      const sp = s.spectra.find((x) => x.site === site);
+      if (!sp) return nul('not_available');
+      if (sp.why !== 'ok') return nul(sp.why);
+      const iaf = s.iaf_hz;
+      return iaf !== null && iaf > 0 ? rangeAboveBg(sp, iaf + lo, iaf + hi) : rangeAboveBg(sp, flo, fhi);
+    });
+  }
   // spectra[SITE].(bg_exponent|bg_offset)
   if ((m = path.match(/^spectra\[([^\]]+)\]\.(bg_exponent|bg_offset)$/))) {
     const site = m[1];

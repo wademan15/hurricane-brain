@@ -72,7 +72,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
 
 /** Defaults, then the base carried over from older settings, then what this person chose. A child's profile starts in Night Garden, with the grown-up lock on Settings (a grown-up can turn it off for that child). */
 export function resolveAppearance(ageGroup: AgeGroup | null | undefined, base?: Partial<Appearance>, own?: Partial<Appearance>): Appearance {
-  const start: Partial<Appearance> = ageGroup === 'child' ? { theme: 'night-garden' } : {};
+  const start: Partial<Appearance> = {};
   const childLock: Partial<Appearance> = ageGroup === 'child' ? { lock: true } : {};
   return { ...DEFAULT_APPEARANCE, ...start, ...base, ...childLock, ...own };
 }

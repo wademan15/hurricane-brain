@@ -25,9 +25,7 @@ export type ProgramFamily =
   | 'stillness' | 'alpha' | 'theta' | 'alpha_theta' | 'sleep_onset' | 'alignment' | 'hemisphere'
   | 'asymmetry' | 'delta' | 'beta' | 'gamma' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
   /** Measured checks with no feedback (readiness, vagal brake, interoception). */
-  | 'assessment'
-  /** Child-first play. */
-  | 'kids';
+  | 'assessment';
 
 export interface Evidence {
   grade: EvidenceGrade;
@@ -251,8 +249,8 @@ const ENTRAIN_RE = /\b(binaural|monaural|isochronic|entrain\w*)\b/i;
  * must carry, so only brain signal is rewarded: delta needs the stillness and eye gates, gamma
  * (30 Hz and up) needs the muscle gate.
  */
-const DELTA_TARGET_RE = /(bands\.delta\.|track\[delta\]|range\(([0-3](\.\d+)?),)/i;
-const GAMMA_TARGET_RE = /(bands\.gamma\.|track\[gamma\]|range\((3\d|[4-9]\d)(\.\d+)?,)/i;
+const DELTA_TARGET_RE = /(bands\.delta\.|track\[delta\]|\.range\(([0-3](\.\d+)?),)/i;
+const GAMMA_TARGET_RE = /(bands\.gamma\.|track\[gamma\]|\.range\((3\d|[4-9]\d)(\.\d+)?,)/i;
 
 function isGroup(b: BlockItem): b is BlockGroup {
   return (b as BlockGroup).repeat !== undefined;

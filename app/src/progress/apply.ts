@@ -14,7 +14,7 @@ export type SessionOutcome =
   | { kind: 'coherence'; day: string }
   | { kind: 'none'; reason: string };
 
-const COHERENCE_PROGRAMS = new Set(['coherence_training', 'breath_pattern_practice', 'kids_garden', 'brain_heart_coherence']);
+const COHERENCE_PROGRAMS = new Set(['coherence_training', 'breath_pattern_practice', 'brain_heart_coherence']);
 
 export function applySession(data: ProgressData, record: SessionRecord, samples: readonly HeartSample[], opts: { coherenceLevel: 1 | 2 | 3 | 4 }): { data: ProgressData; outcome: SessionOutcome } {
   const id = record.program.id;

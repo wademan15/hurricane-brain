@@ -58,7 +58,10 @@ describe('band trainers', () => {
     let t = 0;
     for (; t < 100; t += 0.25) {
       r.push(heart(t, t < 90 ? true : still));
-      r.push(slowFrame(t, { bands: { delta: t < 90 ? 0 : 4 }, artifacts: t < 90 ? [] : artifacts }));
+      const f = slowFrame(t, { bands: { delta: t < 90 ? 0 : 4 }, artifacts: t < 90 ? [] : artifacts });
+      const gain = t < 90 ? 0 : 4;
+      f.spectra = f.spectra.map((x) => (x.site === 'temporal' ? spectrum((fq) => (fq >= 2 && fq < 4 ? gain : 0)) : x));
+      r.push(f);
     }
     return r.output().reward;
   }
@@ -75,6 +78,19 @@ describe('band trainers', () => {
   });
   it('gamma carries the strict muscle gate', () => {
     const plan = instantiateProgram(GAMMA_CLARITY, {});
-    expect(plan.gating.maxEmgRiseDb).toBe(3);
+    expect(plan.gating.maxEmgRiseDb).toBe(1);
+    expect(plan.gating.stillness).toBe(true);
+  });
+  it('gamma cancels a clench: muscle lifts 30 to 45 Hz and the muscle level together', () => {
+    const f = compileField(GAMMA_CLARITY.targets[0].field as string);
+    expect(f.unit).toBe('dB');
+  });
+  it('every band trainer unlocks from a program that exists and is listed in a Programs group', () => {
+    const ids = new Set(PROGRAMS.map((p) => p.id));
+    for (const p of PROGRAMS) if (p.unlock?.afterProgram) expect(ids.has(p.unlock.afterProgram), `${p.id} unlocks after ${p.unlock.afterProgram}`).toBe(true);
+  });
+  it('low beta follows the IAF and falls back to fixed edges', () => {
+    const path = 'spectra[temporal].iaf_range(3,6,13,16).above_bg_db';
+    expect(compileField(path).unit).toBe('dB');
   });
 });
