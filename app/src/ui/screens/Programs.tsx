@@ -68,8 +68,7 @@ export function ProgramList(_props: { navigate: (to: string) => void }) {
         if (!items.length) return null;
         return (
           <div key={g.title}>
-            <h2>{g.title}</h2>
-            <p className="dim">{g.blurb}</p>
+            <h2 data-info={g.blurb}>{g.title}</h2>
             {items.map((p) => (
               <ProgramCard key={p.id} p={p} profile={profile} ageGroup={info.ageGroup} />
             ))}

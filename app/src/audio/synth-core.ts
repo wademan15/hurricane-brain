@@ -502,8 +502,8 @@ export class SynthCore {
   }
 
   /** Session fade-in over feedback.sessionFadeInS (from silence if the output is silent now). */
-  beginSession(): void {
-    this.fb.beginSession(this.silentRun >= 128);
+  beginSession(fadeS?: number): void {
+    this.fb.beginSession(this.silentRun >= 128, fadeS);
   }
 
   /** Session fade-out over feedback.sessionFadeOutS. */

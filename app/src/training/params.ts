@@ -26,6 +26,12 @@ export const TRAINING_PARAMS = {
   rangeMinBins: 3,
   /** Widening of the custom range's chi-squared standard error for overlapping tapers and bins. */
   rangeSeFactor: 1.5,
+  /**
+   * fit_hold_tolerance_s: failing frame time the fit hold absorbs per 10 s of required hold before
+   * it starts again, so real blinks on the forehead sensors do not reset it. Provisional
+   * (Muse device engineer, team review 1 Dec 2026). It never counts toward the hold.
+   */
+  fitHoldToleranceS: 1,
 
   // --- Thresholds and adaptation
   /** Default success band for feedback (fraction of clean time in target). */

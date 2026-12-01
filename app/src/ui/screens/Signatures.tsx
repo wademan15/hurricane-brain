@@ -224,8 +224,7 @@ function CreateAnchor({ profile }: { profile: UserProfile }) {
   };
   return (
     <Card>
-      <h2>Create an anchor</h2>
-      <p className="dim">An anchor is a sound that is unique to you, paired with a state you can reliably reach, so that later the sound alone may help bring the state back. It plays only while your signature is detected, and it is later tested against a neutral control sound. You can listen to candidates now.</p>
+      <h2 data-info="An anchor is a sound that is unique to you, paired with a state you can reliably reach, so that later the sound alone may help bring the state back. It plays only while your signature is detected, and it is later tested against a neutral control sound. You can listen to candidates now.">Create an anchor</h2>
       <Field label="For which feeling">
         <select value={state} onChange={(e) => setState(e.target.value)}>
           {[...new Set([...states, ...EMOTIONS.map((o) => String(o.value))])].map((s) => (

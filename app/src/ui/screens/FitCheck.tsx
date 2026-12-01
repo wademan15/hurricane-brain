@@ -1,3 +1,4 @@
+import { TRAINING_PARAMS } from '../../training';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
 import { FIT_STEPS } from '../copy';
@@ -8,7 +9,7 @@ export function FitCheck({ navigate }: { navigate: (to: string) => void }) {
   const st = useController();
   const settings = useSettings();
   const info = useProfileInfo();
-  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
+  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb, TRAINING_PARAMS.fitHoldToleranceS * (settings.fitHoldS / 10));
   const live = st.link !== null;
   return (
     <div>

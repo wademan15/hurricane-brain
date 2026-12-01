@@ -168,8 +168,7 @@ export function Discover({ navigate }: { navigate: (to: string) => void }) {
       </Card>
 
       <Card>
-        <h2>Discovery session {plan.sessionIndex + 1}</h2>
-        <p className="dim">{plan.reason}</p>
+        <h2 data-info={plan.reason}>Discovery session {plan.sessionIndex + 1}</h2>
         <ol style={{ paddingLeft: 20 }}>
           {plan.strategies.map((s) => (
             <li key={s}>{strategyName(s)}</li>

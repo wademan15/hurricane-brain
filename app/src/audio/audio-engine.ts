@@ -20,7 +20,7 @@ import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
-import type { SynthStatus, VoiceStatus } from './synth-core.ts';
+import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
 import workletUrl from './worklet.ts?worker&url';
 
 export interface SoundingVoice {
@@ -104,10 +104,10 @@ export class AudioEngine {
    * Create the context and worklet. Call from a click or key handler (autoplay policy).
    * Each call begins a new session (reset()); the context is created only once.
    */
-  start(): Promise<void> {
+  start(opts: { fadeS?: number } = {}): Promise<void> {
     this.reset();
     if (this.node) {
-      this.post({ type: 'sessionStart' });
+      this.post({ type: 'sessionStart', fadeS: opts.fadeS });
       return Promise.resolve();
     }
     if (this.starting) return this.starting;
@@ -137,8 +137,8 @@ export class AudioEngine {
       node.connect(ctx.destination);
       this.startedAt = ctx.currentTime;
       this.node = node;
-      // Session fade-in (feedback.sessionFadeInS) from silence.
-      this.post({ type: 'sessionStart' });
+      // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
+      this.post({ type: 'sessionStart', fadeS: opts.fadeS });
     })();
     this.starting = p;
     const clear = () => {
@@ -153,6 +153,25 @@ export class AudioEngine {
     if (!this.ctx) return 0;
     const off = Number.isFinite(this.coreOffset) ? this.coreOffset : this.startedAt;
     return this.ctx.currentTime - off;
+  }
+
+  /**
+   * The first-run tuner, played through the session's own tone voice (same harmonics, room and
+   * ceiling). Two tones: a base of 261.6 Hz and base x ratio. `phi` and `octave` (0..1) are the
+   * landings, which bloom as the golden ratio shimmer or the octave voicing. This is the person's
+   * finger, not a measurement, and it is used only on the tuner screen; pass null to let the
+   * tones fade out. Call start() first, from the gesture.
+   */
+  tuner(c: { ratio: number; phi: number; octave: number } | null): void {
+    if (!this.node) return;
+    const base = 261.6 / this.settings.pitchMultiplier;
+    const voices: SynthControl['voices'] = c
+      ? [
+          { id: 900001, on: true, freqHz: base, heightDb: 12, phi: c.phi, octave: c.octave, both: 0 },
+          { id: 900002, on: true, freqHz: base * c.ratio, heightDb: 10, phi: c.phi, octave: c.octave, both: 0 },
+        ]
+      : [];
+    this.post({ type: 'control', control: { voices, bed: { on: false, warmth: 0, artifact: false } } });
   }
 
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */

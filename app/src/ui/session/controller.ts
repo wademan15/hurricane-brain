@@ -12,6 +12,8 @@
  *
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
+import { EegScope } from '../state/scope';
+import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -115,6 +117,8 @@ export interface DeviceView {
   retryInMs: number | null;
   name: string | null;
   battery: number | null;
+  /** Firmware version from the device's version reply, when it sent one. */
+  firmware?: string | null;
 }
 
 export interface SessionView {
@@ -260,6 +264,9 @@ export function applyEngineCall(en: EngineClient, c: EngineCall): void {
 
 export class SessionController {
   readonly hub: FrameHub;
+  /** The last few seconds of raw EEG per sensor (Full data view). */
+  readonly scope = new EegScope();
+  private sim: SimMuse | null = null;
   private readonly deps: ControllerDeps;
   private audio: AudioEngine | null = null;
   private listeners = new Set<() => void>();
@@ -401,11 +408,24 @@ export class SessionController {
     return this.link ?? this.newLink('live', heartOnly);
   }
 
-  async connectMuse(): Promise<void> {
-    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
+  /** True while the connected headset is the built-in simulator. */
+  get simulating(): boolean {
+    return this.sim !== null;
+  }
+
+  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
+    // A source left idle by a cancelled chooser is not live: a new tap must open the chooser again.
+    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed' && s.state !== 'idle')) return;
     const link = this.ensureLiveLink(false);
+    link.sources = link.sources.filter((s) => !(s.kind === 'muse' && s.state === 'idle'));
     const clock = link.clock as SessionClock;
-    const dev = this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
+    if (opts.simulate) {
+      this.sim?.stop();
+      this.sim = createSimMuse();
+    }
+    const dev = opts.simulate
+      ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
+      : this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
     this.wire(link, dev);
     try {
       await dev.start();
@@ -448,6 +468,10 @@ export class SessionController {
         const t = (e.firstIndex + e.nSamples) / link.eegRate;
         if (t > link.eegT) link.eegT = t;
         this.lastDataWall = performance.now();
+        if (link.streams.eeg) {
+          this.scope.configure(link.streams.eeg.channels, link.streams.eeg.rate_hz);
+          this.scope.push(e.firstIndex, e.nSamples, e.samples);
+        }
         if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, e.samples);
         this.push(link, (en) => en.pushEeg(e.firstIndex, e.samples));
         this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
@@ -473,6 +497,12 @@ export class SessionController {
         const key = b.slot === 1 ? 'strap' : 'muse';
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
       }),
+      src.on('info', (i) => {
+        const fw = (i.json as { fw?: unknown }).fw;
+        if (typeof fw !== 'string' || !fw) return;
+        const key = i.slot === 1 ? 'strap' : 'muse';
+        if (this.state[key].firmware !== fw) this.set({ [key]: { ...this.state[key], firmware: fw } } as Partial<ControllerState>);
+      }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
       // Link hiccups are shown by the connection status line; the technical text goes to the console only.
       src.on('error', (e) => console.warn('[device]', e.message)),
@@ -485,7 +515,7 @@ export class SessionController {
     if (key) {
       const name = (src as unknown as { deviceName?: string | null }).deviceName ?? this.state[key].name;
       this.set({
-        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery },
+        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery, firmware: this.state[key].firmware ?? null },
       } as Partial<ControllerState>);
       if (s.state === 'failed' && s.detail) this.set({ notice: s.detail });
     }
@@ -543,6 +573,9 @@ export class SessionController {
     const link = this.link;
     if (!link) return;
     this.link = null;
+    this.scope.clear();
+    this.sim?.stop();
+    this.sim = null;
     if (this.replayTimer) clearInterval(this.replayTimer);
     this.replayTimer = null;
     link.initGen++;

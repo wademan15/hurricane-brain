@@ -7,12 +7,12 @@ const OUT = `${__dirname}/../out/personas/breaker-${kind}`;
 const results = [];
 
 async function onboard(page, { name = 'Rook', age = null } = {}) {
-  // New first run: Begin, (skip the tuner), "Not now, look around" lands on Home. Names are no longer asked at first run; `name` is kept for the scenarios' signatures.
+  // New first run: Begin, (skip the tuner), "Explore" lands on Home. Names are no longer asked at first run; `name` is kept for the scenarios' signatures.
   await page.goto(URL);
   await page.waitForLoadState('networkidle');
   await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
-  await page.getByRole('button', { name: /Not now/ }).click();
+  await page.getByRole('button', { name: 'Explore', exact: true }).click();
   await page.waitForSelector('text=Connect headset', { timeout: 15000 });
 }
 async function connect(page) {
