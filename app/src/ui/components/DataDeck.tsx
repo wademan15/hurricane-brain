@@ -10,7 +10,7 @@ import type { BandName, SlowFrame } from '../../engine/frames';
 import { SpectrumView } from '../../viz';
 import { useServices } from '../state/app';
 import { FIT_GAP_S } from '../state/fit';
-import { signalOf, type LiveSignal } from '../state/liveSignal';
+import { signalOf, type Chain, type LiveSignal } from '../state/liveSignal';
 import { AlignTrio } from './AlignTrio';
 import { BandStrip } from './BandStrip';
 
@@ -226,6 +226,26 @@ export function HeartRow() {
   );
 }
 
+const hold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** One measured chain under the spectrum: a rung per member peak, its steps, hold time and chance. */
+function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain | null; chance: number | null }) {
+  const name = kind === 'phi' ? 'Golden ratio' : 'Octave';
+  const steps = chain && chain.peaks.length > 1 ? chain.peaks.length - 1 : 0;
+  return (
+    <div className={`chain-line ${kind} ${chain?.locked ? 'locked' : ''}`}>
+      <span className="chain-name">{name} {kind === 'phi' ? '×1.62' : '×2'}</span>
+      <span className="chain-rungs" aria-hidden="true">
+        {(chain?.peaks ?? []).map((f, i) => <i key={i} title={`${f.toFixed(2)} Hz`} />)}
+      </span>
+      <span className="chain-text">
+        {steps ? `${chain!.peaks.map((f) => f.toFixed(1)).join(' · ')} Hz  ·  ${steps} step${steps === 1 ? '' : 's'}  ·  ${chain!.locked ? 'locked ' : ''}${hold(chain!.heldS)}` : 'no aligned pair'}
+        {chance !== null ? `  ·  chance ${chance.toFixed(2)}` : ''}
+      </span>
+    </div>
+  );
+}
+
 /** The whole Full data view. `sig` is the latest slow-frame signal (null while not measured). */
 export function DataDeck({ sig, site = 'temporal' }: { sig: LiveSignal | null; site?: string }) {
   const { controller } = useServices();
@@ -234,8 +254,10 @@ export function DataDeck({ sig, site = 'temporal' }: { sig: LiveSignal | null; s
       <div className="deck-card deck-spectrum" data-info="Your brainwave spectrum. Each white dot is a peak confirmed against your background. A gold bridge marked φ joins two peaks in golden ratio, a violet bridge marked 2:1 joins an octave pair; bold means that alignment is active now.">
         <div className="deck-h">Spectrum</div>
         <div className="deck-spec-plot">
-          <SpectrumView source={controller.hub} site={site} />
+          <SpectrumView source={controller.hub} site={site} labels="short" />
         </div>
+        <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
+        <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
       </div>
       <AlignTrio align={sig?.align ?? { phi: null, oct: null, chancePhi: null, chanceOct: null, phiSteps: 0, octSteps: 0 }} />
       <EegTraces sensors={sig?.sensors ?? []} />

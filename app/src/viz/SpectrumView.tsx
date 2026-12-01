@@ -11,7 +11,7 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import type { BandName, SlowFrame, Track } from '../engine/frames.ts';
 import { FrameStore, type FrameSource } from './frameStore.ts';
-import { VIZ_SMOOTHING } from './params.ts';
+import { VIZ_FORMING_CLOSENESS, VIZ_SMOOTHING } from './params.ts';
 import { fmtNumber } from './readout.ts';
 import { reasonText, type VizReason } from './reasons.ts';
 import { cssVar } from './theme.ts';
@@ -28,9 +28,13 @@ export interface SpectrumViewProps {
    * it for screen readers only; 'visible' shows it below the plot.
    */
   summary?: 'hidden' | 'visible';
+  /** 'short' labels peaks with the frequency only and leaves the cascade header to the page (the uncertainty stays in the summary table). */
+  labels?: 'full' | 'short';
 }
 
 const PHI = (1 + Math.sqrt(5)) / 2;
+/** Closeness at which an unaligned pair touching a chain is drawn as the step forming (display only). */
+const FORMING_CLOSENESS = VIZ_FORMING_CLOSENESS;
 const F_MIN = 1;
 const F_MAX = 45;
 interface SpecColors {
@@ -69,7 +73,7 @@ function readColors(el: Element): SpecColors {
 
 const now = (): number => performance.now() / 1000;
 
-export function SpectrumView({ source, site, className, style, summary = 'hidden' }: SpectrumViewProps) {
+export function SpectrumView({ source, site, className, style, summary = 'hidden', labels = 'full' }: SpectrumViewProps) {
   const summaryId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -115,8 +119,8 @@ export function SpectrumView({ source, site, className, style, summary = 'hidden
     const ctx = c.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    drawSpectrum(ctx, readColors(c), size.w, size.h, stale ? null : frame, site, frame === null ? 'no_data' : 'stale');
-  }, [frame, stale, site, size]);
+    drawSpectrum(ctx, readColors(c), size.w, size.h, stale ? null : frame, site, frame === null ? 'no_data' : 'stale', labels);
+  }, [frame, stale, site, size, labels]);
 
   const spec = frame?.spectra.find((s) => s.site === site);
   const label =
@@ -202,6 +206,7 @@ function drawSpectrum(
   frame: SlowFrame | null,
   site: string,
   missingWhy: VizReason,
+  labels: 'full' | 'short' = 'full',
 ): void {
   ctx.fillStyle = COL.bg;
   ctx.fillRect(0, 0, w, h);
@@ -320,38 +325,10 @@ function drawSpectrum(
   ctx.textAlign = 'center';
   const placed: number[] = [];
   for (const t of confirmed) {
-    drawPeak(ctx, COL, t, site, X, YB, placed);
+    drawPeak(ctx, COL, t, site, X, YB, placed, labels);
   }
 
-  // The measured cascades: a bridge between each aligned pair of peaks, labelled, and lit (bold)
-  // while that alignment state is active. Drawn only from frame.cascades; no pair, no bridge.
-  for (const [cas, col, label, lift, active] of [
-    [frame.cascades.phi, COL.phi, 'φ', 30, frame.states.phi.active],
-    [frame.cascades.octave, COL.octave, '2:1', 48, frame.states.octave.active],
-  ] as const) {
-    const members = cas.tracks.map((id) => confirmed.find((t) => t.id === id)).filter((t): t is Track => !!t);
-    for (let k = 0; k + 1 < members.length; k++) {
-      const a = members[k];
-      const b = members[k + 1];
-      const xa = X(a.freq.v!);
-      const xb = X(b.freq.v!);
-      const ya = YB(a.height_db.v ?? 0) - 6;
-      const yb = YB(b.height_db.v ?? 0) - 6;
-      const top = Math.max(botY + 6, Math.min(ya, yb) - lift);
-      ctx.strokeStyle = col;
-      ctx.fillStyle = col;
-      ctx.globalAlpha = active ? 1 : 0.6;
-      ctx.lineWidth = active ? 2.4 : 1.2;
-      ctx.beginPath();
-      ctx.moveTo(xa, ya);
-      ctx.quadraticCurveTo((xa + xb) / 2, top - (lift * 0.4), xb, yb);
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      ctx.fillText(label, (xa + xb) / 2, Math.max(botY + 6, top - lift * 0.2 - 6));
-      ctx.lineWidth = 1;
-      ctx.globalAlpha = 1;
-    }
-  }
+  drawCascades(ctx, COL, frame, confirmed, X, YB, botY, botH, padL, plotW, labels === 'full');
 
   // Frequency axis.
   ctx.fillStyle = COL.axis;
@@ -370,7 +347,123 @@ function drawSpectrum(
   ctx.fillStyle = COL.octave;
   ctx.fillText('octave partner', padL + 136, ly);
   ctx.fillStyle = COL.axis;
-  ctx.fillText('flattened: spectrum ÷ background', padL + 236, ly);
+  if (labels === 'full') ctx.fillText('flattened: spectrum ÷ background', padL + 236, ly);
+}
+
+/**
+ * The measured cascades (spec 8.3 to 8.5), drawn only from frame.cascades and frame.pairs:
+ * golden ratio steps as arcs above the peaks labelled ×1.62, the octave chain on its own rail
+ * below labelled ×2, bold while that state is active, each member ringed, and the step still
+ * forming (the best unaligned pair that would extend the chain) dashed, its new peak open.
+ * A header gives each chain's locked steps, hold time and chance level.
+ */
+function drawCascades(
+  ctx: CanvasRenderingContext2D,
+  COL: SpecColors,
+  frame: SlowFrame,
+  confirmed: Track[],
+  X: (f: number) => number,
+  YB: (v: number) => number,
+  botY: number,
+  botH: number,
+  padL: number,
+  plotW: number,
+  withHeader: boolean,
+): void {
+  const byId = new Map(confirmed.map((t) => [t.id, t]));
+  const yOf = (t: Track) => YB(t.height_db.v ?? 0);
+  const fmtHold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const header: { text: string; col: string }[] = [];
+  for (const kind of ['phi', 'octave'] as const) {
+    const cas = frame.cascades[kind];
+    const active = frame.states[kind].active;
+    const col = kind === 'phi' ? COL.phi : COL.octave;
+    const label = kind === 'phi' ? '×1.62' : '×2';
+    const members = cas.tracks.map((id) => byId.get(id)).filter((t): t is Track => !!t);
+    const railY = botY + botH - 8;
+    const link = (a: Track, b: Track, dashed: boolean) => {
+      const xa = X(a.freq.v!);
+      const xb = X(b.freq.v!);
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.globalAlpha = dashed ? 0.7 : active ? 1 : 0.7;
+      ctx.lineWidth = dashed ? 1.2 : active ? 2.4 : 1.4;
+      ctx.setLineDash(dashed ? [4, 4] : []);
+      ctx.beginPath();
+      let ly: number;
+      if (kind === 'phi') {
+        const ya = yOf(a) - 7;
+        const yb = yOf(b) - 7;
+        const top = Math.max(botY + 4, Math.min(ya, yb) - 26);
+        ctx.moveTo(xa, ya);
+        ctx.bezierCurveTo(xa, top, xb, top, xb, yb);
+        ly = top - 2;
+      } else {
+        ctx.moveTo(xa, railY - 5);
+        ctx.lineTo(xa, railY);
+        ctx.lineTo(xb, railY);
+        ctx.lineTo(xb, railY - 5);
+        ly = railY - 8;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.textAlign = 'center';
+      ctx.fillText(label, (xa + xb) / 2, Math.max(botY + 6, ly));
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 1;
+    };
+    for (let k = 0; k + 1 < members.length; k++) link(members[k], members[k + 1], false);
+    // Member rings.
+    for (const m of members) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = active ? 2 : 1.4;
+      ctx.beginPath();
+      ctx.arc(X(m.freq.v!), yOf(m), 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+    // The step still forming: the closest unaligned pair touching either end of the chain.
+    if (members.length) {
+      const ends = new Set([members[0].id, members[members.length - 1].id]);
+      const inChain = new Set(members.map((m) => m.id));
+      let best: { a: Track; b: Track; c: number } | null = null;
+      for (const p of frame.pairs) {
+        const sc = p.targets[kind];
+        if (!sc || sc.aligned || p.harmonic) continue;
+        const c = sc.closeness.v;
+        if (c === null || c < FORMING_CLOSENESS) continue;
+        const touches = (ends.has(p.lo) && !inChain.has(p.hi)) || (ends.has(p.hi) && !inChain.has(p.lo));
+        const a = byId.get(p.lo);
+        const b = byId.get(p.hi);
+        if (!touches || !a || !b) continue;
+        if (!best || c > best.c) best = { a, b, c };
+      }
+      if (best) {
+        link(best.a, best.b, true);
+        const fresh = inChain.has(best.a.id) ? best.b : best.a;
+        ctx.strokeStyle = col;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.arc(X(fresh.freq.v!), yOf(fresh), 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    const ch = cas.chance.a.closeness.v;
+    header.push({
+      col,
+      text: cas.steps > 0
+        ? `${kind === 'phi' ? 'golden ratio' : 'octave'} ${cas.steps} step${cas.steps === 1 ? '' : 's'} · ${members.length} peaks · ${active ? 'locked ' : ''}${fmtHold(cas.held_s)}${ch !== null ? ` · chance ${ch.toFixed(2)}` : ''}`
+        : `${kind === 'phi' ? 'golden ratio' : 'octave'}: no aligned pair${ch !== null ? ` · chance ${ch.toFixed(2)}` : ''}`,
+    });
+  }
+  if (!withHeader) return;
+  ctx.textAlign = 'right';
+  header.forEach((h, i) => {
+    ctx.fillStyle = h.col;
+    ctx.fillText(h.text, padL + plotW - 4, botY + 9 + i * 14);
+  });
+  ctx.textAlign = 'left';
 }
 
 function drawPeak(
@@ -381,6 +474,7 @@ function drawPeak(
   X: (f: number) => number,
   YB: (v: number) => number,
   placed: number[],
+  labels: 'full' | 'short' = 'full',
 ): void {
   const f = t.freq.v!;
   const se = t.freq.se ?? null;
@@ -410,9 +504,9 @@ function drawPeak(
   ctx.fill();
   // Stack labels that would overlap.
   let ly = y - 14;
-  while (placed.some((p) => Math.abs(p - x) < 70) && ly > 30) ly -= 14;
+  while (placed.some((p) => Math.abs(p - x) < (labels === 'short' ? 34 : 70)) && ly > 30) ly -= 14;
   placed.push(x);
-  ctx.fillText(`${fmtNumber(f, se, 'Hz')}${here ? '' : ` (${t.site})`}`, x, ly);
+  ctx.fillText(labels === 'short' ? f.toFixed(2) : `${fmtNumber(f, se, 'Hz')}${here ? '' : ` (${t.site})`}`, x, ly);
   ctx.globalAlpha = 1;
 }
 

@@ -13,6 +13,7 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
+import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -255,6 +256,7 @@ export class SessionController {
   readonly hub: FrameHub;
   /** The last few seconds of raw EEG per sensor (Full data view). */
   readonly scope = new EegScope();
+  private sim: SimMuse | null = null;
   private readonly deps: ControllerDeps;
   private audio: AudioEngine | null = null;
   private listeners = new Set<() => void>();
@@ -378,11 +380,22 @@ export class SessionController {
     return this.link ?? this.newLink('live', heartOnly);
   }
 
-  async connectMuse(): Promise<void> {
+  /** True while the connected headset is the built-in simulator. */
+  get simulating(): boolean {
+    return this.sim !== null;
+  }
+
+  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
     if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
     const link = this.ensureLiveLink(false);
     const clock = link.clock as SessionClock;
-    const dev = this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
+    if (opts.simulate) {
+      this.sim?.stop();
+      this.sim = createSimMuse();
+    }
+    const dev = opts.simulate
+      ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
+      : this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
     this.wire(link, dev);
     try {
       await dev.start();
@@ -522,6 +535,8 @@ export class SessionController {
     if (!link) return;
     this.link = null;
     this.scope.clear();
+    this.sim?.stop();
+    this.sim = null;
     if (this.replayTimer) clearInterval(this.replayTimer);
     this.replayTimer = null;
     link.initGen++;

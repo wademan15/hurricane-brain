@@ -24,8 +24,14 @@ export interface ProfileInfo {
 export type ThemeId = 'still-water' | 'dawn-journal' | 'calm-instrument' | 'night-garden';
 export const THEME_IDS: ThemeId[] = ['still-water', 'dawn-journal', 'calm-instrument', 'night-garden'];
 
+/** The twelve looks (ui/looks.ts, ui/looks.css). */
+export type LookId = 'still-water' | 'observatory' | 'aurora' | 'porcelain' | 'bloom' | 'monolith' | 'tide' | 'prism' | 'ember' | 'hurricane' | 'daybreak' | 'signal';
+export const LOOK_IDS: LookId[] = ['still-water', 'observatory', 'aurora', 'porcelain', 'bloom', 'monolith', 'tide', 'prism', 'ember', 'hurricane', 'daybreak', 'signal'];
+
 /** Everything under Settings, Appearance. None of it changes a measurement (docs/design/theming.md). */
 export interface Appearance {
+  /** The look: colour, type and shape for the whole app. */
+  look: LookId;
   theme: ThemeId;
   /** Light or dark for the app. 'system' follows the device. */
   mode: 'system' | 'light' | 'dark';
@@ -53,6 +59,7 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  look: 'still-water',
   theme: 'still-water',
   mode: 'dark',
   session: 'dark',
@@ -74,6 +81,7 @@ export function resolveAppearance(ageGroup: AgeGroup | null | undefined, base?: 
   void ageGroup;
   const out = { ...DEFAULT_APPEARANCE, ...base, ...own, kidView: 'off' as const, lock: false };
   if (out.theme === 'night-garden') out.theme = DEFAULT_APPEARANCE.theme;
+  if (!LOOK_IDS.includes(out.look)) out.look = DEFAULT_APPEARANCE.look;
   return out;
 }
 

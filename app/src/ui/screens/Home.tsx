@@ -162,6 +162,11 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               Heart only
             </Button>
           ) : null}
+          {(st.muse.state === 'none' || st.muse.state === 'idle' || st.muse.state === 'stopped' || st.muse.state === 'failed') && busy === null ? (
+            <Button size="small" variant="ghost" onClick={() => run('muse', () => controller.connectMuse({ simulate: true }))} data-info="No headset? The simulator streams a realistic brain and pulse through the real engine, so you can try every screen and theme.">
+              Try the simulator
+            </Button>
+          ) : null}
         </div>
         {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
         {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}

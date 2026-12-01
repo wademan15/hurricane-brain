@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import './ui/brand.css';
+import './ui/looks.css';
 import { App } from './App';
 import engineWorkerUrl from './engine/worker.ts?worker&url';
 import workletUrl from './audio/worklet.ts?worker&url';

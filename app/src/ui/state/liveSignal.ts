@@ -9,6 +9,8 @@ import type { BandName, SlowFrame } from '../../engine/frames';
 import { useServices } from './app';
 import { FIT_GAP_S } from './fit';
 
+export interface Chain { peaks: number[]; heldS: number; locked: boolean }
+
 export interface LiveSignal {
   /** One entry per EEG channel, in frame order. */
   sensors: { name: string; usable: boolean }[];
@@ -21,6 +23,8 @@ export interface LiveSignal {
   bands: Record<BandName, number | null> | null;
   /** Closeness of the best cascade, 0..1, and the closeness random peaks reach (chance A), by the same procedure. Null when not measured. */
   align: { phi: number | null; oct: number | null; chancePhi: number | null; chanceOct: number | null; phiSteps: number; octSteps: number };
+  /** Each chain as measured: its member peaks (Hz, lowest first), seconds held, and whether its state is active. */
+  chains: { phi: Chain; oct: Chain };
 }
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
@@ -36,6 +40,12 @@ function bandsOf(f: SlowFrame): LiveSignal['bands'] {
 }
 
 const clamp01 = (v: number | null | undefined): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.max(0, Math.min(1, v)));
+
+function chainOf(f: SlowFrame, k: 'phi' | 'octave'): Chain {
+  const c = f.cascades[k];
+  const peaks = c.tracks.map((id) => f.tracks.find((t) => t.id === id)?.freq.v).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return { peaks, heldS: c.held_s, locked: f.states[k].active };
+}
 
 export function signalOf(f: SlowFrame): LiveSignal {
   return {
@@ -53,6 +63,7 @@ export function signalOf(f: SlowFrame): LiveSignal {
       phiSteps: f.cascades.phi.steps,
       octSteps: f.cascades.octave.steps,
     },
+    chains: { phi: chainOf(f, 'phi'), oct: chainOf(f, 'octave') },
   };
 }
 

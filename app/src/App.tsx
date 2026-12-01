@@ -1,3 +1,4 @@
+import { lookOf } from './ui/looks';
 import { useEffect, useRef, useState } from 'react';
 import { Logo } from './ui/components/Logo';
 import { Aurora } from './ui/components/Aurora';
@@ -79,10 +80,13 @@ export function App() {
 
   // The person's look goes on the root as attributes; theme.css does the rest. Nothing here touches a measurement.
   const ap = useAppearance();
-  const mode = useResolvedMode(ap.mode);
+  const chosenMode = useResolvedMode(ap.mode);
+  // Still Water follows the person's light or dark choice; every other look carries its own.
+  const mode = ap.look === 'still-water' ? chosenMode : lookOf(ap.look).light ? 'light' : 'dark';
   useEffect(() => {
     const r = document.documentElement;
-    r.dataset.theme = ap.theme;
+    r.dataset.look = ap.look;
+    r.dataset.theme = ap.look === 'still-water' ? ap.theme : 'still-water';
     r.dataset.mode = mode;
     r.dataset.session = ap.session;
     r.dataset.density = ap.readouts;
@@ -91,7 +95,7 @@ export function App() {
     if (ap.reduceColour) r.dataset.colour = 'shape';
     else delete r.dataset.colour;
     r.style.fontSize = TEXT_SIZE[ap.textSize] ?? TEXT_SIZE.device;
-  }, [ap.theme, mode, ap.session, ap.readouts, ap.highContrast, ap.reduceColour, ap.textSize]);
+  }, [ap.look, ap.theme, mode, ap.session, ap.readouts, ap.highContrast, ap.reduceColour, ap.textSize]);
 
   // One title per screen, and focus on the new screen's heading after a route change.
   const route = path.join('/');

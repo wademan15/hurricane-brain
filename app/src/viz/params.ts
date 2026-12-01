@@ -169,3 +169,10 @@ export const VIZ_THEME_CSS: Record<keyof VizTheme, string> = {
   pulse: '--hb-storm-pulse',
   combined: '--hb-storm-combined',
 };
+
+/**
+ * Spectrum view: an unaligned pair touching the end of a measured cascade is drawn dashed, as the
+ * step still forming, when its closeness to the target is at least this. Display only; it changes
+ * no state or score. Provisional (spec section 14).
+ */
+export const VIZ_FORMING_CLOSENESS = 0.3;

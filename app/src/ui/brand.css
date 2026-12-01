@@ -449,3 +449,45 @@ details > summary:hover { color: var(--accent); }
 .heart-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 300; }
 .heart-l { font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
 .deck-spec-plot .hb-spectrum-plot { min-height: 0; }
+
+/* the Full data deck outside the live screen draws with the look's own tokens */
+.data-deck {
+  /* the visualizer (src/viz/README.md, Theme tokens) */
+  --hb-bg: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  --hb-ink: var(--text);
+  --hb-ink-dim: var(--dim);
+  --hb-panel-bg: color-mix(in srgb, var(--surface) 94%, transparent);
+  --hb-parts-bg: color-mix(in srgb, var(--surface) 96%, transparent);
+  --hb-line: color-mix(in srgb, var(--dim) 30%, transparent);
+  --hb-focus-strong: var(--text);
+  --hb-control-border: var(--control-border);
+  --hb-gold: var(--gold);
+  --hb-octave: var(--octave);
+  --hb-font: var(--font-body);
+  --hb-font-mono: var(--font-num);
+  --hb-radius: var(--radius-sm);
+  --hb-spec-psd: var(--text);
+  --hb-spec-fit: var(--dim);
+  --hb-spec-flat: var(--text);
+  --hb-spec-peak: var(--text);
+  --hb-spec-grid: color-mix(in srgb, var(--dim) 18%, transparent);
+  --hb-spec-band: color-mix(in srgb, var(--dim) 10%, transparent);
+  --hb-storm-water: var(--bg);
+  --hb-storm-water-ripple: var(--surface);
+  --hb-storm-cloud-dark: var(--dim);
+  --hb-storm-cloud-light: var(--text);
+  --hb-storm-octave-ring: var(--octave);
+  --hb-storm-eye-wall: var(--gold);
+  --hb-storm-pulse: var(--bad);
+  --hb-storm-combined: var(--both);
+}
+.deck-spec-plot { height: 260px; }
+@media (min-width: 760px) { .deck-spec-plot { height: 330px; } }
+.chain-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; font-size: 0.78rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.chain-line .chain-name { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; min-width: 9.5em; }
+.chain-line.phi .chain-name { color: var(--gold); } .chain-line.oct .chain-name { color: var(--octave); }
+.chain-rungs { display: inline-flex; gap: 4px; }
+.chain-rungs i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
+.chain-line.phi .chain-rungs { color: var(--gold); } .chain-line.oct .chain-rungs { color: var(--octave); }
+.chain-line.locked .chain-rungs i { background: currentColor; box-shadow: 0 0 8px currentColor; }
+.chain-line.locked .chain-text { color: var(--text); }
