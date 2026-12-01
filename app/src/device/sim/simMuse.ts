@@ -21,8 +21,10 @@ class Char extends EventTarget {
   value: DataView | null = null;
   notifying = false;
   readonly properties: { notify: boolean; writeWithoutResponse: boolean; write: boolean; read: boolean };
-  constructor(code: number, private onWrite: (b: Uint8Array) => void) {
+  private readonly onWrite: (b: Uint8Array) => void;
+  constructor(code: number, onWrite: (b: Uint8Array) => void) {
     super();
+    this.onWrite = onWrite;
     this.uuid = MU(code);
     this.properties = { notify: true, writeWithoutResponse: code === 1, write: false, read: false };
   }
