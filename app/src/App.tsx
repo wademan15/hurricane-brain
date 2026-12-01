@@ -25,6 +25,7 @@ import { useAppearance, useController, useProfile, useSettings } from './ui/stat
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { Signal } from './ui/screens/Signal';
 import { Coupling } from './ui/screens/Coupling';
+import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
 const NAV: { to: string; label: string; icon: string }[] = [
@@ -47,7 +48,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions',
+  sleep: 'Sleep', sessions: 'Sessions', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -158,6 +159,9 @@ export function App() {
       break;
     case 'signal':
       screen = <Signal />;
+      break;
+    case 'sounds':
+      screen = <NightSounds navigate={navigate} />;
       break;
     case 'discover':
       screen = <Discover navigate={navigate} />;

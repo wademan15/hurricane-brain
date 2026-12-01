@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CUE_CONTOURS, CUE_EVENT_IDS, CUE_LIMITS, CUE_VOICES, DEFAULT_CUE_SETTINGS, DEFAULT_REMINDER_LABEL, ReminderService, newReminder, nextReminder, remindersToIcs,
-  VoiceBridge, clearMediaFile, pickVoice, sanitizeMediaFeedback, sanitizeVoiceGuide, saveMediaFile, type VoiceGuideSettings, type MediaFeedbackSettings,
+  VoiceBridge, sanitizeHandsFree, type HandsFreeAction, type HandsFreeSettings, clearMediaFile, pickVoice, sanitizeMediaFeedback, sanitizeVoiceGuide, saveMediaFile, type VoiceGuideSettings, type MediaFeedbackSettings,
   sanitizeCueSettings, sanitizeReminders, type CueContour, type CueEventId, type CueEventSettings, type CueSettingsPatch, type CueVoice, type Reminder,
 } from '../../cues';
 import { useServices, useSettings } from '../state/app';
@@ -32,6 +32,7 @@ const CUE_EVENT_LABEL: Record<CueEventId, { title: string; hint: string }> = {
   fit: { title: 'Headband check', hint: 'When the signal has been unclear for a while, a soft call to settle the headband.' },
   battery: { title: 'Headset battery low', hint: 'Once per session, when the headset runs low.' },
   session_end: { title: 'Session complete', hint: 'A warm arrival as the session ends, so you can open your eyes in your own time.' },
+  mark: { title: 'Moment marked', hint: 'A soft touch of sound when a jaw clench marks the moment.' },
 };
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -236,6 +237,36 @@ export function MediaFeedbackSettingsView() {
       </Field>
       <Field label={`Full level: ${Math.round(m.volume * 100)}%`}>
         <input type="range" min={0} max={1} step={0.05} value={m.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
+      </Field>
+    </div>
+  );
+}
+
+const HF_ACTIONS: { value: HandsFreeAction; label: string }[] = [
+  { value: 'mark', label: 'Mark the moment' },
+  { value: 'repeat_guidance', label: 'Repeat the guidance' },
+  { value: 'off', label: 'Nothing' },
+];
+
+export function HandsFreeSettingsView() {
+  const { settings } = useServices();
+  const cfg = useSettings();
+  const h = sanitizeHandsFree(cfg.handsFree);
+  const set = (p: Partial<HandsFreeSettings>) => settings.update({ handsFree: { ...h, ...p } });
+  return (
+    <div>
+      <label className="check">
+        <input type="checkbox" checked={h.on} onChange={(e) => set({ on: e.target.checked })} />
+        <span><strong>Control with your jaw</strong><div className="small dim">Eyes closed, hands still: a clench is all it takes.</div></span>
+      </label>
+      <Field label="Two quick clenches" group>
+        <Segmented label="Two quick clenches" value={h.double} onChange={(double) => set({ double })} options={HF_ACTIONS} />
+      </Field>
+      <Field label="One long clench" group>
+        <Segmented label="One long clench" value={h.hold} onChange={(hold) => set({ hold })} options={HF_ACTIONS} />
+      </Field>
+      <Field label={`Sensitivity: ${Math.round(h.sensitivity * 100)}%`} hint="Higher catches a lighter clench.">
+        <input type="range" min={0} max={1} step={0.05} value={h.sensitivity} onChange={(e) => set({ sensitivity: Number(e.target.value) })} />
       </Field>
     </div>
   );

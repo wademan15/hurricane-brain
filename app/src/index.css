@@ -348,3 +348,13 @@ textarea { resize: vertical; }
 .coupling-profile span { flex: 1; background: #7fc4b8; border-radius: 3px 3px 0 0; opacity: 0.8; }
 .coupling-wave { width: 100%; height: 60px; margin-top: 8px; }
 .coupling-wave path { fill: none; stroke: #7fc4b8; stroke-width: 1.6; }
+
+/* Night sounds */
+.night-now .row { margin: 12px 0; }
+.night-now-line strong { font-family: var(--font-display); font-size: 1.25rem; }
+.night-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.night-tile { min-height: var(--tap, 48px); padding: 10px 12px; border-radius: var(--radius-sm); border: var(--border-w, 1px) solid var(--control-border, var(--border)); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--transition, 0.4s), background var(--transition, 0.4s); }
+.night-tile[aria-pressed='true'], .night-story[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); }
+.night-stories { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.night-story { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-sm); border: var(--border-w, 1px) solid var(--control-border, var(--border)); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.night-passage { margin: 14px 0 6px; font-family: var(--font-display); font-size: 1.1rem; line-height: 1.6; color: var(--text); }

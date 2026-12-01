@@ -5,8 +5,8 @@
 
 import { CUE_LIMITS } from './params';
 
-export type CueEventId = 'reminder' | 'block' | 'fit' | 'battery' | 'session_end';
-export const CUE_EVENT_IDS: readonly CueEventId[] = ['reminder', 'block', 'fit', 'battery', 'session_end'];
+export type CueEventId = 'reminder' | 'block' | 'fit' | 'battery' | 'session_end' | 'mark';
+export const CUE_EVENT_IDS: readonly CueEventId[] = ['reminder', 'block', 'fit', 'battery', 'session_end', 'mark'];
 
 export type CueVoice = 'hum' | 'chord' | 'bowl' | 'breath' | 'flute' | 'strings';
 export const CUE_VOICES: readonly CueVoice[] = ['hum', 'chord', 'bowl', 'breath', 'flute', 'strings'];
@@ -53,6 +53,7 @@ export const DEFAULT_CUE_SETTINGS: CueSettings = {
     fit: { on: true, voice: 'hum', contour: 'call', pitchSt: -3, warmth: 0.45, volume: 0.6, onsetS: 0.8, lengthS: 2.0 },
     battery: { on: true, voice: 'breath', contour: 'settle', pitchSt: -5, warmth: 0.5, volume: 0.5, onsetS: 1.4, lengthS: 2.0 },
     session_end: { on: true, voice: 'chord', contour: 'settle', pitchSt: -5, warmth: 0.4, volume: 0.75, onsetS: 2.2, lengthS: 3.2 },
+    mark: { on: true, voice: 'bowl', contour: 'still', pitchSt: 2, warmth: 0.45, volume: 0.4, onsetS: 0.4, lengthS: 0.9 },
   },
 };
 

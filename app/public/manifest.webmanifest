@@ -81,6 +81,18 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Night sounds",
+      "short_name": "Night sounds",
+      "url": "./#/sounds",
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

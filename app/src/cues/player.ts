@@ -62,8 +62,8 @@ export class CuePlayer {
     const ev = s.events[id];
     if (!s.enabled || !ev.on || s.volume <= 0 || ev.volume <= 0) return false;
     const t = this.now();
-    if (t - this.lastAny < CUE_SPACING.anyS) return false;
-    if (t - (this.lastBy.get(id) ?? -Infinity) < CUE_SPACING.sameS) return false;
+    if (id !== 'mark' && t - this.lastAny < CUE_SPACING.anyS) return false;
+    if (t - (this.lastBy.get(id) ?? -Infinity) < (id === 'mark' ? CUE_SPACING.markS : CUE_SPACING.sameS)) return false;
     this.lastAny = t;
     this.lastBy.set(id, t);
     return this.playSound(ev, s.volume);

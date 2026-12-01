@@ -11,7 +11,7 @@ import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
 import { CouplingService } from '../../coupling';
-import { CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
+import { ClenchDetector, sanitizeHandsFree, CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -113,6 +113,25 @@ export async function createServices(storage: Storage = createStorage()): Promis
     },
     settings: () => sanitizeVoiceGuide(settings.get().voiceGuide),
   }).start();
+  // Hands-free: jaw-clench gestures during live sessions.
+  let clench: { det: ClenchDetector; sens: number } | null = null;
+  controller.subscribeRaw((e) => {
+    if (e.kind !== 'eeg' || e.link !== 'live') return;
+    const hf = sanitizeHandsFree(settings.get().handsFree);
+    const v = liveSession();
+    if (!hf.on || !v) return;
+    if (!clench || clench.sens !== hf.sensitivity) clench = { det: new ClenchDetector(hf.sensitivity), sens: hf.sensitivity };
+    for (const g of clench.det.push(e.firstIndex / e.rateHz, e.rateHz, e.nChannels, e.samples)) {
+      const act = g === 'double' ? hf.double : hf.hold;
+      if (act === 'mark') {
+        controller.addNote('marked moment');
+        void cues.play('mark');
+      } else if (act === 'repeat_guidance') {
+        const text = v.tether ?? v.guidance;
+        if (text) VoiceBridge.say(text, { ...sanitizeVoiceGuide(settings.get().voiceGuide), on: true });
+      }
+    }
+  });
   new MediaBridge({
     subscribe: controller.subscribe,
     read: () => {

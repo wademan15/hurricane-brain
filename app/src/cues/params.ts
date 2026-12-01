@@ -43,6 +43,8 @@ export const CUE_SPACING = {
   anyS: 8,
   /** The same cue again. */
   sameS: 45,
+  /** A marked moment (hands-free) may confirm again sooner. */
+  markS: 2,
 } as const;
 
 /** Reminder scheduling. */

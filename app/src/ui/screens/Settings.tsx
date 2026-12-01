@@ -7,7 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
-import { CueSoundSettings, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
+import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
@@ -296,6 +296,11 @@ function SettingsBody() {
       <Card>
         <h2>Spoken guidance</h2>
         <VoiceGuideSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Hands-free</h2>
+        <HandsFreeSettingsView />
       </Card>
 
       <Card>
