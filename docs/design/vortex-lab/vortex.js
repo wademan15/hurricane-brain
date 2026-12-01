@@ -599,7 +599,7 @@ void main() {
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
     B_C0: 1.175, EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.02, ALPHA_V: 2, VRW_GAIN: 1,
-    LAMBDA_0: 0.03, LAMBDA_SUB: 0.25, THETA_0: 0, SRC_GAIN: 0.5, SRC_W: 0.05,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.25, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
     WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, JACOBI_PSI: 40,
@@ -688,7 +688,8 @@ void main() {
       if (wsum > 0) a += pulse;
       bbar[r] = b; abar[r] = a; Ev[r] = E;
       pb[r * 4] = kappa;
-      pb[r * 4 + 1] = P.LAMBDA_0 + P.LAMBDA_SUB * (1 - E) * (rim ? 1 : 0);
+      // Subsidence clears tracer inside the eye proper; at the wall itself the inflow converges and cloud piles up.
+      pb[r * 4 + 1] = P.LAMBDA_0 + P.LAMBDA_SUB * (1 - E) * (1 - E) * (rim ? 1 : 0);
       pb[r * 4 + 2] = alphaHat + P.WELL_GAIN * (d.lock || 0) * well;
     }
     for (r = 0; r < n; r++) {
