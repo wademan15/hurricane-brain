@@ -8,6 +8,7 @@ import { useController, useProfile, useProfileInfo, useServices, useSettings, us
 import { useStarter } from '../state/start';
 import { NEEDS_IAF_TEXT, needsIaf, isChild } from '../session/child';
 import { ReadinessCard } from './Progress';
+import { InterruptedSessions } from '../components/Interrupted';
 import { heartTrainingSettings } from '../../storage';
 
 /** What went wrong, in words a person can act on. The technical text goes to the console. */
@@ -86,6 +87,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Card>
       ) : null}
+
+      <InterruptedSessions onChange={() => { sessions.reload(); recs.reload(); }} />
 
       {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
       {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}

@@ -9,6 +9,7 @@ import { Badge, Button, Card, download, Modal, Note, PageHeader } from '../compo
 import { fmtBytes, fmtDateTime, fmtDuration } from '../measured';
 import { useAsync, useController, useProfile, useServices } from '../state/app';
 import { profileWithJournal } from '../state/stores';
+import { InterruptedSessions } from '../components/Interrupted';
 
 const CHARTS = ['alpha_db', 'theta_db', 'phi_closeness', 'phi_excess_a', 'oct_closeness', 'oct_excess_a', 'both_active', 'at_ratio', 'hr_bpm', 'rmssd_ms', 'clean_fraction', 'reward'];
 
@@ -46,6 +47,7 @@ export function HistoryList({ navigate }: { navigate: (to: string) => void }) {
       <PageHeader title="History" sub="Past sessions and recordings, stored only on this device." />
       {error ? <Note tone="bad">{error}</Note> : null}
       <h2>Sessions</h2>
+      <InterruptedSessions tight onChange={() => { sessions.reload(); recs.reload(); }} />
       {sessions.data?.length ? (
         sessions.data.map((s) => (
           <Card key={s.id} tight>
@@ -53,7 +55,7 @@ export function HistoryList({ navigate }: { navigate: (to: string) => void }) {
               <div style={{ minWidth: 0 }}>
                 <strong>{s.programName}</strong>
                 <div className="small dim">
-                  {fmtDateTime(s.startedAt)} · {fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · {s.completed ? 'completed' : 'ended early'}
+                  {fmtDateTime(s.startedAt)} · {fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · {s.interrupted ? 'interrupted' : s.completed ? 'completed' : 'ended early'}
                 </div>
               </div>
               <Button size="small" onClick={() => navigate(`history/${s.id}`)}>Open</Button>
@@ -135,7 +137,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
   return (
     <div>
       <p><a href="#/history">History</a></p>
-      <PageHeader title={s.programName} sub={`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · ${s.completed ? 'completed' : 'ended early'}`} />
+      <PageHeader title={s.programName} sub={`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · ${s.interrupted ? 'interrupted' : s.completed ? 'completed' : 'ended early'}`} />
       {error ? <Note tone="bad">{error}</Note> : null}
       <div className="row" style={{ marginBottom: 14 }}>
         <Button variant="primary" disabled={!s.recordingId || !!st.session} onClick={() => void replay()}>Replay through the engine</Button>

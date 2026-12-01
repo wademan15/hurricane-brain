@@ -183,3 +183,8 @@ export function fmtDateTime(iso: string): string {
 export function spectrumAt(slow: SlowFrame | null | undefined, site: string) {
   return slow?.spectra.find((s) => s.site === site) ?? null;
 }
+
+/** The line for a session the page closed on: "Your session was interrupted at 0:15". */
+export function interruptedLine(c: { elapsedS: number }): string {
+  return `Your session was interrupted at ${fmtDuration(c.elapsedS)}`;
+}

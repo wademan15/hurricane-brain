@@ -282,5 +282,8 @@ export const HEADSET_LIVE = {
   moving: 'moving',
 };
 
+/** The stillness tile's word, from the engine's zone (the same score as the percent). */
+export const STILLNESS_WORDS: Record<'relaxed' | 'neutral' | 'active', string> = { relaxed: 'still', neutral: 'settling', active: 'moving' };
+
 export const HARMONY_WORDS: Record<'low' | 'medium' | 'high', string> = { low: 'low', medium: 'medium', high: 'high' };
 export const POSITION_WORDS: Record<'upright' | 'back' | 'left' | 'right' | 'front', string> = { upright: 'upright', back: 'on back', left: 'left side', right: 'right side', front: 'front' };
