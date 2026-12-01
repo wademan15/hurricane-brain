@@ -187,6 +187,41 @@ params! {
     slow_budget_ms: f64 = 50.0,
     /// Exclude harmonic pairs from octave alignment and cascades (spec 6.6, D3).
     exclude_harmonics: bool = true,
+    /// Highest integrated frequency a track may have to be paired and scored (spec 8.1).
+    /// Tracks above it are still confirmed, tracked and output; they form no pair, cascade
+    /// or chance surrogate. 30 Hz until the muscle band is checked on a real headset.
+    ratio_search_hi_hz: f64 = 30.0,
+    /// Tracks below this frequency carry `low_confidence` (spec 5.3, 9).
+    low_confidence_below_hz: f64 = 2.0,
+    /// Display trace (wave frames, spec 9): output rate, Hz; frames per second; the
+    /// low-pass's half-amplitude frequency, Hz; half-length of the linear-phase low-pass, s;
+    /// and how long samples are held back so that artifact flags set after the fact (step
+    /// lag plus padding, the muscle window) are in the frame, s.
+    wave_enabled: bool = true,
+    wave_rate_hz: f64 = 128.0,
+    wave_frames_per_s: f64 = 8.0,
+    wave_lowpass_hz: f64 = 45.0,
+    wave_fir_half_s: f64 = 0.125,
+    wave_hold_s: f64 = 0.75,
+    /// Lagged locking between sites (spec 9): epoch length, s (a power of two in samples);
+    /// epochs overlap by half; fewest epochs; and the half-width of the band around the
+    /// track's frequency is the larger of this and half the track's width, Hz.
+    compare_wpli_seg_s: f64 = 1.0,
+    compare_wpli_min_epochs: usize = 6,
+    compare_wpli_half_band_hz: f64 = 1.0,
+    /// Display parameters (spec 14). The engine does not use them; they live here so that
+    /// every screen reads one recorded value. Hero spectrum site; frequency axis, Hz (log);
+    /// fixed vertical ranges: flattened spectrum, dB above background, and spectral density,
+    /// dB re 1 uV^2/Hz. A ratio label earns a second decimal only when its standard error
+    /// is at or under `ratio_label_fine_se`.
+    display_site: String = "temporal".to_string(),
+    display_f_lo_hz: f64 = 1.0,
+    display_f_hi_hz: f64 = 45.0,
+    display_flat_lo_db: f64 = -3.0,
+    display_flat_hi_db: f64 = 20.0,
+    display_psd_lo_db: f64 = -20.0,
+    display_psd_hi_db: f64 = 30.0,
+    ratio_label_fine_se: f64 = 0.006,
 
     // ---- Implementation parameters not yet in the spec table (see NOTES.md) ------------
     /// Multitaper half-bandwidth W, Hz (spec 6.1 example: 0.5 Hz gives K=7 at 8 s).
@@ -372,6 +407,20 @@ impl Params {
         }
     }
 
+    /// Identifier of this parameter set: FNV-1a (64 bit) over every `name=value` line in
+    /// name order, as 16 hex digits. Recorded in every slow frame (`param_id`).
+    pub fn id(&self) -> String {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for (k, v) in self.to_map() {
+            let line = format!("{k}={}\n", serde_json::to_string(&v).unwrap_or_default());
+            for b in line.as_bytes() {
+                h ^= *b as u64;
+                h = h.wrapping_mul(0x0000_0100_0000_01B3);
+            }
+        }
+        format!("{h:016x}")
+    }
+
     /// Names of the presets `preset` knows (spec 15).
     pub const PRESETS: [&'static str; 4] = ["steady", "quicker", "slower", "child"];
 
@@ -403,6 +452,12 @@ impl Params {
             ("fast_per_s", self.fast_per_s),
             ("alpha_peak", self.alpha_peak),
             ("false_entry_interval_s", self.false_entry_interval_s),
+            ("ratio_search_hi_hz", self.ratio_search_hi_hz),
+            ("wave_rate_hz", self.wave_rate_hz),
+            ("wave_frames_per_s", self.wave_frames_per_s),
+            ("wave_lowpass_hz", self.wave_lowpass_hz),
+            ("wave_fir_half_s", self.wave_fir_half_s),
+            ("compare_wpli_seg_s", self.compare_wpli_seg_s),
         ];
         for (n, v) in pos {
             if !(v > 0.0) {
@@ -417,6 +472,12 @@ impl Params {
         }
         if !matches!(self.state_chance.as_str(), "a" | "b" | "both") {
             return Err("state_chance must be \"a\", \"b\" or \"both\"".into());
+        }
+        if self.wave_lowpass_hz >= self.wave_rate_hz / 2.0 {
+            return Err("wave_lowpass_hz must be below half of wave_rate_hz".into());
+        }
+        if !(self.wave_hold_s >= 0.0) {
+            return Err("wave_hold_s must not be negative".into());
         }
         if self.surrogates < 20 {
             return Err("surrogates must be at least 20".into());

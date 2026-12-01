@@ -84,6 +84,11 @@ impl Measured {
     pub fn is_ok(&self) -> bool {
         self.v.is_some()
     }
+
+    /// Null, `not_available`: the serde default of fields added after schema 1 was first cut.
+    pub fn not_available() -> Self {
+        Measured::null(Reason::NotAvailable)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -243,6 +248,22 @@ pub struct Track {
     pub age_s: f64,
     pub band: BandName,
     pub harmonic_of: Option<HarmonicOf>,
+    /// Height above background at every site, in site order: the passing peak matched to
+    /// this track there, or null (`not_confirmed` where no peak passes at that site, the
+    /// site's own reason where the site has no spectrum).
+    #[serde(default)]
+    pub heights: Vec<SiteHeight>,
+    /// True below `low_confidence_below_hz`: there the multitaper smoothing and the high-pass
+    /// shape the background, and on a Muse the signal is mostly eyes (spec 5.3).
+    #[serde(default)]
+    pub low_confidence: bool,
+}
+
+/// One site's height of a track (`Track.heights`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SiteHeight {
+    pub site: String,
+    pub height_db: Measured,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -258,6 +279,10 @@ pub struct PairScore {
     pub lo: u32,
     pub hi: u32,
     pub log_ratio: Measured,
+    /// f_hi / f_lo in linear units with its standard error (ratio x s_x). The label every
+    /// screen prints; its digits follow the standard error (`ratio_label_fine_se`).
+    #[serde(default = "Measured::not_available")]
+    pub ratio: Measured,
     pub harmonic: bool,
     pub targets: TargetMap<PairTargetScore>,
 }
@@ -274,11 +299,17 @@ pub struct ChanceLevel {
     pub closeness: Measured,
     pub p: Measured,
     pub p_steps: Measured,
+    /// The closeness that only `excess_level` (5 %) of the surrogates reach or beat, for a
+    /// cascade of the observed number of steps (spec 8.5). This is the chance line a
+    /// closeness stands on, and what excess alignment is measured from. `closeness` above is
+    /// the surrogates' mean, kept for the record.
+    #[serde(default = "Measured::not_available")]
+    pub ref_closeness: Measured,
 }
 
 impl ChanceLevel {
     pub fn null(why: Reason) -> Self {
-        ChanceLevel { closeness: Measured::null(why), p: Measured::null(why), p_steps: Measured::null(why) }
+        ChanceLevel { closeness: Measured::null(why), p: Measured::null(why), p_steps: Measured::null(why), ref_closeness: Measured::null(why) }
     }
 }
 
@@ -333,9 +364,21 @@ pub struct SiteComparison {
     pub track: u32,
     pub freq_diff: Measured,
     pub balance: Measured,
+    /// Retired (review, December 2026): always null, `not_available`. It read low for steady
+    /// rhythms and counted shared-reference activity as locking. See `wpli`.
     pub locking_excess: Measured,
+    /// Not bound while no validated summary exists: always null, `not_available`.
     #[serde(rename = "match")]
     pub match_: Measured,
+    /// Weighted phase lag index between the two sides at the track's frequency, 0..1, over
+    /// the epochs of the slow window. Blind to zero-lag coupling, so the shared reference
+    /// does not raise it.
+    #[serde(default = "Measured::not_available")]
+    pub wpli: Measured,
+    /// The same index with side B's epochs shifted against side A's by whole epochs (mean
+    /// over the shifts): what unrelated rhythms of these spectra give from this many epochs.
+    #[serde(default = "Measured::not_available")]
+    pub wpli_chance: Measured,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -376,6 +419,13 @@ pub struct SlowFrame {
     pub mains_hz: Option<u32>,
     pub iaf_hz: Option<f64>,
     pub band_edges: BandMap<[f64; 2]>,
+    /// `ENGINE_VERSION` (spec 11).
+    #[serde(default)]
+    pub engine_version: String,
+    /// Identifier of the EEG parameter set in force: 16 hex digits, a hash of every parameter
+    /// name and value (`Params::id`). Two sessions with the same id ran the same numbers.
+    #[serde(default)]
+    pub param_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -387,6 +437,11 @@ pub struct FastTrack {
     pub phase: Measured,
     pub locked: bool,
     pub delay_s: f64,
+    /// 1 - exp(-(amplitude / background RMS amplitude)^2): one minus the probability that
+    /// the background alone gives an envelope this large in the tracker's band. Null with
+    /// the reading's reason while gated or settling, `weak` without a background level.
+    #[serde(default = "Measured::not_available")]
+    pub confidence: Measured,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -472,6 +527,50 @@ pub struct DepthFrame {
     pub kuramoto: Measured,
 }
 
+/// The constant `kind` tag of a wave frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WaveKind {
+    #[serde(rename = "wave")]
+    Wave,
+}
+
+/// A gated stretch inside a wave frame: output sample indices `from..to` (`to` exclusive).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GatedRange {
+    pub from: u32,
+    pub to: u32,
+    pub kind: ArtifactKind,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WaveChannel {
+    pub name: String,
+    /// Microvolts. Empty when the channel is not usable, with the reason in `why`.
+    pub uv: Vec<f32>,
+    pub why: Reason,
+    pub gated: Vec<GatedRange>,
+}
+
+/// The display trace (spec 9): the conditioned signal, low-passed and decimated.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WaveFrame {
+    pub kind: WaveKind,
+    pub schema: u32,
+    /// Session time of the last sample in this frame.
+    pub t: f64,
+    pub rate_hz: f64,
+    /// Seconds between `t` and the moment the frame was produced.
+    pub delay_s: f64,
+    /// Session time at which the frame was produced (`t + delay_s`, exactly the time of the
+    /// fast frame of that sample). Not serialized: it only orders frames (`Frame::order_t`).
+    #[serde(skip)]
+    pub produced_t: f64,
+    pub channels: Vec<WaveChannel>,
+    /// Best headset pulse channel, band-passed, arbitrary units. Filled by the session glue
+    /// from the heart engine; empty when there is no pulse.
+    pub pulse: Vec<f32>,
+}
+
 /// A frame from this engine. Serializes untagged: each variant carries its own `kind`.
 /// (Heart frames come from hb-heart; a wrapper there or in the wasm crate can add them.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -480,6 +579,7 @@ pub enum Frame {
     Slow(Box<SlowFrame>),
     Fast(FastFrame),
     Depth(Box<DepthFrame>),
+    Wave(WaveFrame),
 }
 
 impl Frame {
@@ -488,6 +588,17 @@ impl Frame {
             Frame::Slow(s) => s.t,
             Frame::Fast(f) => f.t,
             Frame::Depth(d) => d.t,
+            Frame::Wave(w) => w.t,
+        }
+    }
+
+    /// The session time at which the frame was produced. Equal to `t` except for a wave
+    /// frame, whose `t` is the time of its last sample, `wave_hold_s` earlier. Frames leave
+    /// the engine in this order, whatever the size of the pushes.
+    pub fn order_t(&self) -> f64 {
+        match self {
+            Frame::Wave(w) => w.produced_t,
+            f => f.t(),
         }
     }
 }

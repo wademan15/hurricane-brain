@@ -488,7 +488,11 @@ fn hemisphere_and_front_back_comparisons() {
     println!("hemispheres {:?}\nfront_back {:?}", last.hemispheres, last.front_back);
     let h = last.hemispheres.first().expect("hemisphere comparison");
     assert!(h.freq_diff.v.unwrap().abs() < 0.3);
-    assert!(h.locking_excess.v.unwrap() > 0.5);
+    // Team review, December 2026: locking excess and match are retired (null); lagged locking
+    // is tested in tests/teamreview.rs. A source shared at zero lag is not counted by it.
+    assert_eq!(h.locking_excess.why, Reason::NotAvailable);
+    assert_eq!(h.match_.why, Reason::NotAvailable);
+    assert!(h.wpli.v.is_some() && h.wpli_chance.v.is_some());
     assert!(h.balance.v.unwrap().abs() < 0.3);
     assert!(!last.front_back.is_empty());
 }

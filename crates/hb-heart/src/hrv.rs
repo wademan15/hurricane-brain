@@ -143,6 +143,12 @@ pub struct TimeDomain {
     pub corrected_fraction: f64,
 }
 
+/// Seconds of clean intervals among `beats` (the beats of the variability window), at most
+/// `window_s`: how much of the RMSSD window is filled with usable data.
+pub fn clean_seconds(beats: &[BeatRec], window_s: f64) -> f64 {
+    (beats.iter().filter(|b| b.clean()).map(|b| b.ibi_ms).sum::<f64>() / 1000.0).clamp(0.0, window_s.max(0.0))
+}
+
 /// Validity checks shared by every windowed variability measure.
 /// Returns Err(reason) when the window may not be used.
 pub fn window_status(p: &HeartParams, first_t: Option<f64>, t: f64, window_s: f64, beats: &[BeatRec]) -> Result<(), Reason> {
@@ -192,9 +198,16 @@ pub fn rmssd_sdnn(beats: &[BeatRec]) -> (Measured, Measured) {
     let rmssd = if d2.len() >= 2 {
         let ms = mean(&d2);
         let r = ms.sqrt();
-        // se of the mean square, propagated through the square root. Treats successive
-        // differences as independent, so it is a lower bound.
-        let se_ms = sd(&d2) / (d2.len() as f64).sqrt();
+        // se of the mean square, propagated through the square root. Successive differences
+        // share an interval, so neighbouring squares are correlated (0.25 for independent
+        // Gaussian intervals) and the variance of their mean is (g0 + 2 g1) / n, with g0 the
+        // variance and g1 the lag-1 covariance of the squares. Never below the value for
+        // independent squares. Against planted series the old value (g0 / n alone) was
+        // about 0.8 of the actual error (tests/heart.rs, rmssd_se_is_calibrated).
+        let n = d2.len() as f64;
+        let g0 = sd(&d2) * sd(&d2);
+        let g1 = d2.windows(2).map(|w| (w[0] - ms) * (w[1] - ms)).sum::<f64>() / (n - 1.0);
+        let se_ms = ((g0 + 2.0 * g1.max(0.0)) / n).sqrt();
         Measured::ok_se(r, if r > 0.0 { se_ms / (2.0 * r) } else { f64::NAN })
     } else {
         Measured::null(Reason::TooFewBeats)

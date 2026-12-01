@@ -198,9 +198,60 @@ struct MotionState {
     last_t: Option<f64>,
 }
 
+/// The display trace (wave frames, spec 9): a linear-phase low-pass and decimation of the
+/// conditioned signal, emitted a fixed time behind the newest sample.
+struct Wave {
+    /// Hamming-windowed sinc, `2 * half + 1` taps, unit gain at 0 Hz.
+    taps: Vec<f64>,
+    half: usize,
+    decim: usize,
+    /// Input samples per frame.
+    frame_in: usize,
+    /// Input samples between the newest sample and the end of the frame being emitted.
+    behind: usize,
+}
+
+impl Wave {
+    fn new(rate: f64, p: &Params) -> Option<Wave> {
+        if !p.wave_enabled {
+            return None;
+        }
+        let decim = m::round(rate / p.wave_rate_hz) as usize;
+        let frame_in = m::round(rate / p.wave_frames_per_s) as usize;
+        // The trace exists only where the stream's rate is a whole multiple of both rates.
+        if decim == 0
+            || frame_in == 0
+            || (decim as f64 * p.wave_rate_hz - rate).abs() > 1e-6
+            || (frame_in as f64 * p.wave_frames_per_s - rate).abs() > 1e-6
+            || frame_in % decim != 0
+        {
+            return None;
+        }
+        let half = (m::round(p.wave_fir_half_s * rate) as usize).max(1);
+        let fc = p.wave_lowpass_hz / rate;
+        let n = 2 * half + 1;
+        let mut taps: Vec<f64> = (0..n)
+            .map(|k| {
+                let x = k as f64 - half as f64;
+                let sinc = if x == 0.0 { 2.0 * fc } else { m::sin(m::TAU * fc * x) / (m::PI * x) };
+                sinc * (0.54 - 0.46 * m::cos(m::TAU * k as f64 / (n - 1) as f64))
+            })
+            .collect();
+        let sum: f64 = taps.iter().sum();
+        for t in taps.iter_mut() {
+            *t /= sum;
+        }
+        let behind = (m::round(p.wave_hold_s * rate) as usize).max(half);
+        Some(Wave { taps, half, decim, frame_in, behind })
+    }
+}
+
 #[derive(Default)]
 struct ChanceCache {
     sig: Vec<u32>,
+    /// The update at which the scored set last changed: chance A's surrogate placements are
+    /// drawn from this, so they stay the same until the set changes (spec 8.5).
+    set_at: u64,
     at_update: u64,
     valid: bool,
     a: Option<[NullDist; 2]>,
@@ -277,6 +328,10 @@ pub struct Engine {
     /// Alpha amplitude of the temporal signal, one entry per depth update (None: not clean).
     depth_env: VecDeque<Option<f64>>,
     depth_part: DepthPart,
+    wave: Option<Wave>,
+    /// Each site's reason in the current slow update (`ok` when it has a spectrum).
+    site_why: Vec<Reason>,
+    param_id: String,
 }
 
 /// Parts of the depth frame computed so far in the current interval.
@@ -438,6 +493,9 @@ impl Engine {
             diag: Diagnostics::default(),
             depth_env: VecDeque::new(),
             depth_part: DepthPart::default(),
+            wave: Wave::new(rate, &p),
+            site_why: vec![Reason::WarmingUp; nsites],
+            param_id: p.id(),
             p,
         };
         e.update_response();
@@ -485,9 +543,16 @@ impl Engine {
         self.markers.push_back(mk);
     }
 
-    /// All frames produced since the last call, in time order.
+    /// All frames produced since the last call, in the order they were produced
+    /// (`Frame::order_t`). That is time order, except that a wave frame carries the time of
+    /// its last sample, `wave_hold_s` behind the frames produced with it.
     pub fn drain(&mut self) -> Vec<Frame> {
         std::mem::take(&mut self.out)
+    }
+
+    /// The parameter set identifier written into every slow frame.
+    pub fn param_id(&self) -> &str {
+        &self.param_id
     }
 
     // -----------------------------------------------------------------------------
@@ -741,6 +806,7 @@ impl Engine {
             self.mains_next_check = end;
             self.detect_mains(idx);
         }
+        self.emit_wave(idx);
         self.fast_feed(idx);
         if end % self.fast_block as u64 == 0 {
             self.emit_fast(idx);
@@ -1151,11 +1217,101 @@ impl Engine {
         let mut tracks = Vec::with_capacity(self.trackers.len());
         for (id, (_, tr)) in self.trackers.iter_mut() {
             let r = tr.read();
-            tracks.push(FastTrack { id: *id, freq: r.freq, amp_uv: r.amp_uv, height_db: r.height_db, phase: r.phase, locked: r.locked, delay_s: r.delay_s });
+            tracks.push(FastTrack { id: *id, freq: r.freq, amp_uv: r.amp_uv, height_db: r.height_db, phase: r.phase, locked: r.locked, delay_s: r.delay_s, confidence: r.confidence });
         }
         let artifact = self.fast_block_gated;
         self.fast_block_gated = false;
         self.out.push(Frame::Fast(FastFrame { kind: FastKind::Fast, schema: SCHEMA_VERSION, t, tracks, artifact }));
+    }
+
+    // -----------------------------------------------------------------------------
+    // Display trace
+    // -----------------------------------------------------------------------------
+
+    /// One wave frame every `1 / wave_frames_per_s` (spec 9), called after sample `idx` and
+    /// its detectors. The frame ends `behind` samples before the newest one: the low-pass
+    /// needs `half` samples after each output sample, and the detectors flag samples after
+    /// the fact (a step is seen `step_lag_s` late and padded backwards; the muscle window
+    /// is half a second long). Held back by `wave_hold_s`, the frame carries those flags.
+    fn emit_wave(&mut self, idx: u64) {
+        let Some(w) = self.wave.as_ref() else { return };
+        let Some(first) = self.first_idx else { return };
+        let end = idx + 1;
+        let (fin, half, decim) = (w.frame_in as u64, w.half as u64, w.decim as u64);
+        if (end - first) % fin != 0 || end < first + w.behind as u64 + fin + half {
+            return;
+        }
+        // Output sample j is centred on input sample e0 + j * decim.
+        let e1 = end - w.behind as u64;
+        let e0 = e1 - fin;
+        let n_out = (fin / decim) as usize;
+        let kinds: [(u16, ArtifactKind); 6] = [
+            (flag::BLINK, ArtifactKind::Blink),
+            (flag::EYE, ArtifactKind::EyeMovement),
+            (flag::MUSCLE, ArtifactKind::Muscle),
+            (flag::MOTION, ArtifactKind::Motion),
+            (flag::POP, ArtifactKind::Pop),
+            (flag::INVALID | flag::SETTLE, ArtifactKind::Gap),
+        ];
+        let mut channels = Vec::with_capacity(self.nch);
+        for ch in &self.chans {
+            let empty = |why: Reason| WaveChannel { name: ch.name.clone(), uv: Vec::new(), why, gated: Vec::new() };
+            if e0 < half || e0 - half < ch.x.start || !ch.flags.contains(e0) {
+                channels.push(empty(Reason::WarmingUp));
+                continue;
+            }
+            // Flags of each output sample: those of the input samples it stands for.
+            let fl: Vec<u16> = (0..n_out as u64).map(|j| (0..decim).fold(0u16, |a, d| a | ch.flags.get(e0 + j * decim + d))).collect();
+            let any = fl.iter().fold(0u16, |a, f| a | f);
+            // A channel the engine does not use is not drawn (spec 5.2), nor is one whose
+            // gating detectors have no reference level yet.
+            if !ch.usable {
+                channels.push(empty(if ch.q_why == Reason::Ok { Reason::BadContact } else { ch.q_why }));
+                continue;
+            }
+            if any & flag::BADQ != 0 {
+                channels.push(empty(Reason::BadContact));
+                continue;
+            }
+            if any & flag::WARMUP != 0 {
+                channels.push(empty(Reason::WarmingUp));
+                continue;
+            }
+            let uv: Vec<f32> = (0..n_out as u64)
+                .map(|j| {
+                    let c = e0 + j * decim - half;
+                    w.taps.iter().enumerate().map(|(k, h)| h * ch.x.get(c + k as u64) as f64).sum::<f64>() as f32
+                })
+                .collect();
+            let mut gated = Vec::new();
+            for (bits, kind) in kinds {
+                let mut from: Option<usize> = None;
+                for j in 0..=n_out {
+                    let on = j < n_out && fl[j] & bits != 0;
+                    match (on, from) {
+                        (true, None) => from = Some(j),
+                        (false, Some(f)) => {
+                            gated.push(GatedRange { from: f as u32, to: j as u32, kind });
+                            from = None;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            gated.sort_by_key(|g| g.from);
+            channels.push(WaveChannel { name: ch.name.clone(), uv, why: Reason::Ok, gated });
+        }
+        let last = e1 - decim;
+        self.out.push(Frame::Wave(WaveFrame {
+            kind: WaveKind::Wave,
+            schema: SCHEMA_VERSION,
+            t: last as f64 / self.rate,
+            rate_hz: self.rate / w.decim as f64,
+            delay_s: (idx - last) as f64 / self.rate,
+            produced_t: idx as f64 / self.rate,
+            channels,
+            pulse: Vec::new(),
+        }));
     }
 
     // -----------------------------------------------------------------------------
@@ -1410,6 +1566,12 @@ impl Engine {
             };
             analyses.push(res.map(|spec| analyse_site(spec, df, &p, &mains, alpha_site, &self.response)));
         }
+        for (s, a) in analyses.iter().enumerate() {
+            self.site_why[s] = match a {
+                Ok(_) => Reason::Ok,
+                Err(w) => *w,
+            };
+        }
         // Background fits for EMG and the fast path.
         let mut any_analysed = false;
         let mut any_pass = false;
@@ -1580,6 +1742,8 @@ impl Engine {
             mains_hz: self.mains,
             iaf_hz: self.iaf,
             band_edges: edges,
+            engine_version: ENGINE_VERSION.to_string(),
+            param_id: self.param_id.clone(),
         };
         let aperiodic = frame.spectra.iter().find(|s| s.site == "all").map(|s| s.bg_exponent).unwrap_or(Measured::null(Reason::NoData));
         self.out.push(Frame::Slow(Box::new(frame)));
@@ -2190,7 +2354,10 @@ impl Engine {
 
     #[allow(clippy::type_complexity)]
     fn score(&mut self, t: f64, u: u64, p: &Params) -> (Vec<PairScore>, PhiOctave<Cascade>, States) {
-        let mut scored: Vec<ScoreTrack> = self.tracks.iter().filter_map(|tr| tr.f_int.map(|(f, se)| ScoreTrack { id: tr.id, f, se })).collect();
+        // Tracks above `ratio_search_hi_hz` are output but never paired (spec 8.1).
+        let ratio_hi = ratios::ratio_hi(p);
+        let mut scored: Vec<ScoreTrack> =
+            self.tracks.iter().filter_map(|tr| tr.f_int.filter(|v| v.0 <= ratio_hi).map(|(f, se)| ScoreTrack { id: tr.id, f, se })).collect();
         scored.sort_by(|a, b| a.f.total_cmp(&b.f).then(a.id.cmp(&b.id)));
         let harm = self.harmonic_set(p);
         let baselines = self.baselines.clone();
@@ -2208,6 +2375,9 @@ impl Engine {
             v
         };
         let refresh_every = (m::round(p.chance_refresh_s / p.slow_update_s) as u64).max(1);
+        if !self.chance.valid || sig != self.chance.sig {
+            self.chance.set_at = u;
+        }
         let need_refresh = !self.chance.valid || sig != self.chance.sig || u - self.chance.at_update >= refresh_every;
         if need_refresh {
             self.diag.chance_refreshes += 1;
@@ -2215,7 +2385,11 @@ impl Engine {
             self.chance.sig = sig;
             self.chance.at_update = u;
             if scored.len() >= 2 {
-                let mut rng = Rng::derive(self.seed, 0xA, u);
+                // The same random placements at every refresh while the scored set is the
+                // same: the generator is seeded from the update at which the set last
+                // changed. The chance level then moves only when something measured moved (a
+                // track's uncertainty, its band, the harmonic marks), not with fresh draws.
+                let mut rng = Rng::derive(self.seed, 0xA, self.chance.set_at);
                 let a = ratios::chance_a(&scored, &ctx, &mut rng);
                 self.chance.thr_a = [ratios::static_threshold(&a[0], p), ratios::static_threshold(&a[1], p)];
                 self.chance.a = Some(a);
@@ -2267,7 +2441,15 @@ impl Engine {
                         aligned: pr.aligned[ti],
                     }
                 });
-                PairScore { lo: scored[pr.lo].id, hi: scored[pr.hi].id, log_ratio: Measured::with_se(pr.x, pr.sx), harmonic: pr.harmonic, targets }
+                let ratio = m::exp(pr.x);
+                PairScore {
+                    lo: scored[pr.lo].id,
+                    hi: scored[pr.hi].id,
+                    log_ratio: Measured::with_se(pr.x, pr.sx),
+                    ratio: Measured::with_se(ratio, ratio * pr.sx),
+                    harmonic: pr.harmonic,
+                    targets,
+                }
             })
             .collect();
 
@@ -2292,8 +2474,14 @@ impl Engine {
             }
             let held_s = if steps >= 1 { hs[steps].map(|s0| t - s0).unwrap_or(0.0) } else { 0.0 };
             let obs_c = cr.closeness.ok();
+            // The chance line (spec 8.5): the closeness only `excess_level` of surrogates reach.
+            let reference = |d: &ratios::NullDist| d.reference(steps, p.excess_level).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable));
             let level_a = match &self.chance.a {
-                Some(d) => d[ci].level(steps, obs_c),
+                Some(d) => {
+                    let mut lv = d[ci].level(steps, obs_c);
+                    lv.ref_closeness = reference(&d[ci]);
+                    lv
+                }
                 None => ChanceLevel::null(if scored.len() < 2 { Reason::NotConfirmed } else { Reason::WarmingUp }),
             };
             let level_b = match &self.chance.b {
@@ -2301,6 +2489,8 @@ impl Engine {
                     // A history of a few correlation times cannot support a small p-value.
                     let mut lv = d[ci].level(steps, obs_c);
                     let floor = self.chance.b_p_floor;
+                    // A history too short to support a percentile that small has no such line.
+                    lv.ref_closeness = if floor > p.excess_level { Measured::null(Reason::WarmingUp) } else { reference(&d[ci]) };
                     for pm in [&mut lv.p, &mut lv.p_steps] {
                         if let Some(v) = pm.v {
                             pm.v = Some(v.max(floor));
@@ -2401,7 +2591,9 @@ impl Engine {
         let both: Vec<usize> = ca.iter().chain(cb.iter()).copied().collect();
         let run = self.joint_run(&both, end);
         let trim = m::round(0.5 * self.rate) as usize;
-        let min_shift = m::round(p.compare_min_shift_s * self.rate) as usize;
+        let seg = crate::dsp::fft::next_pow2((m::round(p.compare_wpli_seg_s * self.rate) as usize).max(8));
+        // Epochs overlap by half: a shift of whole epochs is `seg / 2` samples per step.
+        let min_shift = m::ceil(p.compare_min_shift_s * self.rate / (seg / 2) as f64) as usize;
         let sig = run.map(|(s, len)| (self.signal(ca, s, len), self.signal(cb, s, len)));
         let items: Vec<(u32, Peak, Peak, f64)> = self
             .tracks
@@ -2413,31 +2605,30 @@ impl Engine {
             .collect();
         for (id, pa, pb, f) in items {
             let freq_diff = Measured::with_se(pa.f - pb.f, m::sqrt(pa.se * pa.se + pb.se * pb.se));
-            let (balance, locking) = match &sig {
+            let (balance, wpli, wpli_chance) = match &sig {
                 Some((xa, xb)) => {
                     let sd = ((pa.width + pb.width) / 2.0 / 2.3548).max(0.3);
                     let za = self.analytic.band(xa, self.rate, f, sd);
                     let zb = self.analytic.band(xb, self.rate, f, sd);
                     let (aa, ab) = (compare::mean_amp(&za, trim), compare::mean_amp(&zb, trim));
                     let bal = if aa + ab > 0.0 { Measured::ok((aa - ab) / (aa + ab)) } else { Measured::null(Reason::Weak) };
-                    let lk = match compare::locking(&za, &zb, 1, trim, p.compare_shifts, min_shift) {
-                        Some((o, s)) => Measured::ok(compare::excess(o, s)),
-                        None => Measured::null(Reason::InsufficientClean),
-                    };
-                    (bal, lk)
+                    // Lagged locking in a band around the track (spec 9), with its chance
+                    // level from whole-epoch shifts through the same code.
+                    let hb = p.compare_wpli_half_band_hz.max((pa.width + pb.width) / 4.0);
+                    match compare::wpli_epochs(xa, xb, self.rate, f - hb, f + hb, seg, p.compare_wpli_min_epochs, min_shift) {
+                        Some(r) => (bal, Measured::ok(r.wpli), Measured::ok(r.chance)),
+                        None => (bal, Measured::null(Reason::InsufficientClean), Measured::null(Reason::InsufficientClean)),
+                    }
                 }
-                None => (Measured::null(Reason::InsufficientClean), Measured::null(Reason::InsufficientClean)),
+                None => (Measured::null(Reason::InsufficientClean), Measured::null(Reason::InsufficientClean), Measured::null(Reason::InsufficientClean)),
             };
-            let match_ = match (balance.v, locking.v) {
-                (Some(b), Some(l)) => {
-                    let tol = p.tolerance * f;
-                    let fm = m::exp(-0.5 * ((pa.f - pb.f) / tol) * ((pa.f - pb.f) / tol));
-                    let bm = 1.0 - b.abs();
-                    Measured::ok(m::pow((fm * bm * l).max(0.0), 1.0 / 3.0))
-                }
-                _ => Measured::null(if balance.v.is_none() { balance.why } else { locking.why }),
-            };
-            out.push(SiteComparison { track: id, freq_diff, balance, locking_excess: locking, match_ });
+            // Review, December 2026: `locking_excess` (phase locking over a circular time
+            // shift) read low for steady rhythms and counted the shared reference as
+            // locking; `match` was built on it and drove hurricane symmetry. Both are
+            // retired: null, `not_available`. No summary replaces `match` until one has
+            // been validated on a real headset.
+            let na = Measured::null(Reason::NotAvailable);
+            out.push(SiteComparison { track: id, freq_diff, balance, locking_excess: na, match_: na, wpli, wpli_chance });
         }
         out
     }
@@ -2575,6 +2766,17 @@ impl Engine {
             age_s: t - tr.born_t,
             band: self.band_of(fref),
             harmonic_of,
+            heights: (0..self.sites.len())
+                .map(|s| SiteHeight {
+                    site: self.sites[s].name.clone(),
+                    height_db: match (&tr.per_site[s], self.site_why[s]) {
+                        (Some(pk), _) => Measured::opt_se(pk.h_db(), pk.h_db_se),
+                        (None, Reason::Ok) => Measured::null(nc),
+                        (None, why) => Measured::null(why),
+                    },
+                })
+                .collect(),
+            low_confidence: fref < p.low_confidence_below_hz,
         }
     }
 }

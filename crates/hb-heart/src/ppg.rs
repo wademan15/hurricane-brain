@@ -8,7 +8,7 @@
 //! Peaks must pass an adaptive threshold (a fraction of the recent pulse amplitude) and a
 //! refractory period; peak times are refined to sub-sample precision with a parabola.
 
-use crate::dsp::{filtfilt_bandpass, median};
+use crate::dsp::{filtfilt_bandpass, median, Biquad, BiquadState};
 use crate::params::HeartParams;
 use std::collections::VecDeque;
 
@@ -51,6 +51,12 @@ pub struct PpgDetector {
     /// them are dropped, and the first pulse after one is not contiguous with the one before.
     pub gates: Vec<(f64, f64)>,
     in_gate: bool,
+    /// Display trace (wave frames): every channel through a causal band-pass, sample by
+    /// sample, the last `ppg_trace_keep_s`. disp[c][0] is sample index `disp_start`. NaN marks
+    /// a dropout. Detection does not use it (that is the zero-phase filter in `step`).
+    disp: Vec<VecDeque<f32>>,
+    disp_start: u64,
+    disp_filt: Vec<Option<(BiquadState, BiquadState)>>,
 }
 
 impl PpgDetector {
@@ -77,6 +83,32 @@ impl PpgDetector {
         self.pending = None;
         self.recent_amps.clear();
         self.segment += 1;
+        self.disp = vec![VecDeque::new(); n_ch];
+        self.disp_start = 0;
+        self.disp_filt = vec![None; n_ch];
+    }
+
+    /// The band-passed samples of the channel in use whose times lie in (t0, t1], for the
+    /// display trace. Empty when no channel passes the pulse quality, when the stream has
+    /// not reached t1 or no longer holds t0, when a sample in the stretch is a dropout, or
+    /// when the stretch is not a whole number of samples. Arbitrary units (sensor counts).
+    pub fn trace(&self, fs: f64, t0: f64, t1: f64) -> Vec<f32> {
+        let Some(c) = self.active_ch else { return Vec::new() };
+        if !self.started || c >= self.disp.len() {
+            return Vec::new();
+        }
+        let k1 = ((t1 - self.anchor_t) * fs + 1e-6).floor();
+        let k0 = ((t0 - self.anchor_t) * fs + 1e-6).floor() + 1.0;
+        let want = ((t1 - t0) * fs).round();
+        if want < 1.0 || k1 - k0 + 1.0 != want || k0 < self.disp_start as f64 || k1 >= self.n_total as f64 {
+            return Vec::new();
+        }
+        let off = k0 as u64 - self.disp_start;
+        let out: Vec<f32> = self.disp[c].iter().skip(off as usize).take(want as usize).copied().collect();
+        if out.len() != want as usize || out.iter().any(|v| !v.is_finite()) {
+            return Vec::new();
+        }
+        out
     }
 
     /// Time of the newest sample, if any.
@@ -100,13 +132,30 @@ impl PpgDetector {
             // First packet, a change of layout, or a gap: start a new segment.
             self.reset(t_first, n_ch);
         }
+        let (hp, lp) = (Biquad::highpass(p.ppg_band_lo_hz, fs), Biquad::lowpass(p.ppg_band_hi_hz, fs));
         for i in 0..n_new {
             for c in 0..n_ch {
                 let v = data[i * n_ch + c] as f64;
                 // A non-finite sample is a dropout of this channel; keep it as NaN, the
                 // analysis rejects windows that contain one.
                 self.buf[c].push_back(if v.is_finite() { v } else { f64::NAN });
+                // Display trace: causal band-pass, restarted at rest after a dropout.
+                if v.is_finite() {
+                    let st = self.disp_filt[c].get_or_insert_with(|| (hp.prime(v), lp.prime(0.0)));
+                    let y = lp.step(&mut st.1, hp.step(&mut st.0, v));
+                    self.disp[c].push_back(y as f32);
+                } else {
+                    self.disp_filt[c] = None;
+                    self.disp[c].push_back(f32::NAN);
+                }
             }
+        }
+        let keep = ((p.ppg_trace_keep_s * fs).round() as usize).max(1);
+        while self.disp.first().is_some_and(|d| d.len() > keep) {
+            for d in self.disp.iter_mut() {
+                d.pop_front();
+            }
+            self.disp_start += 1;
         }
         self.n_total += n_new as u64;
         let step = p.ppg_step_samples.max(1.0) as u64;

@@ -171,6 +171,12 @@ impl HeartEngine {
         self.ppg.active_channel()
     }
 
+    /// The band-passed pulse signal of the channel in use over (t0, t1], for the display
+    /// trace of a wave frame. Empty when there is no pulse (see `PpgDetector::trace`).
+    pub fn pulse_trace(&self, t0: f64, t1: f64) -> Vec<f32> {
+        self.ppg.trace(self.p.ppg_rate_hz, t0, t1)
+    }
+
     /// Latest quality per PPG channel (None before the first analysis or on a dropout).
     pub fn ppg_quality(&self) -> &[Option<f64>] {
         &self.ppg.quality
@@ -456,6 +462,7 @@ impl HeartEngine {
         self.emitted_strap = self.strap.total;
         self.emitted_ppg = self.ppg_beats.total;
 
+        let hrv_clean_s = series.map_or(0.0, |s| hrv::clean_seconds(s.window(t - p.hrv_window_s, t), p.hrv_window_s));
         let (hr, td, fd, pacer) = match series {
             None => {
                 let m = Measured::null(Reason::NoData);
@@ -509,6 +516,7 @@ impl HeartEngine {
             beats,
             hr_bpm: hr,
             rmssd_ms: td.rmssd,
+            hrv_clean_s,
             sdnn_ms: td.sdnn,
             lf_power: fd.lf,
             hf_power: fd.hf,

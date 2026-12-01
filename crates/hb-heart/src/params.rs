@@ -206,6 +206,8 @@ heart_params! {
     ppg_switch_margin: 0.1,
     /// Longest pulse period considered in the quality measure, s.
     ppg_max_period_s: 1.5,
+    /// Seconds of the band-passed display trace kept for wave frames.
+    ppg_trace_keep_s: 4.0,
 
     // ---- optics: fNIRS prefrontal oxygenation, blood oxygen estimate (optics.rs) ----
     /// 1: run the optics analysis when the PPG stream names its wavelengths; 0: off.
