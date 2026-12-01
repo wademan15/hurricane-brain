@@ -1,6 +1,6 @@
 /**
  * First run. Two beats, almost no reading:
- *  1. Hello: the logo over the golden field (it answers your finger), one question: your age.
+ *  1. Hello: the logo over the golden field (it answers your finger), and one tap to begin.
  *  2. Wake the headset: one button. Once it streams, the field lights from your own spectrum,
  *     the four sensors light from their measured contact, and a ring fills while the fit holds.
  *     Then "Dive in" starts a free session.
@@ -8,7 +8,6 @@
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from 'react';
 import logo from '../../assets/cohereah-logo-on-dark.svg';
-import type { AgeGroup } from '../../storage';
 import type { SafetyFlag } from '../../training';
 import { GENERAL_SAFETY, PHOTOSENSITIVITY, PRIVACY_SENTENCE, SAFETY_QUESTIONS } from '../copy';
 // Consent: the wellness note sits behind the small link here, and lives in Learn afterwards.
@@ -21,20 +20,11 @@ import { useStarter } from '../state/start';
 import { useRoute } from '../state/router';
 import './onboarding.css';
 
-/** Age in years to the app's age group. Under 13 is a child, 13 to 17 a teen. */
-export function ageGroupOf(age: number | null): AgeGroup | null {
-  if (age === null || !Number.isFinite(age)) return null;
-  if (age < 13) return 'child';
-  if (age < 18) return 'teen';
-  return 'adult';
-}
-
 const WHERE: Record<string, string> = { TP9: 'left ear', AF7: 'left forehead', AF8: 'right forehead', TP10: 'right ear' };
 /** What each thing is, for Info mode: tap (i), then tap anything. Plain words, no lecture. */
 const INFO: Record<string, string> = {
   logo: 'Cohereah, said co-HERE-ah. The gold point in the O is you, here, now.',
   field: 'Points laid out on the golden angle, like a sunflower head. Before the headset it follows your finger. With the headset on, each ring is one of your brain’s rhythms: slow ones in the middle, fast ones at the edge. Brighter means that rhythm is standing out right now.',
-  age: 'Your age tunes the experience. Under 13 gets the kids’ view, with a grown-up helping. It stays on this device.',
   rings: 'Two rhythms, drawn as two rings. When the outer one runs 1.618 times the inner, they sit in golden ratio alignment and bloom gold. At 2 times it is an octave, in violet. Cohereah listens for both in your brainwaves, live.',
   slider: 'Slide to change the ratio between the two rhythms, and hear it. The φ mark is the golden ratio, 2 is the octave.',
   band: 'Your Muse, seen from above. The arc fills gold while every sensor holds good contact.',
@@ -59,7 +49,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const { navigate } = useRoute();
   const { startNow } = useStarter(navigate);
   const [beat, setBeat] = useState<'hello' | 'tune' | 'connect'>(() => (profile.get() ? 'connect' : 'hello'));
-  const [ageText, setAgeText] = useState('');
   const [safety, setSafety] = useState<Partial<Record<SafetyFlag, boolean>>>(() => ({ ...(profile.get()?.safety ?? {}) }));
   const [sheet, setSheet] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,9 +60,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [foundPhi, setFoundPhi] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
 
-  const age = ageText.trim() === '' ? null : Number(ageText);
-  const ageOk = age === null || (Number.isInteger(age) && age >= 3 && age <= 120);
-  const kid = ageGroupOf(age) === 'child' || profile.get() !== null && (cfg.profileInfo[profile.get()!.userId]?.ageGroup === 'child');
 
   useEffect(() => {
     document.title = 'Cohereah';
@@ -106,7 +92,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     try {
       if (!profile.get()) {
         const seed = crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
-        await profile.create({ name: 'Me', ageGroup: ageGroupOf(age), safety, questionnaire: null }, new Date(), seed);
+        await profile.create({ name: 'Me', ageGroup: null, safety, questionnaire: null }, new Date(), seed);
       }
       setBeat('tune');
     } catch (e) {
@@ -157,7 +143,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <main className={`ob ${kid ? 'ob-kid' : ''} ${found === 'phi' ? 'ob-phi' : found === 'octave' ? 'ob-oct' : ''}`} data-beat={beat} data-info-mode={infoMode ? 'on' : undefined} onClickCapture={infoCapture} onPointerDownCapture={infoCapture}>
+    <main className={`ob ${found === 'phi' ? 'ob-phi' : found === 'octave' ? 'ob-oct' : ''}`} data-beat={beat} data-info-mode={infoMode ? 'on' : undefined} onClickCapture={infoCapture} onPointerDownCapture={infoCapture}>
       <div
         className="ob-stage"
         data-info="field"
@@ -168,7 +154,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         onPointerUp={(e) => { if (e.pointerType !== 'mouse') setPointer(null); }}
         onPointerCancel={() => setPointer(null)}
       >
-        <GoldenField pointer={pointer} energy={energy} kid={kid} />
+        <GoldenField pointer={pointer} energy={energy} />
       </div>
 
       <div className="ob-content">
@@ -181,25 +167,12 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
             className="ob-panel"
             onSubmit={(e) => {
               e.preventDefault();
-              if (ageOk && !busy) void save();
+              if (!busy) void save();
             }}
           >
             <p className="ob-tag">See your mind. Hear it.</p>
-            <label className="ob-age" data-info="age">
-              <span>How old are you?</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={3}
-                max={120}
-                placeholder="Age"
-                value={ageText}
-                aria-invalid={!ageOk}
-                onChange={(e) => setAgeText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
-              />
-            </label>
-            <button type="submit" className="ob-go" disabled={!ageOk || busy}>
-              Let’s go
+            <button type="submit" className="ob-go" disabled={busy}>
+              Begin
             </button>
           </form>
         ) : beat === 'tune' ? (
