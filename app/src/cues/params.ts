@@ -29,13 +29,20 @@ export const CUE_LIMITS = {
   /** Pitch offset range the person can choose, semitones from the voice's own root. */
   minPitchSt: -12,
   maxPitchSt: 7,
-  /** Room: wet level and decay of the small built-in room. */
-  roomWet: 0.22,
-  roomDecay: 0.78,
+  /** Room: wet level and decay of the built-in stereo room (two decorrelated Schroeder rooms). */
+  roomWet: 0.34,
+  roomDecay: 0.84,
+  /** Room tail after the release, s (faded to exact zero over its last 0.5 s). */
+  roomTailS: 1.4,
+  /** Loudness target: RMS of the sounding part relative to maxPeak at volume 1. All voices are levelled to it, so every cue sits at the same loudness. */
+  targetRmsRel: 0.2,
 } as const;
 
 /** Root note of every voice before the pitch offset, Hz: A3, in the warm middle of a speaking voice, so its harmonics sit in the 400 to 1,200 Hz band where prosody lives and small phone speakers still carry it. */
 export const CUE_ROOT_HZ = 220;
+
+/** Share of each cue sent into the app's shared room (audio/side-bus), on top of its own small room. */
+export const CUE_SPACE_SEND = 0.18;
 
 /** Spacing between in-session cues, so they never pile up, s. */
 export const CUE_SPACING = {

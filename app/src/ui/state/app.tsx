@@ -11,6 +11,8 @@ import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
 import { CouplingService } from '../../coupling';
+import { setSideBusLevels } from '../../audio/side-bus';
+import { DEFAULT_AUDIO_SETTINGS } from '../../audio/settings';
 import { ClenchDetector, sanitizeHandsFree, CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
@@ -71,8 +73,11 @@ export async function createServices(storage: Storage = createStorage()): Promis
     },
   });
   let last = settings.get();
+  const busLevels = (a: typeof last.audio) => setSideBusLevels(a?.masterDb ?? DEFAULT_AUDIO_SETTINGS.masterDb, a?.ceilingDb ?? DEFAULT_AUDIO_SETTINGS.ceilingDb);
+  busLevels(last.audio);
   settings.subscribe(() => {
     const now = settings.get();
+    if (now.audio !== last.audio) busLevels(now.audio);
     if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver || now.headsetFeedback !== last.headsetFeedback) controller.applyAudioSettings();
     if (now.stream !== last.stream) controller.applyStreamSettings();
     last = now;

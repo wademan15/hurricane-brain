@@ -83,13 +83,6 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
             <span className="dim">Choose a sound, then press play and put the phone down.</span>
           )}
         </div>
-        <div className="row">
-          {st.playing ? (
-            <Button variant="primary" onClick={() => void nightPlayer.stop()}>Stop</Button>
-          ) : (
-            <Button variant="primary" onClick={() => play({})}>Play</Button>
-          )}
-        </div>
         <Field label={`Volume: ${Math.round(volume * 100)}%`}>
           <input
             type="range"
@@ -139,9 +132,19 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
 
       <Card>
         <h2>Timer</h2>
-        <Segmented label="Timer" value={minutes} options={TIMERS} onChange={pickTimer} />
+        <div className="chip-grid three">
+          <Segmented label="Timer" value={minutes} options={TIMERS} onChange={pickTimer} />
+        </div>
         <p className="small dim">When the timer ends, the sound fades out over a minute and a half.</p>
       </Card>
+
+      <div className="coupling-dock">
+        {st.playing ? (
+          <Button variant="primary" block onClick={() => void nightPlayer.stop()}>Stop</Button>
+        ) : (
+          <Button variant="primary" block onClick={() => play({})}>Play</Button>
+        )}
+      </div>
     </div>
   );
 }

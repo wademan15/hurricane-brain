@@ -51,4 +51,8 @@ export const COUPLING_PARAMS = {
   voiceLevel: 0.05,
   /** Low-pass on the coupling sound, Hz. */
   lowpassHz: 1400,
+  /** Root of the relation partials under the cascade, Hz (low E); each partial is doubled an octave up for small speakers. */
+  underRootHz: 82.41,
+  /** Share of the coupling chord sent into the shared room. */
+  spaceSend: 0.35,
 } as const;

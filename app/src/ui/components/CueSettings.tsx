@@ -51,10 +51,14 @@ function CueEditor({ id, ev, onChange, onPreview }: { id: CueEventId; ev: CueEve
         <span><strong>Play this cue</strong><div className="small dim">{meta.hint}</div></span>
       </label>
       <Field label="Voice" group>
+        <div className="chip-grid six">
         <Segmented label="Voice" value={ev.voice} onChange={(voice) => onChange({ voice })} options={CUE_VOICES.map((v) => ({ value: v, label: CUE_VOICE_LABEL[v] }))} />
+        </div>
       </Field>
       <Field label="Melody" group hint="The shape of the cue, like the tune of a calm voice.">
+        <div className="chip-grid four">
         <Segmented label="Melody" value={ev.contour} onChange={(contour) => onChange({ contour })} options={CUE_CONTOURS.map((c) => ({ value: c, label: CUE_CONTOUR_LABEL[c] }))} />
+        </div>
       </Field>
       <Field label={`Pitch: ${ev.pitchSt > 0 ? '+' : ''}${ev.pitchSt} semitones`}>
         <input type="range" min={L.minPitchSt} max={L.maxPitchSt} step={1} value={ev.pitchSt} onChange={(e) => onChange({ pitchSt: Number(e.target.value) })} />

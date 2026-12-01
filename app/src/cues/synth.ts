@@ -52,7 +52,8 @@ const PARTIALS: Record<Exclude<CueVoice, 'breath'>, [number, number][]> = {
   hum: [[1, 1], [2, 0.42], [3, 0.2], [4, 0.1], [5, 0.05], [6, 0.025]],
   flute: [[1, 1], [2, 0.18], [3, 0.06]],
   strings: [[1, 1], [2, 0.5], [3, 0.33], [4, 0.25], [5, 0.2], [6, 0.16], [7, 0.12], [8, 0.1]],
-  bowl: [[1, 1], [2.76, 0.32], [5.4, 0.1]],
+  // A singing bowl: its low hum, the warm fundamental, a harmonic body and the bowl's own bright modes.
+  bowl: [[0.5, 0.22], [1, 1], [2, 0.34], [2.76, 0.4], [4, 0.12], [5.4, 0.16]],
   // A just major triad over the root with a soft octave beneath.
   chord: [[0.5, 0.45], [1, 1], [5 / 4, 0.7], [3 / 2, 0.6], [2, 0.18]],
 };
@@ -68,15 +69,15 @@ function env(t: number, rise: number, body: number, release: number): number {
   return c * c;
 }
 
-/** Small mono room: four combs into two allpasses (Schroeder), deterministic. */
+/** Small room: four combs into two allpasses (Schroeder), deterministic. Two with different lengths make a stereo space. */
 class Room {
   private combs: { buf: Float32Array; i: number; lp: number }[];
   private aps: { buf: Float32Array; i: number }[];
   private decay: number;
-  constructor(sr: number, decay: number) {
+  constructor(sr: number, decay: number, spread = 0) {
     this.decay = decay;
-    this.combs = [0.0297, 0.0371, 0.0411, 0.0437].map((s) => ({ buf: new Float32Array(Math.round(s * sr)), i: 0, lp: 0 }));
-    this.aps = [0.005, 0.0017].map((s) => ({ buf: new Float32Array(Math.max(1, Math.round(s * sr))), i: 0 }));
+    this.combs = [0.0297, 0.0371, 0.0411, 0.0437].map((s) => ({ buf: new Float32Array(Math.round((s + spread) * sr)), i: 0, lp: 0 }));
+    this.aps = [0.005, 0.0017].map((s) => ({ buf: new Float32Array(Math.max(1, Math.round((s + spread * 0.3) * sr))), i: 0 }));
   }
   run(x: number): number {
     let y = 0;
@@ -108,11 +109,19 @@ export interface RenderOptions {
 /** Total length of a cue, s: body plus release plus room tail. */
 export function cueDurationS(s: CueSound): number {
   const c = sanitizeCueSound(s, s);
-  return c.lengthS + Math.max(CUE_LIMITS.minReleaseS, c.lengthS * 0.6) + 0.6;
+  return c.lengthS + Math.max(CUE_LIMITS.minReleaseS, c.lengthS * 0.6) + CUE_LIMITS.roomTailS;
 }
 
-/** Render one cue, mono, at `sr`. The same inputs always give the same samples (rule 4). */
+/** Render one cue, mono (the middle of the stereo render), at `sr`. */
 export function renderCue(sound: CueSound, sr: number, opts: RenderOptions = {}): Float32Array {
+  const { l, r } = renderCueStereo(sound, sr, opts);
+  const m = new Float32Array(l.length);
+  for (let i = 0; i < m.length; i++) m[i] = 0.5 * (l[i] + r[i]);
+  return m;
+}
+
+/** Render one cue in stereo at `sr`. The same inputs always give the same samples (rule 4). */
+export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions = {}): { l: Float32Array; r: Float32Array } {
   const s = sanitizeCueSound(sound, sound);
   const L = CUE_LIMITS;
   const release = Math.max(L.minReleaseS, s.lengthS * 0.6);
@@ -166,7 +175,7 @@ export function renderCue(sound: CueSound, sr: number, opts: RenderOptions = {})
         phases[k] += (TWO_PI * pf) / sr;
         if (phases[k] > TWO_PI) phases[k] -= TWO_PI;
         // Upper partials of a bowl fade sooner, like a real bowl after the hand lifts.
-        const decay = s.voice === 'bowl' ? Math.exp(-t * (0.4 + 0.5 * k)) : 1;
+        const decay = s.voice === 'bowl' ? Math.exp(-t * (0.25 + 0.22 * k)) : 1;
         y += parts[k][1] * decay * Math.sin(phases[k]);
       }
       if (breathy && breathBp) {
@@ -179,23 +188,44 @@ export function renderCue(sound: CueSound, sr: number, opts: RenderOptions = {})
     }
   }
 
-  // Warmth: two low-pass stages, then a small room for distance and softness.
-  const room = new Room(sr, L.roomDecay);
+  // Warmth: two low-pass stages, then a stereo room for distance and softness: the dry tone sits
+  // in the middle, each side gets its own room, so the cue sounds as if it is in a quiet space.
+  const roomL = new Room(sr, L.roomDecay, 0);
+  const roomR = new Room(sr, L.roomDecay, 0.0023);
+  const l = new Float32Array(n);
+  const r = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    const dry = lp2.run(lp1.run(out[i]));
-    out[i] = dry * (1 - L.roomWet) + room.run(dry) * L.roomWet * 2;
+    const dry = lp2.run(lp1.run(out[i])) * (1 - L.roomWet);
+    l[i] = dry + roomL.run(dry) * L.roomWet * 2;
+    r[i] = dry + roomR.run(dry) * L.roomWet * 2;
   }
 
-  // Fade the last 0.4 s of the tail to exact zero (the room may still ring).
-  const tail = Math.round(0.4 * sr);
-  for (let i = 0; i < tail && n - 1 - i >= 0; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / tail);
-  out[0] = 0;
+  // Fade the last 0.5 s of the tail to exact zero (the room may still ring).
+  const tail = Math.round(0.5 * sr);
+  for (let i = 0; i < tail && n - 1 - i >= 0; i++) {
+    const w = 0.5 - 0.5 * Math.cos((Math.PI * i) / tail);
+    l[n - 1 - i] *= w;
+    r[n - 1 - i] *= w;
+  }
+  l[0] = 0;
+  r[0] = 0;
 
-  // Normalize under the hard ceiling.
+  // Level by loudness, not by peak: the RMS of the sounding part (body and release) meets one
+  // target for every voice, then the hard ceiling still holds.
+  const sounding = Math.min(n, Math.round((s.lengthS + release) * sr));
+  let sum = 0;
   let peak = 0;
-  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(out[i]));
-  const level = L.maxPeak * s.volume * Math.min(1, Math.max(0, opts.master ?? 1));
-  const g = peak > 0 ? level / peak : 0;
-  for (let i = 0; i < n; i++) out[i] *= g;
-  return out;
+  for (let i = 0; i < n; i++) {
+    if (i < sounding) sum += 0.5 * (l[i] * l[i] + r[i] * r[i]);
+    peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+  }
+  const rms = Math.sqrt(sum / Math.max(1, sounding));
+  const level = s.volume * Math.min(1, Math.max(0, opts.master ?? 1));
+  let g = rms > 0 ? (L.maxPeak * L.targetRmsRel * level) / rms : 0;
+  if (peak * g > L.maxPeak * level) g = (L.maxPeak * level) / peak;
+  for (let i = 0; i < n; i++) {
+    l[i] *= g;
+    r[i] *= g;
+  }
+  return { l, r };
 }

@@ -5,6 +5,7 @@
  */
 
 import type { SoundscapeId } from '../audio/settings';
+import { resumeSideBus, sideBus } from '../audio/side-bus';
 import workletUrl from './night-worklet.ts?worker&url';
 import { STORIES, type Story } from './stories';
 import { DEFAULT_VOICE_GUIDE, pickVoice, type VoiceGuideSettings } from './voice';
@@ -34,6 +35,8 @@ export interface NightState {
   endsAt: number | null;
 }
 
+const moduleLoaded = new WeakSet<BaseAudioContext>();
+
 export class NightPlayer {
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
@@ -57,12 +60,16 @@ export class NightPlayer {
 
   private async ensure(): Promise<AudioWorkletNode | null> {
     if (this.node) return this.node;
-    const C = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!C) return null;
-    const ctx = new C({ latencyHint: 'playback' });
-    await ctx.audioWorklet.addModule(workletUrl);
+    // Through the shared bus, so the person's master volume and ceiling apply.
+    const bus = sideBus();
+    if (!bus) return null;
+    const ctx = bus.ctx;
+    if (!moduleLoaded.has(ctx)) {
+      await ctx.audioWorklet.addModule(workletUrl);
+      moduleLoaded.add(ctx);
+    }
     const node = new AudioWorkletNode(ctx, NIGHT_PROCESSOR, { numberOfInputs: 0, outputChannelCount: [2] });
-    node.connect(ctx.destination);
+    node.connect(bus.input);
     this.ctx = ctx;
     this.node = node;
     return node;
@@ -76,7 +83,7 @@ export class NightPlayer {
   async play(opts: { scape: SoundscapeId; volume: number; minutes: number | null; storyId: string | null; voice?: VoiceGuideSettings }): Promise<void> {
     const node = await this.ensure();
     if (!node || !this.ctx) return;
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    await resumeSideBus();
     this.volume = Math.min(1, Math.max(0, opts.volume));
     if (opts.scape !== this.state.scape) node.port.postMessage({ type: 'scape', id: opts.scape, seed: 20261201 });
     const wasPlaying = this.state.playing;
@@ -133,8 +140,9 @@ export class NightPlayer {
     this.node = null;
     this.state = { ...this.state, scape: null };
     setTimeout(() => {
+      // The shared context stays open for the other sounds; only this player's node is released.
+      node.port.postMessage({ type: 'level', level: 0, overS: 0 });
       node.disconnect();
-      void ctx.close().catch(() => undefined);
     }, overS * 1000 + 500);
   }
 }

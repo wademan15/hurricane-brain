@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BandName, SlowFrame } from '../../engine/frames';
 import type { RawTap } from '../session/controller';
-import { Card, Field, PageHeader, Segmented } from '../components/kit';
+import { Card, PageHeader, Segmented } from '../components/kit';
 import { useServices } from '../state/app';
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
@@ -16,6 +16,7 @@ const SITES = ['TP9', 'AF7', 'AF8', 'TP10', 'temporal', 'frontal'] as const;
 const TRACE_S = 5;
 const SPEC_COLS = 160;
 const SPEC_HI_HZ = 45;
+const SITE_SHORT: Record<(typeof SITES)[number], string> = { TP9: 'TP9', AF7: 'AF7', AF8: 'AF8', TP10: 'TP10', temporal: 'Ears', frontal: 'Brow' };
 
 /** A ring of the last `n` values per channel, with a gentle display-only high-pass to remove drift. */
 class Rings {
@@ -61,6 +62,29 @@ function css(name: string, el: Element): string {
   return getComputedStyle(el).getPropertyValue(name).trim() || '#888';
 }
 
+/** A tidy scale: the next 1, 2 or 5 times a power of ten at or above `x`. */
+export function niceScale(x: number): number {
+  if (!(x > 0) || !Number.isFinite(x)) return 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const m of [1, 2, 5, 10]) if (m * p >= x) return m * p;
+  return 10 * p;
+}
+
+/** A scale label with at most three significant figures. */
+export function scaleLabel(x: number, unit: string): string {
+  const v = Number(x.toPrecision(3));
+  const t = Math.abs(v) >= 1000 ? `${Math.round(v / 100) / 10}k` : String(v);
+  return `±${t}${unit ? ` ${unit}` : ''}`;
+}
+
+const GUTTER = 52;
+
+/** One decimal with a sign, and never a negative zero. */
+export function signedDb(db: number): string {
+  const t = db.toFixed(1);
+  return Number(t) === 0 ? '0.0' : `${db > 0 ? '+' : ''}${t}`;
+}
+
 function drawTraces(cv: HTMLCanvasElement, r: Rings, labels: string[], scale: number, unit: string) {
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth;
@@ -71,21 +95,30 @@ function drawTraces(cv: HTMLCanvasElement, r: Rings, labels: string[], scale: nu
   if (!g) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const lane = h / Math.max(1, r.channels);
+  const top = 20;
+  const lane = (h - top) / Math.max(1, r.channels);
   const line = css('--accent', cv);
   const dim = css('--dim', cv);
+  const plotW = w - GUTTER - 6;
   g.font = '12px system-ui, sans-serif';
+  g.textBaseline = 'middle';
   for (let c = 0; c < r.channels; c++) {
-    const mid = lane * (c + 0.5);
+    const mid = top + lane * (c + 0.5);
     g.strokeStyle = css('--border', cv);
     g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(0, mid);
+    g.moveTo(GUTTER, mid);
     g.lineTo(w, mid);
     g.stroke();
+    // Channel names sit in their own gutter, never on the trace.
     g.fillStyle = dim;
-    g.fillText(labels[c] ?? `ch ${c + 1}`, 6, mid - lane / 2 + 14);
+    g.textAlign = 'left';
+    g.fillText(labels[c] ?? `ch ${c + 1}`, 4, mid);
     if (r.filled < 2) continue;
+    g.save();
+    g.beginPath();
+    g.rect(GUTTER, top + lane * c, plotW + 6, lane);
+    g.clip();
     g.strokeStyle = line;
     g.lineWidth = 1.25;
     g.beginPath();
@@ -93,15 +126,17 @@ function drawTraces(cv: HTMLCanvasElement, r: Rings, labels: string[], scale: nu
     const start = (r.head - n + r.n) % r.n;
     for (let i = 0; i < n; i++) {
       const v = r.data[c][(start + i) % r.n];
-      const x = ((r.n - n + i) / (r.n - 1)) * w;
+      const x = GUTTER + ((r.n - n + i) / (r.n - 1)) * plotW;
       const y = mid - Math.max(-1, Math.min(1, v / scale)) * (lane * 0.45);
       if (i === 0) g.moveTo(x, y);
       else g.lineTo(x, y);
     }
     g.stroke();
+    g.restore();
   }
   g.fillStyle = dim;
-  g.fillText(`±${scale} ${unit}`, w - 70, 14);
+  g.textAlign = 'right';
+  g.fillText(scaleLabel(scale, unit), w - 4, 10);
 }
 
 /** Deep night to teal to gold to near-white: quiet where there is no rhythm, bright where there is. */
@@ -132,11 +167,8 @@ function drawSpectrogram(cv: HTMLCanvasElement, cols: (Float32Array | null)[], d
     for (let y = 0; y < h; y++) {
       const i = (h - 1 - y) * w + x;
       const k = i * 4;
-      if (!col) {
-        img.data[k + 3] = 0;
-        continue;
-      }
-      const [r, gg, b] = heat((col[y] + 2) / 14);
+      // Columns not yet measured are the quiet ground colour, so the panel is dark from the start.
+      const [r, gg, b] = col ? heat((col[y] + 2) / 14) : heat(0);
       img.data[k] = r;
       img.data[k + 1] = gg;
       img.data[k + 2] = b;
@@ -213,8 +245,8 @@ export function Signal() {
       raf = requestAnimationFrame(loop);
       const d = state.dirty;
       if (d.eeg && eegCv.current) drawTraces(eegCv.current, state.eeg, state.labels, scale, 'µV');
-      if (d.ppg && ppgCv.current) drawTraces(ppgCv.current, state.ppg, ['Pulse 1', 'Pulse 2', 'Pulse 3'], Math.max(1, autoScale(state.ppg)), '');
-      if (d.motion && motCv.current) drawTraces(motCv.current, state.motion, ['Acc X', 'Acc Y', 'Acc Z', 'Gyro X', 'Gyro Y', 'Gyro Z'], Math.max(0.05, autoScale(state.motion)), '');
+      if (d.ppg && ppgCv.current) drawTraces(ppgCv.current, state.ppg, ['Pulse 1', 'Pulse 2', 'Pulse 3'], niceScale(Math.max(1, autoScale(state.ppg))), '');
+      if (d.motion && motCv.current) drawTraces(motCv.current, state.motion, ['Acc X', 'Acc Y', 'Acc Z', 'Gyro X', 'Gyro Y', 'Gyro Z'], niceScale(Math.max(0.05, autoScale(state.motion))), '');
       if (d.spec && specCv.current) drawSpectrogram(specCv.current, state.cols, state.df, state.f0);
       if (d.eeg || d.ppg || d.motion) {
         const now = { eeg: state.eeg.filled > 0, ppg: state.ppg.filled > 0, motion: state.motion.filled > 0 };
@@ -243,39 +275,44 @@ export function Signal() {
         {!has.eeg ? <p className="dim small">Connect the headset to see each sensor live.</p> : null}
       </Card>
       <Card>
-        <div className="row split">
-          <h2>Spectrogram</h2>
-          <Segmented label="Sensor" value={site} onChange={setSite} options={SITES.map((s) => ({ value: s, label: s === 'temporal' ? 'Ears' : s === 'frontal' ? 'Forehead' : s }))} />
+        <h2>Spectrogram</h2>
+        <div className="signal-sites">
+          <Segmented label="Sensor" value={site} onChange={setSite} options={SITES.map((s) => ({ value: s, label: SITE_SHORT[s] }))} />
         </div>
         <div className="signal-spec">
           <canvas ref={specCv} role="img" aria-label="Spectrogram, power above background from 1 to 45 Hz over time" />
-          <div className="signal-spec-axis" aria-hidden="true">{[45, 30, 13, 8, 4, 1].map((f) => <span key={f} style={{ top: `${((SPEC_HI_HZ - f) / (SPEC_HI_HZ - 1)) * 100}%` }}>{f === 45 ? '45 Hz' : f}</span>)}</div>
+          <div className="signal-spec-axis" aria-hidden="true">{[45, 30, 20, 13, 8, 4].map((f) => <span key={f} className={f === 45 ? 'top' : undefined} style={{ top: `${((SPEC_HI_HZ - f) / (SPEC_HI_HZ - 1)) * 100}%` }}>{f} Hz</span>)}</div>
         </div>
       </Card>
       <Card>
         <h2>Band power</h2>
-        <div className="table-wrap">
-          <table className="signal-bands">
-            <thead><tr><th>Sensor</th>{BANDS.map((b) => <th key={b}>{BAND_LABEL[b]}</th>)}</tr></thead>
-            <tbody>
-              {SITES.map((s) => {
-                const x = slow?.spectra.find((y) => y.site === s);
-                return (
-                  <tr key={s} aria-current={s === site ? 'true' : undefined}>
-                    <th>{s === 'temporal' ? 'Ears' : s === 'frontal' ? 'Forehead' : s}</th>
-                    {BANDS.map((b) => {
-                      const m = x && x.why === 'ok' ? x.bands[b] : null;
-                      const db = m?.above_bg_db.v ?? null;
-                      const pw = m?.power.v ?? null;
-                      return <td key={b}>{db === null ? '—' : `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`}<div className="dim small">{pw === null ? '' : `${pw.toFixed(1)} µV²`}</div></td>;
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        {sp && sp.why === 'ok' && sp.bg_exponent.v !== null ? <Field label={`Background slope at ${site === 'temporal' ? 'the ears' : site === 'frontal' ? 'the forehead' : site}: ${sp.bg_exponent.v.toFixed(2)}`}><span /></Field> : null}
+        <p className="small dim signal-bands-unit">Above the background, dB</p>
+        <table className="signal-bands">
+          <thead><tr><th scope="col"><span className="sr-only">Sensor</span></th>{BANDS.map((b) => <th key={b} scope="col">{BAND_LABEL[b]}</th>)}</tr></thead>
+          <tbody>
+            {SITES.map((s) => {
+              const x = slow?.spectra.find((y) => y.site === s);
+              return (
+                <tr key={s} aria-current={s === site ? 'true' : undefined}>
+                  <th scope="row">{SITE_SHORT[s]}</th>
+                  {BANDS.map((b) => {
+                    const m = x && x.why === 'ok' ? x.bands[b] : null;
+                    const db = m?.above_bg_db.v ?? null;
+                    const pw = m?.power.v ?? null;
+                    // The cell fills in proportion to the rise over the background (0 to 15 dB).
+                    const fill = db === null ? 0 : Math.max(0, Math.min(1, db / 15));
+                    return (
+                      <td key={b} title={pw === null ? undefined : `${pw.toFixed(1)} µV²`} style={{ ['--fill' as string]: `${(fill * 100).toFixed(0)}%` }}>
+                        {db === null ? '—' : signedDb(db)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {sp && sp.why === 'ok' && sp.bg_exponent.v !== null ? <p className="small dim">Background slope at {site === 'temporal' ? 'the ears' : site === 'frontal' ? 'the forehead' : site}: {sp.bg_exponent.v.toFixed(2)}</p> : null}
       </Card>
       <Card>
         <h2>Pulse sensor</h2>

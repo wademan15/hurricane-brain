@@ -8,6 +8,7 @@
  * Levels glide with a declared time constant; nothing moves unless a reading moved.
  */
 
+import { resumeSideBus, sideBus } from '../audio/side-bus';
 import { COUPLING_PARAMS as P } from './params';
 import type { CouplingReading, RelationId } from './state';
 
@@ -36,7 +37,13 @@ export function couplingVoices(r: CouplingReading): { key: string; hz: number; l
   }
   for (const rh of r.cascade.rhythms) out.push({ key: `r:${rh.id}`, hz: fold(rh.hz), level: inPair.has(rh.id) ? 1 : 0 });
   const under: [RelationId, number][] = [['hrv_alpha', 1], ['cardiac', 3 / 2], ['hep', 2], ['breath_heart', 5 / 4], ['phase_lock', 3]];
-  for (const [id, ratio] of under) out.push({ key: `u:${id}`, hz: 82.41 * ratio, level: rel[id].active ? 0.7 : 0 });
+  // Each relation is a just-intonation partial over a low E. The low E alone would vanish on a
+  // phone speaker, so every partial is doubled an octave up, where small speakers carry it.
+  for (const [id, ratio] of under) {
+    const on = rel[id].active ? 1 : 0;
+    out.push({ key: `u:${id}`, hz: P.underRootHz * ratio, level: 0.6 * on });
+    out.push({ key: `u2:${id}`, hz: P.underRootHz * 2 * ratio, level: 0.45 * on });
+  }
   return out;
 }
 
@@ -47,19 +54,26 @@ export class CouplingSound {
   private out: GainNode | null = null;
   private voices = new Map<string, Voice>();
   private wave: PeriodicWave | null = null;
+  private lp: BiquadFilterNode | null = null;
 
   private ensure(): AudioContext | null {
     if (this.ctx) return this.ctx;
-    const C = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!C) return null;
-    const ctx = new C({ latencyHint: 'playback' });
+    const bus = sideBus();
+    if (!bus) return null;
+    const ctx = bus.ctx;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = P.lowpassHz;
     lp.Q.value = 0.5;
     const out = ctx.createGain();
     out.gain.value = 1;
-    out.connect(lp).connect(ctx.destination);
+    const send = ctx.createGain();
+    send.gain.value = P.spaceSend;
+    // Through the shared bus: master volume and ceiling apply, and the chord sits in the shared room.
+    out.connect(lp);
+    lp.connect(bus.input);
+    lp.connect(send).connect(bus.space);
+    this.lp = lp;
     // A warm, voice-like tone: exact harmonics, falling softly, so nothing beats.
     this.wave = ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0, 0, 0]), new Float32Array([0, 1, 0.42, 0.18, 0.08, 0.035]));
     this.ctx = ctx;
@@ -68,8 +82,7 @@ export class CouplingSound {
   }
 
   async start(): Promise<void> {
-    const ctx = this.ensure();
-    if (ctx && ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+    if (this.ensure()) await resumeSideBus();
   }
 
   update(r: CouplingReading): void {
@@ -100,9 +113,26 @@ export class CouplingSound {
   async stop(): Promise<void> {
     const ctx = this.ctx;
     if (!ctx) return;
-    for (const v of this.voices.values()) v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
+    const voices = [...this.voices.values()];
+    const out = this.out;
+    const lp = this.lp;
+    for (const v of voices) v.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.8);
     this.ctx = null;
+    this.out = null;
+    this.lp = null;
     this.voices.clear();
-    setTimeout(() => void ctx.close().catch(() => undefined), 4000);
+    // The shared context stays open for the other sounds; only this chord's nodes are released.
+    setTimeout(() => {
+      for (const v of voices) {
+        try {
+          v.osc.stop();
+        } catch {
+          /* already stopped */
+        }
+        v.osc.disconnect();
+      }
+      out?.disconnect();
+      lp?.disconnect();
+    }, 5000);
   }
 }

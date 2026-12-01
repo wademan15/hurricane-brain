@@ -3,14 +3,14 @@
  * Renders are cached per sound, so a cue costs nothing after its first play.
  */
 
-import { CUE_SPACING } from './params';
+import { CUE_SPACE_SEND, CUE_SPACING } from './params';
 import { sanitizeCueSettings, type CueEventId, type CueSettings, type CueSound } from './settings';
-import { renderCue } from './synth';
+import { renderCueStereo } from './synth';
+import { resumeSideBus, sideBus } from '../audio/side-bus';
 
 type Ctx = AudioContext;
 
 export class CuePlayer {
-  private ctx: Ctx | null = null;
   private cache = new Map<string, AudioBuffer>();
   private lastAny = -Infinity;
   private lastBy = new Map<CueEventId, number>();
@@ -23,34 +23,33 @@ export class CuePlayer {
     this.now = now;
   }
 
-  private context(): Ctx | null {
-    if (this.ctx) return this.ctx;
-    const C = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!C) return null;
-    this.ctx = new C({ latencyHint: 'playback' });
-    return this.ctx;
-  }
 
   private buffer(ctx: Ctx, sound: CueSound, master: number): AudioBuffer {
     const key = JSON.stringify([sound, master, ctx.sampleRate]);
     const hit = this.cache.get(key);
     if (hit) return hit;
-    const data = renderCue(sound, ctx.sampleRate, { master });
-    const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
-    buf.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+    const { l, r } = renderCueStereo(sound, ctx.sampleRate, { master });
+    const buf = ctx.createBuffer(2, l.length, ctx.sampleRate);
+    buf.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
+    buf.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
     if (this.cache.size > 24) this.cache.clear();
     this.cache.set(key, buf);
     return buf;
   }
 
   private async playSound(sound: CueSound, master: number): Promise<boolean> {
-    const ctx = this.context();
-    if (!ctx) return false;
-    if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+    // Through the shared bus: the person's master volume and ceiling apply, and a little of the
+    // cue reaches the shared room so it sits in the same space as every other sound.
+    const bus = sideBus() ? await resumeSideBus() : null;
+    if (!bus) return false;
+    const ctx = bus.ctx;
     if (ctx.state !== 'running') return false;
     const src = ctx.createBufferSource();
     src.buffer = this.buffer(ctx, sound, master);
-    src.connect(ctx.destination);
+    src.connect(bus.input);
+    const send = ctx.createGain();
+    send.gain.value = CUE_SPACE_SEND;
+    src.connect(send).connect(bus.space);
     src.start();
     this.current = src;
     return true;

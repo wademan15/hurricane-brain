@@ -315,7 +315,7 @@ function SettingsBody() {
 
       <Card>
         <details>
-        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2> <span className="small dim">fine tuning</span></summary>
+        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2>{' '}<span className="small dim">fine tuning</span></summary>
         <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
         {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>
