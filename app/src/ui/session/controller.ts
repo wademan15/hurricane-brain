@@ -111,6 +111,8 @@ export interface DeviceView {
   retryInMs: number | null;
   name: string | null;
   battery: number | null;
+  /** Firmware version from the device's version reply, when it sent one. */
+  firmware?: string | null;
 }
 
 export interface SessionView {
@@ -386,8 +388,10 @@ export class SessionController {
   }
 
   async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
-    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
+    // A source left idle by a cancelled chooser is not live: a new tap must open the chooser again.
+    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed' && s.state !== 'idle')) return;
     const link = this.ensureLiveLink(false);
+    link.sources = link.sources.filter((s) => !(s.kind === 'muse' && s.state === 'idle'));
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
@@ -464,6 +468,12 @@ export class SessionController {
         const key = b.slot === 1 ? 'strap' : 'muse';
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
       }),
+      src.on('info', (i) => {
+        const fw = (i.json as { fw?: unknown }).fw;
+        if (typeof fw !== 'string' || !fw) return;
+        const key = i.slot === 1 ? 'strap' : 'muse';
+        if (this.state[key].firmware !== fw) this.set({ [key]: { ...this.state[key], firmware: fw } } as Partial<ControllerState>);
+      }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
       // Link hiccups are shown by the connection status line; the technical text goes to the console only.
       src.on('error', (e) => console.warn('[device]', e.message)),
@@ -476,7 +486,7 @@ export class SessionController {
     if (key) {
       const name = (src as unknown as { deviceName?: string | null }).deviceName ?? this.state[key].name;
       this.set({
-        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery },
+        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery, firmware: this.state[key].firmware ?? null },
       } as Partial<ControllerState>);
       if (s.state === 'failed' && s.detail) this.set({ notice: s.detail });
     }
