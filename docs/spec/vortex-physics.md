@@ -557,7 +557,7 @@ Provisional. All live in one parameter file with the engine's (`signal-engine.md
 | `vortex.up_f` (UP_F) | 4 | 17.1 |
 | `vortex.c_layer` (C_LAYER) | 0.05 /s | 17.1 |
 | `vortex.well_gain` (WELL_GAIN) | 0.5 /s | 17.2 |
-| `vortex.well_offset` (WELL_OFFSET) | 7/122 octave of radius = 0.0398 in rho (the reference model's constant) | 17.2 |
+| `vortex.well_offset` (WELL_OFFSET) | ln((5/3)/phi) = 0.0296 in rho: resonance at 5/3 against damping at phi (source Principle 13) | 17.2 |
 | `vortex.c_wave` (C_WAVE) | `4 * B0 * GAMMA * (1 - phi^(-1/GAMMA)) / pi` = 0.1814 /s | 17.4 |
 | `vortex.z_wave` (Z_WAVE), `vortex.k_pin` (K_PIN) | 0.08 /s, 40 /s^2 | 17.4 |
 | `vortex.eta_ref` (ETA_REF), `vortex.wave_sub` (WAVE_SUB) | 1, 3 | 17.4 |
@@ -661,11 +661,11 @@ The well is conservative. The energy it takes from the perturbation is returned 
 P_w(k)      = sum over the eye k of  kappa * (alpha_tot - alpha_hat) * psi' * W' * h^2        (energy per second)
 d(e_J)/ds   = P_w(k) - 2 * kappa(rho_ret) * alpha_hat * e_J,        e_J >= 0
 b_jet(rho)  = J * exp(-((rho - rho_ret) / EYE_BLEND)^2),     J = sqrt( e_J / (pi * EYE_BLEND * sqrt(pi/2)) )
-rho_ret     = rho_e + WELL_OFFSET,       WELL_OFFSET = (7/122) * ln 2 = 0.0398
+rho_ret     = rho_e + WELL_OFFSET,       WELL_OFFSET = ln((5/3) / phi) = 0.0296
 G_jet(rho)  = b_jet * ( 4 d^2 / EYE_BLEND^4 - 2 / EYE_BLEND^2 + 4 d / EYE_BLEND^2 ),   d = rho - rho_ret
 ```
 
-`b_jet` is added to `b_bar` and `G_jet` to `G`. The sum of perturbation energy in the eye and jet energy changes only by viscosity, drag and stirring. The constant 7/122 is the reference model's offset, inside an octave, between greatest damping and greatest resonance; here it is the distance, in octaves of radius, from the damping node to the ring that receives the energy.
+`b_jet` is added to `b_bar` and `G_jet` to `G`. The sum of perturbation energy in the eye and jet energy changes only by viscosity, drag and stirring. The reference model (Principle 13 of the source, read from the book itself on 2026-12-01) puts greatest damping at the ratio phi and greatest resonance at the ratio 5/3. Here the damping node is the eyewall and the ring that receives the energy sits outside it by that same ratio of radius, (5/3)/phi = 1.0301. The source also states this gap as 7/122; its own two numbers give 5/3 - phi = 0.0486 = 5.93/122, so the ratio is used and the fraction is not.
 
 Turbulence inside the eye is removed and reappears as a sharper, faster eyewall. A wave crossing the eyewall ring meets the mean vorticity gradient `G_jet`: on the side where the fluid turns slightly faster than the wave it gives energy to the wave, and where slower it takes it, which is the resonant exchange of section 8.
 
@@ -793,7 +793,7 @@ Run on the CPU reference and on the WebGL solver. A test passes with its numbers
 | Heat, drag, swell, pulse: coherence score, vagal index, breath phase and RSA, coupling, beats | Which heart measure plays which role; all gains |
 | Eye radius, sharpness, clarity | Nothing placed: they follow from `E`, `B_C0`, `LAMBDA_SUB` |
 | Layer lock: lagged phase index between sites (`depth.sync[].wpli`) | That this index stands for the reference model's quadrature; `UP_F`, `C_LAYER` |
-| Well strength: golden excess and lock | The well's shape `y(r)`, its return ring and the 7/122 offset |
+| Well strength: golden excess and lock | The well's shape `y(r)`, its return ring and the 5/3 against phi offset |
 | Standing rings: octave members' frequencies, heights, excess | Wave speed tuned to the reference annulus; pinning at rings and eye |
 | Pentagon: 4 to 1 pair with golden excess | Mode number 5, `PENT_GAIN`, interaction weight 1 |
 | Fog: channel quality | Fog is drawn, not simulated |
@@ -813,7 +813,7 @@ Status of each claim. "Recalled" means cited from memory and not re-read for thi
 - **"Golden ratio damping" in audio.** Not an established acoustic phenomenon as far as I know. Section 13 is a shared control law, so that sound and picture clear together; it is not a physical claim about sound.
 - **The owner's model sources (section 17).** Richard Merrick's Harmonic Interference Theory and Pablo Cohen's Principia Fractalis are the owner's chosen models for this picture. They are not peer-reviewed physics, and I know of no independent test of either. They are graded apart from the vortex literature above: the literature says what a fluid does; these say which fluid the owner wants built. Everything taken from them is in section 17 and in the right-hand column of section 20.
 - **What section 17 takes from real meteorology.** Inflow below, ascent in the eyewall, outflow aloft that turns anticyclonic: the standard secondary circulation of a tropical cyclone. In a real storm the upper anticyclone comes from the Earth's rotation acting on outflow that conserves angular momentum; here the enclosing level's rotation, scaled by the lock, stands in for it. Eyewall vorticity rings that break into mesovortices, mix into the eye and form polygons: Schubert et al. 1999; Kossin and Schubert 2001, recalled. Their polygons come from the ring's own instability and the side count depends on the ring's thickness; "4 + 1 = 5" is Merrick's reading, and T18 reports what the ring does unforced.
-- **The well.** `y(r) = r^2 sqrt(5) / phi^|r|` is Merrick's curve; it peaks at `r = 2 / ln(phi)`. Mapping its peak onto the eyewall, and reading 7/122 as an offset in octaves of radius between the damping node and the return ring, are my readings of a text whose equations were lost. Plasma Landau damping involves no golden ratio. In the solver the physical, literature-backed damping is the shear and resonant damping of section 8; the well is an added drag profile with an energy return.
+- **The well.** `y(r) = r^2 sqrt(5) / phi^|r|` is Merrick's curve; it peaks at `r = 2 / ln(phi)`. The curve is confirmed against the book (Principle 6: `y = n^2 / (phi^n / sqrt 5)`, n = 1..12; since `phi^n / sqrt 5` is the nth Fibonacci number to rounding, it is `n^2 / F_n`, which returns to 1 at n = 12). Mapping its peak onto the eyewall, and placing the return ring at the 5/3 resonance outside the phi damping node, are my readings. Plasma Landau damping involves no golden ratio. In the solver the physical, literature-backed damping is the shear and resonant damping of section 8; the well is an added drag profile with an energy return.
 - **5/8.** `x_e = 1/phi` at the reference chain is a calibration of one constant (`B_C0`). It is an outcome in the sense that the radius moves with the measured strength and heat; it is not a prediction, because the constant was chosen to give it. Real eyes do not sit at a fixed fraction of storm radius.
 - **Quadrature lock.** The weighted phase lag index is largest for a steady 90 degree lag and ignores zero-lag coupling, which is why it is the closest engine field. It is alpha-band, between sites, not between two rhythms; it has a positive bias with few segments and no surrogate beside it. The right measure is lagged n:m locking between neighbouring cascade members with a time-shifted surrogate, which the engine does not output yet. Until then `q` overstates lock on short windows.
 - **Cymatic field.** A model element. The octave resonance of the cavity is real wave physics for the field as defined; nothing says brain rhythms an octave apart behave like a membrane.

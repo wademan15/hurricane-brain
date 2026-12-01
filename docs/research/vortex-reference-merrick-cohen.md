@@ -82,3 +82,29 @@ Forcing:
   coupling weighted by Cohen's interaction energy, locking a rotating pentagonal eyewall.
 - Loss of phi or of the counter-rotation lock: the well decays, the layers decouple, shear
   instabilities spill inward and the eye fills.
+
+## 4. Read from the book itself: Interference Theory pages 348 to 410 (uploaded 2026-12-01)
+
+The upload is at `/mnt/project-files/research/merrick/`. These pages are the end of the book: the
+Vitruvian body model, the glossary, and Appendix 3, which lists all 34 principles with their
+equations. The chapters that derive them (Figures 35 to 44, the interference function and the Landau
+damping region) are in parts not yet uploaded. What these pages settle:
+
+| Item | Exact statement in the book | Used in |
+| --- | --- | --- |
+| Interference function (Principle 6, glossary) | `y = n^2 / (phi^n / sqrt 5)`, n = 1..12: the square of the harmonic series over the Fibonacci series. Called "an alternate form of the standard Gaussian equation". | Well shape, spec 17.2. Confirms the pasted form. |
+| Reflective and integral sets (glossary) | Reflective: the interference function mirrored about the middle of the octave. Integral: the two mirrored halves added. Tension is read from the first, consonance from the second (Principles 8, 9). | Sound thread. |
+| Octave closure (Principle 7) | Harmony returns at sqrt 144 = 12, "anti-harmonic centre" at sqrt 12. With `phi^n / sqrt 5 = F_n`, y(12) = 144/144 = 1. | Check on the well curve. |
+| Resonance and damping points (Principle 13) | Greatest damping at the ratio phi = 1.618. Greatest resonance at 5/3 = 1.6667 (major sixth). Gap stated as 7/122 (comma 6/122 plus "free space" 1/122). | Return ring offset, spec 17.2. Note: 5/3 - phi = 0.0486 = 5.93/122, so the book's 7/122 does not match its own two numbers; the spec uses the ratio (5/3)/phi. |
+| Fibonacci damping (Principles 11, 13, 26, 27) | Fibonacci ratios converging on phi stop fractional partials from forming while whole-number standing waves resonate; "a vortex-like temporal damping function at each level"; the oscillating ratios mark "increasingly calm areas" where partials exchange energy. | Eye as the calm region; exchange in the well. |
+| Landau damping (Principle 12, 20, glossary) | Energy passes between partials as they cross or nearly cross, with a net loss; inside the calm space between damping points the transfer is a phase and frequency modulation, heard as movement in the direction of the flow. | Well with energy return rather than plain loss. |
+| High partials (Principle 15) | Partials above the 13th are increasingly damped. | Sound thread (harmonic roll-off). |
+| Five-level hierarchy (Principles 21, 23) | `f(n) = 2^(12^n / 12)`, n = -2..2: twelfth-tone, tone, semitone, octave, twelve octaves. "Any property found at one level of this hierarchy will apply at all levels." | Scale invariance of the nested levels. The factor of 12 between levels is the book's; the app nests by measured brainwave rings instead. |
+| Double torus (glossary, Coriolis) | Spin comes with two stacked tori turning in opposite directions, both pulling material inward to a common centre, "forming a disc of material spiralling in between". | Two counter-rotating layers, spec 17.1; the simulated sheet is the disc between them. |
+| Half twist at partial 5 (page 367 to 368) | "The half-twisting golden spiral that swirls into the Landau damping well, drilling five orders of magnitude down"; partial 5 and its square root "control and contain 12-fold resonance" (the 12:5 proportion). | Five-fold eyewall, spec 17.4; five nested orders. |
+
+Consonance by the integral set (Principle 9), as percentages of the octave: octave 100, fourth and
+fifth 54, major third and minor sixth 39, minor third and major sixth 34, major second and minor
+seventh 32, minor second and major seventh 31, tritone 31. Tension by the reflective set
+(Principle 8): leading tones 100, tonic and mediant 97, harmonic centre 72, dominant and
+submediant 66.
