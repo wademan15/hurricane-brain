@@ -1,0 +1,301 @@
+<title>Cohereah Vortex</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the live simulation fills the screen; one glass panel of controls sits in the bottom third. */
+  :root {
+    color-scheme: dark;
+    --ground: #05070d;
+    --ink: #eef1f6;
+    --ink-dim: #9aa5b8;
+    --gold: #e9c27a;
+    --panel: rgba(10, 14, 24, 0.62);
+    --line: rgba(233, 194, 122, 0.22);
+    --track: rgba(238, 241, 246, 0.16);
+    --display: 'Raleway', 'Helvetica Neue', Arial, sans-serif;
+    --text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  }
+  html, body { height: 100%; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--text); font-size: 15px; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #over { pointer-events: none; }
+  .top {
+    background: linear-gradient(rgba(5,7,13,0.78), rgba(5,7,13,0)); padding-bottom: 96px;
+    position: fixed; left: 0; right: 0; top: 0; z-index: 2;
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--s4));
+    padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+    display: flex; justify-content: space-between; align-items: baseline; pointer-events: none;
+  }
+  .mark { font-family: var(--display); font-weight: 300; letter-spacing: 0.3em; font-size: 15px; }
+  .mark b { font-weight: 300; color: var(--gold); }
+  .state { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); text-align: right; }
+  .panel {
+    position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: 0;
+    width: min(100%, 560px); box-sizing: border-box;
+    padding-block: var(--s3) calc(env(safe-area-inset-bottom, 0px) + var(--s3));
+    padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+    background: var(--panel); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+    border-top: 1px solid var(--line); border-radius: 20px 20px 0 0;
+    display: flex; flex-direction: column; gap: var(--s2);
+    transition: transform 420ms cubic-bezier(.2,.8,.2,1);
+  }
+  .panel.down { transform: translateX(-50%) translateY(calc(100% - 64px - env(safe-area-inset-bottom, 0px))); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 48px; }
+  .name { font-family: var(--display); font-weight: 300; font-size: 24px; letter-spacing: 0.02em; line-height: 1.1; }
+  .line { color: var(--ink-dim); font-size: 13px; line-height: 1.4; margin: -8px 0 0; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .icon { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; flex: none; background: rgba(238,241,246,0.06); transition: background 120ms; }
+  .icon:active { background: rgba(238,241,246,0.18); }
+  .icon svg { width: 20px; height: 20px; stroke: var(--ink); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 300ms; }
+  .panel.down .icon.fold svg { transform: rotate(180deg); }
+  .takes { display: flex; gap: var(--s2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
+  .takes::-webkit-scrollbar { display: none; }
+  .takes button {
+    scroll-snap-align: start; flex: none; min-height: 48px; padding: 0 var(--s4); border-radius: 24px; white-space: nowrap;
+    font-size: 13px; color: var(--ink-dim); background: rgba(238,241,246,0.06); transition: background 120ms, color 120ms;
+  }
+  .takes button:active { background: rgba(238,241,246,0.18); }
+  .takes button[aria-pressed="true"] { color: #1a1408; background: var(--gold); font-weight: 600; }
+  .takes .num { font-variant-numeric: tabular-nums; opacity: 0.7; margin-right: 6px; }
+  .rows { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--s3); row-gap: var(--s1); align-items: center; }
+  .rows label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .rows output { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 5.5ch; text-align: right; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--track); border-radius: 1px; }
+  input[type=range]::-moz-range-track { height: 2px; background: var(--track); border-radius: 1px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--ink); }
+  input.gold::-webkit-slider-thumb { background: var(--gold); }
+  input.gold::-moz-range-thumb { background: var(--gold); }
+  .seg { display: flex; background: rgba(238,241,246,0.06); border-radius: 24px; padding: 4px; }
+  .seg button { flex: 1; min-height: 40px; border-radius: 20px; font-size: 13px; color: var(--ink-dim); }
+  .seg button[aria-pressed="true"] { background: rgba(238,241,246,0.16); color: var(--ink); }
+  .err { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-dim); z-index: 3; }
+  @media (min-width: 900px) {
+    .panel { left: auto; right: 24px; bottom: 24px; transform: none; width: 400px; border-radius: 20px; border: 1px solid var(--line); }
+    .panel.down { transform: translateY(calc(100% - 72px)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel, .icon svg { transition: none; } }
+</style>
+
+<div id="stage">
+  <canvas id="gl" role="img" aria-label="Live vortex simulation"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+</div>
+<div class="top">
+  <div class="mark">CO<b>HERE</b>AH</div>
+  <div class="state" id="state"></div>
+</div>
+<section class="panel" id="panel" aria-label="Looks and sample signal">
+  <div class="head">
+    <div class="name" id="name"></div>
+    <button class="icon fold" id="fold" aria-label="Hide or show controls"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <p class="line" id="line"></p>
+  <div class="takes" id="takes"></div>
+  <div class="rows">
+    <label for="rungs">Locked peaks</label><input id="rungs" type="range" min="0" max="4" step="1" value="4"><output id="o-rungs"></output>
+    <label for="phi">Golden ratio</label><input id="phi" class="gold" type="range" min="0" max="1" step="0.01" value="1"><output id="o-phi"></output>
+    <label for="oct">Octave</label><input id="oct" type="range" min="0" max="1" step="0.01" value="0"><output id="o-oct"></output>
+    <label for="view">Scale</label><input id="view" type="range" min="0" max="3" step="0.01" value="1.85"><output id="o-view"></output>
+  </div>
+  <div class="seg" role="group" aria-label="How much data to show">
+    <button data-d="0" aria-pressed="false">Calm</button>
+    <button data-d="1" aria-pressed="true">Balanced</button>
+    <button data-d="2" aria-pressed="false">Data</button>
+  </div>
+</section>
+
+<script>
+/*__VORTEX__*/
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var glc = $('gl'), over = $('over'), ctx = over.getContext('2d');
+  var TAKES = Vortex.TAKES.filter(function (t) { return t.id <= 12; });
+  var store = { get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var take = TAKES[Math.max(0, Math.min(11, parseInt(store.get('vx-take', '1'), 10) - 1))] || TAKES[0];
+  var density = 1;
+  var v;
+  try { v = Vortex.create(glc, take); } catch (e) {
+    document.body.insertAdjacentHTML('beforeend', '<div class="err">This browser cannot run the simulation. Open it in Chrome.</div>');
+    return;
+  }
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var p = { rungs: 4, phi: 1, oct: 0 };
+  var view = 1.85, time = 0, DT = 1 / 60;
+  var NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
+  var BANDS = ['beta', 'alpha', 'theta', 'delta'];
+
+  function size() {
+    var dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 700 ? 1.5 : 1.25);
+    var w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+    if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+    var odpr = window.devicePixelRatio || 1;
+    over.width = Math.round(innerWidth * odpr); over.height = Math.round(innerHeight * odpr);
+    ctx.setTransform(odpr, 0, 0, odpr, 0, 0);
+  }
+  addEventListener('resize', size); size();
+
+  // Take picker
+  var takesEl = $('takes');
+  TAKES.forEach(function (t) {
+    var b = document.createElement('button');
+    b.innerHTML = '<span class="num">' + t.id + '</span>' + t.name;
+    b.setAttribute('aria-pressed', String(t === take));
+    b.addEventListener('click', function () { setTake(t); });
+    takesEl.appendChild(b);
+    t.el = b;
+  });
+  function setTake(t) {
+    take = t; v.setTake(t); store.set('vx-take', String(t.id));
+    TAKES.forEach(function (x) { x.el.setAttribute('aria-pressed', String(x === t)); });
+    $('name').textContent = t.name; $('line').textContent = t.line;
+    $('view').disabled = t.view === 1 || t.view === 3;
+  }
+  setTake(take);
+  take.el.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  function bindRange(id, fn) { var el = $(id); el.addEventListener('input', function () { fn(parseFloat(el.value)); labels(); }); }
+  bindRange('rungs', function (x) { p.rungs = x; });
+  bindRange('phi', function (x) { p.phi = x; });
+  bindRange('oct', function (x) { p.oct = x; });
+  bindRange('view', function (x) { view = x; });
+  function labels() {
+    $('o-rungs').textContent = p.rungs + ' of 4';
+    $('o-phi').textContent = p.phi.toFixed(2);
+    $('o-oct').textContent = p.oct.toFixed(2);
+    $('o-view').textContent = NAMES[Math.round(view)];
+    var s = p.rungs === 0 ? 'Unorganised' : p.rungs < 2 ? 'One rhythm' : (p.phi > 0.5 && p.oct > 0.5) ? 'Both cascades' : p.phi > 0.5 ? 'Golden cascade' : p.oct > 0.5 ? 'Octave cascade' : 'Turbulent';
+    $('state').textContent = s;
+  }
+  labels();
+  $('fold').addEventListener('click', function () { $('panel').classList.toggle('down'); });
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+    b.addEventListener('click', function () {
+      density = parseInt(b.dataset.d, 10);
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  });
+
+  // Pinch or wheel moves through the scales.
+  var pinch = null;
+  glc.addEventListener('wheel', function (e) { e.preventDefault(); setView(view + e.deltaY * 0.0015); }, { passive: false });
+  var pts = {};
+  glc.addEventListener('pointerdown', function (e) { pts[e.pointerId] = e; glc.setPointerCapture(e.pointerId); });
+  glc.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return;
+    pts[e.pointerId] = e;
+    var ids = Object.keys(pts);
+    if (ids.length === 2) {
+      var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) setView(view - Math.log(d / pinch) / Vortex.L);
+      pinch = d;
+    }
+  });
+  function up(e) { delete pts[e.pointerId]; pinch = null; }
+  glc.addEventListener('pointerup', up); glc.addEventListener('pointercancel', up);
+  function setView(x) { view = Math.max(0, Math.min(3, x)); $('view').value = view; labels(); }
+
+  // Sample spectrum values that follow the same drive the fluid gets.
+  function members() {
+    var coh = p.rungs >= 2 ? p.phi : 0;
+    var R = Vortex.PHI * (1 + 0.16 * (1 - coh));
+    var f = [10 * R, 10, 10 / R, 10 / (R * R)];       // atom .. galaxy
+    var on = [p.rungs >= 3, p.rungs >= 1, p.rungs >= 2, p.rungs >= 4];
+    return { f: f, on: on, R: R, coh: coh };
+  }
+
+  // The vortex is centred in the space the panel leaves free.
+  function centre() {
+    var W = innerWidth, H = innerHeight;
+    if (W >= 900) return { x: (W - 424) / 2, y: H / 2, r: Math.min(W - 424, H) / 2 };
+    var top = Math.min(H, $('panel').getBoundingClientRect().top);
+    var free = Math.max(top, H * 0.45);
+    return { x: W / 2, y: free / 2 + 16, r: Math.min(W, free) / 2 };
+  }
+  function drawOver() {
+    var W = innerWidth, H = innerHeight;
+    ctx.clearRect(0, 0, W, H);
+    if (density === 0) return;
+    var m = members();
+    var panelTop = $('panel').getBoundingClientRect().top;
+    ctx.font = '500 12px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    // Readouts under the wordmark: golden ratio alignment, octave alignment, chance (same procedure).
+    var x0 = Math.max(20, 0), y0 = 64 + (parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0);
+    var rows = [['Golden ratio alignment', m.coh, '#e9c27a'], ['Octave alignment', p.rungs >= 2 ? p.oct : 0, '#eef1f6'], ['Chance level', p.rungs >= 2 ? 0.09 : 0, '#9aa5b8']];
+    rows.forEach(function (r, i) {
+      var y = y0 + i * 22;
+      ctx.fillStyle = 'rgba(154,165,184,0.9)'; ctx.fillText(r[0], x0, y);
+      ctx.fillStyle = 'rgba(238,241,246,0.14)'; ctx.fillRect(x0 + 168, y - 1, 90, 2);
+      ctx.fillStyle = r[2]; ctx.fillRect(x0 + 168, y - 1, 90 * r[1], 2);
+      ctx.fillText(p.rungs >= 2 ? r[1].toFixed(2) : 'none', x0 + 268, y);
+    });
+    if (density < 2 || take.view === 1 || take.view === 3) return;
+    // Data: each locked peak is a ring at its own radius (radius stands for frequency).
+    var c = centre(); var unit = c.r * 0.94, cx = c.x, cy = c.y;
+    for (var k = 0; k < 4; k++) {
+      if (!m.on[k]) continue;
+      var rho = (k - 3) * Vortex.L - 0.10 * Vortex.L;
+      var r = unit * Math.exp(rho - (view - 3) * Vortex.L + 0.06);
+      if (r < 14 || r > Math.max(W, H)) continue;
+      ctx.strokeStyle = 'rgba(233,194,122,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]);
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      var ang = -Math.PI * 0.30, lx = cx + r * Math.cos(ang), ly = cy + r * Math.sin(ang);
+      if (ly > 140 && ly < (W >= 900 ? H : panelTop) - 84 && lx < W - 20) {
+        var txt = m.f[k].toFixed(1) + ' Hz ' + BANDS[k];
+        var tw = ctx.measureText(txt).width;
+        ctx.fillStyle = 'rgba(5,7,13,0.72)'; ctx.beginPath(); ctx.roundRect(Math.min(lx + 6, W - tw - 30), ly - 11, tw + 16, 22, 11); ctx.fill();
+        ctx.fillStyle = '#e9c27a'; ctx.fillText(txt, Math.min(lx + 14, W - tw - 22), ly);
+        ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // Spectrum strip above the panel: sample background and the confirmed peaks.
+    var sh = 56, sy = Math.min(panelTop, H) - sh - 12, sx = 20, sw = Math.min(W - 40, 520);
+    if (W >= 900) { sy = H - sh - 28; sw = Math.min(W - 424 - 40, 520); }
+    var fx = function (f) { return sx + sw * Math.log(f / 1.5) / Math.log(45 / 1.5); };
+    ctx.beginPath();
+    for (var i = 0; i <= 120; i++) {
+      var f = 1.5 * Math.pow(45 / 1.5, i / 120), a = 0.55 * Math.pow(f, -0.55);
+      for (var j = 0; j < 4; j++) if (m.on[j]) { var d = Math.log(f / m.f[j]) / 0.055; a += 0.5 * Math.exp(-d * d); }
+      var y = sy + sh - Math.min(1, a) * sh;
+      if (i === 0) ctx.moveTo(fx(f), y); else ctx.lineTo(fx(f), y);
+    }
+    ctx.strokeStyle = 'rgba(238,241,246,0.85)'; ctx.lineWidth = 1.25; ctx.stroke();
+    ctx.lineTo(sx + sw, sy + sh); ctx.lineTo(sx, sy + sh); ctx.closePath(); ctx.fillStyle = 'rgba(238,241,246,0.07)'; ctx.fill();
+    for (var q = 0; q < 4; q++) {
+      if (!m.on[q]) continue;
+      ctx.fillStyle = '#e9c27a'; ctx.beginPath(); ctx.arc(fx(m.f[q]), sy + 4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(154,165,184,0.95)'; ctx.textAlign = 'center'; ctx.fillText(m.f[q].toFixed(1), fx(m.f[q]), sy + sh + 10); ctx.textAlign = 'left';
+    }
+    if (p.rungs >= 2) {
+      ctx.fillStyle = 'rgba(154,165,184,0.95)'; ctx.textAlign = 'right';
+      ctx.fillText('step ' + m.R.toFixed(3) + (Math.abs(m.R - Vortex.PHI) < 0.004 ? '  golden' : ''), sx + sw, sy - 8); ctx.textAlign = 'left';
+    }
+  }
+
+  // Bring the fluid to a developed state before the first frame.
+  for (var i = 0; i < 420; i++) { v.step(Vortex.sampleDrive(p, time), DT * 2); time += DT * 2; }
+
+  var lastT = null, acc = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { lastT = null; return; }
+    if (lastT === null) lastT = t;
+    acc += Math.min(0.1, (t - lastT) / 1000); lastT = t;
+    var n = 0;
+    while (acc >= DT && n < 3) { v.step(Vortex.sampleDrive(p, time), reduce ? DT * 0.35 : DT); time += reduce ? DT * 0.35 : DT; acc -= DT; n++; }
+    if (acc > DT * 3) acc = 0;
+    var c = centre(), k = glc.width / innerWidth;
+    v.radius = c.r * k;
+    v.draw(view, [(c.x - innerWidth / 2) * k, (innerHeight / 2 - c.y) * k]);
+    drawOver();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

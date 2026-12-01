@@ -56,6 +56,7 @@
 
 uniform vec2 u_res;
 uniform float u_unit;      // pixels per storm unit
+uniform vec2 u_off;        // centre offset from the middle of the canvas, pixels
 uniform sampler2D u_noise; // RGBA: periodic smooth noise with 8, 16, 32, 64 cells
 uniform sampler2D u_hash;  // white noise, nearest
 uniform float u_view;      // which level sits in the middle of the screen, 0..3
@@ -136,7 +137,7 @@ Fld field(float rho, float theta, vec2 rhat) {
   vec2 q = vec2(psi0 / TAU, rho / TAU);
   // Coarse streaks along the arms, then fine filaments.
   vec4 n = mix(nz(vec2(q.x + o2 + 0.37, q.y * 0.45 + 0.61)), nz(vec2(q.x + o1, q.y * 0.45 + 0.13)), w1);
-  vec4 n2 = mix(nz(vec2((q.x + o2) * 5.0 + 0.11, q.y * 1.1 + 0.43)), nz(vec2((q.x + o1) * 5.0 + 0.71, q.y * 1.1 + 0.29)), w1);
+  vec4 n2 = mix(nz(vec2((q.x + o2) * 3.0 + 0.11, q.y * 1.9 + 0.43)), nz(vec2((q.x + o1) * 3.0 + 0.71, q.y * 1.9 + 0.29)), w1);
   // Isotropic turbulence in plain log-polar space (no arm bias), coarse and fine.
   vec2 qt = vec2(th / TAU, rho / TAU);
   vec4 tn = mix(nz(qt + vec2(o2 + 0.5, 0.77)), nz(qt + vec2(o1, 0.21)), w1);
@@ -155,14 +156,14 @@ Fld field(float rho, float theta, vec2 rhat) {
   f.psi = psi0 + dev;
   f.arm = sat(dye.r);
   f.order = ss(0.02, 0.55, u_coh);
-  float ragged = f.arm * 1.35 + (f.st - 0.5) * 0.45 + (f.fil - 0.5) * 0.40;
+  float ragged = f.arm * 1.35 + (f.st - 0.5) * 0.35 + (f.fil - 0.5) * 0.22 + (f.fn - 0.5) * 0.30;
   float lam = ss(0.22, 0.95, ragged) * ss(0.02, 0.22, f.arm);
   float tur = sat(dye.b);
   float turb = ss(0.25, 0.85, tur * 1.3 + (blot - 0.5) * 0.5 + (f.fn - 0.5) * 0.45) * ss(0.02, 0.25, tur);
   f.turb = turb;
   f.dens = max(lam, turb * 0.8);
-  f.ring = sat(dye.g) * (0.75 + 0.5 * f.st);
-  f.bead = ss(0.35, 0.8, f.arm) * ss(0.35, 0.8, sat(dye.g)) * u_both;
+  f.ring = ss(0.18, 0.75, dye.g) * (0.75 + 0.5 * f.st);
+  f.bead = ss(0.45, 0.9, f.arm) * ss(0.30, 0.8, dye.g) * u_both;
   // Relief from the screen-space gradient of the structure.
   vec2 gr = vec2(dFdx(f.dens), dFdy(f.dens)) * 9.0;
   f.slope = length(gr);
@@ -455,7 +456,7 @@ vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
 }
 
 void main() {
-  vec2 p = (gl_FragCoord.xy - 0.5 * u_res) / u_unit;
+  vec2 p = (gl_FragCoord.xy - 0.5 * u_res - u_off) / u_unit;
   float rho, theta;
   vec2 rhat;
   float fade = 1.0;
@@ -490,7 +491,7 @@ void main() {
   float span = 4.3 * L;
   float y = (p.y + 1.55) / 3.1;            // 0 bottom .. 1 top (portrait); clamps on wide screens
   rho = (y - 1.0) * span + 0.10 * L;
-  float wdt = 0.045 + 0.90 * exp(rho * 0.62);
+  float wdt = 0.10 + 0.86 * exp(rho * 0.36);
   float x = p.x / wdt;
   float ins = step(abs(x), 1.0);
   float ax = clamp(x, -1.0, 1.0);
@@ -722,7 +723,7 @@ void main() {
     src += u_src[j] * exp(-d * d / (sig * sig));
   }
   c.r += u_dt * 2.6 * rim * src;
-  c.g += u_dt * 3.0 * rim * pick(u_oct, kc);
+  c.g += u_dt * 9.0 * exp(-pow((t - 0.90) / 0.02, 2.0)) * inl * pick(u_amp, kc) * pick(u_oct, kc);
   // Unorganised tracer where the electrodes stir.
   float un = 0.0;
   for (int i = 0; i < 16; i++) {
@@ -731,7 +732,7 @@ void main() {
     vec2 d = vec2(wrapA(theta - pick(u_stirAng, e)), rho - ((kk - 4.0 + 0.55) * L));
     un += u_stirA[i] * exp(-dot(d, d) / (0.42 * 0.42));
   }
-  c.b += u_dt * 0.9 * un;
+  c.b += u_dt * 0.30 * un;
   c.rgb = min(c.rgb, vec3(1.6));
   c.rgb *= ss(0.0, 0.02, v_uv.y) * ss(1.0, 0.98, v_uv.y);
   gl_FragColor = vec4(c.rgb, 1.0);
@@ -770,8 +771,8 @@ void main() {
       stir.push(noise * 0.95 * v);
       stirA.push(noise * (0.55 + 0.25 * Math.abs(v)));
     }
-    var pulse = (time * 0.5) % 1;      // one ring pulse every 2 s of sample time
-    var octSrc = p.oct * (pulse < 0.22 ? 1 : 0);
+    var pulse = (time / 6.0) % 1;      // one ring pulse every 6 s of sample time
+    var octSrc = p.oct * (pulse < 0.10 ? 1 : 0);
     var src = [];
     for (var m = 0; m < MAX_SRC; m++) src.push(m < rungs ? (0.8 + 0.2 * Math.cos(m * 2.4)) * (0.72 + 0.28 * Math.sin(time * 0.9 + m * 1.9)) : 0);
     return {
@@ -874,9 +875,16 @@ void main() {
       jac: program(SIM_VERT, SIM_JACOBI, mfU.concat(['p', 'div'])),
       grd: program(SIM_VERT, SIM_GRAD, mfU.concat(['vel', 'p'])),
       dye: program(SIM_VERT, SIM_DYE, mfU.concat(['vel', 'dye', 'srcN', 'src', 'amp', 'dev', 'oct', 'stirA', 'stirAng', 'beat'])),
-      out: program(VERT, '#extension GL_OES_standard_derivatives : enable\n' + frag(take.style, take.view),
-        ['res', 'unit', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'amp', 'dev', 'dye', 'sim']),
     };
+    var outs = {};
+    function outFor(tk) {
+      if (!outs[tk.id]) {
+        outs[tk.id] = program(VERT, '#extension GL_OES_standard_derivatives : enable\n' + frag(tk.style, tk.view),
+          ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'amp', 'dev', 'dye', 'sim']);
+      }
+      return outs[tk.id];
+    }
+    P.out = outFor(take);
 
     function bind(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.t); }
     function common(pr, d, dt) {
@@ -893,8 +901,10 @@ void main() {
 
     return {
       take: take,
+      /** Change the skin. The fluid state is kept. */
+      setTake: function (tk) { this.take = tk; P.out = outFor(tk); },
       simType: simType === gl.FLOAT ? 'float' : 'half float',
-      unit: function () { return Math.min(canvas.width, canvas.height) * 0.5 * 0.94; },
+      unit: function () { return (this.radius || Math.min(canvas.width, canvas.height) * 0.5) * 0.94; },
       /** Advance the fluid by one fixed step under drive `d`. */
       step: function (d, dt) {
         last = d;
@@ -925,7 +935,7 @@ void main() {
         flow += dt * 0.35 * Math.max(d.gam[0], d.gam[1], d.gam[2], d.gam[3]);
       },
       /** Draw the current state. `view` is the level in the middle of the screen, 0..3. */
-      draw: function (view) {
+      draw: function (view, off) {
         var d = last;
         var U = P.out.U;
         gl.useProgram(P.out.p);
@@ -933,6 +943,7 @@ void main() {
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(U.res, canvas.width, canvas.height);
         gl.uniform1f(U.unit, this.unit());
+        gl.uniform2f(U.off, off ? off[0] : 0, off ? off[1] : 0);
         gl.uniform1i(U.noise, 0); gl.uniform1i(U.hash, 1);
         bind(2, dye[0]); gl.uniform1i(U.dye, 2);
         gl.uniform2f(U.sim, RHO0, SPAN);
