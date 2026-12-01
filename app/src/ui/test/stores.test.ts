@@ -94,4 +94,16 @@ describe('fit hold', () => {
     expect(h.goodForS).toBe(0);
     expect(h.goodSinceT).toBe(2 + FIT_GAP_S + 1);
   });
+  it('with a tolerance, one bad second does not reset the hold and never counts toward it', () => {
+    let h = NO_HOLD;
+    for (let t = 1; t <= 6; t += 0.25) h = stepFitHold(h, good(t), Infinity, 1);
+    expect(h.goodForS).toBeCloseTo(5);
+    for (let t = 6.25; t <= 7; t += 0.25) h = stepFitHold(h, bad(t), Infinity, 1);
+    expect(h.goodSinceT).toBe(1);
+    expect(h.goodForS).toBeCloseTo(5);
+    h = stepFitHold(h, good(8));
+    expect(h.goodForS).toBeCloseTo(6);
+    for (let t = 8.25; t <= 9; t += 0.25) h = stepFitHold(h, bad(t), Infinity, 1);
+    expect(h.goodSinceT).toBeNull();
+  });
 });
