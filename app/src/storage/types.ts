@@ -63,7 +63,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'still-water',
   mode: 'dark',
   session: 'dark',
-  dim: '30',
+  dim: 'off',
   readouts: 'full',
   showNumbers: true,
   textSize: 'device',
@@ -299,6 +299,8 @@ export interface AppSettings {
   engineOverrides: Record<string, number>;
   replaySpeed: 1 | 4 | 'fast';
   keepScreenOn: boolean;
+  /** Polar H10 chest strap support (beta). Off: strap buttons, badges and strap-only programs are hidden. */
+  chestStrap: boolean;
   /** Appearance carried over from the round-3 global settings; each person's own choices sit on top. */
   appearanceBase: Partial<Appearance>;
   /** The calibration minute at the start of sessions (app/src/mind). */
@@ -496,6 +498,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   engineOverrides: {},
   replaySpeed: 1,
   keepScreenOn: true,
+  chestStrap: false,
   appearanceBase: {},
   calibration: DEFAULT_CALIBRATION_SETTINGS,
   mind: DEFAULT_MIND_SETTINGS,

@@ -13,7 +13,7 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
-import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
+import { createSimMuse, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -37,6 +37,7 @@ import { CascadeLogger } from './cascadeLog';
 import { CHILD_ENGINE_PARAMS } from './child';
 import { CHILD_RSA_BAND } from '../../heart-training/params';
 import { FrameHub } from './hub';
+import type { KeyRow } from '../../storage';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
@@ -154,6 +155,8 @@ export interface FinishedView {
   journalOpen: boolean;
   journal: Journal | null;
   elapsedS: number;
+  /** Per-second rows (for the alignment chart on the results). */
+  keyRows: KeyRow[];
   /** The session's results record (saved for live sessions; computed but not saved for replays). */
   results?: SessionResults | null;
 }
@@ -385,13 +388,22 @@ export class SessionController {
     return this.sim !== null;
   }
 
-  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
+  /** The simulator's scene, or null when the headset is real. */
+  get simScene(): SimScene | null {
+    return this.sim?.scene ?? null;
+  }
+  setSimScene(scene: SimScene): void {
+    this.sim?.setScene(scene);
+    this.set({});
+  }
+
+  async connectMuse(opts: { simulate?: boolean | SimScene } = {}): Promise<void> {
     if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
     const link = this.ensureLiveLink(false);
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
-      this.sim = createSimMuse();
+      this.sim = createSimMuse(typeof opts.simulate === 'string' ? opts.simulate : 'alpha');
     }
     const dev = opts.simulate
       ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
@@ -1125,7 +1137,7 @@ export class SessionController {
       session: null,
       finished: {
         sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results,
+        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results, keyRows: a.sampler.rows,
       },
     });
   }

@@ -4,6 +4,7 @@ import { Badge, Button, Card, Icon, Note, Segmented } from '../components/kit';
 import { visual } from '../direction';
 import { BandStrip } from '../components/BandStrip';
 import { DataDeck } from '../components/DataDeck';
+import { SimScenePicker } from '../components/SimScene';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -90,7 +91,11 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
     : st.link?.kind === 'replay'
       ? HOME_COPY.replay
       : ready
-        ? HOME_COPY.ready
+        ? sig && sig.sensors.some((x) => x.usable)
+          ? HOME_COPY.ready
+          : sig
+            ? HOME_COPY.noContact
+            : HOME_COPY.waiting
         : waiting
           ? HOME_COPY.waiting
           : st.muse.state === 'requesting'
@@ -143,7 +148,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             {st.muse.name ?? 'Headset'}
             {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
           </span>
-          {st.strap.state === 'none' || st.strap.state === 'idle' ? (
+          {!settings.chestStrap && (st.strap.state === 'none' || st.strap.state === 'idle') ? null : st.strap.state === 'none' || st.strap.state === 'idle' ? (
             <Button size="small" variant="ghost" disabled={!st.bluetooth || strapBusy || busy !== null} onClick={() => run('strap', () => controller.connectStrap())} data-info="A Polar H10 chest strap adds exact heart rate and heart rate variability. Optional.">
               + Connect chest strap
             </Button>
@@ -157,7 +162,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           {connected && !st.session ? (
             <Button size="small" variant="ghost" onClick={() => run('disc', () => controller.disconnect())}>Disconnect</Button>
           ) : null}
-          {st.bluetooth && st.muse.state === 'none' && st.strap.state === 'none' ? (
+          {settings.chestStrap && st.bluetooth && st.muse.state === 'none' && st.strap.state === 'none' ? (
             <Button size="small" variant="ghost" onClick={() => run('heart', () => controller.connectStrap({ heartOnly: true }))} data-info="Train with the chest strap alone: heart rate, variability and breath, no headset.">
               Heart only
             </Button>
@@ -168,7 +173,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             </Button>
           ) : null}
         </div>
-        {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
+        <SimScenePicker />
+        {!st.bluetooth && controller.simScene === null ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
         {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}
         {st.notice ? (
           <Note tone="warn">

@@ -16,7 +16,7 @@ import { BandStrip } from './BandStrip';
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
 /** Band history kept for the over-time chart: this many slow frames. */
-const HISTORY_FRAMES = 120;
+const HISTORY_FRAMES = 960; // four minutes at the 250 ms slow update
 /** Trace scale: ± this many µV fills a row (display only). */
 const TRACE_UV = 100;
 
@@ -181,7 +181,7 @@ export function BandHistory() {
     }
   }, [hist]);
   return (
-    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last couple of minutes. Gold is alpha, violet is delta, lilac is theta, teal is beta, green is gamma.">
+    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last four minutes. Gold is alpha, violet is delta, lilac is theta, teal is beta, green is gamma.">
       <div className="deck-h">Bands over time</div>
       <canvas ref={ref} className="bands-canvas" role="img" aria-label="Band power above background over time" />
       <ul className="bands-key" aria-hidden="true">
@@ -229,7 +229,7 @@ export function HeartRow() {
 const hold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** One measured chain under the spectrum: a rung per member peak, its steps, hold time and chance. */
-function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain | null; chance: number | null }) {
+export function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain | null; chance: number | null }) {
   const name = kind === 'phi' ? 'Golden ratio' : 'Octave';
   const steps = chain && chain.peaks.length > 1 ? chain.peaks.length - 1 : 0;
   return (

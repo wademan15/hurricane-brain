@@ -1,8 +1,8 @@
 /**
  * Live spectrum for one site: measured spectrum with the fitted background, the flattened
  * spectrum (spectrum / background), confirmed peaks with frequency and uncertainty, band edges,
- * marker lines where a golden ratio or octave partner of each confirmed peak would sit, and a
- * labelled bridge between the peaks of each measured cascade (bold while that state is active).
+ * and the measured cascades: ×1.62 arcs and a ×2 rail between measured pairs only (bold while
+ * that state is active, the step still forming dashed).
  *
  * Redraws only when a slow frame arrives (or the size changes). Nothing animates.
  * The frequency axis is logarithmic, so equal ratios are equal distances: a golden ratio
@@ -229,7 +229,7 @@ function drawSpectrum(
   const padB = 26;
   const gap = 18;
   const plotW = Math.max(10, w - padL - padR);
-  const topH = Math.max(20, (h - padT - padB - gap) * 0.5);
+  const topH = Math.max(20, (h - padT - padB - gap) * (labels === 'short' ? 0.3 : 0.5));
   const botH = Math.max(20, h - padT - padB - gap - topH);
   const topY = padT;
   const botY = padT + topH + gap;
@@ -263,7 +263,10 @@ function drawSpectrum(
   const psdDb = idx.map(([, i]) => db(Math.max(spec.psd[i], 1e-12)));
   const exp = spec.bg_exponent.v;
   const off = spec.bg_offset.v;
-  const bgDb = exp !== null && off !== null ? idx.map(([f]) => 10 * (off - exp * Math.log10(f))) : null;
+  // The background actually divided out: psd / flat, bin by bin (so the drawn curve is the one the peaks are measured against).
+  const bgDb = spec.flat.length === spec.psd.length
+    ? idx.map(([, i]) => db(Math.max(spec.psd[i], 1e-12) / Math.max(spec.flat[i] ?? 1, 1e-6)))
+    : exp !== null && off !== null ? idx.map(([f]) => 10 * (off - exp * Math.log10(f))) : null;
   const all = bgDb ? psdDb.concat(bgDb) : psdDb;
   const yMin = Math.floor(Math.min(...all) / 5) * 5;
   const yMax = Math.ceil(Math.max(...all) / 5) * 5;
@@ -276,10 +279,9 @@ function drawSpectrum(
     ctx.setLineDash([]);
     ctx.fillStyle = COL.axis;
     ctx.textAlign = 'left';
-    ctx.fillText(
-      `spectrum, and fitted background (dashed) 1/f^${fmtNumber(exp!, spec.bg_exponent.se, '')}`,
-      padL + 6, topY + topH - 8,
-    );
+    if (labels === 'full' && exp !== null) {
+      ctx.fillText(`spectrum, and fitted background (dashed) 1/f^${fmtNumber(exp, spec.bg_exponent.se, '')}`, padL + 6, topY + topH - 8);
+    }
   } else {
     ctx.fillStyle = COL.axis;
     ctx.textAlign = 'left';
@@ -298,26 +300,6 @@ function drawSpectrum(
   ctx.moveTo(padL, YB(0));
   ctx.lineTo(padL + plotW, YB(0));
   ctx.stroke();
-
-  // Partner markers: where a golden ratio or octave partner of each confirmed peak would sit.
-  for (const t of confirmed) {
-    const f = t.freq.v!;
-    for (const [pf, col, dash] of [
-      [f * PHI, COL.phi, [3, 3]], [f / PHI, COL.phi, [3, 3]],
-      [f * 2, COL.octave, [1, 3]], [f / 2, COL.octave, [1, 3]],
-    ] as [number, string, number[]][]) {
-      if (pf < F_MIN || pf > F_MAX) continue;
-      ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.55;
-      ctx.setLineDash(dash);
-      ctx.beginPath();
-      ctx.moveTo(X(pf), botY);
-      ctx.lineTo(X(pf), botY + botH);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 1;
-    }
-  }
 
   line(ctx, idx.map(([f], k) => [X(f), YB(flatDb[k])]), COL.flat, 1.4);
 
@@ -342,10 +324,12 @@ function drawSpectrum(
   // Legend.
   ctx.textAlign = 'left';
   const ly = botY + 9;
-  ctx.fillStyle = COL.phi;
-  ctx.fillText('golden ratio partner', padL + 6, ly);
-  ctx.fillStyle = COL.octave;
-  ctx.fillText('octave partner', padL + 136, ly);
+  if (labels === 'full') {
+    ctx.fillStyle = COL.phi;
+    ctx.fillText('×1.62 golden ratio', padL + 6, ly);
+    ctx.fillStyle = COL.octave;
+    ctx.fillText('×2 octave', padL + 126, ly);
+  }
   ctx.fillStyle = COL.axis;
   if (labels === 'full') ctx.fillText('flattened: spectrum ÷ background', padL + 236, ly);
 }

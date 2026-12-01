@@ -4,6 +4,8 @@
  * "how refreshed" reflection. Pure layout over a SessionResults record. Every part that was not
  * measured says so; nothing is shown as zero in its place.
  */
+import type { KeyRow } from '../../storage';
+import { AlignmentChart, hasAlignmentRows } from './AlignmentChart';
 import { useState, type ReactNode } from 'react';
 import type { SessionResults } from '../../results';
 import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
@@ -80,7 +82,20 @@ export function ReflectionSlider({ initial, onSave }: { initial: number | null; 
 /** Which section a session type leads with. */
 const LEAD: Partial<Record<SessionResults['sessionType'], 'mind' | 'heart' | 'body' | 'breath' | 'focus'>> = { mind: 'mind', heart: 'heart', body: 'body', breath: 'breath', focus: 'focus', sleep: 'body' };
 
-export function SessionResultsView({ results: r, onReflect }: { results: SessionResults; onReflect?: (v: number | null) => void }) {
+function mean(rows: KeyRow[] | null, col: string): number | null {
+  if (!rows) return null;
+  let sum = 0;
+  let n = 0;
+  for (const r of rows) { const v = r.cells[col]?.v; if (v != null && Number.isFinite(v)) { sum += v; n++; } }
+  return n ? sum / n : null;
+}
+function chanceText(rows: KeyRow[] | null): string {
+  const a = mean(rows, 'phi_chance_a');
+  const b = mean(rows, 'oct_chance_a');
+  return `${a === null ? '–' : a.toFixed(2)} / ${b === null ? '–' : b.toFixed(2)}`;
+}
+
+export function SessionResultsView({ results: r, onReflect, rows = null }: { results: SessionResults; onReflect?: (v: number | null) => void; rows?: KeyRow[] | null }) {
   const m = r.mind;
   const cal = m?.calibration ?? null;
   const lead = LEAD[r.sessionType] ?? 'mind';
@@ -97,23 +112,17 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
       <section className="reward-hero" aria-labelledby="reward-title">
         <span className="eyebrow gold">{r.completed ? 'Session complete' : 'Session saved'}</span>
         <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
-        <div className="reward-ring" data-info="Time in the session.">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle className="track" cx="60" cy="60" r="52" />
-            <circle className="fill" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.completed ? 100 : 60} 100`} />
-          </svg>
-          <span className="t">{fmtDuration(r.durationS)}</span>
-        </div>
+        {hasAlignmentRows(rows) ? <AlignmentChart rows={rows} /> : null}
         <dl className="reward-gems">
-          <div className="gem" data-info="Moments the soundscape rewarded you for holding the state."><dt>Rewards</dt><dd>{r.totals.rewards}</dd></div>
-          <div className="gem" data-info="Times you came back to calm or stillness after drifting."><dt>Recoveries</dt><dd>{r.totals.recoveries}</dd></div>
           {r.alignment ? (
             <>
-              <div className="gem phi" data-info="Time in golden ratio alignment."><dt>Golden ratio</dt><dd>{fmtDuration(r.alignment.phiS)}</dd></div>
-              <div className="gem oct" data-info="Time in octave alignment."><dt>Octave</dt><dd>{fmtDuration(r.alignment.octaveS)}</dd></div>
+              <div className="gem phi" data-info="Time golden ratio alignment held above the chance level."><dt>Golden ratio</dt><dd>{fmtDuration(r.alignment.phiS)}</dd></div>
+              <div className="gem oct" data-info="Time octave alignment held above the chance level."><dt>Octave</dt><dd>{fmtDuration(r.alignment.octaveS)}</dd></div>
+              <div className="gem ch" data-info="The average closeness random peaks reached this session, golden ratio then octave, measured the same way as yours."><dt>Chance</dt><dd>{chanceText(rows)}</dd></div>
               {r.alignment.bothS > 0 ? <div className="gem both" data-info="Time with both alignments at once."><dt>Both</dt><dd>{fmtDuration(r.alignment.bothS)}</dd></div> : null}
             </>
           ) : null}
+          <div className="gem" data-info="How long the session ran."><dt>Length</dt><dd>{fmtDuration(r.durationS)}</dd></div>
         </dl>
       </section>
       {order.map((k) => sections[k])}
@@ -136,7 +145,6 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
             <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
             <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
           </dl>
-          <p className="small dim">Each state is held only when it beats the chance level; the cascade events in History show the chance levels.</p>
         </Card>
       ) : null}
       {onReflect ? (
