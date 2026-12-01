@@ -5,6 +5,7 @@ import { visual } from '../direction';
 import { BandStrip } from '../components/BandStrip';
 import { DataDeck } from '../components/DataDeck';
 import { SimScenePicker } from '../components/SimScene';
+import { InterruptedSession } from '../components/Interrupted';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -119,6 +120,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           {greet}, <strong>{info.name}</strong>
           <span className="sr-only"> (Training as {info.name})</span>
         </span>
+        {!st.session ? <InterruptedSession navigate={navigate} /> : null}
         <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
           <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
         </div>

@@ -571,3 +571,4 @@ details > summary:hover { color: var(--accent); }
 .place-tabs { display: flex; gap: 4px; overflow-x: auto; margin: 0 0 14px; padding: 4px; border-radius: var(--radius-pill); background: var(--glass-2); border: 1px solid var(--glass-edge); width: max-content; max-width: 100%; scrollbar-width: none; }
 .place-tabs a { padding: 8px 14px; min-height: 36px; display: inline-flex; align-items: center; border-radius: var(--radius-pill); color: var(--dim); text-decoration: none; font-size: 0.88rem; white-space: nowrap; }
 .place-tabs a[aria-current='page'] { background: var(--grad-primary); color: var(--on-primary); }
+.interrupted { text-align: left; margin: 0 auto 12px; max-width: 560px; }

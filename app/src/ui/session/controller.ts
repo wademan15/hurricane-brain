@@ -761,7 +761,10 @@ export class SessionController {
         document.addEventListener('visibilitychange', onHide);
         const onLeave = () => { if (this.active === a) void this.saveRecordingSnapshot(link, true); };
         window.addEventListener('pagehide', onLeave);
-        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); };
+        // A reload or a closed tab ends a running session: ask first (the browser shows its own prompt).
+        const onBefore = (e: BeforeUnloadEvent) => { if (this.active === a) { void this.saveRecordingSnapshot(link, true); e.preventDefault(); e.returnValue = ''; } };
+        window.addEventListener('beforeunload', onBefore);
+        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); window.removeEventListener('beforeunload', onBefore); };
       }
     }
     this.audioActive = mode === 'live' ? settings.soundOn : this.audioActive;
