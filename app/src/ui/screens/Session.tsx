@@ -12,6 +12,8 @@ import { AlignmentBars, CascadeChips, OneLine, StepStones, WordsTrio } from '../
 import { plainSentence } from '../stateStatus';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { HemisphereTable, PairTable } from '../components/LiveDetails';
+import { DataDeck } from '../components/DataDeck';
+import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
 import { useAppearance, useController, useProfileInfo, useServices, useSettings } from '../state/app';
 import { simpleViewOn } from '../session/child';
@@ -164,6 +166,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const settings = useSettings();
   const info = useProfileInfo();
   const live = useLive();
+  const liveSig = useLiveSignal();
   const ap = useAppearance();
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
@@ -317,6 +320,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const numbers = (
     <>
+      {ap.readouts === 'full' ? <DataDeck sig={liveSig} site={site} /> : null}
       {panel === 'spectrum' ? (
         <div>
           <div className="row" style={{ marginBottom: 6 }}>

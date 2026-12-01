@@ -3,8 +3,7 @@ import { getProgram, recommendPrograms } from '../../training';
 import { Badge, Button, Card, Icon, Note, Segmented } from '../components/kit';
 import { visual } from '../direction';
 import { BandStrip } from '../components/BandStrip';
-import { AlignTrio } from '../components/AlignTrio';
-import { SpectrumView } from '../../viz';
+import { DataDeck } from '../components/DataDeck';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -119,16 +118,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
         </div>
         {sig && ap.readouts !== 'minimal' ? (
-          <div className="home-data">
-            <BandStrip bands={sig.bands} />
-            {ap.readouts === 'full' ? (
-              <>
-                <AlignTrio align={sig.align} />
-                <div className="home-spectrum" data-info="Your live brainwave spectrum. Confirmed peaks are marked; golden ratio and octave alignment are measured between them.">
-                  <SpectrumView source={controller.hub} site="temporal" />
-                </div>
-              </>
-            ) : null}
+          <div className={`home-data ${ap.readouts === 'full' ? 'full' : ''}`}>
+            {ap.readouts === 'full' ? <DataDeck sig={sig} /> : <BandStrip bands={sig.bands} />}
           </div>
         ) : null}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>

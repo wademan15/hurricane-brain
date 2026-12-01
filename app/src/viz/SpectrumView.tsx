@@ -1,7 +1,8 @@
 /**
  * Live spectrum for one site: measured spectrum with the fitted background, the flattened
  * spectrum (spectrum / background), confirmed peaks with frequency and uncertainty, band edges,
- * and marker lines where a golden ratio or octave partner of each confirmed peak would sit.
+ * marker lines where a golden ratio or octave partner of each confirmed peak would sit, and a
+ * labelled bridge between the peaks of each measured cascade (bold while that state is active).
  *
  * Redraws only when a slow frame arrives (or the size changes). Nothing animates.
  * The frequency axis is logarithmic, so equal ratios are equal distances: a golden ratio
@@ -320,6 +321,36 @@ function drawSpectrum(
   const placed: number[] = [];
   for (const t of confirmed) {
     drawPeak(ctx, COL, t, site, X, YB, placed);
+  }
+
+  // The measured cascades: a bridge between each aligned pair of peaks, labelled, and lit (bold)
+  // while that alignment state is active. Drawn only from frame.cascades; no pair, no bridge.
+  for (const [cas, col, label, lift, active] of [
+    [frame.cascades.phi, COL.phi, 'φ', 30, frame.states.phi.active],
+    [frame.cascades.octave, COL.octave, '2:1', 48, frame.states.octave.active],
+  ] as const) {
+    const members = cas.tracks.map((id) => confirmed.find((t) => t.id === id)).filter((t): t is Track => !!t);
+    for (let k = 0; k + 1 < members.length; k++) {
+      const a = members[k];
+      const b = members[k + 1];
+      const xa = X(a.freq.v!);
+      const xb = X(b.freq.v!);
+      const ya = YB(a.height_db.v ?? 0) - 6;
+      const yb = YB(b.height_db.v ?? 0) - 6;
+      const top = Math.max(botY + 6, Math.min(ya, yb) - lift);
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.globalAlpha = active ? 1 : 0.6;
+      ctx.lineWidth = active ? 2.4 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(xa, ya);
+      ctx.quadraticCurveTo((xa + xb) / 2, top - (lift * 0.4), xb, yb);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(label, (xa + xb) / 2, Math.max(botY + 6, top - lift * 0.2 - 6));
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 1;
+    }
   }
 
   // Frequency axis.
