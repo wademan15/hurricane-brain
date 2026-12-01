@@ -24,6 +24,7 @@ import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { Signal } from './ui/screens/Signal';
+import { Coupling } from './ui/screens/Coupling';
 import { useRoute } from './ui/state/router';
 
 const NAV: { to: string; label: string; icon: string }[] = [
@@ -32,6 +33,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'progress', label: 'Progress', icon: 'progress' },
   { to: 'heart', label: 'Heart', icon: 'heart' },
+  { to: 'coupling', label: 'Coupling', icon: 'coupling' },
   { to: 'depths', label: 'Depths', icon: 'depths' },
   { to: 'signal', label: 'Signal', icon: 'signal' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
@@ -150,6 +152,9 @@ export function App() {
       break;
     case 'depths':
       screen = <Depths navigate={navigate} />;
+      break;
+    case 'coupling':
+      screen = <Coupling navigate={navigate} />;
       break;
     case 'signal':
       screen = <Signal />;

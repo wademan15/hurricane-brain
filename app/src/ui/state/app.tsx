@@ -10,6 +10,7 @@ import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
+import { CouplingService } from '../../coupling';
 import { CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
@@ -30,6 +31,8 @@ export interface Services {
   cues: CuePlayer;
   /** Practice reminders. */
   reminders: ReminderService;
+  /** Heart-brain coupling, live (app/src/coupling). */
+  coupling: CouplingService;
 }
 
 export async function createServices(storage: Storage = createStorage()): Promise<Services> {
@@ -129,7 +132,8 @@ export async function createServices(storage: Storage = createStorage()): Promis
     }
   });
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reminders.refresh());
-  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress, cues, reminders };
+  const coupling = new CouplingService({ subscribeFrames: (fn) => controller.hub.subscribe(fn), subscribeRaw: (fn) => controller.subscribeRaw(fn) });
+  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress, cues, reminders, coupling };
 }
 
 export const ServicesContext = createContext<Services | null>(null);
@@ -142,6 +146,11 @@ export function ServicesProvider({ services, children }: { services: Services; c
 export function useProgress() {
   const { progress } = useServices();
   return useSyncExternalStore(progress.subscribe, progress.get);
+}
+
+export function useCoupling() {
+  const { coupling } = useServices();
+  return useSyncExternalStore(coupling.subscribe, coupling.get);
 }
 
 export function useServices(): Services {
