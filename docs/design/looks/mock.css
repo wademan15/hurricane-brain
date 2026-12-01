@@ -231,3 +231,17 @@ button{font:inherit;border:0;background:none;color:inherit}
 
 .s-live.d6 .l-state{top:312px}.s-live.d6 .l-state h1{font-size:44px!important}
 .s-home.d6 .hm-hero h1{font-size:56px!important}
+
+.rungs{display:inline-flex;align-items:center;gap:0;margin-right:8px;vertical-align:middle}
+.rungs i{width:7px;height:7px;border-radius:50%;background:var(--ac);margin-left:9px;position:relative}
+.rungs i:first-child{margin-left:0}
+.rungs i+i::before{content:"";position:absolute;right:7px;top:3px;width:9px;height:1px;background:var(--ac)}
+.rungs i.f{background:transparent;border:1px solid var(--ac);opacity:.6}
+.d3 .rungs i,.d3 .rungs i+i::before{background:#fff}.d3 .rungs i.f{background:transparent;border-color:#fff}
+.s-live .l-state{top:340px}.s-live.d6 .l-state{top:338px}.s-live.d2 .l-state,.s-live.d9 .l-state{top:332px}
+.s-live .l-read{top:390px}.s-live.d3 .l-read,.s-live.d4 .l-read,.s-live.d11 .l-read,.s-live.d8 .l-read{top:384px}
+.s-live .l-read b{font-size:24px!important}
+.s-calm .l-state p{display:flex;align-items:center;justify-content:var(--rj,center)}
+.s-calm.d2 .l-state p,.s-calm.d5 .l-state p,.s-calm.d6 .l-state p,.s-calm.d12 .l-state p{justify-content:flex-start}
+.s-calm.d7 .rungs{display:none}
+.s-hello .h-mid{margin-top:306px!important}

@@ -215,6 +215,7 @@ const HS = {
 const NAMES = ['', 'Still Water', 'Observatory', 'Aurora', 'Porcelain', 'Bloom', 'Monolith', 'Tide', 'Prism', 'Ember', 'Hurricane', 'Daybreak', 'Signal'];
 const TAG = { 6: 'Be here.', 2: 'The measure of a quiet mind.', 12: '> your mind, in tune_' };
 const den = (k) => `<span class="den"><b class="${k ? '' : 'on'}">Calm</b><b class="${k ? 'on' : ''}">Data</b></span>`;
+const RUNGS = '<span class="rungs"><i></i><i></i><i></i><i></i><i class="f"></i></span>';
 const T = {
   hello: (d) => `<canvas></canvas><div class="info">${ic('info')}</div>
     <div class="h-mid">${wm()}<p class="tag">${TAG[d] || 'Your mind, in tune.'}</p></div>
@@ -224,16 +225,16 @@ const T = {
     <div class="c-msg"><h2>Almost there</h2><p>Settle the right ear</p></div>
     <div class="c-bot"><div class="fit"><i></i></div><button class="cta">Dive in</button></div>`,
   live: (d) => `<canvas></canvas><div class="bar"><span class="time">04:12<span class="sq"><i></i><i></i><i></i><i></i></span></span>${den(1)}${ic('info')}</div>
-    <div class="l-state"><h1>Golden</h1><p>holding 0:48</p></div>
+    <div class="l-state"><h1>Golden</h1><p>${RUNGS}4 peaks · 0:48</p></div>
     <div class="l-read"><div class="r main"><b>0.72</b><span>Golden ratio</span></div><div class="r"><b>0.41</b><span>Octave</span></div><div class="r"><b>0.33</b><span>Chance</span></div></div>
     <div class="l-bot"><span class="vit"><b>62</b> bpm<em></em>HRV <b>48</b> ms</span><button class="stop">${I.stop}</button>${ic('sound')}</div>`,
   calm: (d) => `<canvas></canvas><div class="bar"><span class="time">04:12</span>${den(0)}${ic('info')}</div>
-    <div class="l-state"><h1>${d === 6 ? '.72' : 'Golden'}</h1><p>${d === 6 ? 'Golden ratio · holding 0:48' : 'holding 0:48'}</p></div>
+    <div class="l-state"><h1>${d === 6 ? '.72' : 'Golden'}</h1><p>${RUNGS}${d === 6 ? 'Golden ratio · 4 peaks · 0:48' : '4 peaks · 0:48'}</p></div>
     <div class="l-read"><div class="r main"><b>0.72</b><span>Golden ratio</span></div><div class="r"><b>0.41</b><span>Octave</span></div><div class="r"><b>0.33</b><span>Chance</span></div></div>
-    <div class="l-bot">${ic('sound')}<button class="stop">${I.stop}</button><span class="hz">6.3 · 10.2 Hz</span></div>`,
+    <div class="l-bot">${ic('sound')}<button class="stop">${I.stop}</button><span class="hz">3.8 – 16.2 Hz</span></div>`,
   home: (d) => `<canvas></canvas><div class="bar">${wm('sm')}${ic('info')}</div>
     <div class="hm-hero"><div><span class="lab">Today</span><h1>Alpha</h1><p>10 min</p></div><button class="cta">Start</button></div>
-    <div class="hm-stats"><div><b>10.2<small>Hz</small></b><span class="lab">Alpha peak</span></div><div><b>4:36</b><span class="lab">Longest golden</span></div><div><b>48<small>ms</small></b><span class="lab">HRV</span></div></div>
+    <div class="hm-stats"><div><b>5<small>peaks</small></b><span class="lab">Best cascade</span></div><div><b>4:36</b><span class="lab">Longest golden</span></div><div><b>48<small>ms</small></b><span class="lab">HRV</span></div></div>
     <div class="hm-week">${[.4, .62, .3, .8, .55, .7, 1].map((h, i) => `<i class="${i === 6 ? 't' : ''}" style="height:${h * 100}%"></i>`).join('')}</div>
     <nav class="tabs">${ic('home', 'on')}${ic('wave')}${ic('chart')}${ic('me')}</nav>`,
 };

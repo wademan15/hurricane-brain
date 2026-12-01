@@ -14,21 +14,25 @@ const S = {
   11: { kind: 'caps', ink: '#2a1b3d', dim: '#6d5878', gold: '#e2603f', fill: 'rgba(42,27,61,.2)', glow: 0, font: 'Bricolage Grotesque', lw: 2 },
   12: { kind: 'area', ink: '#5eead4', dim: '#5b9c95', gold: '#d9b263', fill: 'rgba(94,234,212,.2)', glow: 1, font: 'JetBrains Mono', lw: 1.5, scope: 1 },
 };
-const F1 = 6.3, F2 = 10.2, F3 = 20.4;
-const spec = (f) => .92 / Math.pow(f, .95) + .8 * Math.exp(-((f - F2) ** 2) / .8) + .6 * Math.exp(-((f - F1) ** 2) / .45) + .2 * Math.exp(-((f - F3) ** 2) / 2.6);
+const F1 = 6.2, F2 = 10.0;
+// Tracks as the engine reports them (spec 8.3): a golden ratio cascade of four locked members with a fifth forming, and one octave step beside it.
+const GOLD_CH = [3.8, 6.2, 10.0, 16.2], FORMING = 26.2, OCT_CH = [7.0, 14.0];
+const TR = [[3.8, .5], [6.2, .6], [10.0, .86], [16.2, .44], [26.2, .17], [7.0, .27], [14.0, .25]];
+const FLO = 2, FHI = 40;
+const spec = (f, k = 1, j = 0) => .86 / Math.pow(f, .95) + TR.reduce((s, [f0, h], i) => s + k * h * (1 + j * Math.sin(i * 2.1 + j * 9)) * Math.exp(-((f - f0) ** 2) / (2 * (f0 * .034) ** 2)), 0);
 const lab = (c, st, t, x, y, col, al = 'left', size = 10, w = 500) => { c.font = `${w} ${size}px "${st.font}"`; c.fillStyle = col; c.textAlign = al; c.fillText(t, x, y); };
 const cap = (c, st, t, x, y) => { c.save(); c.letterSpacing = '1.4px'; lab(c, st, t.toUpperCase(), x, y, st.dim, 'left', 9, 500); c.restore(); };
 function withGlow(c, st, col, fn) { if (st.glow) { c.shadowColor = col; c.shadowBlur = 12; } fn(); c.shadowBlur = 0; }
+const kindOf = (f) => GOLD_CH.some(g => Math.abs(Math.log(f / g)) < .045) ? 'g' : Math.abs(Math.log(f / FORMING)) < .045 ? 'f' : OCT_CH.some(g => Math.abs(Math.log(f / g)) < .045) ? 'o' : '';
 
 function spectrum(c, d, x, y, w, h, o = {}) {
   const st = S[d], r = rng(77), full = o.full !== false;
-  if (st.kind === 'polar') return polar(c, st, x + w / 2, y + h / 2 + 6, Math.min(w, h) / 2 - 6, full);
-  const padT = full ? 40 : 14, base = y + h - (full ? 16 : 0), top = y + padT, H = base - top;
-  const fx = (f) => x + (Math.log(f) / Math.log(40)) * w, fy = (f) => base - Math.min(1, spec(f)) * H;
+  const padT = full ? 74 : 40, base = y + h - (full ? 16 : 0), top = y + padT, H = base - top;
+  const fx = (f) => x + (Math.log(f / FLO) / Math.log(FHI / FLO)) * w, fy = (f) => base - Math.min(1, spec(f)) * H;
   if (st.well) { c.save(); c.shadowColor = 'rgba(255,255,255,.9)'; c.shadowBlur = 16; c.shadowOffsetX = -6; c.shadowOffsetY = -6; c.fillStyle = '#e9e6e0'; rr(c, x - 10, y - 6, w + 20, h + 8, 22); c.fill(); c.shadowColor = 'rgba(150,138,118,.4)'; c.shadowOffsetX = 8; c.shadowOffsetY = 8; rr(c, x - 10, y - 6, w + 20, h + 8, 22); c.fill(); c.restore(); }
-  const pts = []; for (let f = 1; f <= 40; f *= 1.01) pts.push([fx(f), base - Math.min(1, spec(f) + (r() - .5) * .02) * H]);
+  const pts = []; for (let f = FLO; f <= FHI; f *= 1.006) pts.push([fx(f), base - Math.min(1, spec(f) + (r() - .5) * .016) * H]);
   const path = () => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); };
-  const near = (f, f0, tol) => Math.abs(Math.log(f / f0)) < tol;
+  const colOf = (k) => k === 'g' ? st.gold : k === 'f' ? st.gold : k === 'o' ? st.ink : null;
   if (st.kind === 'area') {
     let g = c.createLinearGradient(0, top, 0, base);
     if (st.fill === 'ember') { g.addColorStop(0, 'rgba(255,170,90,.75)'); g.addColorStop(.5, 'rgba(232,80,42,.4)'); g.addColorStop(1, 'rgba(120,30,20,0)'); } else { g.addColorStop(0, st.fill); g.addColorStop(1, st.fill.replace(/[\d.]+\)$/, '0)')); }
@@ -39,44 +43,44 @@ function spectrum(c, d, x, y, w, h, o = {}) {
     c.save(); path(); c.lineTo(x + w, base); c.lineTo(x, base); c.clip(); c.globalAlpha = .22; c.fillStyle = g; c.fillRect(x, top - 10, w, H + 10); const fade = c.createLinearGradient(0, top, 0, base); fade.addColorStop(0, 'rgba(8,8,13,0)'); fade.addColorStop(1, 'rgba(8,8,13,1)'); c.globalAlpha = 1; c.fillStyle = fade; c.fillRect(x, top - 10, w, H + 10); c.restore();
     c.shadowColor = '#a78bfa'; c.shadowBlur = 16; path(); c.strokeStyle = g; c.lineWidth = st.lw; c.lineJoin = 'round'; c.stroke(); c.shadowBlur = 0;
   } else if (st.kind === 'bars' || st.kind === 'caps' || st.kind === 'dots' || st.kind === 'curtain') {
-    const n = st.kind === 'curtain' ? 52 : st.kind === 'dots' ? 34 : 39, bw = w / n;
-    for (let i = 0; i < n; i++) { const f = Math.pow(40, (i + .5) / n), v = Math.min(1, spec(f)), bx = x + i * bw, hh = Math.max(3, v * H);
-      const isG = near(f, F1, .06) || near(f, F2, .06), isO = near(f, F3, .05), col = isG ? st.gold : st.ink;
-      if (st.kind === 'bars') { c.fillStyle = isG ? st.gold : isO ? '#fff' : i % 1 === 0 ? 'rgba(255,255,255,.34)' : ''; c.fillRect(bx + 1, base - hh, bw - 2, hh); }
-      if (st.kind === 'caps') { c.fillStyle = isG ? st.gold : isO ? st.ink : st.fill; rr(c, bx + 1.2, base - hh, bw - 2.4, hh, (bw - 2.4) / 2); c.fill(); }
-      if (st.kind === 'dots') { const rows = Math.round(H / bw), on = Math.round(v * rows); for (let k = 0; k < rows; k++) { const lit = k < on; c.fillStyle = lit ? (isG ? st.gold : rgba(mix(st.ramp, k / rows), .95)) : 'rgba(251,238,221,.07)'; if (lit && isG) { c.shadowColor = st.gold; c.shadowBlur = 8; } c.beginPath(); c.arc(bx + bw / 2, base - (k + .5) * bw, lit ? bw * .36 : bw * .16, 0, TAU); c.fill(); c.shadowBlur = 0; } }
-      if (st.kind === 'curtain') { const hue = 170 + i / n * 150, g = c.createLinearGradient(0, base - hh - 20, 0, base); g.addColorStop(0, `hsla(${hue},100%,80%,0)`); g.addColorStop(.18, isG ? 'rgba(255,255,255,.98)' : `hsla(${hue},100%,78%,.9)`); g.addColorStop(1, `hsla(${hue},100%,60%,.05)`); c.fillStyle = g; c.fillRect(bx + .6, base - hh - 20, bw - 1.2, hh + 20); }
+    const n = st.kind === 'curtain' ? 60 : st.kind === 'dots' ? 39 : 52, bw = w / n;
+    for (let i = 0; i < n; i++) { const f = FLO * Math.pow(FHI / FLO, (i + .5) / n), tr = TR.find(([f0]) => Math.abs(Math.log(f / f0)) < Math.log(FHI / FLO) / n * .5), v = Math.min(1, tr ? spec(tr[0]) : spec(f)), bx = x + i * bw, hh = Math.max(3, v * H), k = tr ? kindOf(tr[0]) : '', col = colOf(k);
+      if (st.kind === 'bars') { c.fillStyle = col || 'rgba(255,255,255,.3)'; c.globalAlpha = k === 'f' ? .55 : 1; c.fillRect(bx + .8, base - hh, bw - 1.6, hh); c.globalAlpha = 1; }
+      if (st.kind === 'caps') { c.fillStyle = col || st.fill; c.globalAlpha = k === 'f' ? .5 : 1; rr(c, bx + .9, base - hh, bw - 1.8, hh, (bw - 1.8) / 2); c.fill(); c.globalAlpha = 1; }
+      if (st.kind === 'dots') { const rows = Math.round(H / bw), on = Math.round(v * rows); for (let q = 0; q < rows; q++) { const lit = q < on; c.fillStyle = lit ? (k === 'g' ? st.gold : k === 'f' ? rgba(hex(st.gold), .55) : k === 'o' ? st.ink : rgba(mix(st.ramp, q / rows), .95)) : 'rgba(251,238,221,.07)'; if (lit && k === 'g') { c.shadowColor = st.gold; c.shadowBlur = 8; } c.beginPath(); c.arc(bx + bw / 2, base - (q + .5) * bw, lit ? bw * .36 : bw * .16, 0, TAU); c.fill(); c.shadowBlur = 0; } }
+      if (st.kind === 'curtain') { const hue = 170 + i / n * 150, g = c.createLinearGradient(0, base - hh - 20, 0, base); g.addColorStop(0, `hsla(${hue},100%,80%,0)`); g.addColorStop(.18, k === 'g' ? 'rgba(255,255,255,.98)' : `hsla(${hue},100%,78%,.9)`); g.addColorStop(1, `hsla(${hue},100%,60%,.05)`); c.fillStyle = g; c.fillRect(bx + .6, base - hh - 20, bw - 1.2, hh + 20); }
     }
     if (st.kind === 'curtain') { c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 1.4; c.shadowColor = '#fff'; c.shadowBlur = 10; path(); c.stroke(); c.shadowBlur = 0; }
   } else if (st.kind === 'ridge') {
-    const rows = full ? 15 : 12, r2 = rng(5);
-    for (let k = rows - 1; k >= 0; k--) { const yo = -k * (H * .042), sc = .62 + .1 * Math.sin(k * 1.3) + r2() * .08, a1 = .7 + r2() * .5, a2 = .6 + r2() * .6;
-      c.beginPath(); c.moveTo(x, base + yo); for (let f = 1; f <= 40; f *= 1.012) { const v = .92 / Math.pow(f, .95) + a2 * .8 * Math.exp(-((f - F2 - (r2() - .5) * .02) ** 2) / .8) + a1 * .6 * Math.exp(-((f - F1) ** 2) / .45) + .2 * Math.exp(-((f - F3) ** 2) / 2.6); c.lineTo(fx(f), base + yo - Math.min(1.1, k === 0 ? spec(f) : v) * H * sc * (k === 0 ? 1 / sc * .66 : 1)); }
-      c.lineTo(x + w, base + yo); c.closePath(); c.fillStyle = st.fill; c.fill(); c.strokeStyle = k === 0 ? st.ink : 'rgba(28,37,80,.55)'; c.lineWidth = k === 0 ? 1.6 : .8; c.stroke(); }
+    const rows = full ? 13 : 12;
+    for (let q = rows - 1; q >= 0; q--) { const yo = -q * (H * .05), kk = q === 0 ? 1 : .35 + .6 * (1 - q / rows);
+      c.beginPath(); c.moveTo(x, base + yo); for (let f = FLO; f <= FHI; f *= 1.008) c.lineTo(fx(f), base + yo - Math.min(1.1, spec(f, kk, q ? .25 + q * .013 : 0)) * H * .62);
+      c.lineTo(x + w, base + yo); c.closePath(); c.fillStyle = st.fill; c.fill(); c.strokeStyle = q === 0 ? st.ink : 'rgba(28,37,80,.5)'; c.lineWidth = q === 0 ? 1.6 : .8; c.stroke(); }
   } else if (st.kind === 'waterfall') {
-    const rows = 46, cols = 104, ch = (H + padT - 30) / rows, cw = w / cols, r2 = rng(9), ramp = ['#0a0b24', '#2a2a8a', '#6a4cf0', '#b9a8ff', '#ffffff'], wy = y + 30;
-    for (let k = 0; k < rows; k++) { const a1 = .5 + .6 * Math.max(0, Math.sin(k / 7 + 1)) + r2() * .15, a2 = .6 + .5 * Math.max(0, Math.sin(k / 9)) + r2() * .15, late = k / rows;
-      for (let i = 0; i < cols; i++) { const f = Math.pow(40, (i + .5) / cols), v = .5 / Math.pow(f, .95) + a2 * (.4 + late * .6) * .8 * Math.exp(-((f - F2) ** 2) / .8) + a1 * (.3 + late * .7) * .6 * Math.exp(-((f - F1) ** 2) / .45) + .2 * Math.exp(-((f - F3) ** 2) / 2.6) + (r2() - .5) * .06; c.fillStyle = rgba(mix(ramp, Math.pow(Math.min(1, Math.max(0, v)), .8)), 1); c.fillRect(x + i * cw, wy + k * ch, cw + .5, ch + .5); } }
-    c.strokeStyle = 'rgba(238,240,255,.25)'; c.lineWidth = 1; c.strokeRect(x + .5, wy + .5, w - 1, rows * ch);
-    if (!full) { [F1, F2].forEach(f => { c.fillStyle = st.gold; c.beginPath(); c.moveTo(fx(f) - 4, wy - 2); c.lineTo(fx(f) + 4, wy - 2); c.lineTo(fx(f), wy + 5); c.fill(); }); bracket(c, st, fx(F1), fx(F2), y + 14, '× 1.62', st.gold, 1); }
-    if (full) { [F1, F2].forEach(f => { c.fillStyle = st.gold; c.beginPath(); c.moveTo(fx(f) - 4, wy - 2); c.lineTo(fx(f) + 4, wy - 2); c.lineTo(fx(f), wy + 5); c.fill(); c.strokeStyle = 'rgba(233,196,122,.5)'; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(fx(f) + .5, wy + 6); c.lineTo(fx(f) + .5, wy + rows * ch); c.stroke(); c.setLineDash([]); });
-      c.fillStyle = st.ink; c.beginPath(); c.moveTo(fx(F3) - 3, wy - 2); c.lineTo(fx(F3) + 3, wy - 2); c.lineTo(fx(F3), wy + 4); c.fill();
-      bracket(c, st, fx(F1), fx(F2), y + 14, '× 1.62', st.gold, 1); bracket(c, st, fx(F2), fx(F3), y + 14, '× 2.00', st.dim, 0); lab(c, st, 'now', x + w - 2, wy + rows * ch - 5, st.ink, 'right', 9); axis(c, st, fx, base, x, w); }
-    return;
+    const rows = 44, cols = 120, wy = top - 4, ch = (base - wy) / rows, cw = w / cols, r2 = rng(9), ramp = ['#0a0b24', '#2a2a8a', '#6a4cf0', '#b9a8ff', '#ffffff'];
+    for (let q = 0; q < rows; q++) { const late = q / (rows - 1), kk = .25 + .75 * Math.pow(late, .7);
+      for (let i = 0; i < cols; i++) { const f = FLO * Math.pow(FHI / FLO, (i + .5) / cols), v = spec(f, kk, .3 * (1 - late)) * .9 - .12 + (r2() - .5) * .06; c.fillStyle = rgba(mix(ramp, Math.pow(Math.min(1, Math.max(0, v)), .8)), 1); c.fillRect(x + i * cw, wy + q * ch, cw + .5, ch + .5); } }
+    c.strokeStyle = 'rgba(238,240,255,.25)'; c.lineWidth = 1; c.strokeRect(x + .5, wy + .5, w - 1, base - wy - 1); if (full) lab(c, st, 'now', x + w - 3, base - 5, st.ink, 'right', 9);
   }
-  if (st.ruler) { c.strokeStyle = 'rgba(236,235,230,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, base + .5); c.lineTo(x + w, base + .5); for (let f = 1; f <= 40; f += f < 10 ? 1 : f < 20 ? 2 : 5) { c.moveTo(fx(f) + .5, base); c.lineTo(fx(f) + .5, base - ([2, 4, 8, 16, 32].includes(f) ? 7 : 3)); } c.stroke(); }
+  if (st.ruler) { c.strokeStyle = 'rgba(236,235,230,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, base + .5); c.lineTo(x + w, base + .5); for (let f = 2; f <= 40; f += f < 10 ? 1 : f < 20 ? 2 : 5) { c.moveTo(fx(f) + .5, base); c.lineTo(fx(f) + .5, base - ([4, 8, 16, 32].includes(f) ? 7 : 3)); } c.stroke(); }
   if (st.scope) { c.strokeStyle = 'rgba(94,234,212,.3)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, base + .5); c.lineTo(x + w, base + .5); c.stroke(); }
-  // peak markers: the golden ratio pair lit, the octave pair shown beside it
-  const mk = (f, col, toY) => { c.strokeStyle = col; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(fx(f) + .5, fy(f) - 5); c.lineTo(fx(f) + .5, toY); c.stroke(); c.setLineDash([]); withGlow(c, st, col, () => { c.fillStyle = col; c.beginPath(); c.arc(fx(f), fy(f), 3, 0, TAU); c.fill(); }); };
-  if (full) { const by = y + 14, by2 = y + 14; mk(F1, st.gold, by + 4); mk(F2, st.gold, by + 4); mk(F3, st.dim, by2 + 4);
-    bracket(c, st, fx(F1), fx(F2), by, '× 1.62', st.gold, 1); bracket(c, st, fx(F2), fx(F3), by2, '× 2.00', st.dim, 0);
-    lab(c, st, '6.3', fx(F1) - 6, fy(F1) - 2, st.gold, 'right', 10, 500); lab(c, st, '10.2 Hz', fx(F2) + 7, fy(F2) + 2, st.gold, 'left', 10, 500);
-    axis(c, st, fx, base, x, w);
-  } else { withGlow(c, st, st.gold, () => [F1, F2].forEach(f => { c.fillStyle = st.gold; c.beginPath(); c.arc(fx(f), fy(f), 3.5, 0, TAU); c.fill(); })); bracket(c, st, fx(F1), fx(F2), y + 2, '× 1.62', st.gold, 1); c.strokeStyle = st.gold; c.setLineDash([2, 3]); [F1, F2].forEach(f => { c.beginPath(); c.moveTo(fx(f) + .5, fy(f) - 6); c.lineTo(fx(f) + .5, y + 6); c.stroke(); }); c.setLineDash([]); }
+  // the cascade ladder: every member marked, every step linked, the forming rung shown open
+  const lineLike = ['area', 'rainbow', 'ridge', 'curtain'].includes(st.kind), tipY = (f) => st.kind === 'waterfall' ? top - 4 : st.kind === 'ridge' ? base - Math.min(1.1, spec(f)) * H * .62 : fy(f);
+  const ladder = (fs, ny, col, txt, lit, forming) => {
+    const all = forming ? [...fs, forming] : fs;
+    all.forEach((f, i) => { const isF = forming && i === all.length - 1, a = isF ? .55 : 1; c.globalAlpha = a;
+      c.strokeStyle = col; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(fx(f) + .5, ny + (full ? 16 : 6)); c.lineTo(fx(f) + .5, tipY(f) - 5); c.stroke(); c.setLineDash([]);
+      if (lineLike) withGlow(c, lit && !isF ? st : { glow: 0 }, col, () => { c.beginPath(); c.arc(fx(f), tipY(f), 3, 0, TAU); if (isF) { c.lineWidth = 1.3; c.stroke(); } else { c.fillStyle = col; c.fill(); } });
+      if (i) { const x0 = fx(all[i - 1]), x1 = fx(f), mx = (x0 + x1) / 2; c.lineWidth = lit ? 1.5 : 1; if (isF) c.setLineDash([3, 3]); withGlow(c, lit && !isF ? st : { glow: 0 }, col, () => { c.beginPath(); c.moveTo(x0, ny); c.quadraticCurveTo(mx, ny - 20, x1, ny); c.stroke(); }); c.setLineDash([]); if (full) lab(c, st, txt, mx, ny - 14, col, 'center', 9, 600); }
+      withGlow(c, lit && !isF ? st : { glow: 0 }, col, () => { c.beginPath(); c.arc(fx(f), ny, 3.4, 0, TAU); if (isF) { c.fillStyle = d === 4 || d === 7 || d === 11 ? '#eee' : '#111'; c.fill(); c.lineWidth = 1.3; c.stroke(); } else { c.fillStyle = col; c.fill(); } });
+      if (full) lab(c, st, f.toFixed(1), fx(f), ny + 14, col, 'center', 9, 500); c.globalAlpha = 1; });
+  };
+  if (full) { ladder(OCT_CH, y + 58, st.dim === st.ink ? st.ink : st.dim, '× 2', 0, 0); ladder(GOLD_CH, y + 24, st.gold, '× 1.62', 1, FORMING); axis(c, st, fx, base, x, w); }
+  else ladder(GOLD_CH, y + 20, st.gold, '', 1, FORMING);
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 function bracket(c, st, x1, x2, y, t, col, lit) { c.strokeStyle = col; c.lineWidth = lit ? 1.4 : 1; withGlow(c, lit ? st : { glow: 0 }, col, () => { c.beginPath(); c.moveTo(x1 + .5, y + 4); c.lineTo(x1 + .5, y); c.lineTo(x2 + .5, y); c.lineTo(x2 + .5, y + 4); c.stroke(); }); lab(c, st, t, (x1 + x2) / 2, y - 5, col, 'center', lit ? 11 : 10, lit ? 600 : 500); }
-function axis(c, st, fx, base, x, w) { [2, 4, 8, 16, 32].forEach(f => { lab(c, st, f, fx(f), base + 13, st.dim, 'center', 9, 400); }); lab(c, st, 'Hz', x + w, base + 13, st.dim, 'right', 9, 400); }
+function axis(c, st, fx, base, x, w) { [4, 8, 16, 32].forEach(f => { lab(c, st, f, fx(f), base + 13, st.dim, 'center', 9, 400); }); lab(c, st, 'Hz', x + w, base + 13, st.dim, 'right', 9, 400); }
 function polar(c, st, cx, cy, R, full) {
   const r0 = R * .34, A = (f) => -Math.PI / 2 + (Math.log(f) / Math.log(40)) * TAU * .86 + .22, rad = (v) => r0 + Math.min(1, v) * (R - r0 - 14), r = rng(3);
   c.strokeStyle = 'rgba(236,235,230,.16)'; c.lineWidth = 1; [r0, (r0 + R - 14) / 2, R - 14].forEach(q => { c.beginPath(); c.arc(cx, cy, q, 0, TAU); c.stroke(); });
@@ -125,8 +129,8 @@ function panel(c, y, h) { c.fillStyle = 'rgba(10,12,56,.36)'; rr(c, 12, y, 336, 
 function paint(d, s, c) {
   if (s === 'calm') return P[d](c, 'live');
   bare(d, c); const st = S[d];
-  if (s === 'hello') { if (d === 3) panel(c, 126, 214); spectrum(c, d, 24, 138, 312, 190, { full: false }); }
+  if (s === 'hello') { if (d === 3) panel(c, 116, 226); spectrum(c, d, 24, 128, 312, 202, { full: false }); }
   if (s === 'connect') { if (d === 3) panel(c, 338, 128); eeg(c, d, 24, 350, 312, 26, ['Left ear', 'Left brow', 'Right brow', 'Right ear'], [1, 1, 1, 0]); }
-  if (s === 'live') { if (d === 3) { panel(c, 94, 216); panel(c, 432, 242); } spectrum(c, d, 24, 100, 312, 200); eeg(c, d, 24, 456, 312, 25, ['TP9', 'AF7', 'AF8', 'TP10'], [1, 1, 1, 1], 'Brainwaves · live'); bands(c, d, 24, 592, 312, 70); }
+  if (s === 'live') { if (d === 3) { panel(c, 90, 244); panel(c, 458, 220); } spectrum(c, d, 24, 100, 312, 226); eeg(c, d, 24, 482, 312, 22, ['TP9', 'AF7', 'AF8', 'TP10'], [1, 1, 1, 1], 'Brainwaves · live'); bands(c, d, 24, 606, 312, 58); }
   if (s === 'home') { if (d === 3) panel(c, 214, 236); cap(c, st, 'Last session · alignment', 24, 232); timeline(c, d, 24, 252, 312, 164); cap(c, st, 'This week · minutes in golden', 24, 572); }
 }

@@ -23,9 +23,15 @@ Sources are the published store listings, teardown articles and studio case stud
 ### 0. Data is the hero (checked first)
 - [ ] This is a biofeedback instrument. The beauty of every live screen comes from drawing the measurement itself, never from an ornament beside it.
 - [ ] The full data view shows, at once: the spectrum with every confirmed peak marked, the golden ratio pair and the octave pair labelled and lighting up when aligned, live EEG per sensor, band power over time, heart rate and HRV, and signal quality.
+- [ ] Golden ratio alignment is drawn as a cascade, exactly as the engine reports it (spec 8.3 to 8.5): every member peak marked, each step linked and labelled (x 1.62 for golden, x 2 for octave), the count of locked steps, the hold time, and a forming step shown differently from a locked one. Never a single pair standing in for the cascade. Golden and octave cascades are drawn separately and can show together.
 - [ ] The person chooses the density. One control, the same on every screen, runs from a calm view (one visual driven by the data) to the full data view. The default is rich data.
 - [ ] The calm view is still data: every movement in it maps to a measured value. Nothing decorative moves.
 - [ ] Home and results lead with the person's own data (last session alignment over time, their peaks, their week), not with illustration.
+
+### 0b. Themes and simulator
+- [ ] Every look is a real theme in the app, chosen from one theme selector in settings. A look is judged in the running app, never from a mock-up.
+- [ ] Simulator mode runs every screen without a headset by feeding a recorded or synthetic session through the real engine. It is clearly a preview, and nothing in it moves except from that fed signal.
+- [ ] Each theme passes every section below on its own. A theme that fails is not offered in the selector.
 
 ### 1. Typography
 - [ ] At most two type families on a screen (one display, one text), plus tabular numerals for data.
