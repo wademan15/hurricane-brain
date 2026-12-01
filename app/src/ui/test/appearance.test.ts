@@ -12,7 +12,7 @@ describe('appearance defaults and migration', () => {
   it('offers three themes, each with a layout, and the documented defaults', () => {
     expect(THEMES.map((t) => t.id)).toEqual(['still-water', 'dawn-journal', 'calm-instrument']);
     expect(THEMES.map((t) => layoutOf(t.id))).toEqual(['centred', 'window', 'grid']);
-    expect(DEFAULT_APPEARANCE).toMatchObject({ theme: 'still-water', mode: 'dark', session: 'dark', dim: '30', readouts: 'standard', showNumbers: true, textSize: 'device', highContrast: false, reduceColour: false, kidView: 'auto', lock: false });
+    expect(DEFAULT_APPEARANCE).toMatchObject({ theme: 'still-water', mode: 'dark', session: 'dark', dim: '30', readouts: 'full', showNumbers: true, textSize: 'device', highContrast: false, reduceColour: false, kidView: 'auto', lock: false });
   });
   it('one look for everyone: age never changes the theme, own choices win, the old kid theme falls back', () => {
     expect(resolveAppearance('child', {}, undefined).theme).toBe('still-water');

@@ -2,6 +2,9 @@ import { useRef, useState } from 'react';
 import { getProgram, recommendPrograms } from '../../training';
 import { Badge, Button, Card, Icon, Note, Segmented } from '../components/kit';
 import { visual } from '../direction';
+import { BandStrip } from '../components/BandStrip';
+import { AlignTrio } from '../components/AlignTrio';
+import { SpectrumView } from '../../viz';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -12,7 +15,7 @@ import { MODE_NAMES, SESSION_MODE_IDS } from '../session/plan';
 import { deviceText } from '../components/bits';
 import { BLUETOOTH_UNAVAILABLE, HOME_COPY, MODE_TAGS, SESSION_MODE_COPY, WIRED_NOTE } from '../copy';
 import { fmtDateTime, fmtDuration } from '../measured';
-import { useController, useProfile, useProfileInfo, useServices, useSettings, useAsync } from '../state/app';
+import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings, useAsync } from '../state/app';
 import { useStarter } from '../state/start';
 import { NEEDS_IAF_TEXT, needsIaf, isChild } from '../session/child';
 import { ReadinessCard } from './Progress';
@@ -73,6 +76,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
   };
 
   const sig = useLiveSignal();
+  const ap = useAppearance();
   const Orb = visual('Orb', LiveOrb);
   const lite = (sessions.data ?? []).map(toLite);
   const today = dayOf(new Date());
@@ -114,6 +118,19 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
           <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
         </div>
+        {sig && ap.readouts !== 'minimal' ? (
+          <div className="home-data">
+            <BandStrip bands={sig.bands} />
+            {ap.readouts === 'full' ? (
+              <>
+                <AlignTrio align={sig.align} />
+                <div className="home-spectrum" data-info="Your live brainwave spectrum. Confirmed peaks are marked; golden ratio and octave alignment are measured between them.">
+                  <SpectrumView source={controller.hub} site="temporal" />
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>
         <div className="cta">

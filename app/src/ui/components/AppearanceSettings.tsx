@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { Appearance } from '../../storage';
 import { useAppearance, useProfile, useServices } from '../state/app';
 import { THEMES, useResolvedMode } from '../themes';
+import { DENSITY } from './Density';
 import { Card, Field, Segmented } from './kit';
 
 /** People who have passed the grown-up gate in this tab (in memory only: a reload locks again). */
@@ -93,7 +94,7 @@ export function AppearanceSettings() {
         <Segmented label="Dim during session" value={ap.dim} onChange={(v) => set({ dim: v })} options={[{ value: 'off', label: 'Off' }, { value: '30', label: 'After 30 seconds' }, { value: '120', label: 'After 2 minutes' }]} />
       </Field>
       <Field label="Readouts" hint="Minimal: the picture and one line with golden ratio, octave and chance. Standard: the usual panel. Full instrument: every panel. Independent of the theme." group>
-        <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={[{ value: 'minimal', label: 'Minimal' }, { value: 'standard', label: 'Standard' }, { value: 'full', label: 'Full instrument' }]} />
+        <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={DENSITY.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>
       <label className="check">
         <input type="checkbox" checked={ap.showNumbers} onChange={(e) => set({ showNumbers: e.target.checked })} />

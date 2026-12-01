@@ -57,7 +57,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   mode: 'dark',
   session: 'dark',
   dim: '30',
-  readouts: 'standard',
+  readouts: 'full',
   showNumbers: true,
   textSize: 'device',
   highContrast: false,

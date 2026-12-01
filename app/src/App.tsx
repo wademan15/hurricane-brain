@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Logo } from './ui/components/Logo';
 import { Aurora } from './ui/components/Aurora';
 import { InfoModeProvider, InfoToggle } from './ui/components/InfoMode';
+import { DensityToggle } from './ui/components/Density';
 import { Button, Icon, Toast } from './ui/components/kit';
 import { useServices } from './ui/state/app';
 import { FitCheck } from './ui/screens/FitCheck';
@@ -84,12 +85,13 @@ export function App() {
     r.dataset.theme = ap.theme;
     r.dataset.mode = mode;
     r.dataset.session = ap.session;
+    r.dataset.density = ap.readouts;
     if (ap.highContrast) r.dataset.contrast = 'high';
     else delete r.dataset.contrast;
     if (ap.reduceColour) r.dataset.colour = 'shape';
     else delete r.dataset.colour;
     r.style.fontSize = TEXT_SIZE[ap.textSize] ?? TEXT_SIZE.device;
-  }, [ap.theme, mode, ap.session, ap.highContrast, ap.reduceColour, ap.textSize]);
+  }, [ap.theme, mode, ap.session, ap.readouts, ap.highContrast, ap.reduceColour, ap.textSize]);
 
   // One title per screen, and focus on the new screen's heading after a route change.
   const route = path.join('/');
@@ -196,7 +198,8 @@ export function App() {
         <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
         <header className="topbar" inert={covered}>
           <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
-          <div className="row" style={{ gap: 10 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <DensityToggle />
             <InfoToggle />
             <a href="#/profiles" className="who" aria-label={`Training as ${info.name}. Change person`} data-info="Who is training. Each person has their own sessions, settings and progress.">
               <span className="avatar" aria-hidden="true">{initial}</span>
@@ -221,6 +224,7 @@ export function App() {
             <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
             <InfoToggle />
           </div>
+          <div className="nav-density"><DensityToggle /></div>
           {NAV.map((n, i) => (
             <a key={n.to} href={`#/${n.to}`} className={i >= 4 ? 'nav-extra' : undefined} aria-current={section === n.to ? 'page' : undefined}>
               <Icon name={n.icon} />
