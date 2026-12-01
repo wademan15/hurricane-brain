@@ -24,6 +24,9 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] This is a biofeedback instrument. The beauty of every live screen comes from drawing the measurement itself, never from an ornament beside it.
 - [ ] The full data view shows, at once: the spectrum with every confirmed peak marked, the golden ratio pair and the octave pair labelled and lighting up when aligned, live EEG per sensor, band power over time, heart rate and HRV, and signal quality.
 - [ ] Golden ratio alignment is drawn as a cascade, exactly as the engine reports it (spec 8.3 to 8.5): every member peak marked, each step linked and labelled (x 1.62 for golden, x 2 for octave), the count of locked steps, the hold time, and a forming step shown differently from a locked one. Never a single pair standing in for the cascade. Golden and octave cascades are drawn separately and can show together.
+- [ ] Golden ratio and octave each show their own chance level, drawn as the floor of that bar or number. Never one shared chance figure.
+- [ ] The spectrum has a vertical scale in dB with its unit and the fitted background drawn. Waves carry a 1 s and a 50 µV scale mark. Every number on screen comes from an engine frame, never typed in.
+- [ ] Each theme is judged first on the two common states: one confirmed peak with no cascade, and no confirmed peak. Then on a locked cascade.
 - [ ] The person chooses the density. One control, the same on every screen, runs from a calm view (one visual driven by the data) to the full data view. The default is rich data.
 - [ ] The calm view is still data: every movement in it maps to a measured value. Nothing decorative moves.
 - [ ] Home and results lead with the person's own data (last session alignment over time, their peaks, their week), not with illustration.
@@ -33,11 +36,14 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] Simulator mode runs every screen without a headset by feeding a recorded or synthetic session through the real engine. It is clearly a preview, and nothing in it moves except from that fed signal.
 - [ ] Each theme passes every section below on its own. A theme that fails is not offered in the selector.
 
+- [ ] Themes are not skins of one layout. Across the set there are at least three structurally different live layouts.
+- [ ] No measured-looking data appears before a headset or the simulator is streaming.
+
 ### 1. Typography
 - [ ] At most two type families on a screen (one display, one text), plus tabular numerals for data.
 - [ ] One type scale, five sizes or fewer per screen. No size that is not on the scale.
 - [ ] The most important thing on the screen is at least 2x the size of body text.
-- [ ] Body text is 15 px or larger on phone. Captions never below 12 px.
+- [ ] Body text is 15 px or larger on phone. Captions, chart labels and axis ticks never below 12 px.
 - [ ] Uppercase labels have letter spacing of 0.08 em or more. Nothing else is uppercase.
 - [ ] Numbers that change use tabular figures so they do not jitter.
 - [ ] No orphaned single words on a line in headings. No text clipped or ellipsised.
@@ -64,7 +70,7 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] No 1 px grey box borders as the main way of separating things.
 
 ### 5. Illustration and graphics
-- [ ] The headset is a refined rendering: correct Muse silhouette, band thickness, ear pieces, the four sensors in the right places. Never circles standing in for a device.
+- [ ] The headset is a refined rendering: correct Muse silhouette, band thickness, ear pieces, the four sensors in the right places. Never circles standing in for a device, and never a closed loop: the Muse is an open band.
 - [ ] Every icon comes from one set with one stroke weight and one corner style. No emoji as icons.
 - [ ] The live visual has real depth: layered gradients, glow or particles. Not flat primitive shapes.
 - [ ] Nothing looks like a placeholder. If a graphic is not finished it does not ship.
@@ -72,6 +78,7 @@ Sources are the published store listings, teardown articles and studio case stud
 
 ### 6. Motion
 - [ ] Everything that moves is driven by a measured value or by the person's touch (engine rule 1).
+- [ ] Every theme ships a binding table: each visual property that moves, and the measured field that moves it.
 - [ ] Transitions between screens take 300 to 600 ms with an ease-out curve. Nothing snaps and nothing bounces more than 2 percent.
 - [ ] Live values glide (smoothed over at least 300 ms). No flicker or jumps.
 - [ ] Reduced motion is respected.
@@ -85,7 +92,7 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] Errors say what to do next in one short line and stay in the same visual language.
 
 ### 8. Copy
-- [ ] An immersive screen has 12 words or fewer, not counting numbers and the logo.
+- [ ] The calm view and first run have 12 words or fewer, not counting numbers and the logo. The full data view may carry up to 30 words of labels.
 - [ ] One primary action per screen, named with a verb of one or two words.
 - [ ] No paragraphs, disclaimers, evidence labels or hedges outside Info mode.
 - [ ] No jargon without Info mode behind it. No exclamation marks.
@@ -115,7 +122,8 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] A new person goes from opening the app to live feedback in under one minute, with no reading.
 - [ ] Every screen answers "what do I do now" with one obvious control.
 - [ ] Nothing needs a tutorial. If a control needs explaining, it is redesigned.
-- [ ] Back, stop and home are always reachable in one tap and always in the same place.
+- [ ] Back, stop and home are always reachable in one tap and always in the same place. Controls do not move between calm and full data.
+- [ ] Chooser cancelled, bad fit, headset lost and an empty Home each have a designed state in every theme.
 
 ### 13. Informative biofeedback
 - [ ] Within three seconds of looking, the person can tell if they are moving toward or away from the target.
