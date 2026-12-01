@@ -5,11 +5,9 @@ import { summarizeSignal } from '../measured';
 import { slowFrame } from '../../training/test-fixtures';
 
 describe('persona regressions', () => {
-  it("a child's profile starts with the grown-up lock on Settings, and a grown-up can turn it off", () => {
-    expect(resolveAppearance('child').lock).toBe(true);
-    expect(resolveAppearance('child', { lock: false }).lock).toBe(true);
-    expect(resolveAppearance('child', undefined, { lock: false }).lock).toBe(false);
-    expect(resolveAppearance('adult').lock).toBe(false);
+  it('Settings are never locked, whatever the age or an old stored lock', () => {
+    expect(resolveAppearance('child').lock).toBe(false);
+    expect(resolveAppearance('adult', undefined, { lock: true }).lock).toBe(false);
   });
 
   it('does not call the signal good when every sensor touches but most of the window is muscle or movement', () => {

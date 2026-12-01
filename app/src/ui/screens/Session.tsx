@@ -13,11 +13,8 @@ import { plainSentence } from '../stateStatus';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { HemisphereTable, PairTable } from '../components/LiveDetails';
 import { summarizeSignal, fmtDuration } from '../measured';
-import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings } from '../state/app';
-import { isChild, profileIaf, simpleViewOn } from '../session/child';
-import { KidsGarden } from '../components/KidsGarden';
-import { getProgram } from '../../training';
-import { levelReached } from '../../heart-training';
+import { useAppearance, useController, useProfileInfo, useServices, useSettings } from '../state/app';
+import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
 import { SessionResultsView } from '../components/ResultsView';
@@ -165,7 +162,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const { controller, view, settings: settingsStore } = useServices();
   const st = useController();
   const settings = useSettings();
-  const profile = useProfile();
   const info = useProfileInfo();
   const live = useLive();
   const ap = useAppearance();
@@ -262,7 +258,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const title = replayDone ? 'Replay finished' : s ? (s.blockTitle ?? s.programName) : (replay?.label ?? 'Replay');
   const elapsed = s ? s.elapsedS : (fin?.elapsedS ?? null);
   const simple = simpleViewOn(ap, info.ageGroup);
-  const needIaf = isChild(info.ageGroup) && profileIaf(profile) === null;
   const plain = plainSentence(live, sig.level);
   const layout = layoutOf(ap.theme);
   const exitReplay = () => {
@@ -308,13 +303,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           </Button>
         </Note>
       ) : null}
-      {needIaf && !isReplay ? <Note>Run the Calibration program first to tune the bands to this child's own alpha rhythm.</Note> : null}
       {s?.guideOffNotice ? <Note>This block breathes at {s.pacerBpm} breaths a minute. Turn on the guide sound in Settings to hear it.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
       {ap.stateLadder !== 'off' ? (
-        <StateLadderPanel names={simple ? 'kid' : ap.stateLadder} coreg={ap.coregPrompts === 'on' || (ap.coregPrompts === 'auto' && simple)} simple={simple} />
-      ) : null}
-      {s?.programId && getProgram(s.programId)?.family === 'kids' ? (
-        <KidsGarden level={levelReached(live.heart?.coherence?.score.v ?? null)} measured={live.heart?.coherence?.score.v != null} sessionKey={s.id} />
+        <StateLadderPanel names={ap.stateLadder} coreg={false} simple={false} />
       ) : null}
       {s?.ratingRequest && !isReplay ? (
         <div style={{ margin: '8px 0 12px' }}>
