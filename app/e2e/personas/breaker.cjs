@@ -10,8 +10,7 @@ async function onboard(page, { name = 'Rook', age = null } = {}) {
   // New first run: age, (skip the tuner), "Not now, look around" lands on Home. Names are no longer asked at first run; `name` is kept for the scenarios' signatures.
   await page.goto(URL);
   await page.waitForLoadState('networkidle');
-  await page.fill('input[type=number]', age === 'Child' ? '8' : age === 'Teen' ? '15' : '34');
-  await page.getByRole('button', { name: /Let.s go/ }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('button', { name: /Not now/ }).click();
   await page.waitForSelector('text=Connect headset', { timeout: 15000 });

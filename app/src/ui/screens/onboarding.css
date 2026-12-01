@@ -52,19 +52,6 @@
   min-height: 1.4em; max-width: 26ch;
 }
 
-/* age: thin numerals over a hairline */
-.ob-age { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.ob-age > span { font: 500 0.7rem var(--ob-text); letter-spacing: 0.22em; text-transform: uppercase; color: var(--ob-mute); }
-.ob-age input {
-  width: 128px; height: 64px; padding: 0; text-align: center; font: 200 3.2rem/1 var(--ob-display); color: var(--ob-cream);
-  background: transparent; border: 0; border-bottom: 1px solid var(--ob-faint); border-radius: 0; outline: none;
-  -moz-appearance: textfield; font-variant-numeric: lining-nums tabular-nums;
-}
-.ob-age input::-webkit-outer-spin-button, .ob-age input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
-.ob-age input:focus-visible { border-bottom-color: var(--ob-gold); }
-.ob-age input::placeholder { color: var(--ob-faint); }
-.ob-age input[aria-invalid='true'] { border-bottom-color: #d98a73; }
-
 /* one primary action: a quiet cream pill */
 .ob-go {
   appearance: none; border: 0; cursor: pointer; height: 54px; min-width: 216px; padding: 0 32px; border-radius: var(--ob-pill);
