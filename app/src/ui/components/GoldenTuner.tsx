@@ -5,6 +5,7 @@
  * nothing animates on its own (rule 1). The tones are steady sines in both ears, glided gently,
  * with no beat and no pulse (rules 5 and 6). This is a toy for the idea, not a measurement.
  */
+import { voiceOscillator } from '../../audio/web-voice';
 import { useEffect, useRef, useState } from 'react';
 
 export const PHI = (1 + Math.sqrt(5)) / 2;
@@ -50,8 +51,9 @@ export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h:
       g.connect(ctx.destination);
       const a = ctx.createOscillator();
       const b = ctx.createOscillator();
-      a.type = 'sine';
-      b.type = 'sine';
+      // The app's own voice (the chosen sound character), never a bare tone.
+      voiceOscillator(ctx, a, BASE_HZ);
+      voiceOscillator(ctx, b, BASE_HZ * 1.6);
       a.frequency.value = BASE_HZ;
       b.frequency.value = BASE_HZ * ratio;
       const ga = ctx.createGain();

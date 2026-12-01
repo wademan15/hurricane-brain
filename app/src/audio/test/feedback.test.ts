@@ -23,7 +23,7 @@ import {
 } from '../settings.ts';
 import { createSoundscape } from '../soundscapes.ts';
 import { SynthCore } from '../synth-core.ts';
-import { SR, centroid, fastFrame, heartFrame, maxAbs, maxDiff, rms, slice, slowFrame, spectrum } from './helpers.ts';
+import { DRY, SR, centroid, fastFrame, heartFrame, maxAbs, maxDiff, rms, slice, slowFrame, spectrum } from './helpers.ts';
 
 // Long offline renders.
 vi.setConfig({ testTimeout: 120_000 });
@@ -51,6 +51,7 @@ function renderFb(
   settings: AudioSettingsPatch = {},
   opts: { frames?: (t: number, tick: number) => Frame[]; at?: At[]; setup?: (core: SynthCore) => void } = {},
 ): FbRender {
+  settings = { ...DRY, ...settings };
   const core = new SynthCore(SR, settings);
   const fb = new FeedbackBinder(settings);
   const binder = new FrameBinder(settings);

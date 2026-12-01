@@ -144,7 +144,8 @@ export class FrameBinder {
     const beats: ScheduledBeat[] = [];
     if (frame.kind === 'slow') this.slow = frame;
     else if (frame.kind === 'fast') this.fast = frame;
-    else {
+    else if (frame.kind === 'heart' && Array.isArray(frame.beats)) {
+      // Only heart frames carry beats; other frame kinds (depth, events) are not this layer's input.
       this.heart = frame;
       this.scheduleBeats(frame, coreNowS, beats);
     }
@@ -290,6 +291,8 @@ export class FrameBinder {
       ? slow.tracks.find((t) => t.band === 'alpha' && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
       : undefined;
     const bedOn = alpha !== null && alphaTrack !== undefined;
+    // The bed is tuned to that rhythm's measured frequency (null: it keeps its last tuning).
+    const bedFreq = alphaTrack ? num(alphaTrack.freq) : null;
     traces.push({
       element: 'bed',
       on: bedOn,
@@ -297,12 +300,13 @@ export class FrameBinder {
         [`slow.spectra[site=${s.bedSite}].bands.alpha.above_bg_db.v`]: alpha,
         'slow.tracks[band=alpha].id': alphaTrack ? alphaTrack.id : null,
         'slow.tracks[band=alpha].state': alphaTrack ? alphaTrack.state : null,
+        'slow.tracks[band=alpha].freq.v': bedFreq,
         'baseline.alphaAboveBgDbMean': this.baseline ? this.baseline.alphaAboveBgDbMean : null,
       },
       mapping: bedOn
         ? `warmth ${(warmth * 100).toFixed(0)}% = (${alpha!.toFixed(2)} - ${ref.toFixed(2)} dB) / ${s.warmthRangeDb} dB${this.baseline ? '' : ' (no baseline set: relative to background)'}`
         : `fading out over ${s.bedFadeS} s`,
-      smoothing: `warmth one-pole tau ${s.warmthTauS} s; steadiness (hold) tau ${s.steadyTauS} s; presence fade ${s.bedFadeS} s`,
+      smoothing: `warmth one-pole tau ${s.warmthTauS} s; steadiness (hold) tau ${s.steadyTauS} s; tuning one-pole tau ${s.bedPitchTauS} s; presence fade ${s.bedFadeS} s`,
       why: bedOn ? 'ok' : !slow ? 'stale' : !spec ? 'no_data' : alpha === null ? spec.bands.alpha.above_bg_db.why : 'not_confirmed',
     });
     traces.push({
@@ -342,7 +346,7 @@ export class FrameBinder {
     });
 
     this.traces = traces;
-    return { voices, bed: { on: bedOn, warmth, artifact } };
+    return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null } };
   }
 }
 

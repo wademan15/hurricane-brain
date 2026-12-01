@@ -11,6 +11,7 @@
  */
 import { FEELINGS, sampleForm, type SenticFeelingId } from './forms';
 import { SENTIC_PARAMS as P } from './params';
+import { voiceOscillator } from '../audio/web-voice';
 
 type Ctx = AudioContext;
 
@@ -56,8 +57,10 @@ export class SenticVoice {
     lp.connect(this.master);
     const oscs = tone.ratios.map((r, i) => {
       const o = ctx.createOscillator();
-      o.type = tone.brightness > 0.3 && i === 0 ? 'triangle' : 'sine';
-      o.frequency.value = Math.min(700, tone.baseHz * r);
+      const hz = Math.min(700, tone.baseHz * r);
+      // The app's own voice (the chosen sound character): eight locked harmonics, never a bare tone.
+      voiceOscillator(ctx, o, hz);
+      o.frequency.value = hz;
       const g = ctx.createGain();
       g.gain.value = 1 / (tone.ratios.length * (1 + 0.35 * i));
       o.connect(g);

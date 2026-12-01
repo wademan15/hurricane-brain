@@ -9,7 +9,8 @@
  *   audio.getDebug();                           // every sounding voice and the field driving it
  *
  * The worklet module is bundled by Vite through the `?worker&url` suffix (see README, "Worklet
- * loading"), so the worklet can import the shared core.
+ * loading"), so the worklet can
+import the shared core.
  */
 
 import type { Frame } from '../engine/frames.ts';
@@ -21,6 +22,7 @@ import type { FeedbackInputs } from './feedback-types.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthStatus, VoiceStatus } from './synth-core.ts';
+import { setWebCharacter } from './web-voice.ts';
 import workletUrl from './worklet.ts?worker&url';
 
 export interface SoundingVoice {
@@ -165,6 +167,7 @@ export class AudioEngine {
   }
 
   setSettings(patch: AudioSettingsPatch): void {
+    if (patch.character !== undefined) setWebCharacter(patch.character);
     this.settings = mergeSettings(this.settings, patch);
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);

@@ -166,10 +166,18 @@ export interface Rendered {
 }
 
 /**
+ * The layer tests measure each layer dry, without turbulence and with quick followers (exact timing,
+ * pitch and silence; the mechanics, not the default voicing). The space, the turbulence, the defaults
+ * and the full mix: space.test.ts.
+ */
+export const DRY: AudioSettingsPatch = { space: { amount: 0 }, turbulence: { amount: 0 }, pitchTauS: 0.15, toneLoudnessTauS: 0.25, heartPitchHz: 58 };
+
+/**
  * Render `seconds` of a scripted session offline, exactly as live: binder + core, frames delivered
- * at block boundaries, core time = session time.
+ * at block boundaries, core time = session time. Dry unless `settings.space` says otherwise.
  */
 export function renderSession(script: Script, seconds: number, settings: AudioSettingsPatch = {}, setup?: (core: SynthCore, binder: FrameBinder) => void): Rendered {
+  settings = { ...DRY, ...settings };
   const core = new SynthCore(SR, settings);
   const binder = new FrameBinder(settings);
   setup?.(core, binder);

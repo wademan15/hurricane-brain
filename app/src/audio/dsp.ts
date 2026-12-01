@@ -109,6 +109,14 @@ export class Svf {
     this.a2 = this.g * this.a1;
     this.a3 = this.g * this.a2;
   }
+  /** Forget everything inside (only while its output is not being heard). */
+  reset(): void {
+    this.ic1 = 0;
+    this.ic2 = 0;
+    this.lp = 0;
+    this.bp = 0;
+    this.hp = 0;
+  }
   run(x: number): number {
     const v3 = x - this.ic2;
     const v1 = this.a1 * this.ic1 + this.a2 * v3;

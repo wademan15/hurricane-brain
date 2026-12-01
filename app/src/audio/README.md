@@ -97,6 +97,41 @@ moves a 13 Hz tone by several Hz within a second) into level swings that are not
 | Breath guide (NOT a measurement) | settings `breathGuide.enabled` (default **false**), `breathGuide.bpm` | slow swell of soft air at the pacer rate, louder and brighter on the in-breath | on/off fade `breathFadeS` 2 s |
 | Personal anchor | explicit `playAnchor(params)` only | parametric voice | its own attack and release (each >= 1 s) |
 
+## Sound characters, space and turbulence (2026-12-01)
+
+Every pitched sound reads one recipe, the sound character (`settings.character`, `timbre.ts`). There are
+twelve: velvet (default), glass, cedar, halo, amber, tide, silk, bronze, aurora, ember, moss, zenith.
+A recipe is the levels of eight harmonics, a fixed formant, the chord of the bed, the size of the space
+and the body of the heartbeat. No sound is a bare tone.
+
+| Element | What changed | Declared numbers |
+| --- | --- | --- |
+| Tracking tone | eight harmonics of the measured pitch x 32, all from one phase (nothing in a voice beats); levelled per character | `pitchTauS` 0.8 s (was 0.15: the fast estimate wanders by hundreds of cents a second), `toneLoudnessTauS` 1 s |
+| Blooms | golden ratio: sub-octave, doubling and a tenth (m 1, 2, 5, 10 of the half-frequency phase); octave: m 4, 8, 16; both: m 3, 6, 9, 12. No shared partial | `BLOOM_PARTIALS` |
+| Bed | a chord of resonant air tuned to `SlowFrame.tracks[band=alpha].freq.v` x 32 / 2 (`BedControl.freqHz`); fuller and deeper as alpha rises | `bedPitchTauS` 4 s, `CHARACTERS[id].bed` |
+| Heartbeat | harmonics 1, 2, 3, 4, 6, 8, 10, 12 of the pulse pitch, upper ones dying first, 60 ms raised-cosine attack | `heartPitchHz` 76, `VOICE_PARAMS` |
+| Breath guide | air through a soft band that opens with the lungs; the tone voice is the character at 110 Hz with its fifth | `VOICE_PARAMS` |
+| Space (`space.ts`) | one static late tail for every layer: predelay >= 80 ms, three allpass diffusers, eight delay lines 47 to 137 ms in a Householder loop, low-passed, decorrelated left and right. Decays to exact zero | `SPACE_PARAMS`, `SPACE_SENDS`, `settings.space.amount` |
+| Turbulence | each tone carries a band of air around its pitch and its character's rough harmonics; its golden ratio bloom amount (or `VoiceControl.rough` from the vortex damping model, docs/spec/vortex-physics.md section 13) damps the air and moves the harmonics to the golden-damped series (each harmonic the one below divided by phi) | `VOICE_PARAMS.airQ`, `airLevel`, `settings.turbulence.amount` |
+
+Why the tone and bloom sends are low: the tail of a tone is at the same frequencies as the tone, so the
+two add in or out of phase as the measured pitch wanders, and that is a level change that is not in the
+data. Measured on `both_phi_octave_12db`, bloom layer, worst change of the 250 ms RMS: 13.4% dry, 20 to
+24% with a send of 0.5, under 20% for all twelve characters at 0.15 (the test limit). The bed is noise,
+so it cannot interfere with its own tail, and carries most of the sense of space.
+
+Loudness (`loudness.ts`: BS.1770 LUFS, a phone-speaker high-pass at 350 Hz, `levelSwing`). For every
+character, tone, bed, both blooms, heartbeat and breath guide sit within 6 LU of each other; on a phone
+speaker the tone keeps its level within 6 LU, the bed within 12, the breath guide within 3.
+
+Listening: `npx vitest run e2e/render-sound-characters.test.ts` writes the twelve characters from one
+recorded session to `e2e/out/sound-characters/` with a measured report. In the app: Settings, Sound
+character (a tap chooses and plays a short demonstration).
+
+Known and open: partials of different tones can still land near each other (an octave cascade is by
+definition 1 : 2 : 4) and interfere slowly. Nothing in the engine does this on purpose, and the slower
+pitch follower makes it slower, but ducking near-coincident partials across voices is not built yet.
+
 Safety rules in the code:
 
 - No layer sounds without a measurement behind it, except the labelled breath guide and an anchor
@@ -136,7 +171,6 @@ All in `settings.ts` (`DEFAULT_AUDIO_SETTINGS`), clamped by `mergeSettings`:
 | `toneLoudnessTauS` | 0.25 s | 0.05..2 |
 | `heightFloorDb`, `heightFullDb` | 0, 15 dB | |
 | `rolloffStartHz`, `rolloffDbPerOctave` | 700 Hz, 6 dB/oct | |
-| `toneHarmonic2` | 0.1 (exact 2x, helps small speakers; 0 = pure sine) | 0..0.3 |
 | `maxVoices` | 6 | 1..8 |
 | `bedSite` | `'temporal'` | any Site |
 | `warmthRangeDb` | 6 dB | 1..30 |
@@ -171,7 +205,7 @@ All in `settings.ts` (`DEFAULT_AUDIO_SETTINGS`), clamped by `mergeSettings`:
 
 Target scalp to ear under about 350 ms. **Recommend wired headphones**: Bluetooth alone can use the whole
 budget. Small speakers cannot reproduce delta tones (32 to 128 Hz after x32) or the 58 Hz heartbeat;
-the UI should say so. The tone's second harmonic (`toneHarmonic2`) keeps some presence there.
+the UI should say so. Every tone has eight harmonics and the heartbeat has harmonics up to 12 x its pitch, which keeps them present there (measured per character in `test/space.test.ts`).
 
 The heartbeat is scheduled, not immediate: `Beat.t` is mapped to the audio clock using the smallest
 observed (audio time minus frame time) over the last ~10 s of frames, then `heartLatencyS` is added.
