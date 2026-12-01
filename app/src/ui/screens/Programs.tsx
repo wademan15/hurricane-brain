@@ -224,19 +224,11 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       {locked ? <Note tone="warn">{locked}</Note> : null}
 
       <Card>
-        <h2>What it is</h2>
+        <h2 data-info={['Before you start:', ...program.safetyNotes, ...program.contraindications, ...cautions].join(' ')}>What it is</h2>
         <p>{program.description}</p>
         <p className="small"><a href={`#/learn/programs/${program.id}`}>The science behind {program.name}</a></p>
       </Card>
 
-      <Card>
-        <h2>Cautions</h2>
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          {[...program.safetyNotes, ...program.contraindications, ...cautions].map((t) => (
-            <li key={t} style={{ marginBottom: 6 }}>{t}</li>
-          ))}
-        </ul>
-      </Card>
 
       <Card>
         <h2>Your choices</h2>

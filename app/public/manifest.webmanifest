@@ -1,7 +1,7 @@
 {
   "name": "Cohereah",
   "short_name": "Cohereah",
-  "description": "Brainwave and heart biofeedback for Muse headbands. Everything stays on your device.",
+  "description": "See your mind. Hear it. A live brainwave instrument for Muse headsets, in Chrome on Android and Windows.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
