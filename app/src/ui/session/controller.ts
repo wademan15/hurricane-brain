@@ -19,8 +19,9 @@ import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
 import { headsetFeedbackToAudioPatch } from '../../audio/settings.ts';
 import {
-  MuseDevice, PolarH10, ReplaySource, SessionClock, bluetoothAvailable, describeError, mergeStreams, readRecording,
-  type ConnectionState, type DeviceSource, type ParsedRecording, type StatusEvent,
+  HeadsetLog, MUSE_SETTLE_SAMPLES, MuseDevice, PolarH10, ReplaySource, SessionClock, bluetoothAdapterAvailable, bluetoothAvailable,
+  describeError, headsetLogBaseName, mergeStreams, readRecording, rememberedDevices,
+  type BluetoothLike, type ConnectionState, type DeviceSource, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
 import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
@@ -95,8 +96,10 @@ export interface ControllerDeps {
   now?: () => Date;
   random?: () => number;
   bluetoothAvailable?: () => boolean;
-  /** Test hooks for live devices. */
-  museFactory?: (clock: SessionClock) => DeviceSource;
+  /** Web Bluetooth for the adapter check and remembered devices; defaults to navigator.bluetooth. Null: none. */
+  bluetooth?: BluetoothLike | null;
+  /** Test hooks for live devices. `device`: a remembered headset (skips Chrome's list). */
+  museFactory?: (clock: SessionClock, device?: BluetoothDevice) => DeviceSource;
   strapFactory?: (clock: SessionClock) => DeviceSource;
   /** How long frames must be quiet before a replay is considered finished, ms. */
   replaySettleMs?: number;
@@ -160,6 +163,10 @@ export interface FinishedView {
 
 export interface ControllerState {
   bluetooth: boolean;
+  /** True only when the browser says the Bluetooth adapter is off or missing (getAvailability() returned false). */
+  bluetoothOff: boolean;
+  /** Name of a headset this site was given before (navigator.bluetooth.getDevices()), offered as "Reconnect <name>". */
+  rememberedMuse: string | null;
   link: null | { kind: 'live' | 'replay'; heartOnly: boolean };
   muse: DeviceView;
   strap: DeviceView;
@@ -177,6 +184,9 @@ export interface ControllerState {
   notice: string | null;
   soundOn: boolean;
 }
+
+/** Source states that no longer hold the slot: a new connect may start. */
+const DEAD_STATES = new Set<ConnectionState>(['idle', 'stopped', 'failed']);
 
 const emptyDevice = (): DeviceView => ({ state: 'none', detail: null, attempt: null, retryInMs: null, name: null, battery: null });
 
@@ -282,16 +292,72 @@ export class SessionController {
   private replayWanted: string | null = null;
   /** A sleep night riding on the current free session (app/src/sleep). */
   private sleepRun: SleepRunHooks | null = null;
+  /**
+   * The headset log (Settings > Headset, or a long press on the first-run info button): device
+   * events, commands and counts across connections, for diagnosing a first contact.
+   */
+  readonly headsetLog = new HeadsetLog();
+  /** The raw recording of the last closed live connection, kept for "Save headset log". */
+  private lastLinkBytes: Uint8Array | null = null;
+  private rememberedMuseDevice: BluetoothDevice | null = null;
 
   constructor(deps: ControllerDeps) {
     this.deps = deps;
     this.hub = new FrameHub();
     this.state = {
       bluetooth: (deps.bluetoothAvailable ?? bluetoothAvailable)(),
+      bluetoothOff: false, rememberedMuse: null,
       link: null, muse: emptyDevice(), strap: emptyDevice(), engine: 'none', engineError: null, engineInfo: null,
       streams: null, gaps: 0, clockS: null, session: null, finished: null, replay: null, notice: null, soundOn: true,
       stream: { state: 'idle' },
     };
+    if (this.state.bluetooth) {
+      void this.checkAdapter();
+      void this.findRememberedMuse();
+      const bt = this.bt() as (BluetoothLike & Partial<EventTarget>) | null;
+      bt?.addEventListener?.('availabilitychanged', () => void this.checkAdapter());
+    }
+  }
+
+  // ---- Bluetooth adapter and remembered headset ------------------------------------------------
+  private bt(): BluetoothLike | null {
+    if (this.deps.bluetooth !== undefined) return this.deps.bluetooth;
+    return bluetoothAvailable() ? (navigator.bluetooth as BluetoothLike) : null;
+  }
+
+  /** Ask the browser whether the adapter is on; sets `bluetoothOff`. */
+  async checkAdapter(): Promise<boolean | null> {
+    const available = await bluetoothAdapterAvailable(this.bt());
+    this.headsetLog.setAdapterAvailable(available);
+    if ((available === false) !== this.state.bluetoothOff) this.set({ bluetoothOff: available === false });
+    return available;
+  }
+
+  /** Look for a headset this site was given before; sets `rememberedMuse`. */
+  async findRememberedMuse(): Promise<string | null> {
+    const found = (await rememberedDevices('Muse', this.bt()))[0] ?? null;
+    this.rememberedMuseDevice = found;
+    const name = found ? (found.name ?? 'Muse') : null;
+    if (name !== this.state.rememberedMuse) this.set({ rememberedMuse: name });
+    return name;
+  }
+
+  // ---- headset link info (read-only, for the UI) -----------------------------------------------
+  /** Device name, battery, firmware, link state, notification counts, time to first sample, stats. */
+  linkInfo = (): LinkInfo => this.headsetLog.linkInfo();
+  /** Called when linkInfo() may have changed (input counts at most twice a second). */
+  subscribeLinkInfo = (fn: () => void): (() => void) => this.headsetLog.subscribe(fn);
+
+  /**
+   * The headset log files: the raw recording of the current live connection from its connect
+   * (or of the last closed one), and the JSON summary. Null bytes when there was no connection.
+   */
+  headsetLogFiles(env: { userAgent: string; platform: string }): { baseName: string; hbraw: Uint8Array | null; json: string } {
+    const baseName = headsetLogBaseName(this.now().getTime());
+    const live = this.link?.kind === 'live' ? this.link.recorder : null;
+    const hbraw = live ? live.snapshot() : this.lastLinkBytes;
+    const json = this.headsetLog.exportJson({ ...env, recordingFile: hbraw ? `${baseName}.hbraw` : null, recordingBytes: hbraw?.length ?? null });
+    return { baseName, hbraw, json: JSON.stringify(json, null, 2) };
   }
 
   // ---- observable state ---------------------------------------------------------------------
@@ -341,7 +407,7 @@ export class SessionController {
       kind, heartOnly, clock,
       recorder: kind === 'live'
         ? new LinkRecorder({
-            clock: { eegRateHz: heartOnly ? null : 256 },
+            clock: { eegRateHz: heartOnly ? null : 256, settleSamples: MUSE_SETTLE_SAMPLES },
             devices: [],
             meta: { seed, mains_hz: mains, engineOverrides: overrides, appVersion: APP_VERSION, heartOnly },
             createdAt: created,
@@ -385,28 +451,48 @@ export class SessionController {
     return this.sim !== null;
   }
 
-  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
-    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
+  /**
+   * Connect the headset. Call from a tap. `remembered`: connect the headset offered as
+   * `rememberedMuse` without Chrome's list; if that fails, Chrome's list opens instead.
+   */
+  async connectMuse(opts: { simulate?: boolean; remembered?: boolean } = {}): Promise<void> {
+    // A source left idle (chooser closed), stopped or failed does not block a new try.
+    if (this.link?.sources.some((s) => s.kind === 'muse' && !DEAD_STATES.has(s.state))) return;
     const link = this.ensureLiveLink(false);
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
       this.sim = createSimMuse();
     }
+    const device = opts.remembered && !opts.simulate ? (this.rememberedMuseDevice ?? undefined) : undefined;
     const dev = opts.simulate
       ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
-      : this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
+      : this.deps.museFactory ? this.deps.museFactory(clock, device) : new MuseDevice({ clock, device, ...(this.deps.bluetooth ? { bluetooth: this.deps.bluetooth } : {}) });
     this.wire(link, dev);
     try {
       await dev.start();
     } catch (e) {
+      if (device) {
+        // The remembered headset did not answer: fall back to Chrome's list. If the tap has
+        // expired by now, Chrome refuses the list (SecurityError) and one more tap opens it.
+        const name = this.state.rememberedMuse ?? 'The headset';
+        this.rememberedMuseDevice = null;
+        this.set({ rememberedMuse: null });
+        try {
+          return await this.connectMuse();
+        } catch (e2) {
+          if (e2 instanceof Error && e2.name === 'SecurityError') this.set({ notice: `${name} did not answer. Tap Connect headset to pick it from the list.` });
+          throw e2;
+        }
+      }
       this.set({ notice: describeError(e) });
+      void this.checkAdapter();
       throw e;
     }
   }
 
   async connectStrap(opts: { heartOnly?: boolean } = {}): Promise<void> {
-    if (this.link?.sources.some((s) => s.kind === 'chest_strap' && s.state !== 'stopped' && s.state !== 'failed')) return;
+    if (this.link?.sources.some((s) => s.kind === 'chest_strap' && !DEAD_STATES.has(s.state))) return;
     const link = this.ensureLiveLink(opts.heartOnly ?? (this.link?.heartOnly ?? false));
     const clock = link.clock as SessionClock;
     const dev = this.deps.strapFactory ? this.deps.strapFactory(clock) : new PolarH10({ clock });
@@ -415,6 +501,7 @@ export class SessionController {
       await dev.start();
     } catch (e) {
       this.set({ notice: describeError(e) });
+      void this.checkAdapter();
       throw e;
     }
   }
@@ -428,6 +515,8 @@ export class SessionController {
   private wire(link: Link, src: DeviceSource): void {
     // The recorder attaches first so it sees every event before anything that might transfer a buffer.
     if (link.recorder) link.offs.push(link.recorder.attach(src));
+    // The headset log writes its NOTE records (commands, status changes, errors) into the same recording.
+    if (link.kind === 'live') link.offs.push(this.headsetLog.attach(src, link.recorder));
     link.sources.push(src);
     const slotKey = src.kind === 'muse' ? 'muse' : src.kind === 'chest_strap' ? 'strap' : null;
     const offs = [
@@ -465,7 +554,8 @@ export class SessionController {
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
       }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
-      // Link hiccups are shown by the connection status line; the technical text goes to the console only.
+      // Link hiccups are shown by the connection status line; the technical text goes to the
+      // console and to the headset log (attached above, with a NOTE record in the recording).
       src.on('error', (e) => console.warn('[device]', e.message)),
     ];
     if (link.kind === 'replay') offs.push(src.on('input', (i) => this.flushNotes(link, i.tUs)));
@@ -554,7 +644,8 @@ export class SessionController {
     } catch {
       /* ignore */
     }
-    link.recorder?.finish();
+    // Kept for "Save headset log" until the next connection, whether or not a session ran.
+    if (link.recorder) this.lastLinkBytes = link.recorder.finish();
     this.hub.reset();
     this.releaseAudio();
     this.set({ link: null, muse: emptyDevice(), strap: emptyDevice(), engine: 'none', engineInfo: null, streams: null, clockS: null, replay: null });

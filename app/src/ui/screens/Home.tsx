@@ -13,6 +13,7 @@ import { toLite } from './Progress';
 import { MODE_NAMES, SESSION_MODE_IDS } from '../session/plan';
 import { deviceText } from '../components/bits';
 import { BLUETOOTH_UNAVAILABLE, HOME_COPY, MODE_TAGS, SESSION_MODE_COPY, WIRED_NOTE } from '../copy';
+import { BLUETOOTH_OFF_TEXT } from '../../device';
 import { fmtDateTime, fmtDuration } from '../measured';
 import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings, useAsync } from '../state/app';
 import { useStarter } from '../state/start';
@@ -132,6 +133,10 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             <Button variant="primary" size="big" block disabled={!ready || busy !== null} onClick={() => run('quick', () => begin({ kind: 'free' }))}>
               <span aria-hidden="true">▶ </span>Quick start: free session
             </Button>
+          ) : st.rememberedMuse && !museBusy ? (
+            <Button variant="primary" size="big" block disabled={!st.bluetooth || busy !== null} onClick={() => run('muse', () => controller.connectMuse({ remembered: true }))}>
+              Reconnect {st.rememberedMuse}
+            </Button>
           ) : (
             <Button variant="primary" size="big" block disabled={!st.bluetooth || museBusy || busy !== null} onClick={() => run('muse', () => controller.connectMuse())}>
               {museBusy ? 'Connecting' : 'Connect headset'}
@@ -171,6 +176,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         </div>
         <InterruptedSessions onChange={() => { sessions.reload(); recs.reload(); }} />
         {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
+        {st.bluetooth && st.bluetoothOff && !connected ? <Note tone="warn">{BLUETOOTH_OFF_TEXT}</Note> : null}
         {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}
         {st.notice ? (
           <Note tone="warn">

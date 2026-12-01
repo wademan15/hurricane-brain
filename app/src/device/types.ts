@@ -51,6 +51,8 @@ export interface LinkConfig {
   eegChars?: number[];
   /** Classic only: PPG characteristics subscribed. */
   ppgChars?: number[];
+  /** Classic only: accelerometer and gyroscope characteristics subscribed (absent in older recordings). */
+  motionChars?: number[];
 }
 
 /** What the decoders consume. Live devices produce these; recordings store them; replay feeds them back. */
@@ -144,8 +146,29 @@ export interface GapEvent {
 
 export interface InfoEvent {
   slot: DeviceSlot;
-  /** A JSON object the device sent (Muse: version and status replies). */
+  /**
+   * A JSON object the device sent (Muse: version and status replies), or a decoded diagnostic
+   * reading marked by `source` (Muse Classic telemetry: `{ source: 'telemetry', fuel_gauge_mv,
+   * temperature_raw }`).
+   */
   json: Record<string, unknown>;
+}
+
+/**
+ * One command written to the headset's control characteristic, after its outcome is known.
+ * Diagnostic only (the headset log); decoders never see it.
+ */
+export interface CommandEvent {
+  slot: DeviceSlot;
+  cmd: string;
+  /** The reply's "rc" (0 = accepted), or null when no reply came or none was waited for. */
+  rc: number | null;
+  /** 'rc': a reply came. 'no reply': the wait timed out. 'not awaited': written without waiting. 'write failed': the write threw. */
+  outcome: 'rc' | 'no reply' | 'not awaited' | 'write failed';
+  /** Milliseconds from the start of the write to the reply, the timeout, or the end of the write. */
+  ms: number;
+  /** The write error, for 'write failed'. */
+  error?: string;
 }
 
 export interface DeviceErrorEvent {
@@ -166,6 +189,8 @@ export interface DeviceEvents {
   gap: GapEvent;
   info: InfoEvent;
   error: DeviceErrorEvent;
+  /** A control command and its outcome (live Muse only). */
+  command: CommandEvent;
   /** Every decoder input, for the recorder. */
   input: DeviceInput;
 }
