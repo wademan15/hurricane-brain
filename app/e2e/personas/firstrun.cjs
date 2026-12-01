@@ -57,7 +57,23 @@ const kid = process.argv[3] === 'kid';
   console.log('there you are:', held, 'sensors:', await page.$$eval('[data-sensor]', (els) => els.map((e) => e.dataset.sensor + ':' + e.dataset.state).join(' ')).catch(() => '-'), 'device:', await page.locator('[data-testid=ob-device]').innerText().catch(() => '-'), 'traces:', await page.locator('[data-testid=raw-traces]').count());
   await shot('there-you-are');
   await page.waitForSelector('[data-testid=live-session]', { timeout: 20000 }).catch(() => console.log('no live-session testid'));
-  await sleep(5000);
+  // the first session: Blink, Soften your face, Close your eyes, with the rings on the two strongest peaks
+  const guide = async () => page.locator('[data-testid=first-guide]').getAttribute('data-cue', { timeout: 500 }).catch(() => 'gone');
+  const ringR = async () => page.locator('[data-testid=first-rings]').getAttribute('data-ratio', { timeout: 500 }).catch(() => '-');
+  console.log('title:', (await page.locator('.live-top .title').innerText()).replace(/\n/g, ' | '));
+  const seen = [];
+  for (let i = 0; i < 160; i++) {
+    const c = await guide();
+    if (seen[seen.length - 1] !== c) {
+      seen.push(c);
+      console.log('cue:', c, 'ratio:', await ringR(), 'dim veil:', await page.locator('[data-testid=dim-veil]').count());
+      if (c !== 'gone') await shot('first-' + c);
+    }
+    if (c === 'eyes' && (await ringR())) break;
+    await sleep(250);
+  }
+  await sleep(4000);
+  console.log('after: cue', await guide(), 'ratio', await ringR());
   await shot('live');
   console.log('hash:', await page.evaluate(() => location.hash), 'simple view:', await page.locator('[data-testid=simple-view]').count());
   console.log('console:', log.slice(0, 10).join('\n'));
