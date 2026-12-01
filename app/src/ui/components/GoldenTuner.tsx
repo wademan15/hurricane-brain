@@ -98,21 +98,20 @@ export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h:
   const ringB = outer * scale;
   const pos = (ratio - MIN) / (MAX - MIN);
   const tick = (v: number) => `${((v - MIN) / (MAX - MIN)) * 100}%`;
-  const glowColor = gold >= violet ? `rgba(217,178,99,${0.15 + gold * 0.7})` : `rgba(160,150,240,${0.15 + violet * 0.7})`;
 
   return (
     <div className={`gt ${hit ? `gt-hit gt-${hit}` : ''}`} data-testid="golden-tuner" data-hit={hit ?? ''}>
       <svg viewBox="-130 -130 260 260" className="gt-rings" aria-hidden="true" data-info={info ? 'rings' : undefined}>
         <defs>
           <radialGradient id="gt-bloom">
-            <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.55} />
+            <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.32} />
             <stop offset="1" stopColor="#000" stopOpacity="0" />
           </radialGradient>
         </defs>
-        <circle r={ringB + 12} fill="url(#gt-bloom)" />
-        <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.75" strokeWidth="2" />
-        <circle r={ringB} fill="none" stroke={glowColor} strokeWidth={2 + Math.max(gold, violet) * 4} />
-        <circle r="5" fill="#d9b263" />
+        <circle r={ringB + 14} fill="url(#gt-bloom)" />
+        <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.55" strokeWidth="0.8" />
+        <circle r={ringB} fill="none" stroke={gold >= violet ? '#e9cd94' : '#b9b2f0'} strokeOpacity={0.35 + Math.max(gold, violet) * 0.6} strokeWidth={0.8 + Math.max(gold, violet) * 1.2} />
+        <circle r="2.2" fill="#d9b263" />
       </svg>
       <div className="gt-read" aria-live="polite">
         <span className="gt-num">{ratio.toFixed(3)}</span>

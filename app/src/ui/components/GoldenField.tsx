@@ -10,15 +10,15 @@
 import { useEffect, useRef } from 'react';
 
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-const N = 377;
+const N = 987;
 
 export interface FieldPointer { x: number; y: number }
 
-export function GoldenField({ pointer, energy, kid = false }: { pointer: FieldPointer | null; energy: number[] | null; kid?: boolean }) {
+export function GoldenField({ pointer, energy }: { pointer: FieldPointer | null; energy: number[] | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const size = useRef({ w: 0, h: 0, dpr: 1 });
-  const inputs = useRef({ pointer, energy, kid });
-  inputs.current = { pointer, energy, kid };
+  const inputs = useRef({ pointer, energy });
+  inputs.current = { pointer, energy };
 
   const draw = () => {
     const c = ref.current;
@@ -27,7 +27,7 @@ export function GoldenField({ pointer, energy, kid = false }: { pointer: FieldPo
     if (!ctx) return;
     const { w, h, dpr } = size.current;
     if (!w || !h) return;
-    const { pointer: p, energy: e, kid: k } = inputs.current;
+    const { pointer: p, energy: e } = inputs.current;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const cx = w / 2;
@@ -52,28 +52,21 @@ export function GoldenField({ pointer, energy, kid = false }: { pointer: FieldPo
         const d = Math.hypot(dx, dy) || 1;
         if (d < lens) {
           const f = 1 - d / lens;
-          const push = f * f * lens * 0.22;
+          const push = f * f * lens * 0.16;
           x += (dx / d) * push;
           y += (dy / d) * push;
-          glow = Math.max(glow, f);
+          glow = Math.max(glow, f * f);
         }
       }
-      const base = 0.9 + (i / N) * 1.6;
-      const rad = base * (1 + glow * 2.4);
-      // gold for the field, a cooler violet in the outer rings; kids get a warmer, rounder palette
-      // gold at the centre to violet at the rim (kids: coral to aqua), lifting toward cream as it glows
+      // fine grains of light: warm gold near the centre cooling to pale steel at the rim
       const outer = i / N;
-      const [c0, c1] = k ? [[255, 150, 120], [110, 220, 210]] : [[217, 178, 99], [154, 148, 224]];
-      const mix = (j: number) => Math.round((c0[j] + (c1[j] - c0[j]) * outer) * (1 - glow * 0.35) + 246 * glow * 0.35);
+      const c0 = [233, 205, 148];
+      const c1 = [150, 165, 196];
+      const mix = (j: number) => Math.round(c0[j] + (c1[j] - c0[j]) * Math.sqrt(outer));
       const rgb = `${mix(0)}, ${mix(1)}, ${mix(2)}`;
-      const alpha = 0.3 + glow * 0.7;
-      if (glow > 0.15) {
-        ctx.fillStyle = `rgba(${rgb}, ${alpha * 0.2})`;
-        ctx.beginPath();
-        ctx.arc(x, y, rad * 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
+      const rad = (0.55 + outer * 0.75) * (1 + glow * 1.3);
+      const alpha = (0.16 + (1 - outer) * 0.14) + glow * 0.62;
+      ctx.fillStyle = `rgba(${rgb}, ${Math.min(1, alpha)})`;
       ctx.beginPath();
       ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fill();

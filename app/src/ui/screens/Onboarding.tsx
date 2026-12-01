@@ -15,6 +15,7 @@ import { GENERAL_SAFETY, PHOTOSENSITIVITY, PRIVACY_SENTENCE, SAFETY_QUESTIONS } 
 import { WELLNESS } from '../../learn/content';
 import { GoldenField, fieldEnergy, type FieldPointer } from '../components/GoldenField';
 import { GoldenTuner, type TunerHit } from '../components/GoldenTuner';
+import { Headband } from '../components/Headband';
 import { muscleOk, useFitHold } from '../state/fit';
 import { useController, useServices, useSettings } from '../state/app';
 import { useStarter } from '../state/start';
@@ -45,12 +46,7 @@ const INFO: Record<string, string> = {
   fine: 'Safety, privacy and the health questions. Everything stays on this device.',
 };
 
-const SENSORS: { name: string; x: number; y: number }[] = [
-  { name: 'TP9', x: 14, y: 62 },
-  { name: 'AF7', x: 34, y: 22 },
-  { name: 'AF8', x: 66, y: 22 },
-  { name: 'TP10', x: 86, y: 62 },
-];
+const SENSORS = [{ name: 'TP9' }, { name: 'AF7' }, { name: 'AF8' }, { name: 'TP10' }];
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const { settings, profile, controller } = useServices();
@@ -73,7 +69,6 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
 
   const age = ageText.trim() === '' ? null : Number(ageText);
   const ageOk = age === null || (Number.isInteger(age) && age >= 3 && age <= 120);
-  const kid = ageGroupOf(age) === 'child' || profile.get() !== null && (cfg.profileInfo[profile.get()!.userId]?.ageGroup === 'child');
 
   useEffect(() => {
     document.title = 'Cohereah';
@@ -157,7 +152,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <main className={`ob ${kid ? 'ob-kid' : ''} ${found === 'phi' ? 'ob-phi' : found === 'octave' ? 'ob-oct' : ''}`} data-beat={beat} data-info-mode={infoMode ? 'on' : undefined} onClickCapture={infoCapture} onPointerDownCapture={infoCapture}>
+    <main className={`ob ${found === 'phi' ? 'ob-phi' : found === 'octave' ? 'ob-oct' : ''}`} data-beat={beat} data-info-mode={infoMode ? 'on' : undefined} onClickCapture={infoCapture} onPointerDownCapture={infoCapture}>
       <div
         className="ob-stage"
         data-info="field"
@@ -168,7 +163,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         onPointerUp={(e) => { if (e.pointerType !== 'mouse') setPointer(null); }}
         onPointerCancel={() => setPointer(null)}
       >
-        <GoldenField pointer={pointer} energy={energy} kid={kid} />
+        <GoldenField pointer={pointer} energy={energy} />
       </div>
 
       <div className="ob-content">
@@ -192,7 +187,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 inputMode="numeric"
                 min={3}
                 max={120}
-                placeholder="Age"
+                placeholder="—"
                 value={ageText}
                 aria-invalid={!ageOk}
                 onChange={(e) => setAgeText(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
@@ -220,21 +215,16 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           </div>
         ) : (
           <div className="ob-panel">
-            <div className="ob-head" data-testid="ob-head" data-info="band" aria-hidden={!streaming}>
-              <svg viewBox="0 0 100 80" className="ob-band" role="img" aria-label="Headband sensors">
-                <path d="M10 66 C 10 10, 90 10, 90 66" className="ob-arc" />
-                {progress > 0 ? <path d="M10 66 C 10 10, 90 10, 90 66" className="ob-arc-fill" pathLength={1} style={{ strokeDasharray: `${progress} 1` }} /> : null}
-                {SENSORS.map((s) => {
-                  const q = quality[s.name];
-                  const state = !q || q.why === 'warming_up' || q.why === 'no_data' ? 'unknown' : q.usable ? 'ok' : 'bad';
-                  return (
-                    <g key={s.name} data-info={s.name.startsWith('TP') ? 'sensor_back' : 'sensor_front'} className={`ob-sensor ${state}`} data-sensor={s.name} data-state={state}>
-                      <circle cx={s.x} cy={s.y} r={state === 'ok' ? 6.5 : 5} />
-                      {!streaming ? <text x={s.x} y={s.y + 14} textAnchor="middle" className="ob-sensor-label">{s.name.startsWith('TP') ? 'behind ear' : 'forehead'}</text> : null}
-                    </g>
-                  );
-                })}
-              </svg>
+            <div className="ob-head" data-testid="ob-head" data-info="band">
+              <Headband
+                pads={Object.fromEntries(SENSORS.map((x) => {
+                  const q = quality[x.name];
+                  return [x.name, !q || q.why === 'warming_up' || q.why === 'no_data' ? 'unknown' : q.usable ? 'ok' : 'bad'] as const;
+                }))}
+                progress={progress}
+                labels={!streaming}
+                infoFor={(n) => (n.startsWith('TP') ? 'sensor_back' : 'sensor_front')}
+              />
             </div>
             <p className="ob-tag" aria-live="polite">
               {!st.bluetooth

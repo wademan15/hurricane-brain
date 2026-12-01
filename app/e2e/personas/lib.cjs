@@ -10,8 +10,8 @@ async function open(kind, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = kind === 'phone'
-    ? await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 })
-    : await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    ? await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: Number(process.env.SHOT_DSF || 1) })
+    : await browser.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: Number(process.env.SHOT_DSF || 1) });
   await ctx.addInitScript(FAKE);
   const page = await ctx.newPage();
   const log = [];
