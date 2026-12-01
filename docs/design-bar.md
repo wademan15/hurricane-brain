@@ -76,6 +76,7 @@ Sources are the published store listings, teardown articles and studio case stud
 - [ ] One primary action per screen, named with a verb of one or two words.
 - [ ] No paragraphs, disclaimers, evidence labels or hedges outside Info mode.
 - [ ] No jargon without Info mode behind it. No exclamation marks.
+- [ ] Nothing is watered down. No warnings, safety asides or "consult a professional" lines anywhere in the app flow. The app speaks with confidence about what it measures.
 - [ ] Golden ratio alignment always appears with octave alignment and the chance level (engine rule 3).
 
 ### 9. Brand
