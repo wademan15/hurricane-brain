@@ -1,0 +1,117 @@
+# Cohereah design bar
+
+Every screen is scored against this list before anyone shows it to the owner. A screen passes only when every item in sections 1 to 11 is a yes. One no is a fail. The gate thread ("Hold every screen to a premium bar") does the scoring at phone size first (412 x 915, Pixel 7), then laptop (1366 x 768).
+
+The engine rules in `CLAUDE.md` still win: measured or null, no idle animation, gentle sound, no medical claims. The immersion rule also holds: no hedges or evidence labels on immersive screens. Explanations live in Info mode.
+
+## What the competition does
+
+Sources are the published store listings, teardown articles and studio case studies linked at the end. The capture tools available to the gate could read these pages but could not download their screenshots, so the notes below come from the written descriptions, not from pixel comparison.
+
+| App | What makes it feel premium | What to take |
+|---|---|---|
+| Oura | One idea per screen ("One Big Thing"). Three tabs. Three levels of data: a glance (ring, colour), a focused metric, then deep trends. Colour of the screen shifts with the body. | Progressive disclosure. A glance layer with one number and one shape. |
+| Endel | Almost no words. One generative visual fills the screen and is the product. Controls are small and get out of the way. | The live visual is the hero. Chrome fades. |
+| Calm | First screen is atmosphere and one question. Dark blue gradients, slow pace, one clear primary action. | First run is a mood and one action, not a form. |
+| Headspace | One friendly shape language everywhere. No pure black, no pure white, no grey. Slow transitions (400 to 800 ms). | A single shape language. Tinted neutrals. Slow eased motion. |
+| Muse | Bottom tabs (Health, Me, Train). Cards with one big score each (81, 9.4 Hz). Personal greeting. | Big tabular numerals with a unit. Three tabs, not eight. |
+| Apple Mindfulness / Health | One blooming shape, a time, a single button. System-grade type and spacing. | Restraint. The shape breathes because the measurement does. |
+| FlameInMind | Rich maths (phi and octave ratios, brain and heart link). Reviewers call the interface difficult to navigate. | We win here by being the beautiful version of the same depth. |
+
+## The checklist
+
+### 1. Typography
+- [ ] At most two type families on a screen (one display, one text), plus tabular numerals for data.
+- [ ] One type scale, five sizes or fewer per screen. No size that is not on the scale.
+- [ ] The most important thing on the screen is at least 2x the size of body text.
+- [ ] Body text is 15 px or larger on phone. Captions never below 12 px.
+- [ ] Uppercase labels have letter spacing of 0.08 em or more. Nothing else is uppercase.
+- [ ] Numbers that change use tabular figures so they do not jitter.
+- [ ] No orphaned single words on a line in headings. No text clipped or ellipsised.
+
+### 2. Spacing and grid
+- [ ] Every gap is a multiple of 4 px, taken from the spacing tokens.
+- [ ] Side gutters are 20 to 24 px on phone and identical on every screen.
+- [ ] Space between groups is at least 2x the space inside a group.
+- [ ] Everything aligns to one of at most two vertical axes (edge or centre). No near misses.
+- [ ] At least 30 percent of the screen is empty at rest.
+
+### 3. Colour and contrast
+- [ ] One accent colour per screen, used for at most one or two things. In the default look that accent is the brand gold.
+- [ ] Neutrals are tinted toward the palette. No pure #000, #fff or flat mid grey.
+- [ ] Text contrast is 4.5:1 or better, large display type 3:1 or better.
+- [ ] State is never shown by colour alone (shape, position or a word backs it up).
+- [ ] No more than three hues visible at once, apart from the live visual itself.
+
+### 4. Depth, light and materials
+- [ ] One light source, used consistently (highlights on top edges, shadows below).
+- [ ] At most three depth levels: ground, surface, floating control.
+- [ ] Shadows are soft, large and tinted with the background hue. No hard grey drop shadows.
+- [ ] Glass or blur is used only over a moving or rich background, never over a flat one.
+- [ ] No 1 px grey box borders as the main way of separating things.
+
+### 5. Illustration and graphics
+- [ ] The headset is a refined rendering: correct Muse silhouette, band thickness, ear pieces, the four sensors in the right places. Never circles standing in for a device.
+- [ ] Every icon comes from one set with one stroke weight and one corner style. No emoji as icons.
+- [ ] The live visual has real depth: layered gradients, glow or particles. Not flat primitive shapes.
+- [ ] Nothing looks like a placeholder. If a graphic is not finished it does not ship.
+- [ ] Graphics hold up at 2x and 3x pixel density with no blur or stair-stepping.
+
+### 6. Motion
+- [ ] Everything that moves is driven by a measured value or by the person's touch (engine rule 1).
+- [ ] Transitions between screens take 300 to 600 ms with an ease-out curve. Nothing snaps and nothing bounces more than 2 percent.
+- [ ] Live values glide (smoothed over at least 300 ms). No flicker or jumps.
+- [ ] Reduced motion is respected.
+- [ ] 60 frames per second on a mid-range Android phone during a live session.
+
+### 7. Micro-interactions
+- [ ] Every tappable thing has a pressed state that responds within 100 ms.
+- [ ] Touch targets are 48 px or larger with 8 px between them.
+- [ ] The primary action sits in the bottom third, within thumb reach.
+- [ ] Waiting never shows a bare spinner. It shows what is happening (finding the headset, sensors settling).
+- [ ] Errors say what to do next in one short line and stay in the same visual language.
+
+### 8. Copy
+- [ ] An immersive screen has 12 words or fewer, not counting numbers and the logo.
+- [ ] One primary action per screen, named with a verb of one or two words.
+- [ ] No paragraphs, disclaimers, evidence labels or hedges outside Info mode.
+- [ ] No jargon without Info mode behind it. No exclamation marks.
+- [ ] Golden ratio alignment always appears with octave alignment and the chance level (engine rule 3).
+
+### 9. Brand
+- [ ] The wordmark is the final kit (`/mnt/project-files/brand/cohereah/logo-final/`): Raleway Light capitals, HERE in gold, the gold point in the O. Never retyped in another face, recoloured or squeezed.
+- [ ] Clear space around the wordmark is at least the height of the O.
+- [ ] Below 120 px wide the icon replaces the wordmark.
+- [ ] The app icon, splash, first screen and live screen feel like the same product.
+
+### 10. Info mode
+- [ ] One (i) control, in the same place on every screen.
+- [ ] With Info mode on, tapping any element explains it in two sentences or fewer, in a sheet that matches the screen.
+- [ ] With Info mode off, no explanatory text is visible anywhere.
+- [ ] Caveats and evidence notes exist only here and in Learn.
+
+### 11. Phone-first fit
+- [ ] The whole screen works at 360 x 740 with no scrolling needed to reach the primary action.
+- [ ] Nothing sits under the status bar, the gesture bar or a notch.
+- [ ] It works one-handed. No important control in the top corners.
+- [ ] Landscape and laptop are designed layouts, not a stretched phone.
+- [ ] Text stays readable at arm's length in a dim room and in daylight.
+
+### 12. The squint test (final judgement)
+- [ ] Shrunk to a thumbnail beside Oura, Endel and Calm, it does not look like the cheap one.
+- [ ] A stranger can say what the screen is for in three seconds.
+- [ ] There is one thing on the screen someone would want to screenshot.
+
+## Scoring
+
+Score each section 0 (fails), 1 (passes with flaws) or 2 (clean). A screen ships at 22 of 24 or better with no zeros. Results are logged per screen in `/mnt/project-files/design-bar/`.
+
+## Sources
+
+- Oura: https://instrument.com/work/oura-app and https://9to5google.com/2025/10/20/oura-app-redesign/
+- Endel: https://screensdesign.com/showcase/endel-focus-sleep-sounds and https://ixd.prattsi.org/2026/02/design-critique-endel-ios-app/
+- Calm: https://screensdesign.com/articles/calm-onboarding-design/
+- Headspace: https://blakecrosley.com/guides/design/headspace and https://www.figma.com/blog/building-a-design-system-that-breathes-with-headspace/
+- Muse: https://choosemuse.com/blogs/news/whats-new-in-the-muse-app-smarter-dashboard-for-brain-health-and-mental-fitness and https://apps.apple.com/us/app/muse-brain-health-sleep/id849841170
+- Apple Mindfulness: https://apps.apple.com/us/app/mindfulness/id1560383515
+- FlameInMind: https://apps.apple.com/us/app/flameinmind/id1257645702
