@@ -1,6 +1,6 @@
 # Cohereah design bar
 
-Every screen is scored against this list before anyone shows it to the owner. A screen passes only when every item in sections 1 to 15 is a yes. One no is a fail. The gate thread ("Hold every screen to a premium bar") does the scoring at phone size first (412 x 915, Pixel 7), then laptop (1366 x 768).
+Every screen is scored against this list before anyone shows it to the owner. A screen passes only when every item in sections 0 to 15 is a yes. One no is a fail. The gate thread ("Hold every screen to a premium bar") does the scoring at phone size first (412 x 915, Pixel 7), then laptop (1366 x 768).
 
 The engine rules in `CLAUDE.md` still win: measured or null, no idle animation, gentle sound, no medical claims. The immersion rule also holds: no hedges or evidence labels on immersive screens. Explanations live in Info mode.
 
@@ -19,6 +19,13 @@ Sources are the published store listings, teardown articles and studio case stud
 | FlameInMind | Rich maths (phi and octave ratios, brain and heart link). Reviewers call the interface difficult to navigate. | We win here by being the beautiful version of the same depth. |
 
 ## The checklist
+
+### 0. Data is the hero (checked first)
+- [ ] This is a biofeedback instrument. The beauty of every live screen comes from drawing the measurement itself, never from an ornament beside it.
+- [ ] The full data view shows, at once: the spectrum with every confirmed peak marked, the golden ratio pair and the octave pair labelled and lighting up when aligned, live EEG per sensor, band power over time, heart rate and HRV, and signal quality.
+- [ ] The person chooses the density. One control, the same on every screen, runs from a calm view (one visual driven by the data) to the full data view. The default is rich data.
+- [ ] The calm view is still data: every movement in it maps to a measured value. Nothing decorative moves.
+- [ ] Home and results lead with the person's own data (last session alignment over time, their peaks, their week), not with illustration.
 
 ### 1. Typography
 - [ ] At most two type families on a screen (one display, one text), plus tabular numerals for data.

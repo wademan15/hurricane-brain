@@ -13,7 +13,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 header{padding-block:36px 8px}
 .wm{display:block;width:176px;height:17px;color:var(--fg)}
 h1{font:300 34px/1.1 var(--ft);letter-spacing:.01em;margin:28px 0 8px;text-wrap:balance}
-.lede{color:var(--mu);max-width:46ch;margin:0}
+.lede{color:var(--mu);max-width:52ch;margin:0}
 .seg{display:inline-flex;margin-top:24px;padding:4px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
 .seg button{height:40px;padding:0 20px;border-radius:999px;font-weight:500;letter-spacing:.04em;color:var(--mu)}
 .seg button[aria-pressed=true]{background:var(--fg);color:#0c1322}
@@ -42,10 +42,10 @@ h2{font:300 24px/1.2 var(--ft);margin:0;letter-spacing:.02em}
 .nav.p{left:8px}.nav.n{right:8px}
 @media (hover:hover) and (min-width:760px){.nav{display:grid}}
 .tray{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(10,15,28,.9);backdrop-filter:blur(18px);border-top:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
-.tray .in{max-width:1140px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.slot{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left;min-width:0}
-.slot i{white-space:nowrap;font:500 10px var(--ft);font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--mu)}
-.slot b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mu)}
+.tray .in{max-width:1140px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.slot{display:flex;flex-direction:column;gap:2px;padding:8px 8px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-align:left;min-width:0}
+.slot i{white-space:nowrap;font:500 9px var(--ft);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
+.slot b{font-weight:500;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mu)}
 .slot.set b{color:var(--gold)}
 .status{max-width:1140px;margin:8px auto 0;font-size:12px;color:var(--mu);letter-spacing:.04em;min-height:17px}
 .zoom{position:fixed;inset:0;z-index:40;background:rgba(5,8,16,.94);display:grid;place-items:center;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -55,8 +55,8 @@ h2{font:300 24px/1.2 var(--ft);margin:0;letter-spacing:.02em}
 <svg width="0" height="0" style="position:absolute"><symbol id="wm" viewBox="-20 -20 7881 750"><path d="M44 350Q44 286 66.5 223.5Q89 161 132.0 109.5Q175 58 237.5 27.0Q300 -4 380 -4Q475 -4 542.0 39.5Q609 83 642 151L600 175Q575 126 538.5 97.0Q502 68 460.0 55.5Q418 43 376 43Q309 43 256.5 70.0Q204 97 168.0 142.0Q132 187 113.5 242.0Q95 297 95 353Q95 416 117.0 472.5Q139 529 177.5 573.0Q216 617 267.5 643.0Q319 669 379 669Q422 669 466.5 654.5Q511 640 550.0 609.5Q589 579 613 530L657 551Q634 604 588.0 641.0Q542 678 486.0 697.0Q430 716 375 716Q303 716 242.0 684.5Q181 653 136.5 600.5Q92 548 68.0 482.5Q44 417 44 350Z" fill="currentColor" fill-rule="evenodd"/><path d="M1040.8,355.0 a365.7,365.7 0 1,0 731.3,0 a365.7,365.7 0 1,0 -731.3,0ZM1091.8,355.0 a314.7,314.7 0 1,0 629.3,0 a314.7,314.7 0 1,0 -629.3,0Z" fill="currentColor" fill-rule="evenodd"/><path d="M1316.9,355.0 a89.6,89.6 0 1,0 179.2,0 a89.6,89.6 0 1,0 -179.2,0Z" fill="var(--lg)" fill-rule="evenodd"/><path d="M2766.0 0V710H2715.0V370H2267.0V710H2216.0V0H2267.0V324H2715.0V0Z" fill="var(--lg)" fill-rule="evenodd"/><path d="M3764.0 664V710H3291.0V0H3755.0V46H3342.0V325H3703.0V369H3342.0V664Z" fill="var(--lg)" fill-rule="evenodd"/><path d="M4243.0 710V0H4538.0Q4584.0 0 4621.5 19.0Q4659.0 38 4686.5 69.5Q4714.0 101 4729.5 140.0Q4745.0 179 4745.0 220Q4745.0 273 4724.0 319.0Q4703.0 365 4665.5 396.0Q4628.0 427 4578.0 434L4755.0 710H4696.0L4524.0 442H4294.0V710ZM4294.0 395H4543.0Q4589.0 395 4623.0 370.0Q4657.0 345 4675.5 305.0Q4694.0 265 4694.0 220Q4694.0 174 4672.5 134.5Q4651.0 95 4615.5 70.5Q4580.0 46 4536.0 46H4294.0Z" fill="var(--lg)" fill-rule="evenodd"/><path d="M5705.0 664V710H5232.0V0H5696.0V46H5283.0V325H5644.0V369H5283.0V664Z" fill="var(--lg)" fill-rule="evenodd"/><path d="M6407.0 0H6451.0L6751.0 710H6697.0L6598.0 476H6259.0L6160.0 710H6105.0ZM6584.0 434 6429.0 62 6271.0 434Z" fill="currentColor" fill-rule="evenodd"/><path d="M7749.0 0V710H7698.0V370H7250.0V710H7199.0V0H7250.0V324H7698.0V0Z" fill="currentColor" fill-rule="evenodd"/></symbol></svg>
 <header class="wrap">
   <svg class="wm" role="img" aria-label="Cohereah"><use href="#wm"/></svg>
-  <h1>Twelve looks. Pick yours.</h1>
-  <p class="lede">Four key screens in twelve directions. Tap Pick on the one you want for each screen. Mix freely. Tap a screen to see it large.</p>
+  <h1>Twelve looks, drawn from your data.</h1>
+  <p class="lede">Each look draws your brainwaves its own way and has a calm view you can switch to. Tap Pick. Tap a screen to enlarge.</p>
   <div class="seg" role="group" aria-label="Arrange by"><button id="v-screen" aria-pressed="true">By screen</button><button id="v-look" aria-pressed="false">By look</button></div>
 </header>
 <main id="main"></main>
@@ -65,8 +65,8 @@ h2{font:300 24px/1.2 var(--ft);margin:0;letter-spacing:.02em}
 <script>
 const LOOKS=["Still Water","Observatory","Aurora","Porcelain","Bloom","Monolith","Tide","Prism","Ember","Hurricane","Daybreak","Signal"];
 const NOTE=["Navy, gold, one glowing point","Black dial, hairlines, serif italics","Colour that fills the screen, glass","Light ceramic, soft depth","Golden-angle seed head, dusk","Black and white, giant numbers","Ink lines on paper","Iridescent crystal on graphite","Firelight, warm serif","Spiral storm with a calm eye","Sunrise, warm and light","Live spectrum, instrument readout"];
-const SCREENS=[["hello","Hello"],["connect","Headset"],["live","Live"],["home","Home"]];
-const picks={hello:0,connect:0,live:0,home:0};
+const SCREENS=[["live","Live data","Live session, full data"],["calm","Live calm","Live session, calm view"],["home","Home","Home"],["connect","Headset","Headset"],["hello","Hello","Hello"]];
+const picks={live:0,calm:0,home:0,connect:0,hello:0};
 let view="screen",docRef=null;
 const $=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.textContent=h;return e};
 const pad=n=>String(n).padStart(2,"0");
@@ -89,13 +89,13 @@ function row(cards){
 }
 function render(){
   main.textContent="";
-  if(view==="screen")SCREENS.forEach(([s,name])=>{
+  if(view==="screen")SCREENS.forEach(([s,short,name])=>{
     const sec=$("section");sec.id="s-"+s;const h=$("div","sh wrap");h.append($("h2","",name),$("p","","12 options"));
     sec.append(h,row(LOOKS.map((l,i)=>card(i+1,s,l))));main.append(sec);
   });
   else LOOKS.forEach((l,i)=>{
     const d=i+1,sec=$("section"),h=$("div","sh wrap"),t=$("div");t.append($("h2","",pad(d)+"  "+l),$("p","",NOTE[i]));
-    const a=$("button","all","Pick all four");a.dataset.d=d;a.onclick=()=>{const on=SCREENS.every(([s])=>picks[s]===d);SCREENS.forEach(([s])=>picks[s]=on?0:d);save();paint()};
+    const a=$("button","all","Pick all five");a.dataset.d=d;a.onclick=()=>{const on=SCREENS.every(([s])=>picks[s]===d);SCREENS.forEach(([s])=>picks[s]=on?0:d);save();paint()};
     h.append(t,a);sec.append(h,row(SCREENS.map(([s,n])=>card(d,s,n))));main.append(sec);
   });
   paint();
@@ -104,7 +104,7 @@ function paint(){
   document.querySelectorAll(".card").forEach(c=>{const on=picks[c.dataset.s]===+c.dataset.d;c.classList.toggle("on",on);c.querySelector(".pick").textContent=on?"Picked":"Pick"});
   document.querySelectorAll(".all").forEach(a=>a.setAttribute("aria-pressed",SCREENS.every(([s])=>picks[s]===+a.dataset.d)));
   tray.textContent="";
-  SCREENS.forEach(([s,name])=>{const b=$("button","slot"+(picks[s]?" set":""));b.append($("i","",name),$("b","",picks[s]?pad(picks[s])+" "+LOOKS[picks[s]-1]:"Not picked"));
+  SCREENS.forEach(([s,name])=>{const b=$("button","slot"+(picks[s]?" set":""));b.append($("i","",name),$("b","",picks[s]?pad(picks[s])+" "+LOOKS[picks[s]-1]:"None"));
     b.onclick=()=>{if(view!=="screen"){setView("screen")}document.getElementById("s-"+s)?.scrollIntoView()};tray.append(b)});
 }
 function setView(v){view=v;document.getElementById("v-screen").setAttribute("aria-pressed",v==="screen");document.getElementById("v-look").setAttribute("aria-pressed",v==="look");render();try{localStorage.setItem("view",v)}catch(e){}}

@@ -213,32 +213,37 @@ const HS = {
   12: { line: 1, b1: '#5eead4', bg: '#021013', lit: '#d9b263', dim: '#2c6660' },
 };
 const NAMES = ['', 'Still Water', 'Observatory', 'Aurora', 'Porcelain', 'Bloom', 'Monolith', 'Tide', 'Prism', 'Ember', 'Hurricane', 'Daybreak', 'Signal'];
-const TAG = { 6: 'Be<br>here.', 2: 'The measure of a quiet mind.', 12: '> your mind, in tune_' };
+const TAG = { 6: 'Be here.', 2: 'The measure of a quiet mind.', 12: '> your mind, in tune_' };
+const den = (k) => `<span class="den"><b class="${k ? '' : 'on'}">Calm</b><b class="${k ? 'on' : ''}">Data</b></span>`;
 const T = {
   hello: (d) => `<canvas></canvas><div class="info">${ic('info')}</div>
     <div class="h-mid">${wm()}<p class="tag">${TAG[d] || 'Your mind, in tune.'}</p></div>
     <div class="h-bot"><button class="cta">Begin</button></div>`,
   connect: (d) => `<canvas></canvas><div class="bar">${ic('back')}${ic('info')}</div>
     <div class="c-head">${headset(HS[d], d)}</div>
-    <div class="c-pads">${['Left ear', 'Left brow', 'Right brow', 'Right ear'].map((n, i) => `<span class="pad ${i < 3 ? 'on' : ''}"><i></i>${n}</span>`).join('')}</div>
     <div class="c-msg"><h2>Almost there</h2><p>Settle the right ear</p></div>
     <div class="c-bot"><div class="fit"><i></i></div><button class="cta">Dive in</button></div>`,
-  live: (d) => `<canvas></canvas><div class="bar"><span class="time">04:12</span>${ic('info')}</div>
+  live: (d) => `<canvas></canvas><div class="bar"><span class="time">04:12<span class="sq"><i></i><i></i><i></i><i></i></span></span>${den(1)}${ic('info')}</div>
+    <div class="l-state"><h1>Golden</h1><p>holding 0:48</p></div>
+    <div class="l-read"><div class="r main"><b>0.72</b><span>Golden ratio</span></div><div class="r"><b>0.41</b><span>Octave</span></div><div class="r"><b>0.33</b><span>Chance</span></div></div>
+    <div class="l-bot"><span class="vit"><b>62</b> bpm<em></em>HRV <b>48</b> ms</span><button class="stop">${I.stop}</button>${ic('sound')}</div>`,
+  calm: (d) => `<canvas></canvas><div class="bar"><span class="time">04:12</span>${den(0)}${ic('info')}</div>
     <div class="l-state"><h1>${d === 6 ? '.72' : 'Golden'}</h1><p>${d === 6 ? 'Golden ratio · holding 0:48' : 'holding 0:48'}</p></div>
     <div class="l-read"><div class="r main"><b>0.72</b><span>Golden ratio</span></div><div class="r"><b>0.41</b><span>Octave</span></div><div class="r"><b>0.33</b><span>Chance</span></div></div>
     <div class="l-bot">${ic('sound')}<button class="stop">${I.stop}</button><span class="hz">6.3 · 10.2 Hz</span></div>`,
   home: (d) => `<canvas></canvas><div class="bar">${wm('sm')}${ic('info')}</div>
-    <div class="hm-hero"><span class="lab">Today</span><h1>Alpha</h1><p>10 min</p><button class="cta">Start</button></div>
-    <div class="hm-stats"><div><b>6</b><span class="lab">Day streak</span></div><div><b>4:36</b><span class="lab">Longest golden</span></div></div>
+    <div class="hm-hero"><div><span class="lab">Today</span><h1>Alpha</h1><p>10 min</p></div><button class="cta">Start</button></div>
+    <div class="hm-stats"><div><b>10.2<small>Hz</small></b><span class="lab">Alpha peak</span></div><div><b>4:36</b><span class="lab">Longest golden</span></div><div><b>48<small>ms</small></b><span class="lab">HRV</span></div></div>
     <div class="hm-week">${[.4, .62, .3, .8, .55, .7, 1].map((h, i) => `<i class="${i === 6 ? 't' : ''}" style="height:${h * 100}%"></i>`).join('')}</div>
     <nav class="tabs">${ic('home', 'on')}${ic('wave')}${ic('chart')}${ic('me')}</nav>`,
 };
 async function build() {
   await document.fonts.ready;
+  const fams = [...new Set(Object.values(S).map(x => x.font))]; await Promise.all(fams.flatMap(f => [400, 500, 600].map(w => document.fonts.load(`${w} 10px "${f}"`).catch(() => 0)))); await document.fonts.ready;
   const q = new URLSearchParams(location.search), only = q.get('d');
-  for (let d = 1; d <= 12; d++) { if (only && +only !== d) continue; for (const s of ['hello', 'connect', 'live', 'home']) {
+  for (let d = 1; d <= 12; d++) { if (only && +only !== d) continue; for (const s of ['hello', 'connect', 'live', 'calm', 'home']) {
     const el = document.createElement('div'); el.className = `s s-${s} d${d}`; el.id = `p-${d}-${s}`; el.innerHTML = T[s](d); document.body.appendChild(el);
-    const cv = el.querySelector('canvas'); cv.width = 720; cv.height = 1560; const c = cv.getContext('2d'); c.scale(2, 2); P[d](c, s);
+    const cv = el.querySelector('canvas'); cv.width = 720; cv.height = 1560; const c = cv.getContext('2d'); c.scale(2, 2); paint(d, s, c);
   } }
   document.body.dataset.ready = '1';
 }
