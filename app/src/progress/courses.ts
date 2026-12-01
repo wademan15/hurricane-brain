@@ -57,15 +57,6 @@ export const COURSES: Course[] = [
       { title: 'Your own mix', goal: 'Choose any three sessions you liked most.', daily: R, sessions: [{ programId: 'brain_heart_coherence', times: 1 }, { programId: 'golden_ratio_alignment', times: 1 }, { programId: 'coherence_training', times: 1 }] },
     ],
   },
-  {
-    id: 'kids_garden_3wk', name: 'Heart Garden for Kids', audience: 'child', evidence: 'B',
-    summary: 'Three weeks of short, playful heart practice for children, with a grown-up summary.',
-    weeks: [
-      { title: 'Meet the garden', goal: 'Three Heart Garden sessions.', sessions: [{ programId: 'kids_garden', times: 3 }] },
-      { title: 'Meet the dragon', goal: 'Two Sleepy Dragon and one Heart Garden.', sessions: [{ programId: 'kids_dragon_breath', times: 2 }, { programId: 'kids_garden', times: 1 }] },
-      { title: 'Your favourite', goal: 'Three sessions of either.', sessions: [{ programId: 'kids_garden', times: 2 }, { programId: 'kids_dragon_breath', times: 1 }] },
-    ],
-  },
 ];
 
 export function getCourse(id: string | null): Course | undefined {

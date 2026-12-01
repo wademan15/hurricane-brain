@@ -64,8 +64,7 @@ export function HistoryList({ navigate }: { navigate: (to: string) => void }) {
         <div className="empty">{sessions.loading ? 'Loading' : 'No sessions yet. Your sessions will appear here.'}</div>
       )}
 
-      <h2>Recordings</h2>
-      <p className="dim">A recording holds everything the headset sent, so any session can be analysed again later with a better method.</p>
+      <h2 data-info="A recording holds everything the headset sent, so any session can be analysed again later with a better method.">Recordings</h2>
       <input ref={fileRef} type="file" hidden aria-label="Import a recording file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
       <div className="row" style={{ marginBottom: 12 }}>
         <Button onClick={() => fileRef.current?.click()}>Import a recording file</Button>
@@ -135,7 +134,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
   return (
     <div>
       <p><a href="#/history">History</a></p>
-      <PageHeader title={s.programName} sub={`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · ${s.completed ? 'completed' : 'ended early'}`} />
+      <PageHeader title={s.programName} sub={<span>{`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · ${s.completed ? 'completed' : 'ended early'}`}</span>} />
       {error ? <Note tone="bad">{error}</Note> : null}
       <div className="row" style={{ marginBottom: 14 }}>
         <Button variant="primary" disabled={!s.recordingId || !!st.session} onClick={() => void replay()}>Replay through the engine</Button>
@@ -146,8 +145,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
       </div>
 
       <Card>
-        <h2>Golden ratio, octave and both at once</h2>
-        <p className="small dim">Each stretch in which the state held, from the engine's own frames, with the chance level alongside.</p>
+        <h2 data-info="Each stretch in which the state held, from the engine's own frames, with the chance level alongside.">Golden ratio, octave and both at once</h2>
         <CascadeEventLog events={s.cascadeEvents} tStart={s.tStart} />
       </Card>
 

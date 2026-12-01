@@ -94,14 +94,28 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
   };
   return (
     <div className="stack" data-testid="session-results" data-lead={lead}>
-      <Card>
-        <h2>{RESULTS_COPY.title}</h2>
-        <dl className="kv">
-          <dt>Time</dt><dd>{fmtDuration(r.durationS)}</dd>
-          <dt>Recoveries</dt><dd>{r.totals.recoveries}</dd>
-          <dt>Rewards</dt><dd>{r.totals.rewards}</dd>
+      <section className="reward-hero" aria-labelledby="reward-title">
+        <span className="eyebrow gold">{r.completed ? 'Session complete' : 'Session saved'}</span>
+        <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
+        <div className="reward-ring" data-info="Time in the session.">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle className="track" cx="60" cy="60" r="52" />
+            <circle className="fill" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.completed ? 100 : 60} 100`} />
+          </svg>
+          <span className="t">{fmtDuration(r.durationS)}</span>
+        </div>
+        <dl className="reward-gems">
+          <div className="gem" data-info="Moments the soundscape rewarded you for holding the state."><dt>Rewards</dt><dd>{r.totals.rewards}</dd></div>
+          <div className="gem" data-info="Times you came back to calm or stillness after drifting."><dt>Recoveries</dt><dd>{r.totals.recoveries}</dd></div>
+          {r.alignment ? (
+            <>
+              <div className="gem phi" data-info="Time in golden ratio alignment."><dt>Golden ratio</dt><dd>{fmtDuration(r.alignment.phiS)}</dd></div>
+              <div className="gem oct" data-info="Time in octave alignment."><dt>Octave</dt><dd>{fmtDuration(r.alignment.octaveS)}</dd></div>
+              {r.alignment.bothS > 0 ? <div className="gem both" data-info="Time with both alignments at once."><dt>Both</dt><dd>{fmtDuration(r.alignment.bothS)}</dd></div> : null}
+            </>
+          ) : null}
         </dl>
-      </Card>
+      </section>
       {order.map((k) => sections[k])}
       {r.depth ? <DepthResultsCard d={r.depth} /> : null}
       {r.spo2 ? (

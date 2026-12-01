@@ -1,0 +1,332 @@
+/* The twelve looks (docs/design/looks): each is a complete token set the person picks in
+   Settings, Appearance. Still Water is the theme.css default and needs nothing here.
+   :not(#_) lifts these above the theme palettes so a look always wins, on the root and on the
+   live screen alike. A look changes colour, type and shape only: never a measurement, and
+   nothing here moves (rule 1). */
+
+/* 2 Observatory */
+:root[data-look='observatory']:not(#_), :root[data-look='observatory']:not(#_) .live, :root[data-look='observatory']:not(#_) .live .live-stage, .theme-scope[data-look='observatory'] {
+  --bg: #060606;
+  --surface: #101010;
+  --surface-2: #171716;
+  --surface-3: #201F1D;
+  --border: #2A2926;
+  --control-border: #6E6C66;
+  --text: #ECEBE6;
+  --dim: #A3A29C;
+  --faint: #8F8E88;
+  --accent: #E3D3A8;
+  --accent-ink: #0A0A0A;
+  --gold: #D9B263;
+  --octave: #9DB4D8;
+  --both: #C9B8E8;
+  --state-ink: #0A0A0A;
+  --ok: #8CCFA0;
+  --warn: #E3B866;
+  --bad: #E58C78;
+  --font-body: 'JetBrains Mono', ui-monospace, monospace; --font-display: 'Cormorant Garamond', Georgia, serif; --font-num: 'JetBrains Mono', ui-monospace, monospace;
+  --radius: 2px; --radius-sm: 0px; --radius-md: 2px; --radius-lg: 2px; --radius-xl: 2px;
+  --display-style: italic; --display-weight: 400; --display-size: 1.25; --grad-primary: transparent; --on-primary: var(--text); --primary-border: 1px solid var(--text); --btn-case: uppercase; --btn-ls: 0.22em; --head-weight: 400;
+  --look-backdrop: radial-gradient(1px 1px at 20% 30%, rgba(236,235,230,.5), transparent), radial-gradient(1px 1px at 70% 12%, rgba(236,235,230,.4), transparent), radial-gradient(1px 1px at 85% 64%, rgba(236,235,230,.35), transparent), radial-gradient(1px 1px at 38% 80%, rgba(236,235,230,.3), transparent), #060606;
+}
+
+/* 3 Aurora */
+:root[data-look='aurora']:not(#_), :root[data-look='aurora']:not(#_) .live, :root[data-look='aurora']:not(#_) .live .live-stage, .theme-scope[data-look='aurora'] {
+  --bg: #0B1030;
+  --surface: #151B45;
+  --surface-2: #1E2554;
+  --surface-3: #283066;
+  --border: #333B70;
+  --control-border: #8A90C0;
+  --text: #FFFFFF;
+  --dim: #C9CDEA;
+  --faint: #B6BBDE;
+  --accent: #9FE8FF;
+  --accent-ink: #071026;
+  --gold: #F2CB7A;
+  --octave: #B49CFF;
+  --both: #FFB8E8;
+  --state-ink: #0B1030;
+  --ok: #8FE3B0;
+  --warn: #F2C97A;
+  --bad: #FF9E8E;
+  --font-body: 'Outfit', system-ui, sans-serif; --font-display: 'Outfit', system-ui, sans-serif; --font-num: 'Outfit', system-ui, sans-serif;
+  --radius: 24px; --radius-sm: 16px; --radius-md: 20px; --radius-lg: 28px; --radius-xl: 28px;
+  --display-weight: 200; --display-size: 1.2; --display-ls: -0.02em; --grad-primary: rgba(255,255,255,.18); --on-primary: #fff; --primary-border: 1px solid rgba(255,255,255,.35); --glass: rgba(255,255,255,.10); --glass-2: rgba(255,255,255,.12); --glass-edge: rgba(255,255,255,.22); --blur: 24px; --blur-lg: 30px;
+  --look-backdrop: radial-gradient(60% 45% at 15% 10%, rgba(64,224,208,.38), transparent 70%), radial-gradient(55% 50% at 90% 25%, rgba(167,139,250,.42), transparent 70%), radial-gradient(70% 50% at 50% 100%, rgba(255,138,212,.30), transparent 70%), linear-gradient(180deg, #0B1030, #10163E);
+}
+
+/* 4 Porcelain */
+:root[data-look='porcelain']:not(#_), :root[data-look='porcelain']:not(#_) .live, :root[data-look='porcelain']:not(#_) .live .live-stage, .theme-scope[data-look='porcelain'] {
+  --bg: #EBE8E2;
+  --surface: #F1EEE9;
+  --surface-2: #E4E0D9;
+  --surface-3: #DAD5CD;
+  --border: #CFC9BF;
+  --control-border: #8A8478;
+  --text: #1B2236;
+  --dim: #4F5466;
+  --faint: #585C6C;
+  --accent: #2C6670;
+  --accent-ink: #FFFFFF;
+  --gold: #96722A;
+  --octave: #5157B8;
+  --both: #84559F;
+  --state-ink: #FFFFFF;
+  --ok: #2C7A4C;
+  --warn: #8E620E;
+  --bad: #B0443A;
+  --font-body: 'Manrope', system-ui, sans-serif; --font-display: 'Newsreader', Georgia, serif; --font-num: 'Manrope', system-ui, sans-serif;
+  --radius: 22px; --radius-sm: 14px; --radius-md: 18px; --radius-lg: 26px; --radius-xl: 26px;
+  --display-weight: 400; --display-size: 1.1; --grad-primary: #1B2236; --on-primary: #F6F1E6; --glass: #EFECE7; --glass-2: #EFECE7; --glass-edge: rgba(255,255,255,.6); --card-shadow: 9px 9px 22px rgba(150,138,118,.38), -8px -8px 18px rgba(255,255,255,.9); --logo-gold: #A8833A;
+  --look-backdrop: radial-gradient(80% 60% at 50% 0%, #F4F1EC, transparent 70%), #EBE8E2;
+}
+
+/* 5 Bloom */
+:root[data-look='bloom']:not(#_), :root[data-look='bloom']:not(#_) .live, :root[data-look='bloom']:not(#_) .live .live-stage, .theme-scope[data-look='bloom'] {
+  --bg: #140B1F;
+  --surface: #1E1229;
+  --surface-2: #281935;
+  --surface-3: #332043;
+  --border: #3B2849;
+  --control-border: #8E6F8C;
+  --text: #FBEEDD;
+  --dim: #D6BCB8;
+  --faint: #C8AAA6;
+  --accent: #FF9E9E;
+  --accent-ink: #2A1026;
+  --gold: #F3C969;
+  --octave: #B79CFF;
+  --both: #FFB3D9;
+  --state-ink: #2A1026;
+  --ok: #9EDDB0;
+  --warn: #F3C969;
+  --bad: #FF9E8E;
+  --font-body: 'Manrope', system-ui, sans-serif; --font-display: 'Fraunces', Georgia, serif; --font-num: 'Fraunces', Georgia, serif;
+  --radius: 18px; --radius-sm: 12px; --radius-md: 16px; --radius-lg: 22px; --radius-xl: 22px;
+  --display-weight: 300; --display-size: 1.15; --grad-primary: #F3C969; --on-primary: #2A1026;
+  --look-backdrop: radial-gradient(60% 40% at 80% 8%, rgba(243,201,105,.22), transparent 70%), radial-gradient(70% 50% at 10% 60%, rgba(255,120,160,.20), transparent 70%), radial-gradient(60% 50% at 70% 100%, rgba(140,100,255,.22), transparent 70%), #140B1F;
+}
+
+/* 6 Monolith */
+:root[data-look='monolith']:not(#_), :root[data-look='monolith']:not(#_) .live, :root[data-look='monolith']:not(#_) .live .live-stage, .theme-scope[data-look='monolith'] {
+  --bg: #000000;
+  --surface: #0B0B0B;
+  --surface-2: #141414;
+  --surface-3: #1E1E1E;
+  --border: #3A3A3A;
+  --control-border: #8C8C8C;
+  --text: #FFFFFF;
+  --dim: #BDBDBD;
+  --faint: #A8A8A8;
+  --accent: #FFFFFF;
+  --accent-ink: #000000;
+  --gold: #D9B263;
+  --octave: #8FA3FF;
+  --both: #C9B8FF;
+  --state-ink: #000000;
+  --ok: #7FD6A2;
+  --warn: #E8BB66;
+  --bad: #F0907E;
+  --font-body: 'Inter', system-ui, sans-serif; --font-display: 'Big Shoulders Display', 'Inter', sans-serif; --font-num: 'Big Shoulders Display', 'Inter', sans-serif;
+  --radius: 0px; --radius-sm: 0px; --radius-md: 0px; --radius-lg: 0px; --radius-xl: 0px;
+  --display-weight: 900; --display-size: 1.7; --display-case: uppercase; --display-lh: 0.9; --grad-primary: #FFFFFF; --on-primary: #000; --btn-case: uppercase; --btn-ls: 0.2em; --glass: #0B0B0B; --glass-2: #111; --glass-edge: #3A3A3A;
+  --look-backdrop: #000;
+}
+
+/* 7 Tide */
+:root[data-look='tide']:not(#_), :root[data-look='tide']:not(#_) .live, :root[data-look='tide']:not(#_) .live .live-stage, .theme-scope[data-look='tide'] {
+  --bg: #E6E3DC;
+  --surface: #EDEAE4;
+  --surface-2: #DEDAD2;
+  --surface-3: #D3CEC4;
+  --border: #C2BDB2;
+  --control-border: #7B7A80;
+  --text: #1C2550;
+  --dim: #4A5070;
+  --faint: #535978;
+  --accent: #2B5A86;
+  --accent-ink: #FFFFFF;
+  --gold: #96722A;
+  --octave: #3F4FB0;
+  --both: #7A4E9E;
+  --state-ink: #FFFFFF;
+  --ok: #2C7A4C;
+  --warn: #8E620E;
+  --bad: #B0443A;
+  --font-body: 'Shippori Mincho', Georgia, serif; --font-display: 'Shippori Mincho', Georgia, serif; --font-num: 'Shippori Mincho', Georgia, serif;
+  --radius: 0px; --radius-sm: 0px; --radius-md: 0px; --radius-lg: 0px; --radius-xl: 0px;
+  --display-weight: 500; --display-ls: 0.04em; --grad-primary: transparent; --on-primary: var(--text); --primary-border: 1px solid var(--text); --btn-case: uppercase; --btn-ls: 0.3em; --glass: #EDEAE4; --glass-2: #E9E6DF; --glass-edge: rgba(28,37,80,.18); --logo-gold: #A8833A;
+  --look-backdrop: repeating-linear-gradient(180deg, transparent 0 46px, rgba(28,37,80,.05) 46px 47px), #E6E3DC;
+}
+
+/* 8 Prism */
+:root[data-look='prism']:not(#_), :root[data-look='prism']:not(#_) .live, :root[data-look='prism']:not(#_) .live .live-stage, .theme-scope[data-look='prism'] {
+  --bg: #08080D;
+  --surface: #111119;
+  --surface-2: #181822;
+  --surface-3: #20202D;
+  --border: #2A2A3A;
+  --control-border: #6E6E8A;
+  --text: #F4F4FB;
+  --dim: #B4B4CA;
+  --faint: #A2A2BA;
+  --accent: #7DF9FF;
+  --accent-ink: #08080D;
+  --gold: #FFD27D;
+  --octave: #A78BFA;
+  --both: #FF8AD4;
+  --state-ink: #08080D;
+  --ok: #8FE8B0;
+  --warn: #FFD27D;
+  --bad: #FF9E8E;
+  --font-body: 'Manrope', system-ui, sans-serif; --font-display: 'Syne', system-ui, sans-serif; --font-num: 'Syne', system-ui, sans-serif;
+  --radius: 16px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 20px; --radius-xl: 20px;
+  --display-weight: 600; --display-ls: -0.02em; --grad-primary: linear-gradient(#0D0D14, #0D0D14) padding-box, linear-gradient(100deg, #7DF9FF, #A78BFA, #FF8AD4, #FFD27D) border-box; --on-primary: #fff; --primary-border: 1.5px solid transparent; --grad-text: linear-gradient(100deg, #AEF6FF, #C4B5FD 45%, #FFB3E0 75%, #FFE0A3); --logo-gold: #F4F4FB;
+  --look-backdrop: radial-gradient(50% 40% at 85% 5%, rgba(125,249,255,.12), transparent 70%), radial-gradient(50% 40% at 10% 95%, rgba(255,138,212,.12), transparent 70%), #08080D;
+}
+
+/* 9 Ember */
+:root[data-look='ember']:not(#_), :root[data-look='ember']:not(#_) .live, :root[data-look='ember']:not(#_) .live .live-stage, .theme-scope[data-look='ember'] {
+  --bg: #0F0908;
+  --surface: #1A100D;
+  --surface-2: #231612;
+  --surface-3: #2D1C17;
+  --border: #3A2620;
+  --control-border: #8E7060;
+  --text: #F6E7D6;
+  --dim: #C8AE9A;
+  --faint: #B8A08C;
+  --accent: #FFB066;
+  --accent-ink: #24100A;
+  --gold: #F2C36B;
+  --octave: #9AA8E8;
+  --both: #E8A6C8;
+  --state-ink: #24100A;
+  --ok: #9ED6A8;
+  --warn: #F2C36B;
+  --bad: #FF9478;
+  --font-body: 'Manrope', system-ui, sans-serif; --font-display: 'Instrument Serif', Georgia, serif; --font-num: 'Instrument Serif', Georgia, serif;
+  --radius: 16px; --radius-sm: 10px; --radius-md: 14px; --radius-lg: 22px; --radius-xl: 22px;
+  --display-style: italic; --display-weight: 400; --display-size: 1.3; --grad-primary: linear-gradient(180deg, #FFB066, #E8643A); --on-primary: #24100A;
+  --look-backdrop: radial-gradient(70% 45% at 50% 105%, rgba(232,100,58,.35), transparent 70%), radial-gradient(40% 30% at 50% 100%, rgba(255,176,102,.25), transparent 70%), #0F0908;
+}
+
+/* 10 Hurricane */
+:root[data-look='hurricane']:not(#_), :root[data-look='hurricane']:not(#_) .live, :root[data-look='hurricane']:not(#_) .live .live-stage, .theme-scope[data-look='hurricane'] {
+  --bg: #05060F;
+  --surface: #0C0E1C;
+  --surface-2: #131628;
+  --surface-3: #1B1F36;
+  --border: #22263F;
+  --control-border: #646A94;
+  --text: #EEF0FF;
+  --dim: #ACB1D4;
+  --faint: #989DC4;
+  --accent: #7FD3FF;
+  --accent-ink: #05060F;
+  --gold: #D9B263;
+  --octave: #8F8CEE;
+  --both: #CDB2F8;
+  --state-ink: #05060F;
+  --ok: #7FD6A2;
+  --warn: #EBBB6E;
+  --bad: #EE927F;
+  --font-body: 'Space Grotesk', system-ui, sans-serif; --font-display: 'Space Grotesk', system-ui, sans-serif; --font-num: 'Space Grotesk', system-ui, sans-serif;
+  --radius: 14px; --radius-sm: 10px; --radius-md: 12px; --radius-lg: 20px; --radius-xl: 20px;
+  --display-weight: 300; --display-ls: -0.02em; --grad-primary: #EEF0FF; --on-primary: #05060F;
+  --look-backdrop: radial-gradient(45% 35% at 50% 30%, rgba(80,100,200,.22), transparent 70%), repeating-radial-gradient(circle at 50% 30%, transparent 0 38px, rgba(238,240,255,.03) 38px 39px), #05060F;
+}
+
+/* 11 Daybreak */
+:root[data-look='daybreak']:not(#_), :root[data-look='daybreak']:not(#_) .live, :root[data-look='daybreak']:not(#_) .live .live-stage, .theme-scope[data-look='daybreak'] {
+  --bg: #FBE7D6;
+  --surface: #FFF3E8;
+  --surface-2: #F6DCC8;
+  --surface-3: #EFD0B8;
+  --border: #E5C2A8;
+  --control-border: #8E6E78;
+  --text: #2A1B3D;
+  --dim: #5A4664;
+  --faint: #624E6C;
+  --accent: #B8452A;
+  --accent-ink: #FFFFFF;
+  --gold: #96661E;
+  --octave: #5246B0;
+  --both: #8E4492;
+  --state-ink: #FFFFFF;
+  --ok: #2C7A4C;
+  --warn: #8A5A0C;
+  --bad: #B13A2A;
+  --font-body: 'Bricolage Grotesque', system-ui, sans-serif; --font-display: 'Bricolage Grotesque', system-ui, sans-serif; --font-num: 'Bricolage Grotesque', system-ui, sans-serif;
+  --radius: 24px; --radius-sm: 14px; --radius-md: 20px; --radius-lg: 28px; --radius-xl: 28px;
+  --display-weight: 700; --display-ls: -0.03em; --grad-primary: #2A1B3D; --on-primary: #FFF3E6; --glass: rgba(255,255,255,.62); --glass-2: rgba(255,255,255,.55); --glass-edge: rgba(42,27,61,.10); --logo-gold: #A8833A;
+  --look-backdrop: radial-gradient(70% 50% at 50% 0%, #FFD9B8, transparent 70%), radial-gradient(60% 40% at 90% 90%, rgba(226,96,63,.18), transparent 70%), linear-gradient(180deg, #FBE7D6, #F7DCCB);
+}
+
+/* 12 Signal */
+:root[data-look='signal']:not(#_), :root[data-look='signal']:not(#_) .live, :root[data-look='signal']:not(#_) .live .live-stage, .theme-scope[data-look='signal'] {
+  --bg: #021013;
+  --surface: #06191D;
+  --surface-2: #0A2227;
+  --surface-3: #0F2C32;
+  --border: #12393F;
+  --control-border: #3F7E78;
+  --text: #D6FFF8;
+  --dim: #8FCAC2;
+  --faint: #7EBCB4;
+  --accent: #5EEAD4;
+  --accent-ink: #021013;
+  --gold: #E8C872;
+  --octave: #8FA8FF;
+  --both: #C8A8FF;
+  --state-ink: #021013;
+  --ok: #7FE0A8;
+  --warn: #E8C872;
+  --bad: #FF9A8A;
+  --font-body: 'JetBrains Mono', ui-monospace, monospace; --font-display: 'JetBrains Mono', ui-monospace, monospace; --font-num: 'JetBrains Mono', ui-monospace, monospace;
+  --radius: 2px; --radius-sm: 2px; --radius-md: 2px; --radius-lg: 2px; --radius-xl: 2px;
+  --display-weight: 300; --display-ls: -0.04em; --grad-primary: rgba(94,234,212,.08); --on-primary: #5EEAD4; --primary-border: 1px solid #5EEAD4; --btn-case: uppercase; --btn-ls: 0.3em; --glass: rgba(6,25,29,.85); --glass-2: rgba(10,34,39,.85); --glass-edge: rgba(94,234,212,.22); --logo-ink: #D6FFF8;
+  --look-backdrop: repeating-linear-gradient(0deg, transparent 0 3px, rgba(94,234,212,.025) 3px 4px), radial-gradient(60% 40% at 50% 0%, rgba(94,234,212,.10), transparent 70%), #021013;
+}
+
+/* ---- how every look's tokens reach the components ---- */
+:root[data-look]:not([data-look='still-water']) body { background: var(--look-backdrop, var(--bg)); background-attachment: fixed; }
+:root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak'], [data-look='monolith'], [data-look='observatory']) .aurora { display: none; }
+:root[data-look]:not([data-look='still-water']) :is(h1, .h-display, .grad-text) {
+  font-family: var(--font-display);
+  font-style: var(--display-style, normal);
+  font-weight: var(--display-weight, var(--head-weight));
+  text-transform: var(--display-case, none);
+  letter-spacing: var(--display-ls, normal);
+  line-height: var(--display-lh, 1.1);
+}
+:root[data-look]:not([data-look='still-water']) .home-hero h1 { font-size: calc(2.2rem * var(--display-size, 1)); }
+:root[data-look]:not([data-look='still-water']) .btn.primary {
+  background: var(--grad-primary); color: var(--on-primary);
+  border: var(--primary-border, 0);
+  text-transform: var(--btn-case, none); letter-spacing: var(--btn-ls, 0.01em);
+}
+:root[data-look]:not([data-look='still-water']) :is(.card, .deck-card, .align-dial, .mode-tile, .stat-row > *) { box-shadow: var(--card-shadow, none); }
+:root[data-look='prism'] .grad-text, :root[data-look='prism'] .home-hero h1 { background: var(--grad-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-look='monolith'] .home-hero h1 { color: var(--text); }
+:root[data-look='signal'] .home-hero h1::after { content: '_'; color: var(--accent); }
+:root[data-look='signal'] .btn.primary { box-shadow: 0 0 24px -6px rgba(94,234,212,.6), inset 0 0 18px -8px rgba(94,234,212,.7); }
+:root[data-look='ember'] .btn.primary { box-shadow: 0 18px 40px -12px rgba(232,100,58,.7), inset 0 1px 0 rgba(255,255,255,.4); }
+:root[data-look='porcelain'] .btn.primary { box-shadow: 0 14px 28px -10px rgba(27,34,54,.5); }
+:root[data-look='aurora'] :is(.btn.primary, .card, .deck-card, .topbar, .nav) { -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+
+/* high contrast still wins over every look */
+:root[data-look]:not(#_)[data-contrast='high'][data-mode='dark'], :root[data-look]:not(#_)[data-contrast='high'] .live { --dim: #E2E8F2; --faint: #DCE3EF; --border: #D0DAEA; --control-border: #D0DAEA; }
+:root[data-look]:not(#_)[data-contrast='high'][data-mode='light'] { --dim: #2B3344; --faint: #2F3748; --border: #3A4458; --control-border: #3A4458; }
+
+/* the picker's swatches */
+.look-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.look-card { position: relative; display: grid; gap: 6px; align-content: end; min-height: 150px; padding: 12px; border-radius: 14px; text-align: left; cursor: pointer;
+  background: var(--look-backdrop, var(--bg)); color: var(--text); border: 1px solid var(--border); font-family: var(--font-body); overflow: hidden; }
+.look-card[aria-pressed='true'] { outline: 2px solid var(--gold); outline-offset: 2px; }
+.look-card .lk-name { font-family: var(--font-display); font-style: var(--display-style, normal); font-weight: var(--display-weight, 400); text-transform: var(--display-case, none); font-size: 1.15rem; letter-spacing: var(--display-ls, normal); }
+.look-card .lk-sw { display: flex; gap: 5px; }
+.look-card .lk-sw i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--text) 25%, transparent); }
+.look-card .lk-btn { justify-self: start; padding: 4px 10px; font-size: 0.7rem; border-radius: var(--radius-sm); background: var(--grad-primary); color: var(--on-primary); border: var(--primary-border, 0); text-transform: var(--btn-case, none); letter-spacing: var(--btn-ls, .02em); }
+.look-card .lk-spark { height: 26px; width: 100%; }
