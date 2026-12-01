@@ -16,12 +16,14 @@ import { useServices } from './app';
 export interface FitHold {
   /** Frame time at which the current run of all-usable frames began, or null. */
   goodSinceT: number | null;
-  /** Seconds of frame time the current run has lasted. */
+  /** Seconds of good frame time in the current run (the run's span less any tolerated bad time). */
   goodForS: number;
   lastT: number | null;
+  /** Seconds of failing frame time tolerated inside the current run (0 when no tolerance is set). */
+  badS?: number;
 }
 
-export const NO_HOLD: FitHold = { goodSinceT: null, goodForS: 0, lastT: null };
+export const NO_HOLD: FitHold = { goodSinceT: null, goodForS: 0, lastT: null, badS: 0 };
 
 /** A slow frame is expected four times a second; a longer silence breaks the run. */
 export const FIT_GAP_S = 2;
@@ -43,12 +45,29 @@ export function fitGood(slow: SlowFrame | null | undefined, maxEmgDb = Infinity)
   return allUsable(slow) && (slow as SlowFrame).quality.every((q) => muscleOk(q, maxEmgDb));
 }
 
-export function stepFitHold(prev: FitHold, slow: SlowFrame, maxEmgDb = Infinity): FitHold {
+/**
+ * One slow frame of the hold. `toleranceS` is the failing frame time a run may absorb without
+ * starting again (a blink fails a second on the forehead sensors); the time absorbed does not
+ * count toward the hold, so the hold is always measured good time. 0 restores the strict rule.
+ */
+/** At least one site's spectrum measured (not a noise-only or failed fit). */
+export function spectrumMeasured(slow: SlowFrame | null | undefined): boolean {
+  return !!slow && (slow.spectra ?? []).some((s) => s.why === 'ok');
+}
+
+export function stepFitHold(prev: FitHold, slow: SlowFrame, maxEmgDb = Infinity, toleranceS = 0, requireSpectrum = false): FitHold {
   if (prev.lastT !== null && slow.t < prev.lastT) return prev;
   const gap = prev.lastT !== null && slow.t - prev.lastT > FIT_GAP_S;
-  if (!fitGood(slow, maxEmgDb)) return { goodSinceT: null, goodForS: 0, lastT: slow.t };
+  const badBefore = gap ? 0 : (prev.badS ?? 0);
+  if (!fitGood(slow, maxEmgDb) || (requireSpectrum && !spectrumMeasured(slow))) {
+    const dt = prev.lastT === null || gap ? 0 : slow.t - prev.lastT;
+    if (prev.goodSinceT === null || gap || badBefore + dt > toleranceS || toleranceS <= 0) return { goodSinceT: null, goodForS: 0, lastT: slow.t, badS: 0 };
+    const badS = badBefore + dt;
+    return { goodSinceT: prev.goodSinceT, goodForS: Math.max(0, slow.t - prev.goodSinceT - badS), lastT: slow.t, badS };
+  }
   const since = prev.goodSinceT === null || gap ? slow.t : prev.goodSinceT;
-  return { goodSinceT: since, goodForS: slow.t - since, lastT: slow.t };
+  const badS = prev.goodSinceT === null || gap ? 0 : badBefore;
+  return { goodSinceT: since, goodForS: Math.max(0, slow.t - since - badS), lastT: slow.t, badS };
 }
 
 /** The pulse sensor as the fit screen shows it. */
@@ -69,7 +88,7 @@ export function pulseView(heart: HeartFrame | null | undefined): PulseView | nul
 /** Follows the hub's slow frames; also returns the latest slow frame for display, and the pulse sensor.
  * If no slow frame arrives for FIT_GAP_S of wall time (headset off, link lost, data stalled),
  * the last frame is dropped and the run starts again: an old reading is never shown as current. */
-export function useFitHold(requiredS: number, maxEmgDb = Infinity): { slow: SlowFrame | null; hold: FitHold; good: boolean; pulse: PulseView | null; lost: boolean } {
+export function useFitHold(requiredS: number, maxEmgDb = Infinity, toleranceS = 0, requireSpectrum = false): { slow: SlowFrame | null; hold: FitHold; good: boolean; pulse: PulseView | null; lost: boolean } {
   const { controller } = useServices();
   const [slow, setSlow] = useState<SlowFrame | null>(controller.hub.latest().slow);
   const [pulse, setPulse] = useState<PulseView | null>(() => pulseView(controller.hub.latest().heart));
@@ -81,7 +100,7 @@ export function useFitHold(requiredS: number, maxEmgDb = Infinity): { slow: Slow
     holdRef.current = NO_HOLD;
     const first = controller.hub.latest().slow;
     if (first) {
-      holdRef.current = stepFitHold(NO_HOLD, first, maxEmgDb);
+      holdRef.current = stepFitHold(NO_HOLD, first, maxEmgDb, toleranceS, requireSpectrum);
       arrivedRef.current = performance.now();
     }
     setHold(holdRef.current);
@@ -101,7 +120,7 @@ export function useFitHold(requiredS: number, maxEmgDb = Infinity): { slow: Slow
       }
       if (f.kind !== 'slow') return;
       arrivedRef.current = performance.now();
-      holdRef.current = stepFitHold(holdRef.current, f, maxEmgDb);
+      holdRef.current = stepFitHold(holdRef.current, f, maxEmgDb, toleranceS, requireSpectrum);
       setSlow(f);
       setHold(holdRef.current);
       setLost(false);
@@ -110,7 +129,7 @@ export function useFitHold(requiredS: number, maxEmgDb = Infinity): { slow: Slow
       clearInterval(timer);
       off();
     };
-  }, [controller, maxEmgDb]);
+  }, [controller, maxEmgDb, toleranceS, requireSpectrum]);
   return { slow, hold, good: hold.goodSinceT !== null && hold.goodForS >= requiredS, pulse, lost };
 }
 

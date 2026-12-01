@@ -15,7 +15,7 @@ const out = `${__dirname}/../out/personas/explore-${kind}`;
   await rec('onboard-tuner');
   await page.getByRole('button', { name: 'Skip' }).click();
   await rec('onboard-headset');
-  await page.getByRole('button', { name: /Not now/ }).click();
+  await page.getByRole('button', { name: 'Explore', exact: true }).click();
   await rec('after-onboarding');
   for (const r of ['home', 'ready', 'fit', 'programs', 'discover', 'progress', 'heart', 'heart/info', 'signatures', 'history', 'profiles', 'settings']) {
     await page.evaluate((h) => { location.hash = '#/' + h; }, r);
