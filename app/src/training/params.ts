@@ -22,6 +22,10 @@ export const TRAINING_PARAMS = {
   maxEmgRiseDb: 6,
   /** Seconds of continuous gating before the UI is asked to suggest refitting the headband. */
   checkFitAfterS: 20,
+  /** Fewest spectrum bins a custom band range (fields.ts range()) needs to give a value. */
+  rangeMinBins: 3,
+  /** Widening of the custom range's chi-squared standard error for overlapping tapers and bins. */
+  rangeSeFactor: 1.5,
 
   // --- Thresholds and adaptation
   /** Default success band for feedback (fraction of clean time in target). */
