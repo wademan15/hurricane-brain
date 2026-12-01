@@ -11,8 +11,7 @@ const out = `${__dirname}/../out/personas/explore-${kind}`;
   await page.waitForLoadState('networkidle');
   // New first run: hello (age), the golden ratio tuner, the headset. Walk it as a newcomer would.
   await rec('onboard-hello');
-  await page.fill('input[type=number]', '34');
-  await page.getByRole('button', { name: /Let.s go/ }).click();
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
   await rec('onboard-tuner');
   await page.getByRole('button', { name: 'Skip' }).click();
   await rec('onboard-headset');
