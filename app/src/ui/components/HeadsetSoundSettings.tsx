@@ -138,8 +138,7 @@ export function HeadsetSoundPanel({ value, onChange, onReset }: { value: Partial
 
   return (
     <div className="stack" data-testid="headset-sound">
-      <h3>Soundscape</h3>
-      <p className="small dim">Each soundscape moves between a calm and a lively version as you change. Preview plays ten seconds, calm to lively and back.</p>
+      <h3 data-info="Each soundscape moves between a calm and a lively version as you change. Preview plays ten seconds, calm to lively and back.">Soundscape</h3>
       <div role="radiogroup" aria-label="Soundscape" className="stack">
         {SOUNDSCAPE_IDS.map((id) => (
           <div key={id} className="row" style={{ alignItems: 'center', justifyContent: 'space-between' }}>

@@ -50,7 +50,7 @@ function SenticSettingsForm({ s, set, kid }: { s: SenticSettings; set: (p: Parti
       <summary>Adjust</summary>
       <div className="stack" style={{ marginTop: 12 }}>
         <Field label="Cycle" group>
-          <Segmented label="Cycle" value={s.set} onChange={(v) => set({ set: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'classic', label: CYCLE_SETS.classic.name }, { value: 'gentle', label: CYCLE_SETS.gentle.name }, { value: 'kid', label: CYCLE_SETS.kid.name }]} />
+          <Segmented label="Cycle" value={s.set} onChange={(v) => set({ set: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'classic', label: CYCLE_SETS.classic.name }, { value: 'gentle', label: CYCLE_SETS.gentle.name }]} />
         </Field>
         <Field label="Minutes per feeling" group>
           <Segmented label="Minutes per feeling" value={s.phaseMin} onChange={(v) => set({ phaseMin: v })} options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} />
@@ -284,7 +284,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     const withHead = usedHeadset.current;
     return (
       <div>
-        <PageHeader title={kid ? 'You did it' : 'Cycle complete'} sub={s.checkIn ? `Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.` : undefined} />
+        <PageHeader title={kid ? 'You did it' : 'Cycle complete'} sub={s.checkIn ? <span>{`Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.`}</span> : undefined} />
         <Card>
           <table className="table">
             <thead>

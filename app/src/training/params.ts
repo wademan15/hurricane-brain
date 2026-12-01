@@ -22,6 +22,12 @@ export const TRAINING_PARAMS = {
   maxEmgRiseDb: 6,
   /** Seconds of continuous gating before the UI is asked to suggest refitting the headband. */
   checkFitAfterS: 20,
+  /**
+   * fit_hold_tolerance_s: failing frame time the fit hold absorbs per 10 s of required hold before
+   * it starts again, so real blinks on the forehead sensors do not reset it. Provisional
+   * (Muse device engineer, team review 1 Dec 2026). It never counts toward the hold.
+   */
+  fitHoldToleranceS: 1,
 
   // --- Thresholds and adaptation
   /** Default success band for feedback (fraction of clean time in target). */

@@ -2,12 +2,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { getProgram, createProfile } from '../../training';
-import { DEFAULT_APPEARANCE } from '../../storage';
 import { Field, Modal, Segmented } from '../components/kit';
 import { PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { CHILD_ENGINE_PARAMS, needsIaf, simpleViewOn } from '../session/child';
 import { enginePrefs } from '../session/controller';
-import { lockedReason } from '../screens/Programs';
 
 describe('child settings', () => {
   it('the child preset values live in one place and merge with the speed', () => {
@@ -17,28 +15,13 @@ describe('child settings', () => {
     expect(enginePrefs({ responseSpeed: 'steady', harmonicsCount: false })).toEqual({});
   });
 
-  it('the simple view is on for a child by default and available to anyone', () => {
-    expect(simpleViewOn({ kidView: 'auto' }, 'child')).toBe(true);
+  it('there is no separate kid view, and no program is held back by age', () => {
+    expect(simpleViewOn({ kidView: 'on' }, 'child')).toBe(false);
     expect(simpleViewOn({ kidView: 'auto' }, 'adult')).toBe(false);
-    expect(simpleViewOn({ kidView: 'auto' }, null)).toBe(false);
-    expect(simpleViewOn({ kidView: 'on' }, 'adult')).toBe(true);
-    expect(simpleViewOn({ kidView: 'off' }, 'child')).toBe(false);
-    expect(DEFAULT_APPEARANCE.kidView).toBe('auto');
-  });
-
-  it('band-based programs need the individual alpha frequency for a child, and calibration does not', () => {
     const profile = createProfile('p1', '2026-01-01T00:00:00.000Z', 1, {}, null);
     const alpha = getProgram('alpha_eyes_closed');
-    const cal = getProgram('calibration');
-    expect(alpha && cal).toBeTruthy();
-    if (!alpha || !cal) return;
-    expect(needsIaf(alpha, 'child', profile)).toBe(true);
-    expect(needsIaf(alpha, 'adult', profile)).toBe(false);
-    expect(needsIaf(cal, 'child', profile)).toBe(false);
-    const withIaf = { ...profile, calibrations: [{ ...(profile.calibrations[0] ?? {}), iafHz: 8.2 }] } as never;
-    expect(needsIaf(alpha, 'child', withIaf)).toBe(false);
-    const still = getProgram('stillness_soft_landing');
-    if (still) expect(lockedReason(still, profile, 'child') ?? '').toMatch(/Calibration/);
+    expect(alpha).toBeTruthy();
+    if (alpha) expect(needsIaf(alpha, 'child', profile)).toBe(false);
   });
 });
 

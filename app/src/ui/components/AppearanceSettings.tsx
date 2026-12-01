@@ -2,11 +2,12 @@
  * Settings, Appearance (docs/design/theming.md). Everything here is stored for the active person
  * and travels with their profile export. None of it changes a measurement.
  */
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { Appearance } from '../../storage';
 import { useAppearance, useProfile, useServices } from '../state/app';
-import { THEMES, useResolvedMode } from '../themes';
-import { Card, Field, Segmented } from './kit';
+import { LOOKS } from '../looks';
+import { DENSITY } from './Density';
+import { Button, Card, Field, Segmented } from './kit';
 
 /** People who have passed the grown-up gate in this tab (in memory only: a reload locks again). */
 const unlocked = new Set<string>();
@@ -22,8 +23,7 @@ export function GrownUpGate({ userId, onPass }: { userId: string; onPass: () => 
   const [bad, setBad] = useState(false);
   return (
     <Card>
-      <h2>Grown-ups only</h2>
-      <p className="dim">Settings are locked for this profile. To open them, add these two numbers.</p>
+      <h2 data-info="Settings are locked for this profile. To open them, add these two numbers.">Grown-ups only</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -46,27 +46,12 @@ export function GrownUpGate({ userId, onPass }: { userId: string; onPass: () => 
   );
 }
 
-function ThemeCard({ id, name, feel, mode, on, onPick }: { id: Appearance['theme']; name: string; feel: string; mode: 'light' | 'dark'; on: boolean; onPick: () => void }) {
-  return (
-    <button type="button" className="theme-card theme-scope" data-theme={id} data-mode={mode} aria-pressed={on} onClick={onPick}>
-      <span className="theme-card-sample" aria-hidden="true">
-        <span className="theme-card-surface">
-          <i className="s-line" />
-          <i className="s-line short" />
-          <span className="s-dots"><i className="s-accent" /><i className="s-gold" /><i className="s-octave" /></span>
-        </span>
-      </span>
-      <span className="theme-card-name">{on ? '✓ ' : ''}{name}</span>
-      <span className="theme-card-feel">{feel}</span>
-    </button>
-  );
-}
-
 export function AppearanceSettings() {
-  const { profile: store } = useServices();
+  const { profile: store, controller } = useServices();
   const p = useProfile();
   const ap = useAppearance();
-  const mode = useResolvedMode(ap.mode);
+  const st = useSyncExternalStore(controller.subscribe, controller.getState);
+  const sim = controller.simulating && st.muse.state !== 'none';
   const set = (patch: Partial<Appearance>) => p && store.setAppearance(p.userId, patch);
   if (!p) return null;
   return (
@@ -74,19 +59,32 @@ export function AppearanceSettings() {
       <h2>Appearance</h2>
       <p className="dim small">Saved for {store.info(p.userId).name} on this device, and included when you export their profile. None of this changes what is measured.</p>
 
-      <div role="group" aria-labelledby="theme-label" className="field">
-        <span className="label" id="theme-label">Theme</span>
-        <div className="theme-cards">
-          {THEMES.map((t) => (
-            <ThemeCard key={t.id} id={t.id} name={t.name} feel={t.feel} mode={mode} on={ap.theme === t.id} onPick={() => set({ theme: t.id })} />
+      <div role="group" aria-labelledby="look-label" className="field">
+        <span className="label" id="look-label" data-info="Twelve complete looks for the whole app. Tap one and the app changes at once. Try the simulator to see each with live data.">Look</span>
+        <div className="look-grid">
+          {LOOKS.map((l) => (
+            <button key={l.id} type="button" className="look-card theme-scope" data-look={l.id} data-theme="still-water" data-mode={l.light ? 'light' : 'dark'} aria-pressed={ap.look === l.id} onClick={() => set({ look: l.id, theme: 'still-water' })} data-testid={`look-${l.id}`}>
+              <span className="lk-name">{l.name}</span>
+              <span className="lk-sw" aria-hidden="true"><i style={{ background: 'var(--gold)' }} /><i style={{ background: 'var(--octave)' }} /><i style={{ background: 'var(--accent)' }} /><i style={{ background: 'var(--text)' }} /></span>
+              <span className="small" style={{ color: 'var(--dim)' }}>{l.feel}</span>
+              <span className="lk-btn" aria-hidden="true">Start</span>
+            </button>
           ))}
         </div>
-        <span className="hint">Still Water is the default for grown-ups and Night Garden for a child's profile.</span>
+        {sim ? null : (
+          <div className="row" style={{ marginTop: 8 }}>
+            <Button size="small" onClick={() => { void controller.connectMuse({ simulate: true }).then(() => { location.hash = '#/home'; }).catch(() => {}); }} data-info="Streams a realistic brain and pulse through the real engine, so you can see each look with live data and no headset.">
+              Preview with the simulator
+            </Button>
+          </div>
+        )}
       </div>
 
-      <Field label="Light or dark" group>
-        <Segmented label="Light or dark" value={ap.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
-      </Field>
+      {ap.look === 'still-water' ? (
+        <Field label="Light or dark" group>
+          <Segmented label="Light or dark" value={ap.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+        </Field>
+      ) : null}
       <Field label="Session screen" hint="Sessions are often used with eyes closed or in a dim room, so the session screen stays dark unless you choose otherwise." group>
         <Segmented label="Session screen" value={ap.session} onChange={(v) => set({ session: v })} options={[{ value: 'dark', label: 'Always dark' }, { value: 'match', label: 'Match my mode' }, { value: 'candle', label: 'Candlelight' }]} />
       </Field>
@@ -94,7 +92,7 @@ export function AppearanceSettings() {
         <Segmented label="Dim during session" value={ap.dim} onChange={(v) => set({ dim: v })} options={[{ value: 'off', label: 'Off' }, { value: '30', label: 'After 30 seconds' }, { value: '120', label: 'After 2 minutes' }]} />
       </Field>
       <Field label="Readouts" hint="Minimal: the picture and one line with golden ratio, octave and chance. Standard: the usual panel. Full instrument: every panel. Independent of the theme." group>
-        <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={[{ value: 'minimal', label: 'Minimal' }, { value: 'standard', label: 'Standard' }, { value: 'full', label: 'Full instrument' }]} />
+        <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={DENSITY.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>
       <label className="check">
         <input type="checkbox" checked={ap.showNumbers} onChange={(e) => set({ showNumbers: e.target.checked })} />
@@ -111,22 +109,12 @@ export function AppearanceSettings() {
         <input type="checkbox" checked={ap.reduceColour} onChange={(e) => set({ reduceColour: e.target.checked })} />
         <span><strong>Reduce colour reliance</strong><div className="small dim">Adds a shape or a word to anything that is otherwise told apart by colour alone.</div></span>
       </label>
-      <Field label="Kid version of the session screen" hint="Big words, short sentences, fewer numbers and bigger buttons, in whichever theme you use. Automatic means on for a child's profile." group>
-        <Segmented label="Kid version of the session screen" value={ap.kidView} onChange={(v) => set({ kidView: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
-      </Field>
       <Field label="Calm ladder on the session screen" hint="Reads your heart, and your brain for the sleepy rung, against your own usual: settled, revved up, or low and slow. Polyvagal names use ventral, sympathetic and dorsal." group>
         <Segmented label="Calm ladder on the session screen" value={ap.stateLadder} onChange={(v) => set({ stateLadder: v })} options={[{ value: 'plain', label: 'Plain names' }, { value: 'polyvagal', label: 'Polyvagal names' }, { value: 'off', label: 'Off' }]} />
-      </Field>
-      <Field label="Prompts for a grown-up sitting with a child" hint="One quiet line at a time, at most once a minute, such as slow your voice or breathe out long with them. Automatic means on in the kid version." group>
-        <Segmented label="Prompts for a grown-up sitting with a child" value={ap.coregPrompts} onChange={(v) => set({ coregPrompts: v })} options={[{ value: 'auto', label: 'Automatic' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
       </Field>
       <label className="check">
         <input type="checkbox" checked={ap.technicalNames} onChange={(e) => set({ technicalNames: e.target.checked })} />
         <span><strong>Show technical names in the picture's readout</strong><div className="small dim">Adds the engine's field names under each row when you tap the picture.</div></span>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={ap.lock} onChange={(e) => set({ lock: e.target.checked })} />
-        <span><strong>Grown-up lock for Settings</strong><div className="small dim">Asks a grown-up to add two numbers before Settings opens. It locks again when the app is reloaded or the person changes.</div></span>
       </label>
     </Card>
   );

@@ -56,15 +56,15 @@
 /* ---- the eight palettes ----
    Selectors: the root (the app), a preview card (.theme-scope), and the live screen (.live) when
    its data-pal says so: dark for "always dark", the mode for "match my mode". */
-/* palette: still-water dark */
+/* palette: still-water dark (the Cohereah default: deep night navy, cream type, aurora teal, brand gold) */
 :is(:root, .theme-scope)[data-theme='still-water'][data-mode='dark'],
 :root[data-theme='still-water'] .live[data-pal='dark'] {
-  --bg: #070B12; --surface: #0D141E; --surface-2: #131C2D; --surface-3: #1A2538;
-  --border: #172131; --control-border: #55678B;
-  --text: #C9D4E3; --dim: #8D9AAE; --faint: #8593A9;
-  --accent: #5FB3B3; --accent-ink: #04141A;
-  --gold: #D9B26A; --octave: #9091E5; --both: #B9A3F0; --state-ink: #0A111C;
-  --ok: #7BC89A; --warn: #E6B366; --bad: #E58A78;
+  --bg: #060A14; --surface: #0D1426; --surface-2: #141D35; --surface-3: #1C2744;
+  --border: #1E2944; --control-border: #5C6C94;
+  --text: #F4EFE4; --dim: #A9B3CA; --faint: #98A3BC;
+  --accent: #6FE0D2; --accent-ink: #03141A;
+  --gold: #E2BA68; --octave: #8F8CEE; --both: #CDB2F8; --state-ink: #0A111C;
+  --ok: #7FD6A2; --warn: #EBBB6E; --bad: #EE927F;
 }
 /* palette: still-water light */
 :is(:root, .theme-scope)[data-theme='still-water'][data-mode='light'],

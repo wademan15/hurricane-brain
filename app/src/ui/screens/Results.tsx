@@ -21,7 +21,7 @@ export function Results({ id, navigate }: { id: string; navigate: (to: string) =
   return (
     <div>
       <p><a href={`#/history/${encodeURIComponent(id)}`}>Back to the session</a></p>
-      <PageHeader title={`${r.programName}: results`} sub={fmtDateTime(r.startedAt)} />
+      <PageHeader title={`${r.programName}: results`} sub={<span>{fmtDateTime(r.startedAt)}</span>} />
       <SessionResultsView results={r} onReflect={async (v) => {
         await storage.saveReflection(id, v === null ? null : makeReflection(v, new Date().toISOString()));
         q.reload();

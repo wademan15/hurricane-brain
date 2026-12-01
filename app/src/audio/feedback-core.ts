@@ -346,9 +346,9 @@ export class FeedbackCore {
   }
 
   /** Session fade-in. Starts from silence only if the output is already silent (never a jump). */
-  beginSession(outputSilent: boolean): void {
+  beginSession(outputSilent: boolean, fadeS?: number): void {
     if (outputSilent) this.session.reset(0);
-    this.session.setDuration(this.f.sessionFadeInS, this.sr);
+    this.session.setDuration(fadeS !== undefined && fadeS > 0 ? fadeS : this.f.sessionFadeInS, this.sr);
     this.session.setLevel(1);
   }
 

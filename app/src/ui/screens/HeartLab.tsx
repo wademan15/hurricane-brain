@@ -10,10 +10,8 @@ import { F } from '../../training/programs/common';
 import { beatsIn, exhaleReading, initialBrainHeart, LEVEL_WORDS, levelReached, ratioMap, rhythmsFrom, stepBrainHeart, thresholdFor, type BrainHeartState } from '../../heart-training';
 import { heartTrainingSettings } from '../../storage';
 import { Button, Card, Note, PageHeader } from '../components/kit';
-import { KidsGarden } from '../components/KidsGarden';
 import { useLive } from '../components/LiveReadout';
-import { useController, useProfileInfo, useServices, useSettings } from '../state/app';
-import { isChild } from '../session/child';
+import { useController, useServices, useSettings } from '../state/app';
 import type { Measured } from '../../engine/frames';
 
 const show = (m: Measured | undefined | null, dp = 2, unit = '') => (m && m.v !== null ? `${m.v.toFixed(dp)}${unit}` : `not measured${m ? ` (${m.why.replace(/_/g, ' ')})` : ''}`);
@@ -24,7 +22,6 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
   const { progress } = useServices();
   const st = useController();
   const settings = useSettings();
-  const info = useProfileInfo();
   const hs = heartTrainingSettings(settings);
   const h = live.heart;
   const bh = useRef<{ t: number; s: BrainHeartState }>({ t: -Infinity, s: initialBrainHeart() });
@@ -40,16 +37,12 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
   const map = ratioMap(rhythmsFrom({ hrBpm: h?.hr_bpm.v ?? null, breathBpm: h?.breath_bpm.v ?? null, resonanceHz: h?.resonance_hz.v ?? null, eegPeaks: eeg }));
   const recentBeats = h ? beatsIn(progress.log.range(h.t - 60, h.t), h.t - 60, h.t + 1) : [];
   const ex = exhaleReading(recentBeats);
-  const child = isChild(info.ageGroup);
   const connected = st.muse.state === 'streaming' || st.strap.state === 'streaming';
 
   return (
     <div className="stack">
       <PageHeader title="Heart lab" sub="Your heart and brain, live." actions={<Button size="small" variant="ghost" onClick={() => navigate('heart/info')}>About these readings</Button>} />
       {!connected && !h ? <Note>Connect the headset from Home and start any session (a free session is fine) to see live readings here.</Note> : null}
-      {child ? (
-        <Card><KidsGarden level={level} measured={coh?.v !== null && coh?.v !== undefined} sessionKey={st.session?.id ?? null} /></Card>
-      ) : null}
       <Card>
         <div className="row split"><h2 className="h-sm">Vagal tone</h2></div>
         <dl className="kv">
