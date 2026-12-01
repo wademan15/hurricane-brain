@@ -2,6 +2,7 @@
  * Shapes stored on the device. Everything here stays in this browser's IndexedDB; nothing is
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
+import type { CueSettingsPatch, Reminder } from '../cues';
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
@@ -312,6 +313,10 @@ export interface AppSettings {
   progress?: Partial<ProgressSettings>;
   /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
   sentic?: Partial<SenticSettings>;
+  /** Cue sounds (app/src/cues): read through sanitizeCueSettings. */
+  cues?: CueSettingsPatch;
+  /** Practice reminders (app/src/cues/reminders.ts): read through sanitizeReminders. */
+  reminders?: Reminder[];
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */

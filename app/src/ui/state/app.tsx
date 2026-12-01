@@ -10,6 +10,7 @@ import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
+import { CueBridge, CuePlayer, ReminderService, sanitizeCueSettings, sanitizeReminders } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -25,6 +26,10 @@ export interface Services {
   pending: Store<PendingStart | null>;
   /** Morning readings, assessments, tags, check-ins (heart training and progress). */
   progress: ProgressService;
+  /** Gentle cue sounds (app/src/cues). */
+  cues: CuePlayer;
+  /** Practice reminders. */
+  reminders: ReminderService;
 }
 
 export async function createServices(storage: Storage = createStorage()): Promise<Services> {
@@ -81,7 +86,29 @@ export async function createServices(storage: Storage = createStorage()): Promis
       void progress?.load();
     }
   });
-  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress };
+  const cues = new CuePlayer(() => sanitizeCueSettings(settings.get().cues));
+  const bridge = new CueBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const st = controller.getState();
+      const live = st.session && st.session.mode === 'live' ? st.session : null;
+      return { sessionId: live?.id ?? null, blockIndex: live?.output?.blockIndex ?? null, checkFit: live?.checkFit ?? false, battery: st.muse.battery, completed: live?.completed ?? false };
+    },
+    lowBatteryPct: () => settings.get().fitCheck?.lowBatteryPct ?? 20,
+    play: (id) => void cues.play(id),
+  });
+  bridge.start();
+  const reminders = new ReminderService({ getReminders: () => sanitizeReminders(settings.get().reminders), playCue: () => void cues.play('reminder'), title: 'Cohereah', icon: './icon-192.png' });
+  reminders.refresh();
+  let lastReminders = settings.get().reminders;
+  settings.subscribe(() => {
+    if (settings.get().reminders !== lastReminders) {
+      lastReminders = settings.get().reminders;
+      reminders.refresh();
+    }
+  });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reminders.refresh());
+  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress, cues, reminders };
 }
 
 export const ServicesContext = createContext<Services | null>(null);

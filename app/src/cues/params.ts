@@ -1,0 +1,56 @@
+/**
+ * Cue sounds and reminders: every provisional number in one table (CLAUDE.md rule 9).
+ *
+ * Cues are safety signals for the nervous system: warm, low, slow to arrive, with a voice-like
+ * (prosodic) contour, like a calm person saying "mm-hm". The limits below are enforced on every
+ * render whatever the person's own settings say: nothing can be made sharp, loud, high or sudden.
+ */
+
+export const CUE_PARAMS_VERSION = 1;
+
+export const CUE_LIMITS = {
+  /** Shortest fade-in a cue may have, s. Anything faster startles. */
+  minOnsetS: 0.35,
+  maxOnsetS: 4,
+  /** Shortest fade-out, s. A cue never stops abruptly. */
+  minReleaseS: 1.2,
+  /** Cue body length range (before the release), s. */
+  minLengthS: 0.8,
+  maxLengthS: 6,
+  /** Loudest sample a cue may reach, linear full scale (about -14 dBFS). */
+  maxPeak: 0.2,
+  /** Highest low-pass corner a cue may use, Hz: nothing bright or piercing. */
+  maxLowpassHz: 2200,
+  /** Lowest corner used at full warmth, Hz. */
+  minLowpassHz: 420,
+  /** Fundamental limits, Hz: low and voice-like, never shrill. */
+  minRootHz: 65,
+  maxRootHz: 440,
+  /** Pitch offset range the person can choose, semitones from the voice's own root. */
+  minPitchSt: -12,
+  maxPitchSt: 7,
+  /** Room: wet level and decay of the small built-in room. */
+  roomWet: 0.22,
+  roomDecay: 0.78,
+} as const;
+
+/** Root note of every voice before the person's pitch offset, Hz (a warm speaking pitch). */
+export const CUE_ROOT_HZ = 174.61;
+
+/** Spacing between in-session cues, so they never pile up, s. */
+export const CUE_SPACING = {
+  /** Any two cues. */
+  anyS: 8,
+  /** The same cue again. */
+  sameS: 45,
+} as const;
+
+/** Reminder scheduling. */
+export const REMINDER_PARAMS = {
+  /** Look this many days ahead for the next reminder. */
+  horizonDays: 8,
+  /** Longest single timer, ms (browsers clamp long timeouts; re-arm after this). */
+  maxTimerMs: 6 * 60 * 60 * 1000,
+  /** A reminder missed by less than this while the app was asleep still fires on wake, ms. */
+  graceMs: 10 * 60 * 1000,
+} as const;
