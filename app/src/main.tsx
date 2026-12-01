@@ -9,6 +9,7 @@ import wasmUrl from './wasm/pkg/hb_wasm_bg.wasm?url';
 import { FONT_URLS } from './ui/fonts';
 import { ScreenBoundary } from './ui/components/ScreenBoundary';
 import { Logo, LogoMark } from './ui/components/Logo';
+
 import { createServices, ServicesProvider, type Services } from './ui/state/app';
 
 const root = createRoot(document.getElementById('root') as HTMLElement);

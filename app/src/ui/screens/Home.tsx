@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { getProgram, recommendPrograms } from '../../training';
 import { Badge, Button, Card, Icon, Note, Segmented } from '../components/kit';
+import { visual } from '../direction';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -72,6 +73,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
   };
 
   const sig = useLiveSignal();
+  const Orb = visual('Orb', LiveOrb);
   const lite = (sessions.data ?? []).map(toLite);
   const today = dayOf(new Date());
   const ps = progressSettings(settings);
@@ -110,7 +112,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           <span className="sr-only"> (Training as {info.name})</span>
         </span>
         <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
-          <LiveOrb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
+          <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
         </div>
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>

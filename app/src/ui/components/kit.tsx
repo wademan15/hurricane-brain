@@ -183,7 +183,7 @@ export function StateIcon({ kind }: { kind: keyof typeof STATE_ICONS }) {
 
 export function Icon({ name }: { name: keyof typeof ICONS | string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name] ?? ICONS.home} />
     </svg>
   );
