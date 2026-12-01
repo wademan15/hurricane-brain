@@ -7,6 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
+import { HeadsetLogPanel } from '../components/HeadsetLog';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
@@ -362,6 +363,11 @@ function SettingsBody() {
       <StreamSettings />
 
       <HeartSettings />
+
+      <Card>
+        <h2>Headset</h2>
+        <HeadsetLogPanel />
+      </Card>
 
       <Card>
         <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>
