@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } f
 import type { Measured } from '../../engine/frames';
 import { measuredLine, showFixed, showMeasured, showNumber, type Shown } from '../measured';
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'danger' | 'ghost' | 'default'; size?: 'big' | 'small' | 'normal'; block?: boolean };
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'gold' | 'danger' | 'ghost' | 'default'; size?: 'big' | 'small' | 'normal'; block?: boolean };
 
 export function Button({ variant = 'default', size = 'normal', block, className = '', type = 'button', ...rest }: BtnProps) {
   const cls = ['btn', variant !== 'default' ? variant : '', size !== 'normal' ? size : '', block ? 'block' : '', className].filter(Boolean).join(' ');
@@ -29,24 +29,25 @@ export function Note({ children, tone = 'default' }: { children: ReactNode; tone
  * A labelled form row. A single input is wrapped in a <label>. A group of buttons (a segmented
  * choice) must not be: a label forwards a tap on its text to the first button inside it, which
  * would change a setting, possibly one that changes a measurement. Pass `group` for those: the
- * row becomes a role="group" named by its label, and the hint describes it.
+ * row becomes a role="group" named by its label, and the hint describes it. The hint is not
+ * printed: info mode shows it for the label, and screen readers still hear it.
  */
 export function Field({ label, hint, children, group }: { label: string; hint?: string; children: ReactNode; group?: boolean }) {
   const id = useId();
   if (group) {
     return (
       <div className="field" role="group" aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined}>
-        <span className="label" id={`${id}-l`}>{label}</span>
+        <span className="label" id={`${id}-l`} data-info={hint}>{label}</span>
         {children}
-        {hint ? <span className="hint" id={`${id}-h`}>{hint}</span> : null}
+        {hint ? <span className="hint sr-only" id={`${id}-h`}>{hint}</span> : null}
       </div>
     );
   }
   return (
     <label className="field">
-      <span className="label">{label}</span>
+      <span className="label" data-info={hint}>{label}</span>
       {children}
-      {hint ? <span className="hint">{hint}</span> : null}
+      {hint ? <span className="hint sr-only">{hint}</span> : null}
     </label>
   );
 }
@@ -158,6 +159,10 @@ const ICONS: Record<string, string> = {
   sleep: 'M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z',
   sessions: 'M12 3a9 9 0 100 18 9 9 0 000-18zM6 12c1.5-3 3-3 4.5 0s3 3 4.5 0 2-2 3 0',
   learn: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zm0 16h15M8 7h7M8 11h5',
+  breath: 'M4 9h10a3 3 0 10-3-3M4 15h14a3 3 0 11-3 3M4 12h7',
+  focus: 'M12 2v3M12 19v3M2 12h3M19 12h3M12 8a4 4 0 100 8 4 4 0 000-8z',
+  timer: 'M12 8v4l2.5 2.5M9 2h6M12 22a8 8 0 100-16 8 8 0 000 16z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01M4 12a1 1 0 102 0 1 1 0 00-2 0zm7 0a1 1 0 102 0 1 1 0 00-2 0zm7 0a1 1 0 102 0 1 1 0 00-2 0z',
   settings: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19 12l2-1-1-3-2 .5-1.5-1.5L17 5l-3-1-1 2h-2L10 4 7 5l.5 2L6 8.5 4 8l-1 3 2 1v1l-2 1 1 3 2-.5L7.5 18 7 20l3 1 1-2h2l1 2 3-1-.5-2 1.5-1.5 2 .5 1-3-2-1z',
 };
 
@@ -178,20 +183,22 @@ export function StateIcon({ kind }: { kind: keyof typeof STATE_ICONS }) {
 
 export function Icon({ name }: { name: keyof typeof ICONS | string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name] ?? ICONS.home} />
     </svg>
   );
 }
 
+/** A screen's title. Its one-line description is not printed: it is what info mode shows for the title. */
 export function PageHeader({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
+  const info = typeof sub === 'string' ? sub : undefined;
   return (
     <header className="hero">
       <div className="row split">
-        <h1 tabIndex={-1}>{title}</h1>
+        <h1 tabIndex={-1} data-info={info}>{title}</h1>
         {actions}
       </div>
-      {sub ? <p className="dim">{sub}</p> : null}
+      {sub && !info ? <div className="dim">{sub}</div> : null}
     </header>
   );
 }

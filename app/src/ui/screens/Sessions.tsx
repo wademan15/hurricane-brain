@@ -5,8 +5,9 @@
  */
 import { useState } from 'react';
 import type { BreathPatternId } from '../../audio/settings';
-import { Button, Card, Field, Note, PageHeader, Segmented } from '../components/kit';
-import { BREATH_PATTERN_LABEL, SESSION_MODE_COPY, SESSIONS_COPY } from '../copy';
+import { Button, Card, Field, Icon, Note, PageHeader, Segmented } from '../components/kit';
+import { MODE_ICON, MODE_TINT } from '../components/modeLook';
+import { BREATH_PATTERN_LABEL, MODE_TAGS, SESSION_MODE_COPY, SESSIONS_COPY } from '../copy';
 import { MODE_DURATION_LIMITS_MIN, MODE_DURATIONS_MIN, MODE_NAMES, SESSION_MODE_IDS, type SessionModeId } from '../session/plan';
 import { modeAvailability } from '../state/modes';
 import { useController } from '../state/app';
@@ -66,11 +67,22 @@ export function Sessions({ navigate }: { navigate: (to: string) => void }) {
           </Field>
         ) : null}
       </Card>
+      {SESSION_MODE_IDS.every((m) => avail[m] !== null) && avail.mind ? (
+        <div className="connect-hint">
+          <span>{avail.mind}</span>
+          <Button size="small" variant="primary" onClick={() => navigate('home')}>Connect</Button>
+        </div>
+      ) : null}
       <div className="mode-grid">
         {SESSION_MODE_IDS.map((m) => (
-          <Card key={m} className="mode-card">
-            <h2>{SESSION_MODE_COPY[m].title}</h2>
-            <p className="dim">{SESSION_MODE_COPY[m].line}</p>
+          <Card key={m} className="mode-card" >
+            <div className="mode-head" style={{ ['--tile' as string]: MODE_TINT[m] }}>
+              <span className="mode-icon"><Icon name={MODE_ICON[m]} /></span>
+              <div>
+                <h2 data-info={SESSION_MODE_COPY[m].line}>{SESSION_MODE_COPY[m].title}</h2>
+                <span className="dim small">{MODE_TAGS[m]}</span>
+              </div>
+            </div>
             {m === 'breath' ? (
               <Field label={SESSIONS_COPY.pattern} group>
                 <Segmented label={SESSIONS_COPY.pattern} value={pattern} onChange={setPattern} options={PATTERNS.map((p) => ({ value: p, label: BREATH_PATTERN_LABEL[p] }))} />
@@ -79,7 +91,7 @@ export function Sessions({ navigate }: { navigate: (to: string) => void }) {
             <Button variant="primary" size="big" block disabled={avail[m] !== null || busy !== null} onClick={() => void start(m)} data-testid={`start-${m}`}>
               {SESSIONS_COPY.start(MODE_NAMES[m])}
             </Button>
-            {avail[m] ? <p className="small dim">{avail[m]}</p> : null}
+            {avail[m] && !SESSION_MODE_IDS.every((k) => avail[k] !== null) ? <p className="small dim">{avail[m]}</p> : null}
           </Card>
         ))}
       </div>
@@ -87,15 +99,15 @@ export function Sessions({ navigate }: { navigate: (to: string) => void }) {
         <h2>{SESSIONS_COPY.more}</h2>
         <div className="stack">
           <div className="row split">
-            <div><strong>{SESSIONS_COPY.free}</strong><div className="small dim">{SESSIONS_COPY.freeLine}</div></div>
+            <strong data-info={SESSIONS_COPY.freeLine}>{SESSIONS_COPY.free}</strong>
             <Button disabled={avail.mind !== null || busy !== null} onClick={() => void begin({ kind: 'free' }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>{SESSIONS_COPY.free}</Button>
           </div>
           <div className="row split">
-            <div><strong>{SESSIONS_COPY.programs}</strong><div className="small dim">{SESSIONS_COPY.programsLine}</div></div>
+            <strong data-info={SESSIONS_COPY.programsLine}>{SESSIONS_COPY.programs}</strong>
             <Button onClick={() => navigate('programs')}>{SESSIONS_COPY.programs}</Button>
           </div>
           <div className="row split">
-            <div><strong>{SESSIONS_COPY.sleep}</strong><div className="small dim">{SESSIONS_COPY.sleepLine}</div></div>
+            <strong data-info={SESSIONS_COPY.sleepLine}>{SESSIONS_COPY.sleep}</strong>
             <Button onClick={() => navigate('sleep')}>{SESSIONS_COPY.sleep}</Button>
           </div>
         </div>

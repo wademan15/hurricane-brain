@@ -7,18 +7,12 @@ const OUT = `${__dirname}/../out/personas/breaker-${kind}`;
 const results = [];
 
 async function onboard(page, { name = 'Rook', age = null } = {}) {
+  // New first run: Begin, (skip the tuner), "Not now, look around" lands on Home. Names are no longer asked at first run; `name` is kept for the scenarios' signatures.
   await page.goto(URL);
   await page.waitForLoadState('networkidle');
-  for (let i = 0; i < 12; i++) {
-    const input = page.locator('main input[type=text]:visible').first();
-    if (await input.count() && !(await input.inputValue())) await input.fill(name);
-    if (age && await page.getByRole('button', { name: age, exact: true }).count()) await page.getByRole('button', { name: age, exact: true }).click();
-    const gs = page.getByRole('button', { name: 'Get started' });
-    if (await gs.count()) { await gs.click(); break; }
-    const nx = page.getByRole('button', { name: 'Next' });
-    if (await nx.count()) { await nx.click(); continue; }
-    break;
-  }
+  await page.getByRole('button', { name: 'Begin', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await page.getByRole('button', { name: /Not now/ }).click();
   await page.waitForSelector('text=Connect headset', { timeout: 15000 });
 }
 async function connect(page) {

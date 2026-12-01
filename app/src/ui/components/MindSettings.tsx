@@ -28,10 +28,8 @@ export function CalibrationMindSettings() {
   const fit = cfg.fitCheck;
   return (
     <Card>
-      <h2>Calibration and mind</h2>
-      <p className="dim">{MIND_COPY.what}</p>
-      <h3>Calibration minute</h3>
-      <p className="small dim">Sessions can start with a short stretch of letting the mind wander. It sets that session's own reference for calm and active, heart rate, movement and breathing, and is compared with your Discovery baseline.</p>
+      <h2 data-info={MIND_COPY.what}>Calibration and mind</h2>
+      <h3 data-info="Sessions can start with a short stretch of letting the mind wander. It sets that session's own reference for calm and active, heart rate, movement and breathing, and is compared with your Discovery baseline.">Calibration minute</h3>
       <Field label={`Calibration length: ${cal.lengthS} s`}>
         <input type="range" min={CALIBRATION_LIMITS.lengthS[0]} max={CALIBRATION_LIMITS.lengthS[1]} step={5} value={cal.lengthS} onChange={(e) => settings.update({ calibration: { ...cal, lengthS: Number(e.target.value) } })} />
       </Field>
