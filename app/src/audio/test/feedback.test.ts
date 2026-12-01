@@ -243,6 +243,14 @@ describe('feedback modes', () => {
     expect(rms(slice(calmInv.left, 6, 10))).toBeGreaterThan(rms(slice(actInv.left, 6, 10)) * 1.4);
   });
 
+  it('program mode: the program reward settles the soundscape, and a gate fades it out', () => {
+    const fb = new FeedbackBinder({ feedback: { mode: 'program' } });
+    expect(fb.handle({ programReward: 0.8, programGated: false }).scape).toBeCloseTo(0.2);
+    expect(fb.handle({ programReward: 0.1 }).scape).toBeCloseTo(0.9);
+    expect(fb.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
+    expect(fb.handle({ mindIndex: 0.9 }).scape).toBeNull();
+  });
+
   it('mind zone is used when the index is missing', () => {
     const fb = new FeedbackBinder();
     expect(fb.handle({ mindZone: 'calm' }).scape).toBeCloseTo(0.15);

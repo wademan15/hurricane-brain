@@ -850,8 +850,13 @@ export class SessionController {
     const fb = a.feedback;
     if (!fb) return;
     fb.pushFrame(f);
-    if (f.t >= a.tStart && fb.due(f.t)) {
-      const inputs = fb.build(f.t, a.mind?.view() ?? null);
+    // Programs send their reward on every frame, fast frames included, so the sound follows the
+    // target within the reward's own time constant rather than the once-a-second input cadence.
+    const programLive = !!a.runner && a.view.sessionType === 'program';
+    if (f.t >= a.tStart && (fb.due(f.t) || programLive)) {
+      const built = fb.build(f.t, a.mind?.view() ?? null);
+      const out = a.runner && a.view.sessionType === 'program' ? a.runner.output() : null;
+      const inputs = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
       if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
       for (const l of [...this.feedbackListeners]) l(inputs);
     }
