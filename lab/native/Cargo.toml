@@ -1,0 +1,29 @@
+# Native harnesses for the Python lab. Its own workspace: not a member of the repo workspace,
+# so nothing here is built by `cargo test --workspace` or shipped. Build with ./build.sh.
+[workspace]
+
+[package]
+name = "hb-lab-native"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[[bin]]
+name = "eeg-run"
+path = "src/bin/eeg_run.rs"
+
+[[bin]]
+name = "ppg-run"
+path = "src/bin/ppg_run.rs"
+
+[dependencies]
+# The engine copy with patches/two_composite.patch applied (made by build.sh).
+hb-engine = { path = "gen/hb-engine", default-features = false }
+# The heart engine exactly as it is in crates/.
+hb-heart = { path = "../../crates/hb-heart" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
