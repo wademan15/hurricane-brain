@@ -1,4 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Logo } from './ui/components/Logo';
+import { Aurora } from './ui/components/Aurora';
+import { InfoModeProvider, InfoToggle } from './ui/components/InfoMode';
 import { Button, Icon, Toast } from './ui/components/kit';
 import { useServices } from './ui/state/app';
 import { FitCheck } from './ui/screens/FitCheck';
@@ -21,15 +24,16 @@ import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
 import { Sentic } from './ui/screens/Sentic';
 import { Depths } from './ui/screens/Depths';
-import { useAppearance, useController, useProfile, useSettings } from './ui/state/app';
+import { useAppearance, useController, useProfile, useProfileInfo, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { useRoute } from './ui/state/router';
 
+/** The first four (and More) are the phone's bottom bar; the rest open from More. */
 const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'home', label: 'Home', icon: 'home' },
   { to: 'sessions', label: 'Sessions', icon: 'sessions' },
-  { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'progress', label: 'Progress', icon: 'progress' },
+  { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'heart', label: 'Heart', icon: 'heart' },
   { to: 'depths', label: 'Depths', icon: 'depths' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
@@ -51,9 +55,15 @@ export function App() {
   const { path, navigate } = useRoute();
   const settings = useSettings();
   const profile = useProfile();
+  const info = useProfileInfo();
   const st = useController();
   const { controller } = useServices();
   const section = path[0] ?? 'home';
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    setMore(false);
+    document.getElementById('main')?.scrollTo?.({ top: 0 });
+  }, [path.join('/')]); // eslint-disable-line react-hooks/exhaustive-deps -- the route string is the dependency
   // Reduced motion also applies to the shell (the picture has its own `motion` prop).
   useEffect(() => {
     const q = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -177,32 +187,64 @@ export function App() {
       screen = <Home navigate={navigate} />;
   }
 
+  const initial = (info.name || '?').trim().charAt(0).toUpperCase();
+  const inMore = NAV.slice(4).some((n) => n.to === section);
   return (
-    <div className="app">
-      <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
-      <main className="app-main" id="main" tabIndex={-1}>
-        <div className="app-main-inner">
-          {st.session && !live && section !== 'ready' ? (
-            <div className="note" role="status">
-              <div className="row split">
-                <span>A session is running: {st.session.programName}.</span>
-                <Button size="small" variant="primary" onClick={() => navigate('session')}>Return</Button>
+    <InfoModeProvider>
+      <Aurora off={live} />
+      <div className="app" data-more={more ? 'open' : undefined}>
+        <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
+        <header className="topbar" inert={covered}>
+          <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
+          <div className="row" style={{ gap: 10 }}>
+            <InfoToggle />
+            <a href="#/profiles" className="who" aria-label={`Training as ${info.name}. Change person`} data-info="Who is training. Each person has their own sessions, settings and progress.">
+              <span className="avatar" aria-hidden="true">{initial}</span>
+            </a>
+          </div>
+        </header>
+        <main className="app-main" id="main" tabIndex={-1}>
+          <div className="app-main-inner screen-enter" key={route}>
+            {st.session && !live && section !== 'ready' ? (
+              <div className="note" role="status">
+                <div className="row split">
+                  <span>A session is running: {st.session.programName}.</span>
+                  <Button size="small" variant="primary" onClick={() => navigate('session')}>Return</Button>
+                </div>
               </div>
-            </div>
-          ) : null}
-          {screen}
-        </div>
-      </main>
-      <nav className="nav" aria-label="Main" inert={covered}>
-        <div className="brand">Cohereah</div>
-        {NAV.map((n) => (
-          <a key={n.to} href={`#/${n.to}`} aria-current={section === n.to ? 'page' : undefined}>
-            <Icon name={n.icon} />
-            <span>{n.label}</span>
-          </a>
-        ))}
-      </nav>
-      {st.notice && section !== 'home' && !live ? <Toast onClose={() => controller.dismissNotice()}>{st.notice}</Toast> : null}
-    </div>
+            ) : null}
+            {screen}
+          </div>
+        </main>
+        <nav className="nav" aria-label="Main" inert={covered}>
+          <div className="brand">
+            <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
+            <InfoToggle />
+          </div>
+          {NAV.map((n, i) => (
+            <a key={n.to} href={`#/${n.to}`} className={i >= 4 ? 'nav-extra' : undefined} aria-current={section === n.to ? 'page' : undefined}>
+              <Icon name={n.icon} />
+              <span>{n.label}</span>
+            </a>
+          ))}
+          <button type="button" className="nav-more-btn" aria-expanded={more} aria-current={inMore && !more ? 'page' : undefined} onClick={() => setMore((m) => !m)}>
+            <Icon name="more" />
+            <span>More</span>
+          </button>
+        </nav>
+        {more ? <button type="button" className="nav-scrim" aria-label="Close menu" onClick={() => setMore(false)} /> : null}
+        {more ? (
+          <nav className="more-sheet" aria-label="More places">
+            {NAV.slice(4).map((n) => (
+              <a key={n.to} href={`#/${n.to}`} aria-current={section === n.to ? 'page' : undefined} onClick={() => setMore(false)}>
+                <Icon name={n.icon} />
+                <span>{n.label}</span>
+              </a>
+            ))}
+          </nav>
+        ) : null}
+        {st.notice && section !== 'home' && !live ? <Toast onClose={() => controller.dismissNotice()}>{st.notice}</Toast> : null}
+      </div>
+    </InfoModeProvider>
   );
 }

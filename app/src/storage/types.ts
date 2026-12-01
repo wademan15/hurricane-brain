@@ -54,7 +54,7 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'still-water',
-  mode: 'system',
+  mode: 'dark',
   session: 'dark',
   dim: '30',
   readouts: 'standard',

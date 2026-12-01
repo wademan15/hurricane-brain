@@ -12,7 +12,7 @@ describe('appearance defaults and migration', () => {
   it('has the four themes, each with a layout, and the documented defaults', () => {
     expect(THEMES.map((t) => t.id)).toEqual(['still-water', 'dawn-journal', 'calm-instrument', 'night-garden']);
     expect(THEMES.map((t) => layoutOf(t.id))).toEqual(['centred', 'window', 'grid', 'tile']);
-    expect(DEFAULT_APPEARANCE).toMatchObject({ theme: 'still-water', mode: 'system', session: 'dark', dim: '30', readouts: 'standard', showNumbers: true, textSize: 'device', highContrast: false, reduceColour: false, kidView: 'auto', lock: false });
+    expect(DEFAULT_APPEARANCE).toMatchObject({ theme: 'still-water', mode: 'dark', session: 'dark', dim: '30', readouts: 'standard', showNumbers: true, textSize: 'device', highContrast: false, reduceColour: false, kidView: 'auto', lock: false });
   });
   it('a child profile defaults to Night Garden, and own choices win', () => {
     expect(resolveAppearance('child', {}, undefined).theme).toBe('night-garden');

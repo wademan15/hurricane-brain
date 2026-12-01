@@ -1,12 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
+import './ui/brand.css';
 import { App } from './App';
 import engineWorkerUrl from './engine/worker.ts?worker&url';
 import workletUrl from './audio/worklet.ts?worker&url';
 import wasmUrl from './wasm/pkg/hb_wasm_bg.wasm?url';
 import { FONT_URLS } from './ui/fonts';
 import { ScreenBoundary } from './ui/components/ScreenBoundary';
+import { Logo, LogoMark } from './ui/components/Logo';
 import { createServices, ServicesProvider, type Services } from './ui/state/app';
 
 const root = createRoot(document.getElementById('root') as HTMLElement);
@@ -22,7 +24,16 @@ function Message({ title, text }: { title: string; text: string }) {
   );
 }
 
-root.render(<Message title="Cohereah" text="Loading." />);
+function Splash() {
+  return (
+    <div className="splash" role="status" aria-label="Cohereah is opening">
+      <LogoMark className="splash-mark" />
+      <Logo className="splash-word" />
+    </div>
+  );
+}
+
+root.render(<Splash />);
 
 createServices().then(
   (services: Services) => {

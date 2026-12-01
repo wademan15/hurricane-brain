@@ -78,8 +78,7 @@ function CheckInCard({ child }: { child: boolean }) {
   const last = [...mine].sort((a, b) => a.day.localeCompare(b.day)).pop();
   return (
     <Card>
-      <h2 className="h-sm">Weekly check-in</h2>
-      <p className="small dim">Five quick questions, once a week.</p>
+      <h2 className="h-sm" data-info="Five quick questions, once a week.">Weekly check-in</h2>
       {!due && last ? <p>Done this week. Wellbeing {wellbeing(last)?.toFixed(0) ?? '-'} of 100. Next one from {last.day} plus 7 days.</p> : (
         <div className="stack">
           {items.map((it) => (
@@ -158,8 +157,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
       ) : null}
 
       <Card>
-        <h2 className="h-sm">Vagal brake</h2>
-        <p className="small dim">How much the breathing wave in your heart rhythm eases under a short challenge (withdrawal), and how far it comes back.</p>
+        <h2 className="h-sm" data-info="How much the breathing wave in your heart rhythm eases under a short challenge (withdrawal), and how far it comes back.">Vagal brake</h2>
         {p.brake.length ? <p>{p.brake[p.brake.length - 1].result.text}</p> : null}
         <DotSeries label="Vagal brake withdrawal, ln units" points={brake.withdrawal} />
         <Button onClick={() => navigate('programs/vagal_brake_test')}>Run the vagal brake test</Button>

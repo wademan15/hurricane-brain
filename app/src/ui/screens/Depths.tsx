@@ -87,8 +87,7 @@ export function Depths({ navigate }: { navigate: (to: string) => void }) {
             </dl>
           </Card>
           <Card>
-            <h2 className="h-sm">{EDGE_NAME}</h2>
-            <p className="small dim">{EDGE_LINE}</p>
+            <h2 className="h-sm" data-info={EDGE_LINE}>{EDGE_NAME}</h2>
             {view.edge.value !== null && view.edge.zone ? (
               <p data-testid="depth-edge"><strong>{EDGE_WORD[view.edge.zone]}</strong> ({view.edge.value.toFixed(2)})</p>
             ) : (
@@ -96,8 +95,7 @@ export function Depths({ navigate }: { navigate: (to: string) => void }) {
             )}
           </Card>
           <Card>
-            <h2 className="h-sm">{NESTING_NAME}</h2>
-            <p className="small dim">{NESTING_LINE}</p>
+            <h2 className="h-sm" data-info={NESTING_LINE}>{NESTING_NAME}</h2>
             <dl className="kv" data-testid="depth-nesting">
               {view.coupling.map((c) => (
                 <div key={c.pair} style={{ display: 'contents' }}>
@@ -110,8 +108,7 @@ export function Depths({ navigate }: { navigate: (to: string) => void }) {
             </dl>
           </Card>
           <Card>
-            <h2 className="h-sm">{BRIDGE_NAME}</h2>
-            <p className="small dim">{BRIDGE_LINE}</p>
+            <h2 className="h-sm" data-info={BRIDGE_LINE}>{BRIDGE_NAME}</h2>
             <dl className="kv">
               {view.bridges.map((b) => (
                 <div key={b.pair} style={{ display: 'contents' }}>

@@ -284,7 +284,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     const withHead = usedHeadset.current;
     return (
       <div>
-        <PageHeader title={kid ? 'You did it' : 'Cycle complete'} sub={s.checkIn ? `Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.` : undefined} />
+        <PageHeader title={kid ? 'You did it' : 'Cycle complete'} sub={s.checkIn ? <span>{`Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.`}</span> : undefined} />
         <Card>
           <table className="table">
             <thead>

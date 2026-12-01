@@ -22,8 +22,7 @@ export function GrownUpGate({ userId, onPass }: { userId: string; onPass: () => 
   const [bad, setBad] = useState(false);
   return (
     <Card>
-      <h2>Grown-ups only</h2>
-      <p className="dim">Settings are locked for this profile. To open them, add these two numbers.</p>
+      <h2 data-info="Settings are locked for this profile. To open them, add these two numbers.">Grown-ups only</h2>
       <form
         onSubmit={(e) => {
           e.preventDefault();
