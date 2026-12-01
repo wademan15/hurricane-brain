@@ -262,6 +262,33 @@ export interface StoredSession {
   journal: Journal | null;
   /** Free-text or marked notes the user added during the session. */
   notes: { t: number; text: string }[];
+  /**
+   * True when the page closed while the session ran (reload, tab stopped) and the person chose to
+   * keep it. Saved from the last checkpoint: `tEnd` is the last checkpointed time.
+   */
+  interrupted?: boolean;
+}
+
+/**
+ * A running live session, written every few seconds while it runs (ui/session/checkpoint.ts).
+ * It is removed when the session ends normally, so one found at start-up was interrupted.
+ */
+export interface RunningCheckpoint {
+  version: 1;
+  id: string;
+  kind: 'program' | 'free';
+  programId: string | null;
+  programName: string;
+  startedAt: string;
+  /** Wall-clock time of this checkpoint. */
+  savedAt: string;
+  /** Session clock seconds at the start, and the seconds run when checkpointed. */
+  tStart: number;
+  elapsedS: number;
+  profileId: string;
+  settings: SessionSettings;
+  keyRows: KeyRow[];
+  cascadeEvents: CascadeEvent[];
 }
 
 export interface AppSettings {
