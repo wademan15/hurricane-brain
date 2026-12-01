@@ -25,6 +25,18 @@ export interface LiveSignal {
   align: { phi: number | null; oct: number | null; chancePhi: number | null; chanceOct: number | null; phiSteps: number; octSteps: number };
   /** Each chain as measured: its member peaks (Hz, lowest first), seconds held, and whether its state is active. */
   chains: { phi: Chain; oct: Chain };
+  /** The tallest confirmed peak now (Hz, dB above background), or null when there is none. */
+  strongest: { hz: number; db: number } | null;
+}
+
+function strongestOf(f: SlowFrame): LiveSignal['strongest'] {
+  let best: LiveSignal['strongest'] = null;
+  for (const t of f.tracks) {
+    if (t.state !== 'confirmed' || t.freq.v === null || t.height_db.v === null) continue;
+    if (!Number.isFinite(t.freq.v) || !Number.isFinite(t.height_db.v)) continue;
+    if (!best || t.height_db.v > best.db) best = { hz: t.freq.v, db: t.height_db.v };
+  }
+  return best;
 }
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
@@ -64,6 +76,7 @@ export function signalOf(f: SlowFrame): LiveSignal {
       octSteps: f.cascades.octave.steps,
     },
     chains: { phi: chainOf(f, 'phi'), oct: chainOf(f, 'octave') },
+    strongest: strongestOf(f),
   };
 }
 

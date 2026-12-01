@@ -110,6 +110,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
     if (ready && !st.session && busy === null) void run('quick', () => begin({ kind: 'free' }));
     else if (st.bluetooth && !connected && !museBusy && busy === null) void run('muse', () => controller.connectMuse());
   };
+  // With data flowing and more than Calm chosen, the measurements take the orb's place, under the start button.
+  const showData = !!sig && ap.readouts !== 'minimal';
   const hour = new Date().getHours();
   const greet = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -121,14 +123,11 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           <span className="sr-only"> (Training as {info.name})</span>
         </span>
         {!st.session ? <InterruptedSession navigate={navigate} /> : null}
-        <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
-          <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
-        </div>
-        {sig && ap.readouts !== 'minimal' ? (
-          <div className={`home-data ${ap.readouts === 'full' ? 'full' : ''}`}>
-            {ap.readouts === 'full' ? <DataDeck sig={sig} /> : <BandStrip bands={sig.bands} />}
+        {showData ? null : (
+          <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
+            <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
           </div>
-        ) : null}
+        )}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>
         <div className="cta">
@@ -176,6 +175,11 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           ) : null}
         </div>
         <SimScenePicker />
+        {showData && sig ? (
+          <div className={`home-data ${ap.readouts === 'full' ? 'full' : ''}`}>
+            {ap.readouts === 'full' ? <DataDeck sig={sig} /> : <BandStrip bands={sig.bands} />}
+          </div>
+        ) : null}
         {!st.bluetooth && controller.simScene === null ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
         {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}
         {st.notice ? (

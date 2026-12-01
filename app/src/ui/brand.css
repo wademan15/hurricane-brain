@@ -401,7 +401,7 @@ details > summary:hover { color: var(--accent); }
 .band { display: grid; justify-items: center; gap: 4px; }
 .band-bar { width: 100%; max-width: 46px; height: 64px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px var(--glass-edge); position: relative; overflow: hidden; }
 .band-bar i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, var(--band), color-mix(in srgb, var(--band) 35%, transparent)); transition: height var(--t-data) var(--ease); }
-.band-delta { --band: var(--octave); } .band-theta { --band: color-mix(in srgb, var(--octave) 50%, var(--accent)); } .band-alpha { --band: var(--gold); } .band-beta { --band: var(--accent); } .band-gamma { --band: var(--ok); }
+.band-delta { --band: var(--octave); } .band-theta { --band: var(--both); } .band-alpha { --band: var(--gold); } .band-beta { --band: var(--accent); } .band-gamma { --band: var(--ok); }
 .band-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
 .band-l { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
 .align-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -427,20 +427,20 @@ details > summary:hover { color: var(--accent); }
 }
 .home-data.full { max-width: 880px; }
 .deck-card { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--glass-2); border: 1px solid var(--glass-edge); min-width: 0; }
-.deck-h { font-size: 0.64rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
+.deck-h { font-size: 0.75rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; }
 .deck-nm { color: var(--faint); font-size: 0.8rem; margin: 6px 0; }
 .deck-spec-plot { height: 210px; position: relative; border-radius: 10px; overflow: hidden; }
 @media (min-width: 760px) { .deck-spec-plot { height: 260px; } }
 .deck-spec-plot > * { position: absolute; inset: 0; }
 .eeg-wrap { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: stretch; }
-.eeg-names { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; font-family: var(--font-num); font-size: 0.72rem; color: var(--dim); }
+.eeg-names { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; font-family: var(--font-num); font-size: 0.75rem; color: var(--dim); }
 .eeg-names li { display: flex; align-items: center; gap: 6px; }
 .eeg-canvas { width: 100%; height: 150px; display: block; }
 .q-dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 18%, transparent); }
 .q-dot.ok { background: var(--ok); box-shadow: 0 0 6px color-mix(in srgb, var(--ok) 60%, transparent); }
 .q-dot.bad { background: var(--bad); }
 .bands-canvas { width: 100%; height: 96px; display: block; }
-.bands-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.bands-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .bands-key li { display: flex; align-items: center; gap: 5px; }
 .bands-key i { width: 10px; height: 2px; background: var(--band); border-radius: 1px; }
 .band-theta { --band: var(--both); }
@@ -450,8 +450,8 @@ details > summary:hover { color: var(--accent); }
 .heart-l { font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
 .deck-spec-plot .hb-spectrum-plot { min-height: 0; }
 
-/* the Full data deck outside the live screen draws with the look's own tokens */
-.data-deck {
+/* the Full data deck and the live instrument draw with the look's own tokens */
+.data-deck, .instrument {
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: color-mix(in srgb, var(--bg) 70%, var(--surface));
   --hb-ink: var(--text);
@@ -492,77 +492,116 @@ details > summary:hover { color: var(--accent); }
 .chain-line.locked .chain-rungs i { background: currentColor; box-shadow: 0 0 8px currentColor; }
 .chain-line.locked .chain-text { color: var(--text); }
 
-/* ---- the live instrument (LiveInstrument): Full data, one screen, no scrolling ---- */
+/* ---- the live instrument (LiveInstrument): one screen, no scrolling, same controls at every density ---- */
 .live:has(.instrument) { overflow: hidden; }
 .instrument { height: 100dvh; display: grid; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); box-sizing: border-box;
-  grid-template-rows: auto auto minmax(190px, 38%) auto auto minmax(80px, 1fr) auto auto; grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "top" "alerts" "spec" "state" "chains" "waves" "low" "bot";
+  grid-template-rows: auto auto minmax(190px, 38%) auto auto minmax(80px, 1fr) auto auto;
   background: var(--look-backdrop, var(--bg)); color: var(--text); max-width: 1100px; margin: 0 auto;
-  /* the spectrum and the deck draw from the look's tokens */
+  /* the spectrum, the dial, the spectrogram and the storm all draw from the look's tokens */
   --hb-bg: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
-.inst-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.instrument[data-layout='dial'][data-view='full'] { grid-template-rows: auto auto minmax(210px, 38%) auto auto minmax(90px, 1fr) auto auto; }
+.instrument[data-layout='gram'][data-view='full'] { grid-template-areas: "top" "alerts" "spec" "chains" "waves" "low" "bot"; grid-template-rows: auto auto minmax(240px, 46%) auto minmax(80px, 1fr) auto auto; }
+.instrument[data-view='balanced'] { grid-template-areas: "top" "alerts" "spec" "state" "chains" "bot"; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+.instrument[data-view='balanced'][data-layout='gram'] { grid-template-areas: "top" "alerts" "spec" "chains" "bot"; grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+.instrument[data-view='calm'] { grid-template-areas: "top" "alerts" "spec" "bot"; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.inst-top { grid-area: top; } .inst-alerts { grid-area: alerts; } .inst-spectrum { grid-area: spec; } .inst-state { grid-area: state; }
+.inst-chains { grid-area: chains; } .inst-waves { grid-area: waves; } .inst-low { grid-area: low; } .inst-bot { grid-area: bot; }
+
+.inst-top { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
 .inst-title { flex: 1; min-width: 0; }
 .inst-title .title { font-size: 0.95rem; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-body); font-weight: 500; }
-.inst-title .title small { display: block; font-size: 0.72rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.inst-title .title small { display: block; font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; font-family: var(--font-num); }
+.instrument[data-view='calm'] .inst-title .title small { font-size: 0.95rem; color: var(--text); }
 .tuning { height: 2px; margin-top: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); border-radius: 1px; overflow: hidden; }
 .tuning i { display: block; height: 100%; background: var(--accent); }
 .inst-alerts { display: grid; gap: 6px; }
-.inst-lost, .inst-urgent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--glass-2); border: 1px solid var(--glass-edge); font-size: 0.9rem; }
+.inst-lost, .inst-urgent { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--glass-edge); font-size: 0.9rem; }
 .inst-lost span { flex: 1; }
-.inst-spectrum { min-height: 0; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--glass-edge); }
-.inst-spec-plot { position: relative; height: 100%; }
+
+/* the stage: spectrum, dial or spectrogram, and the Calm picture */
+.inst-spectrum { position: relative; min-height: 0; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--glass-edge); background: var(--hb-bg); }
+.instrument[data-layout='dial'] .inst-spectrum, .instrument[data-view='calm'] .inst-spectrum { background: transparent; border-color: transparent; }
+.instrument[data-layout='gram'] .inst-spectrum { border-radius: var(--radius-sm); }
+.inst-spec-plot { position: absolute; inset: 0; }
 .inst-spec-plot > * { position: absolute; inset: 0; }
 .inst-spec-plot .hb-spectrum-plot { min-height: 0; }
-.inst-state { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.hb-dial, .hb-gram { display: block; width: 100%; height: 100%; }
+.inst-storm > * { position: absolute; inset: 0; }
+.inst-calm { position: absolute; left: 0; right: 0; bottom: 18px; display: grid; justify-items: center; gap: 12px; pointer-events: none; text-align: center; }
+.instrument[data-layout='dial'] .inst-calm { top: 0; bottom: 0; align-content: center; }
+.instrument[data-layout='gram'] .inst-calm { bottom: auto; top: 18px; }
+.inst-calm .w { font-size: clamp(2.2rem, 9vw, 3.4rem); text-shadow: 0 2px 24px var(--bg); }
+.inst-centre { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; }
+.inst-centre .inst-word { max-width: 46%; }
+.inst-centre .w { font-size: clamp(1.8rem, 7vw, 2.6rem); }
+.inst-over { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; padding: 10px 12px 26px 46px; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 86%, transparent), transparent); }
+.inst-over .inst-nums b { font-size: 2rem; }
+
 .inst-word .w { display: block; font-family: var(--font-display); font-style: var(--display-style, normal); font-weight: var(--display-weight, 300); font-size: 2rem; line-height: 1; letter-spacing: var(--display-ls, 0); text-transform: var(--display-case, none); }
 .inst-word .w.phi { color: var(--gold); } .inst-word .w.oct { color: var(--octave); } .inst-word .w.both { color: var(--both); }
-.inst-word small { display: block; font-size: 0.74rem; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 2px; }
-.inst-nums { display: grid; grid-template-columns: repeat(3, 1fr); }
-.inst-nums .n { display: grid; justify-items: center; gap: 2px; }
+.inst-word small { display: block; font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.inst-dots { display: flex; gap: 10px; list-style: none; margin: 0; padding: 0; justify-content: center; }
+.inst-dots li { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--dim); }
+.inst-dots li.ok { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 10px color-mix(in srgb, var(--ok) 60%, transparent); }
+.inst-dots li.bad { border-color: var(--warn); }
+
+.inst-state { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.inst-nums { display: grid; grid-template-columns: repeat(2, minmax(92px, auto)); gap: 0 4px; }
+.inst-nums .n { display: grid; justify-items: center; gap: 1px; padding: 0 10px; }
 .inst-nums .n + .n { border-left: 1px solid var(--glass-edge); }
-.inst-nums b { font-family: var(--font-num); font-weight: 300; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.inst-nums b { font-family: var(--font-num); font-weight: 300; font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .inst-nums .phi b { color: var(--gold); } .inst-nums .oct b { color: var(--octave); }
-.inst-nums span { font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
-.inst-chains .chain-line { margin-top: 2px; font-size: 0.72rem; }
+.inst-nums span { font-size: 0.75rem; color: var(--text); white-space: nowrap; }
+.inst-nums em { font-style: normal; font-size: 0.75rem; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inst-chains .chain-line { margin-top: 2px; font-size: 0.75rem; }
+.inst-chains .chain-name { font-size: 0.75rem; min-width: 8.5em; letter-spacing: 0.06em; }
+
 .inst-waves { min-height: 0; display: grid; }
-.inst-waves .deck-card { display: grid; grid-template-rows: auto 1fr; min-height: 0; padding: 6px 10px; }
-.inst-waves .eeg-wrap { min-height: 0; }
-.inst-waves .eeg-canvas { height: 100%; min-height: 80px; }
+.inst-waves .deck-card { display: grid; grid-template-rows: auto 1fr; min-height: 0; padding: 6px 10px; overflow: hidden; }
+.inst-waves .eeg-wrap { min-height: 0; height: 100%; }
+.inst-waves .eeg-canvas { height: 100%; min-height: 0; }
 .inst-low { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; }
 .inst-low .deck-card { padding: 6px 10px; }
-.inst-low .bands-canvas { height: 56px; }
-.inst-low .bands-key { display: none; }
+.inst-low .bands-canvas { height: 64px; }
+.inst-low .bands-key { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 4px 0 0; font-size: 0.75rem; }
 .inst-low .deck-heart { grid-template-columns: 1fr; gap: 0; }
 .inst-low .heart-cell { padding: 0; } .inst-low .heart-v { font-size: 1.2rem; }
+.deck-sub { color: var(--dim); text-transform: none; letter-spacing: 0; }
+
 .inst-bot { display: flex; gap: 8px; justify-content: center; }
-.inst-bot .btn { flex: 1; max-width: 200px; }
+.inst-bot .btn { flex: 1; max-width: 200px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 .inst-more { position: fixed; left: 0; right: 0; bottom: 0; max-height: 75dvh; overflow: auto; z-index: 60; padding: 16px; background: var(--surface); border-top: 1px solid var(--glass-edge); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 @media (min-width: 900px) {
-  .instrument { grid-template-rows: auto auto minmax(220px, 42%) auto auto minmax(90px, 1fr) auto auto; }
-}
-.tuning-line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 0.7rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 4px 0 8px; }
-.instrument { grid-template-areas: "top" "alerts" "spec" "state" "chains" "waves" "low" "bot"; }
-.inst-top { grid-area: top; } .inst-alerts { grid-area: alerts; } .inst-spectrum { grid-area: spec; } .inst-state { grid-area: state; }
-.inst-chains { grid-area: chains; } .inst-waves { grid-area: waves; } .inst-low { grid-area: low; } .inst-bot { grid-area: bot; }
-.inst-waves .deck-card { overflow: hidden; }
-.inst-waves .eeg-wrap { height: 100%; }
-.inst-waves .eeg-canvas { min-height: 0; }
-@media (min-width: 900px) {
-  .instrument { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(220px, 46%) auto auto minmax(0, 1fr) auto;
+  .instrument[data-view='full'] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(220px, 46%) auto auto minmax(0, 1fr) auto;
     grid-template-areas: "top top" "alerts alerts" "spec spec" "state state" "chains chains" "waves low" "bot bot"; }
+  .instrument[data-view='full'][data-layout='gram'] { grid-template-rows: auto auto minmax(260px, 52%) auto minmax(0, 1fr) auto;
+    grid-template-areas: "top top" "alerts alerts" "spec spec" "chains chains" "waves low" "bot bot"; }
+  .instrument[data-view='full'][data-layout='dial'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "top top" "alerts alerts" "spec state" "spec chains" "spec waves" "spec low" "bot bot"; }
+  .instrument[data-view='full'][data-layout='dial'] .inst-low { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto; }
   .inst-low { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 0; }
   .inst-low .deck-heart { grid-template-columns: 1fr 1fr; }
 }
-.sim-scene { display: inline-flex; align-items: center; gap: 8px; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
-.sim-scene select { font: inherit; letter-spacing: 0; text-transform: none; font-size: 0.85rem; color: var(--text); background: var(--glass-2); border: 1px solid var(--glass-edge); border-radius: var(--radius-sm); padding: 6px 8px; min-height: 36px; }
-.inst-top .sim-scene span { display: none; }
-@media (max-width: 520px) { .inst-top .sim-scene { display: none; } }
+.tuning-line { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-size: 0.75rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); margin: 4px 0 8px; }
+
+/* the simulator's scenes, in the look's own segmented control */
+.sim-scene { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border-radius: var(--radius-pill); background: var(--glass-2); border: 1px solid var(--glass-edge); }
+.sim-scene .sim-label { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); padding: 0 8px; }
+.sim-scene button { font: inherit; font-size: 0.85rem; min-height: 34px; padding: 0 12px; border-radius: var(--radius-pill); border: 0; background: transparent; color: var(--dim); cursor: pointer; }
+.sim-scene button[aria-checked='true'] { background: var(--grad-primary, var(--accent)); color: var(--on-primary, var(--accent-ink)); }
+.inst-more .sim-scene { margin: 8px 0 12px; }
+.inst-scene { display: none; }
+@media (min-width: 900px) { .inst-scene { display: block; } }
 .align-chart { width: 100%; margin: 6px 0 4px; }
 .align-chart svg { width: 100%; height: 150px; display: block; }
 .align-chart path { fill: none; vector-effect: non-scaling-stroke; }
 .align-chart .v { stroke-width: 2; } .align-chart .phi { stroke: var(--gold); } .align-chart .oct { stroke: var(--octave); }
 .align-chart .chance { stroke-dasharray: 4 4; stroke-width: 1.2; opacity: 0.7; }
 .align-chart .grid { stroke: var(--glass-edge); vector-effect: non-scaling-stroke; }
-.align-chart figcaption { display: flex; gap: 14px; justify-content: center; font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
+.align-chart figcaption { display: flex; gap: 14px; justify-content: center; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); }
 .align-chart .k.phi { color: var(--gold); } .align-chart .k.oct { color: var(--octave); }
 .gem.ch dd { font-size: 0.9em; }
 
@@ -572,3 +611,24 @@ details > summary:hover { color: var(--accent); }
 .place-tabs a { padding: 8px 14px; min-height: 36px; display: inline-flex; align-items: center; border-radius: var(--radius-pill); color: var(--dim); text-decoration: none; font-size: 0.88rem; white-space: nowrap; }
 .place-tabs a[aria-current='page'] { background: var(--grad-primary); color: var(--on-primary); }
 .interrupted { text-align: left; margin: 0 auto 12px; max-width: 560px; }
+.heart-why { display: block; font-size: 0.75rem; color: var(--dim); line-height: 1.2; }
+.gem-ch { display: block; font-size: 0.75rem; color: var(--dim); font-family: var(--font-num); margin-top: 2px; }
+.inst-waves .deck-h { margin-bottom: 2px; }
+.inst-waves .eeg-names { min-height: 0; line-height: 1; overflow: hidden; }
+.inst-waves .eeg-names li { min-height: 0; }
+/* short phones: the spectrum gives up a little height so all four waves fit */
+@media (max-height: 800px) and (max-width: 899px) {
+  .instrument[data-view='full'] { grid-template-rows: auto auto minmax(150px, 30%) auto auto minmax(96px, 1fr) auto auto; gap: 6px; }
+  .instrument[data-view='full'][data-layout='gram'] { grid-template-rows: auto auto minmax(180px, 34%) auto minmax(96px, 1fr) auto auto; }
+  .instrument[data-view='full'][data-layout='dial'] { grid-template-rows: auto auto minmax(180px, 32%) auto auto minmax(96px, 1fr) auto auto; }
+  .inst-low .bands-canvas { height: 52px; }
+}
+/* light looks in Calm: the storm sits in a dark window cut from the look's own ink */
+:root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) .instrument[data-view='calm'] .inst-spectrum {
+  --hb-storm-water: var(--text);
+  --hb-storm-water-ripple: color-mix(in srgb, var(--text) 80%, var(--bg));
+  --hb-storm-cloud-dark: var(--octave);
+  --hb-storm-cloud-light: var(--bg);
+  border-radius: var(--radius-xl, 28px);
+}
+:root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) .instrument[data-view='calm'] .inst-calm .w { text-shadow: none; }

@@ -126,7 +126,7 @@ export type Quality = 'low' | 'medium' | 'high';
 /** Render resolution per quality setting: cap on device pixel ratio and on total pixels. */
 export const VIZ_QUALITY: Record<Quality, { maxDpr: number; maxPixels: number }> = {
   low: { maxDpr: 0.6, maxPixels: 1280 * 720 * 0.36 },
-  medium: { maxDpr: 1, maxPixels: 1920 * 1080 },
+  medium: { maxDpr: 2, maxPixels: 1920 * 1080 },
   high: { maxDpr: 2, maxPixels: 2560 * 1440 },
 };
 
@@ -176,3 +176,21 @@ export const VIZ_THEME_CSS: Record<keyof VizTheme, string> = {
  * no state or score. Provisional (spec section 14).
  */
 export const VIZ_FORMING_CLOSENESS = 0.3;
+
+/**
+ * Spectrogram (live screen, gram layout): how many slow frames it shows, and the dB above background drawn at full
+ * brightness. Display only.
+ */
+export const VIZ_GRAM = {
+  COLUMNS: 480,
+  FULL_DB: 14,
+} as const;
+
+/**
+ * Cascade dial (live screen, dial layout): the dB above background that reaches the rim, and the
+ * sweep of the dial in degrees (the gap sits at the bottom). Display only.
+ */
+export const VIZ_DIAL = {
+  FULL_DB: 14,
+  SWEEP_DEG: 300,
+} as const;

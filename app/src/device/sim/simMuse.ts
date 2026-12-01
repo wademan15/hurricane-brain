@@ -179,7 +179,11 @@ export function createSimMuse(initial: SimScene = 'alpha'): SimMuse {
     tones.forEach((tone, k) => {
       // A slow, small frequency wander, as real rhythms have.
       const f = tone.f * (1 + 0.004 * Math.sin((2 * Math.PI * tt) / (37 + 11 * k)));
-      phase[k][ch] += (2 * Math.PI * f) / 256;
+      // Each rhythm also drifts in phase on its own (the same drift at every sensor), so two
+      // rhythms an octave apart are independent rhythms, not one wave and its harmonic.
+      const n = Math.round(tt * 256);
+      const u = (x: number) => { const r = Math.sin(x) * 43758.5453; return r - Math.floor(r); };
+      phase[k][ch] += (2 * Math.PI * f) / 256 + SIM.phaseDrift * (u(n * 12.9898 + k * 78.233) + u(n * 39.3468 + k * 11.135) - 1);
       v += W[ch] * tone.uv * tone.env(s) * Math.sin(phase[k][ch] + ch * 0.6);
     });
     return v;

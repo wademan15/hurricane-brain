@@ -13,6 +13,7 @@ import { plainSentence } from '../stateStatus';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { HemisphereTable, PairTable } from '../components/LiveDetails';
 import { LiveInstrument, useLostFor } from '../components/LiveInstrument';
+import { lookOf } from '../looks';
 import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
 import { useAppearance, useController, useProfileInfo, useServices, useSettings } from '../state/app';
@@ -264,7 +265,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const simple = simpleViewOn(ap, info.ageGroup);
   const plain = plainSentence(live, sig.level);
   const layout = layoutOf(ap.theme);
-  const instrument = ap.readouts === 'full' && !simple;
+  const instrument = !simple;
+  const look = lookOf(ap.look);
   const exitReplay = () => {
     void controller.closeReplay();
     navigate('home');
@@ -435,12 +437,13 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         <div inert={eyesClosed}>
           <LiveInstrument
             sig={liveSig}
-            title={
-              <h1 className="title" tabIndex={-1} ref={titleRef}>
-                {isReplay && !replayDone ? 'Replay: ' : ''}{title}
-                <small>{elapsed !== null ? fmtDuration(elapsed) : ''}{s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}</small>
-              </h1>
-            }
+            name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
+            time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}`}
+            titleRef={titleRef}
+            view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
+            layout={look.layout}
+            trace={look.trace}
+            picture={<div className="inst-storm" key={ap.look}>{hurricane}</div>}
             stop={stopButton}
             soundOn={s && !isReplay ? st.soundOn : null}
             onSound={() => controller.setSoundOn(!st.soundOn)}
