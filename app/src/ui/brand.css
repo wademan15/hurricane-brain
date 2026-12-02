@@ -692,3 +692,11 @@ input.mix-level:disabled { opacity: 0.4; }
   .mix-scrim { background: transparent; }
   .mix-sheet { left: auto; right: 24px; bottom: 76px; width: 420px; max-height: min(640px, calc(100dvh - 140px)); border-radius: var(--radius-lg); }
 }
+/* the stage switch: vortex or spectrum, on the 'top' layout */
+.inst-spectrum:has(.inst-stage-switch) .inst-spec-plot { bottom: 46px; }
+.inst-stage-switch { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: color-mix(in srgb, var(--hb-bg) 72%, transparent); border: 1px solid var(--glass-edge); backdrop-filter: blur(8px); z-index: 3; }
+.inst-stage-switch button { min-height: 32px; padding: 4px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--live-subtle, inherit); font-size: 0.8rem; letter-spacing: 0.02em; }
+.inst-stage-switch button[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 26%, transparent); color: inherit; }
+/* the vortex on the stage: it fits the stage, and the instrument's own numerals carry the alignments */
+.inst-storm .hb-vortex.hb-vortex { min-height: 0; }
+.instrument:not([data-view='calm']) .inst-storm .hb-vortex-align { display: none; }
