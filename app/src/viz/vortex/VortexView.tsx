@@ -407,8 +407,14 @@ export function VortexView({
       if (n > 0 && live.autoFit) {
         const ms = tl.current().members;
         if (ms.length) {
+          // With a cascade of three or more, frame the cascade, so the storm fills the picture; a
+          // confirmed rhythm outside it may then lie beyond the edge. Otherwise frame every rhythm.
           let outer = -Infinity;
-          for (const m of ms) outer = Math.max(outer, Vortex.rhoOf(m.f));
+          for (const c of tl.current().chains) {
+            if (c.idx.length < 3) continue;
+            for (const i of c.idx) { const m = ms[i]; if (m) outer = Math.max(outer, Vortex.rhoOf(m.f)); }
+          }
+          if (outer === -Infinity) for (const m of ms) outer = Math.max(outer, Vortex.rhoOf(m.f));
           const want = Math.max(VIZ_VORTEX.VIEW_MIN, Math.min(VIZ_VORTEX.VIEW_MAX, outer + VIZ_VORTEX.FIT_MARGIN_RHO));
           const maxMove = VIZ_VORTEX.FIT_RHO_PER_S * n * tl.stepS();
           const next = live.view + Math.max(-maxMove, Math.min(maxMove, want - live.view));

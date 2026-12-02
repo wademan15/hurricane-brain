@@ -1,6 +1,6 @@
 // GENERATED FILE. DO NOT EDIT.
 // Copied from docs/design/vortex-lab/vortex.js by `pnpm sync-vortex` (app/scripts/sync-vortex.mjs).
-// Source sha256 (first 16 hex digits): 889cceb007464a7a
+// Source sha256 (first 16 hex digits): f6dc75d8ae707049
 // Change the solver in the lab file and run the script again.
 /*
  * Vortex lab: the nested, scale-invariant vortex family.
@@ -464,8 +464,9 @@ vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
   float hgt = d + f.ring * a * 0.8;
   float sl = f.slope * env * a * lit * 1.5 + (f.st - 0.5) * 0.10 * a;
   float ringSl = 0.0;
-  float sh = 0.80 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
-  vec3 clay = u_cPaper;
+  float sh = 0.94 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
+  // Lifted so that, after the tone curve, plain clay comes out as the look's own paper.
+  vec3 clay = u_cPaper / max(vec3(0.2), 1.0 - 0.55 * u_cPaper);
   col = clay * sat(sh) + u_cInk * (1.0 - sat(sh));
   // The bands are the grooves: gold fills them as the cascade locks, on plain clay.
   float groove = ss(0.06, 0.55, f.arm) * env * a * ss(0.35, 0.9, u_coh);
@@ -474,8 +475,8 @@ vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
   col = mix(col, vec3(0.95, 0.78, 0.36), sat(f.bead * 3.0 * a));
   float lip = exp(-pow((t - 0.015) / 0.02, 2.0)) * a * inside;
   col *= 1.0 - 0.25 * lip;
-  col = mix(clay * 0.80, col, inside * 0.9 + 0.1);
-  vec3 calm = clay * 0.80;
+  col = mix(clay * 0.94, col, inside * 0.9 + 0.1);
+  vec3 calm = clay * 0.94;
 #elif STYLE == 7
   // Moonwater: a night sea at every scale.
   float d = f.dens * env * a;
@@ -656,7 +657,7 @@ void main() {
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
     X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.15, ALPHA_V: 2, VRW_GAIN: 1,
-    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06, SRC_BAND: 0.35, ARM_FADE: 5,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06, SRC_BAND: 0.35, ARM_FADE: 15,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
     UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
