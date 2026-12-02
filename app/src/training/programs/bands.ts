@@ -7,8 +7,8 @@
  *  delta      2 to 4 Hz at the ear sensors, lying down, head still, no blink or eye movement
  *  low beta   IAF+3 to IAF+6 Hz (13 to 16 Hz with no IAF), head still, muscle within 3 dB
  *  beta       15 to 20 Hz, head still, muscle within 2 dB, a silent visual task
- *  gamma      30 to 45 Hz minus the broadband muscle level, head still, muscle within 1 dB: a
- *             clench lifts both and cancels, so only gamma that stands out from muscle counts
+ *  gamma      a confirmed 30 to 45 Hz peak, head still, muscle within 3 dB (held out: experimental)
+ *  (delta is held out too until a recording with slow eye rolls shows it does not respond)
  * The evidence notes live in each program's `evidence` (shown only in Learn).
  */
 
@@ -23,8 +23,8 @@ export const BAND_FIELDS = {
   beta: 'spectra[temporal].range(15,20).above_bg_db',
   /** 2 to 4 Hz: true delta, clear of the slow drift and eye-movement range below 2 Hz. */
   delta: 'spectra[temporal].range(2,4).above_bg_db',
-  /** 30 to 45 Hz gamma minus the broadband muscle level (30 to 100 Hz): a clench lifts both, so it cancels; only gamma that stands out from muscle counts. */
-  gamma: 'diff(spectra[temporal].range(30,45).above_bg_db, quality[*].emg_db)',
+  /** The height of a confirmed gamma peak (30 to 45 Hz) while the muscle gate is quiet; null with no confirmed peak. Broadband 30 to 45 Hz power is absorbed by the background fit, so only a real peak can count. */
+  gamma: 'track[gamma].height_db',
 } as const;
 
 const strictMuscle = (def: number, min = 2, max = 8): VariableSpec => ({ ...v.muscleGate(def), min, max, step: min < 1 ? 0.5 : 1 });
@@ -40,7 +40,7 @@ export const DELTA_DEEP_REST: Program = program({
   summary: 'Lie still and sink toward sleep. The sound deepens with your slowest waves.',
   description: 'The sound deepens as your 2 to 4 Hz delta waves rise. Lie heavy and still, let the eyes rest, and sink beneath thought into the slowest rhythm your brain makes.',
   evidence: { grade: 'C', summary: 'Delta rises with deep relaxation and drowsiness, and dominates deep sleep. Waking delta at these sensors is easily imitated by eye and head movement, so this program gates on stillness and eye artifacts.', sources: ['Knyazev 2012', 'Research brief R2.2'] },
-  experimental: false,
+  experimental: true,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false, recommendedHeadsets: ['museS'] },
   targets: [{ id: 'delta', label: 'Delta', source: 'field', field: BAND_FIELDS.delta, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.35 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
@@ -77,7 +77,7 @@ export const LOW_BETA_FOCUS: Program = program({
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
   unlock: { afterProgram: 'stillness_soft_landing', level: 1 },
-  targets: [{ id: 'low_beta', label: 'Low beta, 12 to 15 Hz', source: 'field', field: BAND_FIELDS.lowBeta, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
+  targets: [{ id: 'low_beta', label: 'Low beta, alpha + 3 to + 6 Hz (13 to 16 Hz with no alpha set)', source: 'field', field: BAND_FIELDS.lowBeta, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
   rewardTauS: { var: 'reward_tau_s' },
   gating: { channels: ['TP9', 'TP10'], channelRule: 'any', minCleanFraction: { var: 'min_clean' }, fastArtifact: true, maxEmgRiseDb: { var: 'muscle_gate_db' }, heart: false, stillness: true },
@@ -140,9 +140,9 @@ export const GAMMA_CLARITY: Program = program({
   family: 'gamma',
   state: 'gamma',
   summary: 'Eyes closed, open-hearted awareness. Let fast gamma rise while the whole face rests.',
-  description: 'The sound shimmers as your 30 to 45 Hz gamma rises above the muscle level. Gamma blooms in open, warm, boundless awareness, the signature of the deepest meditators. Let the face go completely soft and the awareness go wide.',
+  description: 'The sound shimmers while a clear 30 to 45 Hz gamma rhythm stands up out of the background. Gamma blooms in open, warm, boundless awareness, the signature of the deepest meditators. Let the face go completely soft and the awareness go wide.',
   evidence: { grade: 'C-D', summary: 'Long-term meditators show raised gamma during open, compassionate awareness. At ear and forehead sensors gamma is dominated by muscle, so only gamma with muscle held at baseline is rewarded.', sources: ['Lutz et al. 2004', 'Whitham et al. 2007'] },
-  experimental: false,
+  experimental: true,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
   unlock: { afterProgram: 'stillness_soft_landing', level: 2 },
   targets: [{ id: 'gamma', label: 'Gamma', source: 'field', field: BAND_FIELDS.gamma, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
@@ -159,7 +159,7 @@ export const GAMMA_CLARITY: Program = program({
     display: [BAND_FIELDS.gamma, F.emg],
   },
   observe: [F.alphaT, F.betaT, BAND_FIELDS.gamma, F.emg],
-  variables: [...standardVariables({ tau: 2, posture: 'upright' }).filter((x) => x.id !== 'muscle_gate_db'), strictMuscle(1, 0, 3)],
+  variables: [...standardVariables({ tau: 2, posture: 'upright' }).filter((x) => x.id !== 'muscle_gate_db'), strictMuscle(3, 2, 6)],
   ladder: true,
   strategies: { recommended: ['loving_kindness', 'open_awareness', 'face_soften', 'appreciation_heart', 'awe_recall'], usesProfile: true },
   watches: [],
@@ -168,3 +168,9 @@ export const GAMMA_CLARITY: Program = program({
 });
 
 export const BAND_PROGRAMS: Program[] = [DELTA_DEEP_REST, LOW_BETA_FOCUS, BETA_FOCUS, GAMMA_CLARITY];
+/**
+ * The band trainers offered now. Delta and gamma are held out until real recordings prove them
+ * (signal architect, 2 Dec 2026): 2 to 4 Hz responds to slow eye rolls and the bend of the
+ * background fit, and gamma needs a confirmed peak, which ear sensors rarely show.
+ */
+export const OFFERED_BAND_PROGRAMS: Program[] = [LOW_BETA_FOCUS, BETA_FOCUS];

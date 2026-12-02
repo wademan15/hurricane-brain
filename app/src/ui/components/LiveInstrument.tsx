@@ -1,0 +1,262 @@
+/**
+ * The live session: one screen, no scrolling, the same controls in the same places at every
+ * density. Top: Stop, the time, the simulator scene, density and Info. Bottom: Sound, Eyes closed
+ * and More. Between them the look's own picture of the data:
+ *
+ * - layout 'top': the spectrum across the top, the state and numerals under it;
+ * - layout 'dial': the cascade dial, with the state in its centre;
+ * - layout 'gram': a full-bleed spectrogram with the numerals over it.
+ *
+ * Calm shows the picture, one state word and the four sensor dots. Balanced adds the numerals and
+ * the cascades. Full data adds the live waves, bands over time and heart. Golden ratio is always
+ * shown beside octave, each with its own chance level (rule 3). Everything is drawn from engine
+ * frames; a value not measured shows a dash.
+ */
+import { useEffect, useState, type ReactNode } from 'react';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, type SpectrumTrace } from '../../viz';
+import type { LiveLayout } from '../looks';
+import { useServices } from '../state/app';
+import type { LiveSignal } from '../state/liveSignal';
+import { BandHistory, ChainLine, EegTraces, HeartRow } from './DataDeck';
+import { DensityToggle } from './Density';
+import { InfoToggle } from './InfoMode';
+import { SimScenePicker } from './SimScene';
+
+const fmtHold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const num = (v: number | null) => (v === null ? <span aria-label="not measured">–</span> : v.toFixed(2));
+
+/** After this many seconds with no frames, the screen says the headset is lost (display only). */
+export const LOST_AFTER_S = 3;
+export const LOST_LONG_S = 30;
+
+/** Seconds since the last slow frame, counted while the session runs; 0 while frames arrive. */
+export function useLostFor(sig: LiveSignal | null, running: boolean): number {
+  const [since, setSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => performance.now());
+  useEffect(() => {
+    if (sig || !running) setSince(null);
+    else setSince((s) => s ?? performance.now());
+  }, [sig, running]);
+  useEffect(() => {
+    if (since === null) return;
+    const t = setInterval(() => setNow(performance.now()), 1000);
+    return () => clearInterval(t);
+  }, [since]);
+  return since === null ? 0 : Math.max(0, (now - since) / 1000 + 2);
+}
+
+export type LiveView = 'calm' | 'balanced' | 'full';
+
+export interface LiveInstrumentProps {
+  sig: LiveSignal | null;
+  /** The session's name; shown only beside the time at Balanced and Full data. */
+  name: ReactNode;
+  /** The elapsed time line, e.g. "2:31 of 10:00". */
+  time: string;
+  titleRef?: React.Ref<HTMLHeadingElement>;
+  stop: ReactNode;
+  soundOn: boolean | null;
+  onSound: () => void;
+  onEyesClosed: () => void;
+  /** Calibration progress 0..1 while the calibration minute runs, else null. */
+  tuning: number | null;
+  /** Seconds without data while running (0 when data flows). */
+  lostS: number;
+  onReconnect: () => void;
+  onEnd: () => void;
+  /** Everything else (notices, rating sheet, actions) lives behind More. */
+  more: ReactNode;
+  /** Shown in place, above the picture (a rating request or the replay end). */
+  urgent: ReactNode;
+  view: LiveView;
+  layout: LiveLayout;
+  trace: SpectrumTrace;
+  /** A light look: its Calm picture is the dial on paper rather than the storm's dark water. */
+  light?: boolean;
+  /** The Calm picture for the 'top' layout on dark looks (the storm). */
+  picture: ReactNode;
+  /** The session's start on the frame clock; earlier frames are ignored. Null for a replay. */
+  tStart: number | null;
+  /** Drawn over the picture at every density (the first session's cues and rings). */
+  overlay?: ReactNode;
+}
+
+function clampHolds(sig: LiveSignal, sinceS: number): LiveSignal {
+  const c = (ch: LiveSignal['chains']['phi']) => (ch.heldS > sinceS ? { ...ch, heldS: Math.max(0, sinceS) } : ch);
+  return { ...sig, chains: { phi: c(sig.chains.phi), oct: c(sig.chains.oct) } };
+}
+
+interface StateNow { word: string; cls: string; sub: string | null }
+
+function stateOf(sig: LiveSignal | null, tStart: number | null): StateNow {
+  const phi = sig?.chains.phi;
+  const oct = sig?.chains.oct;
+  const both = !!(phi?.locked && oct?.locked);
+  // A hold never reaches back before this session started.
+  const since = tStart !== null && sig ? Math.max(0, sig.t - tStart) : Infinity;
+  const raw = both ? Math.min(phi!.heldS, oct!.heldS) : phi?.locked ? phi.heldS : oct?.locked ? oct.heldS : null;
+  const held = raw === null ? null : Math.min(raw, since);
+  const peaks = phi?.locked ? phi.peaks.length : oct?.locked ? oct.peaks.length : 0;
+  if (held !== null) {
+    return { word: both ? 'Both' : phi?.locked ? 'Golden' : 'Octave', cls: both ? 'both' : phi?.locked ? 'phi' : 'oct', sub: `${peaks} peak${peaks === 1 ? '' : 's'} · held ${fmtHold(held)}` };
+  }
+  if (!sig) return { word: '–', cls: '', sub: null };
+  return { word: 'Listening', cls: '', sub: sig.strongest ? `${sig.strongest.hz.toFixed(1)} Hz peak · ${Math.round(sig.strongest.db)} dB above background` : null };
+}
+
+/** Golden ratio and octave, each with its own chance by the same procedure. */
+function RatioNums({ sig }: { sig: LiveSignal | null }) {
+  const a = sig?.align;
+  return (
+    <div className="inst-nums" data-info="How closely your peaks line up, 0 to 1, for golden ratio and for octave. Under each, what random peaks reach by the same measure: above that is real alignment.">
+      <div className="n phi"><b>{num(a?.phi ?? null)}</b><span>Golden ratio</span><em>chance {a?.chancePhi != null ? a.chancePhi.toFixed(2) : '–'}</em></div>
+      <div className="n oct"><b>{num(a?.oct ?? null)}</b><span>Octave</span><em>chance {a?.chanceOct != null ? a.chanceOct.toFixed(2) : '–'}</em></div>
+    </div>
+  );
+}
+
+function Dots({ sig }: { sig: LiveSignal | null }) {
+  const names = sig?.sensors.length ? sig.sensors : ['TP9', 'AF7', 'AF8', 'TP10'].map((name) => ({ name, usable: null as boolean | null }));
+  return (
+    <ul className="inst-dots" aria-label="Sensor contact" data-info="The four sensors, left ear to right ear: lit when that sensor's signal is clean enough to measure.">
+      {names.map((s) => (
+        <li key={s.name} className={s.usable === null ? 'nm' : s.usable ? 'ok' : 'bad'}>
+          <span className="sr-only">{s.name}: {s.usable === null ? 'not measured' : s.usable ? 'good contact' : 'poor contact'}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function LiveInstrument(p: LiveInstrumentProps) {
+  const { controller } = useServices();
+  const [moreOpen, setMoreOpen] = useState(false);
+  // A frame from before this session started is not this session's data.
+  const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
+  // Holds count from this session's start at the earliest.
+  const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
+  const st = stateOf(sig, p.tStart);
+  const calm = p.view === 'calm';
+  const full = p.view === 'full';
+  useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [moreOpen]);
+
+  const word = (
+    <div className="inst-word" role="status" data-info="The state now: Golden when golden ratio alignment holds above chance, Octave for octave alignment, Both when they hold together. Under it, how long it has held; while listening, your strongest peak.">
+      <span className={`w ${st.cls}`}>{st.word}</span>
+      {calm ? null : <small>{st.sub ?? ' '}</small>}
+    </div>
+  );
+
+  const picture = calm
+    ? p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
+      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" axes={false} since={p.tStart} />
+      : p.light ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
+      : p.picture
+    : p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
+      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
+      : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
+
+  const stageInfo = p.layout === 'dial'
+    ? 'The cascade dial: your spectrum around the ring, low frequencies at the lower left. Each white point is a confirmed peak. Gold chords join peaks in golden ratio, violet chords join octaves; bold means that alignment is locked now.'
+    : p.layout === 'gram'
+      ? 'The spectrogram: frequency up the side, time across, brighter where a rhythm stands above your background. Gold and violet lines are the golden ratio and octave cascade peaks; a line that holds is a cascade that holds.'
+      : 'Your brainwave spectrum. Each white dot is a peak confirmed against your background. Gold arcs marked ×1.62 join peaks in golden ratio, the violet rail marked ×2 joins octave pairs. Bold means that alignment is locked now; a dashed step is still forming.';
+
+  return (
+    <div className="instrument" data-view={p.view} data-layout={p.layout}>
+      <header className="inst-top">
+        {p.stop}
+        <div className="inst-title">
+          <h1 className="title" tabIndex={-1} ref={p.titleRef}>
+            {calm ? <span className="sr-only">{p.name}</span> : <span className="inst-name">{p.name}</span>}
+            <small>{p.time}</small>
+          </h1>
+          {p.tuning !== null ? (
+            <div className="tuning" role="progressbar" aria-label="Tuning to you" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.tuning * 100)} data-info="Tuning: the first minute sets today's own reference for calm and active. Training feedback starts when the line is full.">
+              <i style={{ width: `${p.tuning * 100}%` }} />
+            </div>
+          ) : null}
+        </div>
+        <div className="inst-scene"><SimScenePicker compact /></div>
+        <DensityToggle />
+        <InfoToggle />
+      </header>
+
+      <div className="inst-alerts">
+        {p.lostS >= LOST_AFTER_S ? (
+          <div className="inst-lost" role="status">
+            <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
+            <button type="button" className="btn small" onClick={p.onReconnect}>Reconnect</button>
+            <button type="button" className="btn small" onClick={p.onEnd}>End</button>
+          </div>
+        ) : null}
+        {p.urgent}
+      </div>
+
+      <section className="inst-spectrum" data-info={stageInfo}>
+        <div className="inst-spec-plot">{picture}</div>
+        {calm ? (
+          <div className="inst-calm">
+            {word}
+            <Dots sig={sig} />
+          </div>
+        ) : p.layout === 'dial' ? (
+          <div className="inst-centre">{word}</div>
+        ) : p.layout === 'gram' ? (
+          <div className="inst-over">{word}<RatioNums sig={sig} /></div>
+        ) : null}
+        {p.overlay ? <div className="inst-overlay">{p.overlay}</div> : null}
+      </section>
+
+      {calm ? null : (
+        <>
+          {p.layout === 'gram' ? null : (
+            <section className="inst-state">
+              {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
+              <RatioNums sig={sig} />
+            </section>
+          )}
+          <div className="inst-chains">
+            <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
+            <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+          </div>
+        </>
+      )}
+
+      {full ? (
+        <>
+          <section className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></section>
+          <section className="inst-low">
+            <BandHistory since={p.tStart} />
+            <HeartRow />
+          </section>
+        </>
+      ) : null}
+
+      <footer className="inst-bot">
+        {p.soundOn !== null ? (
+          <button type="button" className="btn small" aria-pressed={!p.soundOn} onClick={p.onSound}>{p.soundOn ? 'Sound on' : 'Sound off'}</button>
+        ) : null}
+        <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
+        <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
+      </footer>
+
+      {moreOpen ? (
+        <>
+          <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+          <div className="inst-more" role="dialog" aria-label="More">
+            <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <SimScenePicker />
+            {p.more}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}

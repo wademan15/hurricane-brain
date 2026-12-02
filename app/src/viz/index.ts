@@ -1,6 +1,6 @@
 /** Public API of the visualizer. */
 export { HurricaneView, type HurricaneViewProps } from './HurricaneView.tsx';
-export { SpectrumView, type SpectrumViewProps } from './SpectrumView.tsx';
+export { SpectrumView, type SpectrumViewProps, type SpectrumTrace } from './SpectrumView.tsx';
 export type { FrameSource } from './frameStore.ts';
 export {
   computeVisualState,
@@ -39,3 +39,5 @@ export {
   type ChanceDriver,
   type VizTheme,
 } from './params.ts';
+export { Spectrogram, startSpectrogram, type SpectrogramProps } from './Spectrogram.tsx';
+export { CascadeDial, type CascadeDialProps } from './CascadeDial.tsx';

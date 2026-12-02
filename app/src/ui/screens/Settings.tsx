@@ -357,6 +357,10 @@ function SettingsBody() {
           <input type="checkbox" checked={cfg.keepScreenOn} onChange={(e) => settings.update({ keepScreenOn: e.target.checked })} />
           <span>Keep the screen on during a session</span>
         </label>
+        <label className="check" data-info="Adds Polar H10 chest strap support: exact heart rate and variability, and the programs that need the strap.">
+          <input type="checkbox" checked={cfg.chestStrap} onChange={(e) => settings.update({ chestStrap: e.target.checked })} />
+          <span>Chest strap (beta)</span>
+        </label>
       </Card>
 
       <Card>

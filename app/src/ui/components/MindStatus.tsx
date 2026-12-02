@@ -27,10 +27,10 @@ export function MindStatus({ mind, showNumbers }: { mind: MindView; showNumbers:
     const c = mind.calibration;
     const pct = c.plannedS ? Math.min(1, c.elapsedS / c.plannedS) : 0;
     return (
-      <div className="live-banner" role="status" data-testid="calibrating">
-        <strong>{CALIBRATION_COPY.title}</strong> <span className="live-sub">{CALIBRATION_COPY.running(c.leftS)}</span>
-        {c.extended ? <div className="live-sub small">{CALIBRATION_COPY.extended}</div> : null}
-        <div className="meter" role="progressbar" aria-label="Calibration" aria-valuemin={0} aria-valuemax={c.plannedS} aria-valuenow={Math.min(c.elapsedS, c.plannedS)}>
+      <div className="tuning-line" role="status" data-testid="calibrating" data-info={`${CALIBRATION_COPY.title}: ${CALIBRATION_COPY.running(c.leftS)}${c.extended ? ` ${CALIBRATION_COPY.extended}` : ''}`}>
+        <span className="sr-only">{CALIBRATION_COPY.title}</span>
+        <span aria-hidden="true">Tuning</span>
+        <div className="tuning" role="progressbar" aria-label="Calibration" aria-valuemin={0} aria-valuemax={c.plannedS} aria-valuenow={Math.min(c.elapsedS, c.plannedS)}>
           <i style={{ width: `${pct * 100}%` }} />
         </div>
       </div>
