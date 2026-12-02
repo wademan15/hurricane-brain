@@ -408,8 +408,9 @@ pub struct NullDist {
 }
 
 impl NullDist {
-    /// Expected closeness, p-value and p_steps for an observed cascade (spec 8.5).
-    pub fn level(&self, steps: usize, closeness: Option<f64>) -> ChanceLevel {
+    /// Mean closeness, p-value, p_steps and the chance line (the closeness only a fraction
+    /// `excess_level` of surrogates reach, `ref_closeness`) for an observed cascade (spec 8.5).
+    pub fn level(&self, steps: usize, closeness: Option<f64>, excess_level: f64) -> ChanceLevel {
         let cs: Vec<f64> = self.draws.iter().filter_map(|d| d.closeness).collect();
         if cs.len() * 2 < self.draws.len() || cs.is_empty() {
             return ChanceLevel::null(Reason::NotAvailable);
@@ -426,7 +427,7 @@ impl NullDist {
             None => Measured::null(Reason::Unresolved),
         };
         let ks = self.draws.iter().filter(|d| d.steps >= steps).count();
-        ChanceLevel { closeness: Measured::with_se(mean, m::sqrt(var / n)), p, p_steps: Measured::ok((1.0 + ks as f64) / (1.0 + total)), ref_closeness: Measured::not_available() }
+        ChanceLevel { closeness: Measured::with_se(mean, m::sqrt(var / n)), p, p_steps: Measured::ok((1.0 + ks as f64) / (1.0 + total)), ref_closeness: self.reference(steps, excess_level).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable)) }
     }
 
     /// Excess alignment of an observed cascade over this chance distribution (spec 8.5), and
@@ -961,7 +962,7 @@ mod tests {
             let sc = score_set(&t, &ctx);
             let mut r2 = Rng::derive(7, 0xA, tr as u64);
             let a = chance_a(&t, &ctx, &mut r2);
-            let lv = a[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok());
+            let lv = a[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok(), 0.05);
             let pv = lv.p.v.expect("p");
             if pv <= 0.05 {
                 p05 += 1;
@@ -1066,7 +1067,7 @@ mod tests {
         // Constant histories: every surrogate equals the observation, so p = 1.
         let now = [ScoreTrack { id: 1, f: 6.0, se: 0.02 }, ScoreTrack { id: 2, f: 9.8, se: 0.03 }];
         let sc = score_set(&now, &ctx);
-        let lv = cb.dists[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok());
+        let lv = cb.dists[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok(), 0.05);
         assert_eq!(lv.p.v, Some(1.0));
     }
 

@@ -570,3 +570,15 @@ fn selfcheck_digest_is_stable() {
     assert_eq!(a, b);
     assert_ne!(a, hb_engine::selfcheck::digest(8, 45));
 }
+
+/// Spec 2.6 and 11: the digests are pinned, and are the ones the wasm32 build gives
+/// (`examples/wasm_probe.rs`, run under Node: see NOTES "Digests"). Any change to numeric output
+/// changes them; regenerate both natively and in wasm, compare, and update these together.
+#[test]
+fn selfcheck_digests_are_pinned_and_match_wasm() {
+    let d45 = hb_engine::selfcheck::digest(7, 45);
+    let d150 = hb_engine::selfcheck::digest(7, 150);
+    println!("native digest(7, 45) = {d45:#018x}, digest(7, 150) = {d150:#018x}");
+    assert_eq!(d45, 0xd1df_b76c_8435_ae9d, "digest(7, 45) changed: regenerate natively and in wasm");
+    assert_eq!(d150, 0x360b_66d5_d292_d1d7, "digest(7, 150) changed: regenerate natively and in wasm");
+}

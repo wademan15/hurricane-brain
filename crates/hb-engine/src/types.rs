@@ -284,7 +284,45 @@ pub struct PairScore {
     #[serde(default = "Measured::not_available")]
     pub ratio: Measured,
     pub harmonic: bool,
+    /// The harmonic test of this pair (spec 6.6), for pairs near an integer ratio and pairs
+    /// kept out of scoring; null for every other pair.
+    #[serde(default)]
+    pub harmonic_test: Option<HarmonicTest>,
     pub targets: TargetMap<PairTargetScore>,
+}
+
+/// Where a pair stands in the harmonic test (spec 6.6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarmonicState {
+    /// Near an integer ratio and not yet decided: kept out of scoring.
+    Pending,
+    /// The upper track is a harmonic of the lower: kept out of scoring by default.
+    Marked,
+    /// Tested and not a harmonic: scored like any pair.
+    NotHarmonic,
+    /// Two harmonics of one fundamental: kept out of scoring.
+    Family,
+}
+
+/// The harmonic test of one pair (spec 6.6).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarmonicTest {
+    pub state: HarmonicState,
+    /// The integer multiple tested; null for a family pair, which is not tested itself.
+    pub n: Option<u32>,
+    /// Seconds of clean data behind the statistics below (at most the integration time).
+    pub span_s: f64,
+    /// Locking of the upper rhythm's phase to n times the lower one's over the span,
+    /// amplitude weighted, 0..1.
+    pub lock: Measured,
+    /// The largest locking with the upper rhythm shifted in time against the lower one by 2 s
+    /// or more: what the pair would show if it did not move together. `lock` minus this is the
+    /// co-movement.
+    pub lock_shifted: Measured,
+    /// How steadily the lower rhythm keeps time over the span, 0..1: near 1 when it does not
+    /// move at all, and then co-movement cannot be seen.
+    pub clock: Measured,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

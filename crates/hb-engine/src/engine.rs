@@ -3,6 +3,7 @@
 use crate::compare::{self, Analytic};
 use crate::dsp::biquad::Biquad;
 use crate::dsp::fft::{Fft, C};
+use crate::harmonic;
 use crate::fast::{DemodTracker, FastParams, TrackTarget, Tracker};
 use crate::m;
 use crate::params::Params;
@@ -90,19 +91,31 @@ impl<T: Copy + Default> Ring<T> {
     }
 }
 
-/// The harmonic mark of one pair of tracks (spec 6.6): the multiple, whether the upper track
-/// is currently marked a harmonic of the lower, and the recent tests (time, locking vector,
-/// surrogate level or None if the upper track was outside the harmonic's band).
+/// The harmonic test of one track at one multiple (spec 6.6): is the signal at n times the
+/// track's frequency its own harmonic? The test reads the band at n times the lower rhythm,
+/// so it belongs to the lower track and the multiple, not to whichever upper track happens to
+/// be confirmed in that band: a harmonic that fades and comes back as a new track keeps the
+/// test's data and its decision.
 #[derive(Clone, Debug)]
 struct HarmonicMark {
     n: u32,
+    /// The upper tracks seen in the band, with when each was last seen there. A harmonic that
+    /// fades and returns as a new track leaves the old one behind for a while; both are it.
+    his: BTreeMap<u32, f64>,
+    /// Marked: the upper track is a harmonic of the lower. Kept out of scoring.
     marked: bool,
-    /// Phase tests made so far. Until `harmonic_pending_tests` have been made the pair is
-    /// kept out of scoring ("pending").
-    done: u32,
+    /// Decided: the test has had enough data to say. Until then the pair is pending and kept
+    /// out of scoring; once decided and not marked it is scored.
+    decided: bool,
     /// When the upper track was last inside the harmonic's band.
     seen_t: f64,
-    tests: VecDeque<(f64, C, Option<f64>)>,
+    /// The channel the test reads, and the clock (n times the lower frequency at the first
+    /// test), both fixed for the slots in `slots`.
+    chan: usize,
+    f_clock: f64,
+    slots: VecDeque<harmonic::Slot>,
+    /// The statistic at the last update, for the frame.
+    last: Option<harmonic::Comove>,
 }
 
 /// Track merge and split events (spec 6.5 says they are recorded; the frame schema has no
@@ -304,6 +317,7 @@ pub struct Engine {
     /// back at the same place the track continues under its id (spec 6.5).
     dormant: Vec<TrackInt>,
     next_track_id: u32,
+    /// Harmonic tests by (lower track id, multiple).
     harmonics: BTreeMap<(u32, u32), HarmonicMark>,
     site_bg: Vec<Option<BgFit>>,
     baselines: Baselines,
@@ -2163,17 +2177,32 @@ impl Engine {
         }
     }
 
-    /// Harmonic trap (spec 6.6): integer ratio within tolerance, frequencies consistent with
-    /// the exact multiple, and n:1 phase locking in excess of time-shifted surrogates.
+    /// Harmonic trap (spec 6.6): a pair near an integer ratio is a candidate; the upper track
+    /// is marked a harmonic of the lower only when the co-movement test says so (the upper
+    /// rhythm follows the lower one's movements at exactly n times), or when the lower rhythm
+    /// keeps time like a clock and the two are locked at n:1 over the whole integration time
+    /// (a strictly periodic waveform, which no test of movement can see). Until the test has
+    /// enough data the pair is pending and kept out of scoring.
     fn detect_harmonics(&mut self, t: f64, end: u64, p: &Params) {
         let n = self.tracks.len();
-        let trim = m::round(0.5 * self.rate) as usize;
-        let min_shift = m::round(p.compare_min_shift_s * self.rate) as usize;
-        // Every pair tested this update: (lower id, upper id), n, the locking vector, the
-        // surrogate level (None when the upper track is outside the harmonic's band), and
-        // whether this one window is decisive.
-        let mut tests: Vec<((u32, u32), u32, C, Option<f64>, bool)> = Vec::new();
-        let mut seen: Vec<((u32, u32), u32)> = Vec::new();
+        let q = self.quantum as u64;
+        // Slots a quarter of an update long, so that a lower rhythm up to `harmonic_reclock_hz`
+        // from the clock turns by under a fifth of a cycle at n = 3 within one.
+        let sub = (q / 4).max(1);
+        let nsub = q / sub;
+        let slot_s = sub as f64 / self.rate;
+        // This update's stretch: one update's length of samples at the middle of the slow
+        // window, where the band filters have the window on both sides. Successive updates
+        // tile time.
+        let back = ((self.wlen as u64 / 2) / q).max(1) * q;
+        let slot_end = end.saturating_sub(back);
+        let slot_start = slot_end.saturating_sub(nsub * sub);
+        let key = slot_end / sub;
+        let trim = m::round(0.5 * self.rate) as u64;
+        let keep_slots = (m::round(p.integration_s / slot_s) as u64).max(1);
+        // Every candidate this update: the test's key (lower id, n), the upper id, channel,
+        // the lower frequency and width; one upper track per test, the nearest to n times.
+        let mut cands: BTreeMap<(u32, u32), (u32, usize, f64, f64, f64)> = BTreeMap::new();
         for i in 0..n {
             for j in 0..n {
                 if i == j {
@@ -2191,20 +2220,21 @@ impl Engine {
                 }
                 // Review: the upper track is a candidate when it sits inside the band where
                 // the harmonic would be (n times as wide as the lower rhythm), or within the
-                // error of the two centres. The alignment tolerance is not the right gate
-                // here: one window's centres are off by more than 3 % for a broad rhythm,
-                // and the phase test below, made at exactly n times the lower frequency,
-                // is what decides.
-                // It is never wider than twice the alignment tolerance in ratio, so a golden
-                // ratio pair (19 % from 2:1) or a 1.8 near miss is not a candidate.
+                // error of the two centres; never further than twice the alignment tolerance
+                // in ratio, so a golden ratio pair (19 % from 2:1) or a 1.8 near miss is not one.
                 let nf = nn as f64;
+                let off = (ph.f - nf * pl.f).abs();
                 let tol = (3.0 * m::sqrt(ph.se * ph.se + nf * nf * pl.se * pl.se)).max(self.mt.df).max(0.5 * nf * pl.width);
-                if (ph.f - nf * pl.f).abs() > tol || m::ln(r / nf).abs() > 2.0 * p.tolerance {
-                    // Out of the harmonic's band: evidence against an existing mark.
-                    tests.push(((lo.id, hi.id), nn, C::default(), None, false));
+                if off > tol || m::ln(r / nf).abs() > 2.0 * p.tolerance {
                     continue;
                 }
-                // Channel: where the lower rhythm is strongest among channel sites.
+                let k = (lo.id, nn);
+                if cands.get(&k).is_some_and(|c| c.4 <= off) {
+                    continue;
+                }
+                // Channel: the one this test already reads while it is usable, otherwise where
+                // the lower rhythm is strongest among channel sites.
+                let kept = self.harmonics.get(&k).filter(|h| self.chans[h.chan].usable).map(|h| h.chan);
                 let mut chan: Option<(usize, f64)> = None;
                 for c in 0..self.nch {
                     if let Some(pk) = &lo.per_site[c] {
@@ -2213,121 +2243,141 @@ impl Engine {
                         }
                     }
                 }
-                let c = match chan {
-                    Some((c, _)) => c,
-                    None => match self.sites[lo.site].members.iter().copied().find(|&c| self.chans[c].usable) {
+                let c = match (kept, chan) {
+                    (Some(c), _) => c,
+                    (None, Some((c, _))) => c,
+                    (None, None) => match self.sites[lo.site].members.iter().copied().find(|&c| self.chans[c].usable) {
                         Some(c) => c,
                         None => continue,
                     },
                 };
-                // In the harmonic's band: the pair is a candidate from now on, tested or not.
-                seen.push(((lo.id, hi.id), nn));
-                let Some((s, len)) = self.joint_run(&[c], end) else { continue };
-                let x = self.signal(&[c], s, len);
-                let sd = (pl.width / 2.3548).max(0.3);
-                let a_lo = self.analytic.band(&x, self.rate, pl.f, sd);
-                let a_hi = self.analytic.band(&x, self.rate, nf * pl.f, nf * sd);
-                if let Some((z, sur)) = compare::locking_vector(&a_lo, &a_hi, nn, trim, p.compare_shifts, min_shift) {
-                    let plv = z.abs();
-                    // Review: a pair whose locking survives the time shifts too is steady at
-                    // exactly n:1 for the whole window. A shift cannot tell that from a harmonic
-                    // (a strictly periodic waveform is its own shifted copy), so it is flagged.
-                    let steady = sur >= p.harmonic_plv_min;
-                    let strong = plv >= p.harmonic_plv_min && (plv - sur >= p.harmonic_plv_excess || steady);
-                    tests.push(((lo.id, hi.id), nn, z, Some(sur), strong));
-                }
+                cands.insert(k, (hi.id, c, pl.f, pl.width, off));
             }
         }
-        // Review: the mark is decided from the pair's history, not from one window (spec 6.6).
-        // A harmonic keeps the same phase against its fundamental from window to window, so
-        // the locking vectors of successive windows add; for two rhythms that are not locked
-        // they point anywhere and cancel. The mean vector over the last integration time is
-        // tested against the surrogate level: with m independent windows and unlocked phases
-        // its squared length is exponential with mean (4 / pi) sur^2 / m.
-        //   mark:    one decisive window (the old rule), or p <= harmonic_alpha;
-        //   release: p > harmonic_release_p with at least two slow windows of tests.
-        // A window in which the test could not be made says nothing and changes nothing.
-        // Before, a mark lapsed 2 s after the last decisive window, and a harmonic whose
-        // windows locked at 0.4 to 0.6 (under the 0.7 limit, far over the surrogates' 0.2)
-        // was credited as an octave pair for most of a recording.
-        let fresh = |nn: u32| HarmonicMark { n: nn, marked: false, done: 0, seen_t: t, tests: VecDeque::new() };
-        for (k, nn) in seen {
-            let e = self.harmonics.entry(k).or_insert_with(|| fresh(nn));
-            if e.n != nn {
-                *e = fresh(nn);
+        let mut tested: Vec<((u32, u32), u32, usize, f64, Vec<harmonic::Slot>)> = Vec::with_capacity(cands.len());
+        for (k, (hi, c, f_lo, w_lo, _)) in cands {
+            let nn = k.1;
+            let f_clock = match self.harmonics.get(&k) {
+                Some(h) if h.chan == c && (h.f_clock / nn as f64 - f_lo).abs() <= p.harmonic_reclock_hz => h.f_clock,
+                _ => nn as f64 * f_lo,
+            };
+            let mut ph = Vec::new();
+            if slot_start >= trim {
+                if let Some((s, len)) = self.joint_run(&[c], end) {
+                    if s + trim <= slot_start && slot_end + trim <= s + len as u64 {
+                        let x = self.signal(&[c], s, len);
+                        let sd = (w_lo / 2.3548).max(0.3);
+                        let nf = nn as f64;
+                        let a_lo = self.analytic.band(&x, self.rate, f_lo, sd);
+                        let a_hi = self.analytic.band(&x, self.rate, nf * f_lo, nf * sd);
+                        for j in 0..nsub {
+                            let from = (slot_start + j * sub - s) as usize;
+                            let (a, b) = harmonic::slot_phasors(&a_lo, &a_hi, s, from, from + sub as usize, nn, f_clock, self.rate);
+                            ph.push(harmonic::Slot { key: (slot_start + j * sub) / sub, a, b });
+                        }
+                    }
+                }
             }
+            tested.push((k, hi, c, f_clock, ph));
+        }
+        let shift_min = (m::round(p.harmonic_shift_min_s / slot_s) as usize).max(1);
+        let shift_step = (m::round(p.harmonic_shift_step_s / slot_s) as usize).max(1);
+        let full_s = 0.9 * p.integration_s;
+        let min_s = p.harmonic_min_span_s.min(full_s);
+        for (k, hi, c, f_clock, ph) in tested {
+            let e = self.harmonics.entry(k).or_insert_with(|| HarmonicMark {
+                n: k.1,
+                his: BTreeMap::new(),
+                marked: false,
+                decided: false,
+                seen_t: t,
+                chan: c,
+                f_clock,
+                slots: VecDeque::new(),
+                last: None,
+            });
+            if e.chan != c || e.f_clock != f_clock {
+                // A new channel or clock: the slots so far are not comparable with new ones.
+                // The decision stands until the new slots say otherwise.
+                e.chan = c;
+                e.f_clock = f_clock;
+                e.slots.clear();
+            }
+            e.his.insert(hi, t);
             e.seen_t = t;
+            for sl in ph {
+                if e.slots.back().is_none_or(|b| b.key < sl.key) {
+                    e.slots.push_back(sl);
+                }
+            }
+            while e.slots.front().is_some_and(|sl| sl.key + keep_slots <= key) {
+                e.slots.pop_front();
+            }
+            let sl: Vec<harmonic::Slot> = e.slots.iter().copied().collect();
+            e.last = harmonic::evaluate(&sl, slot_s, k.1, shift_min, shift_step, p.harmonic_clock_half_hz, nsub);
+            let Some(cm) = e.last else { continue };
+            let enough = cm.span_s >= min_s;
+            let full = cm.span_s >= full_s;
+            let ex = cm.excess();
+            let periodic = cm.clock >= p.harmonic_clock_min && cm.lock >= p.harmonic_periodic_lock;
+            let periodic_hold = cm.clock >= p.harmonic_clock_release && cm.lock >= p.harmonic_periodic_release;
+            if (enough && ex >= p.harmonic_comove_mark) || (full && periodic) {
+                e.marked = true;
+                e.decided = true;
+            } else if e.marked {
+                if enough && ex < p.harmonic_comove_release && !periodic_hold {
+                    e.marked = false;
+                }
+            } else if !e.decided && ((full && !periodic) || (enough && ex < p.harmonic_comove_release && !periodic_hold)) {
+                // Not a harmonic: no co-movement over the full integration time and nothing
+                // periodic, or clearly none (under the release level) and nothing that keeps
+                // clock time over the shorter span.
+                e.decided = true;
+            }
+        }
+        // A test with no upper track in its band for a whole slow window marks nothing.
+        for h in self.harmonics.values_mut() {
+            if h.marked && t - h.seen_t > p.slow_window_s {
+                h.marked = false;
+            }
         }
         let keep_s = p.integration_s.max(2.0 * p.slow_window_s);
-        for (k, nn, z, sur, strong) in tests {
-            // A window with the upper track outside the harmonic's band counts against a pair
-            // that is already a candidate. It never makes one: a pair that was never in a
-            // harmonic's band has nothing pending. (Before, it did, and every pair with a
-            // ratio of 1.5 or more, a golden pair included, was kept out of the cascades as
-            // "pending" for 3 s in every 33.)
-            if sur.is_none() && self.harmonics.get(&k).is_none_or(|h| h.n != nn) {
-                continue;
-            }
-            let e = self.harmonics.entry(k).or_insert_with(|| fresh(nn));
-            if e.n != nn {
-                *e = fresh(nn);
-            }
-            // A window with the upper track outside the harmonic's band is a test too (and
-            // one it failed).
-            e.done = e.done.saturating_add(1);
-            e.tests.push_back((t, z, sur));
-            while e.tests.front().is_some_and(|(t0, _, _)| t - *t0 > keep_s) {
-                e.tests.pop_front();
-            }
-            let span = e.tests.front().map(|(t0, _, _)| t - *t0).unwrap_or(0.0);
-            let cnt = e.tests.len() as f64;
-            let mut zsum = C::default();
-            let (mut ssum, mut sn) = (0.0, 0.0);
-            for (_, zz, ss) in e.tests.iter() {
-                zsum = zsum + *zz;
-                if let Some(v) = ss {
-                    ssum += *v;
-                    sn += 1.0;
-                }
-            }
-            let p_lock = if sn > 0.0 && ssum > 0.0 {
-                let sbar = ssum / sn;
-                let m_ind = 1.0 + span / p.slow_window_s;
-                m::exp(-m::PI * m_ind * zsum.scale(1.0 / cnt).norm_sqr() / (4.0 * sbar * sbar))
-            } else {
-                1.0
-            };
-            if strong || p_lock <= p.harmonic_alpha {
-                e.marked = true;
-            } else if e.marked && span >= 2.0 * p.slow_window_s && p_lock > p.harmonic_release_p {
-                e.marked = false;
-            }
-        }
         let ids: BTreeSet<u32> = self.tracks.iter().map(|t| t.id).collect();
-        // A pair that is not marked and has not been in a harmonic's band for a while is no
-        // longer a candidate.
+        // A test whose band has held no upper track for a while is dropped, and so is its decision.
         let known = |id: &u32| ids.contains(id) || self.dormant.iter().any(|d| d.id == *id);
-        self.harmonics.retain(|(a, b), h| known(a) && known(b) && (h.marked || t - h.seen_t <= keep_s));
+        self.harmonics.retain(|(lo, _), h| known(lo) && (h.marked || t - h.seen_t <= keep_s));
+        for h in self.harmonics.values_mut() {
+            h.his.retain(|id, seen| known(id) && t - *seen <= keep_s);
+        }
     }
 
-    /// The pairs kept out of octave alignment and cascades (spec 6.6): pairs marked harmonic,
-    /// pairs in a harmonic's band whose phase test has not yet been made often enough to
-    /// say ("pending"), and pairs of two harmonics of one fundamental (2f and 3f are one
-    /// waveform, and their ratio of 1.5 is no relationship between rhythms).
-    fn harmonic_set(&self, p: &Params) -> BTreeSet<(u32, u32)> {
+    /// The pairs kept out of octave alignment and cascades (spec 6.6), each with why: marked
+    /// harmonic, pending (in a harmonic's band and not yet decided), or two harmonics, or
+    /// candidate harmonics, of one fundamental (2f and 3f are one waveform, and their ratio of
+    /// 1.5 is no relationship between rhythms).
+    fn harmonic_states(&self, t: f64, p: &Params) -> BTreeMap<(u32, u32), HarmonicState> {
         let key = |a: u32, b: u32| if a < b { (a, b) } else { (b, a) };
-        let mut out = BTreeSet::new();
+        let mut out = BTreeMap::new();
         let mut by_base: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
-        for (&(lo, hi), h) in self.harmonics.iter() {
-            if h.marked || (h.done as usize) < p.harmonic_pending_tests {
-                out.insert(key(lo, hi));
-            }
-            if h.marked {
-                by_base.entry(lo).or_default().push(hi);
+        let live = |id: u32| self.tracks.iter().any(|t| t.id == id);
+        for (&(lo, _), h) in self.harmonics.iter() {
+            for (&hi, &seen) in h.his.iter() {
+                if !live(hi) {
+                    continue;
+                }
+                if h.marked {
+                    out.insert(key(lo, hi), HarmonicState::Marked);
+                    by_base.entry(lo).or_default().push(hi);
+                } else if !h.decided && t - seen <= p.slow_window_s {
+                    // Pending while the upper track has been in the band within a slow window
+                    // (a broad rhythm's window estimate leaves the band now and then).
+                    out.entry(key(lo, hi)).or_insert(HarmonicState::Pending);
+                    by_base.entry(lo).or_default().push(hi);
+                }
             }
         }
         // Pending also covers a pair that sits at an integer ratio by its integrated
-        // frequencies and has no test behind it yet (a track just born or just resumed).
+        // frequencies and has no decided test behind it (a track just born or just resumed).
         for (i, a) in self.tracks.iter().enumerate() {
             for b in self.tracks.iter().skip(i + 1) {
                 let (Some((fa, _)), Some((fb, _))) = (a.f_int, b.f_int) else { continue };
@@ -2336,20 +2386,43 @@ impl Engine {
                 if nn < 2.0 || nn as usize > p.harmonic_max_n || m::ln(r / nn).abs() > 2.0 * p.tolerance {
                     continue;
                 }
-                let tested = self.harmonics.get(&(lo, hi)).is_some_and(|h| h.done as usize >= p.harmonic_pending_tests);
-                if !tested {
-                    out.insert(key(lo, hi));
+                let decided = self.harmonics.get(&(lo, nn as u32)).is_some_and(|h| h.decided || h.marked);
+                if !decided {
+                    out.entry(key(lo, hi)).or_insert(HarmonicState::Pending);
+                    by_base.entry(lo).or_default().push(hi);
                 }
             }
         }
-        for ups in by_base.values() {
+        for ups in by_base.values_mut() {
+            ups.sort_unstable();
+            ups.dedup();
             for (i, a) in ups.iter().enumerate() {
                 for b in &ups[i + 1..] {
-                    out.insert(key(*a, *b));
+                    if a != b {
+                        out.entry(key(*a, *b)).or_insert(HarmonicState::Family);
+                    }
                 }
             }
         }
         out
+    }
+
+    /// The harmonic test of a pair for the frame (either order of ids), if it has one.
+    fn harmonic_test_out(&self, a: u32, b: u32, state: Option<HarmonicState>) -> Option<HarmonicTest> {
+        let h = self.harmonics.iter().find(|((lo, _), h)| (*lo == a && h.his.contains_key(&b)) || (*lo == b && h.his.contains_key(&a))).map(|(_, h)| h);
+        if h.is_none() && state.is_none() {
+            return None;
+        }
+        let st = state.unwrap_or(HarmonicState::NotHarmonic);
+        let none = |why| Measured::null(why);
+        let (span_s, lock, lock_shifted, clock) = match h.and_then(|h| h.last) {
+            Some(c) => (c.span_s, Measured::ok(c.lock), Measured::ok(c.lock_shifted), Measured::ok(c.clock)),
+            None => {
+                let w = if h.is_some() { Reason::WarmingUp } else { Reason::NotAvailable };
+                (0.0, none(w), none(w), none(w))
+            }
+        };
+        Some(HarmonicTest { state: st, n: h.map(|h| h.n), span_s, lock, lock_shifted, clock })
     }
 
     #[allow(clippy::type_complexity)]
@@ -2359,7 +2432,8 @@ impl Engine {
         let mut scored: Vec<ScoreTrack> =
             self.tracks.iter().filter_map(|tr| tr.f_int.filter(|v| v.0 <= ratio_hi).map(|(f, se)| ScoreTrack { id: tr.id, f, se })).collect();
         scored.sort_by(|a, b| a.f.total_cmp(&b.f).then(a.id.cmp(&b.id)));
-        let harm = self.harmonic_set(p);
+        let harm_states = self.harmonic_states(t, p);
+        let harm: BTreeSet<(u32, u32)> = harm_states.keys().copied().collect();
         let baselines = self.baselines.clone();
         let mut ctx = ScoreCtx::new(p, &harm, &baselines);
         // Chance A places each surrogate inside the band in force for its real track.
@@ -2442,12 +2516,15 @@ impl Engine {
                     }
                 });
                 let ratio = m::exp(pr.x);
+                let (lo, hi) = (scored[pr.lo].id, scored[pr.hi].id);
+                let key = if lo < hi { (lo, hi) } else { (hi, lo) };
                 PairScore {
-                    lo: scored[pr.lo].id,
-                    hi: scored[pr.hi].id,
+                    lo,
+                    hi,
                     log_ratio: Measured::with_se(pr.x, pr.sx),
                     ratio: Measured::with_se(ratio, ratio * pr.sx),
                     harmonic: pr.harmonic,
+                    harmonic_test: self.harmonic_test_out(lo, hi, harm_states.get(&key).copied()),
                     targets,
                 }
             })
@@ -2474,23 +2551,21 @@ impl Engine {
             }
             let held_s = if steps >= 1 { hs[steps].map(|s0| t - s0).unwrap_or(0.0) } else { 0.0 };
             let obs_c = cr.closeness.ok();
-            // The chance line (spec 8.5): the closeness only `excess_level` of surrogates reach.
-            let reference = |d: &ratios::NullDist| d.reference(steps, p.excess_level).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable));
+            // Each level carries the chance line (spec 8.5): the closeness only `excess_level`
+            // of surrogates reach (`ref_closeness`).
             let level_a = match &self.chance.a {
-                Some(d) => {
-                    let mut lv = d[ci].level(steps, obs_c);
-                    lv.ref_closeness = reference(&d[ci]);
-                    lv
-                }
+                Some(d) => d[ci].level(steps, obs_c, p.excess_level),
                 None => ChanceLevel::null(if scored.len() < 2 { Reason::NotConfirmed } else { Reason::WarmingUp }),
             };
             let level_b = match &self.chance.b {
                 Some(d) => {
                     // A history of a few correlation times cannot support a small p-value.
-                    let mut lv = d[ci].level(steps, obs_c);
+                    let mut lv = d[ci].level(steps, obs_c, p.excess_level);
                     let floor = self.chance.b_p_floor;
                     // A history too short to support a percentile that small has no such line.
-                    lv.ref_closeness = if floor > p.excess_level { Measured::null(Reason::WarmingUp) } else { reference(&d[ci]) };
+                    if floor > p.excess_level {
+                        lv.ref_closeness = Measured::null(Reason::WarmingUp);
+                    }
                     for pm in [&mut lv.p, &mut lv.p_steps] {
                         if let Some(v) = pm.v {
                             pm.v = Some(v.max(floor));
@@ -2751,7 +2826,7 @@ impl Engine {
         let harmonic_of = self
             .harmonics
             .iter()
-            .filter(|((_, hi), h)| *hi == tr.id && h.marked)
+            .filter(|(_, h)| h.his.contains_key(&tr.id) && h.marked)
             .min_by_key(|((lo, _), h)| (h.n, *lo))
             .map(|((lo, _), h)| HarmonicOf { id: *lo, n: h.n });
         let fref = tr.cur.as_ref().map(|c| c.f).or(tr.f_int.map(|v| v.0)).unwrap_or(tr.last_f);

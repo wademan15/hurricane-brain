@@ -151,8 +151,41 @@ export interface PairScore {
    * (0.006), otherwise one. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
    */
   ratio?: Measured;
+  /**
+   * True when the pair is kept out of scoring: marked harmonic, pending (not yet decided), or two
+   * harmonics of one fundamental. The pair stays in the list with its scores; draw it in the
+   * harmonic style. `harmonic_test.state` says which.
+   */
   harmonic: boolean;
+  /**
+   * The harmonic test (spec 6.6) for a pair near an integer ratio, null for every other pair.
+   * The engine always sends the key; optional here only so that hand-built test frames and frames
+   * recorded before December 2026 still type-check.
+   */
+  harmonic_test?: HarmonicTest | null;
   targets: Record<Target, PairTargetScore>;
+}
+
+/**
+ * Where a pair stands in the harmonic test. 'pending': near an integer ratio and not yet decided
+ * (kept out of scoring, at most 12 s, or 27 s when nothing moves). 'marked': the upper rhythm
+ * follows the lower one at exactly n times; it is a harmonic. 'not_harmonic': tested, independent,
+ * scored. 'family': two harmonics of one fundamental.
+ */
+export type HarmonicState = 'pending' | 'marked' | 'not_harmonic' | 'family';
+
+export interface HarmonicTest {
+  state: HarmonicState;
+  /** The integer multiple tested; null for a family pair. */
+  n: number | null;
+  /** Seconds of clean data behind the numbers below (at most the integration time). */
+  span_s: number;
+  /** Locking of the upper phase to n times the lower one over the span, amplitude weighted, 0..1. */
+  lock: Measured;
+  /** The largest locking with the upper rhythm shifted 2 s or more: lock minus this is co-movement. */
+  lock_shifted: Measured;
+  /** How steadily the lower rhythm keeps time over the span, 0..1 (near 1: nothing moves). */
+  clock: Measured;
 }
 
 export interface PairTargetScore {

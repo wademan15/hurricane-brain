@@ -154,12 +154,14 @@ describe('merged EEG + heart session', () => {
     const frames = drains.flatMap((d) => JSON.parse(d));
     const heart = frames.filter((f) => f.kind === 'heart');
     expect(heart.length).toBeGreaterThan(100);
-    // Time order within each drain, and per kind across drains.
+    // Time order within each drain, and per kind across drains. A wave frame carries the time of
+    // its last sample, 0.75 s behind the frames produced with it (spec 9), so it is checked
+    // only against other wave frames.
     for (const d of drains) {
-      const ts = JSON.parse(d).map((f) => f.t);
+      const ts = JSON.parse(d).filter((f) => f.kind !== 'wave').map((f) => f.t);
       for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeGreaterThanOrEqual(ts[i - 1]);
     }
-    for (const kind of ['slow', 'fast', 'heart']) {
+    for (const kind of ['slow', 'fast', 'heart', 'wave']) {
       const ts = frames.filter((f) => f.kind === kind).map((f) => f.t);
       for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeGreaterThanOrEqual(ts[i - 1]);
     }

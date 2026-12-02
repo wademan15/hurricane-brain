@@ -1,6 +1,6 @@
 # Signal engine specification
 
-Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"), and then by the team review of 1 December 2026 (sections 7, 8.1, 8.5, 9, 10.3, 13 and 14; marked "Team review"). Awaiting the owner's approval (roadmap gate 1).
+Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"), and then by the team review of 1 December 2026 (sections 6.6, 7, 8.1, 8.5, 9, 10.3, 13 and 14; marked "Team review"). Awaiting the owner's approval (roadmap gate 1).
 Owner of this document: the signal architect. Changes go through a pull request reviewed at the Fable tier.
 
 This document says what the signal engine must measure, what it must output, which methods are candidates for each stage, and how we will choose between them by testing. It is written so that an implementer can build the engine without redesigning it.
@@ -286,6 +286,21 @@ The rule now:
 
 Measured after the change: the lab's harmonic recording is marked in 297 of 297 frames in which the harmonic is tracked, with no octave step and no octave state; the pulse train is marked in 656 of 657; synthetic harmonics of a wandering rhythm are marked in 100% of frames at moderate wander and 95% at strong wander (27% before). The cost: two independent rhythms an octave apart are marked in 0.6 to 0.8% of frames (4 of 16 files at some moment), and keep their octave step in 99%. Still open: "the two frequencies move together" is used only through the candidate band, not as a test of its own; and two rhythms that really are phase-locked at 2:1 are, by this rule, one waveform. The engine cannot tell those apart and says "harmonic".
 
+Team review, December 2026: **the co-movement test replaces the marking rule above.** Octave chains are first class in this product, and the rule above failed them. On the simulator's octave chain (5, 10 and 20 Hz sinusoids, each wandering 0.4% on its own) all three peaks were confirmed and the screen read octave 0.00: within one 8 s window a slowly wandering sinusoid is its own shifted copy, so every window was "decisive" and both pairs were marked. Locking within a window, and the shifted copies of that window, cannot tell a harmonic from two steady rhythms. What tells them apart is movement: a harmonic does whatever its fundamental does, at exactly n times; an independent rhythm wanders on its own.
+
+The test now belongs to a lower track and a multiple n (not to whichever upper track is confirmed in that band, so a harmonic that fades and returns as a new track keeps the test's data). Candidates are found as in rule 1. Each slow update adds four 1/16 s slots from the middle of the slow window (so successive updates tile time with no overlap), on one channel kept for the test's life: for the lower rhythm A = Σ|a_lo|e^{inφ_lo} and for the upper B = Σa_hi, both demodulated by one fixed clock at n times the lower frequency. Over the slots of the last integration time:
+
+- **lock** = |Σ B Ā| / Σ|B||A|: how steadily the upper phase sits against n times the lower one over the whole span, amplitude weighted (the time-domain form of the bicoherence at (f, f) → 2f).
+- **lock shifted**: the largest of the same with the upper slots shifted against the lower ones by 2 s or more, in 1 s steps (circularly). A shift keeps each rhythm's own steadiness and wander and breaks only their relation in time.
+- **co-movement** = lock − lock shifted. For a harmonic only the true pairing follows the fundamental's movements; for independent rhythms the shifted pairings are as locked as the true one.
+- **clock**: how steadily the lower rhythm keeps time over the span, the best |Σ A e^{−i2πnδt}| / Σ|A| over clock offsets δ within ±0.3 Hz.
+
+Rules: a test is pending, and its pair kept out of scoring, until 12 s of clean slots are behind it. It marks the pair when co-movement reaches 0.3; the mark comes off below 0.2. Below 0.3 at 12 s or more it is decided "not a harmonic" and the pair is scored, unless the lower rhythm keeps time like a clock: then nothing moves, co-movement cannot be seen (a strictly periodic waveform is its own shifted copy), and the test waits for the full integration time. Over the full time, clock at least 0.95 with lock at least 0.85 marks the pair as one periodic waveform (held while clock ≥ 0.92 and lock ≥ 0.75). Two harmonics, or two pending candidates, of one fundamental are a family pair and kept out (rule 4). A test with no upper track in its band for one slow window marks nothing; one idle for the integration time is dropped. Every pair near an integer ratio carries the test in the frame (`pairs[].harmonic_test`: state pending, marked, not harmonic or family; n; span; lock; lock shifted; clock), and harmonic pairs stay in `pairs[]` with their scores and `harmonic: true`, so a screen can draw them in a harmonic style.
+
+Why these numbers (in-engine, `tests/harmonic.rs` `collect_statistics`, 8 recordings of 150 s per case, every frame): for independent rhythms (the simulator's chain, 5/10/20 Hz with independent 2% jitter and waxing and waning, the broad 10 and 20 Hz pair) co-movement never exceeded 0.20 at spans of 12.5 s or more (0.29 at 10 to 12.5 s, 0.88 under 6 s, which is why the test waits); for true harmonics (arch-shaped alpha with and without waxing, the lab's harmonic recording) it was never below 0.31 at 12.5 s or more and its median was 0.70. The simulator's chain reached clock 0.95 and lock 0.81 at most; the pulse train sat at clock 0.96 to 0.99 and lock 0.88 to 0.95.
+
+Measured after the change: see the results table in NOTES ("Harmonic co-movement"), reproduced by `tests/harmonic.rs` and the harmonic tests of `tests/review.rs` and `tests/engine.rs`. Limits that stay: two rhythms that keep exact clock time at exactly n:1 for 30 s are one periodic waveform as far as anything measurable can tell, and are marked; and a true harmonic is pending for its first 12 s (and an independent pair whose lower rhythm keeps clock time, for 27 s).
+
 ## 7. Fast path: tracking
 
 Runs for each confirmed track on the channel or composite where that track is strongest. Emits 32 times a second (every 8 samples).
@@ -465,7 +480,7 @@ The engine emits two kinds of frames, plus a once-a-second depth frame and a dis
 - Per channel and composite: spectrum, background exponent and offset, flattened spectrum.
 - Band summaries per channel and composite: power above background, and total power, for each named band, twice: over the band edges in force (scaled to the individual alpha frequency when one is set) and over the fixed edges (`bands_fixed`). Power above background is the one training uses, so that a change in overall signal level is not mistaken for a change in a rhythm.
 - Tracks: id, centre frequency and standard error, integrated frequency and standard error, height above background, width, age, state (new, confirmed, fading), harmonic-of. Team review: also the track's height at every site (`heights`, one entry per site in site order: the height of the passing peak matched to the track there; null with "not confirmed" where no peak passes at that site, and with the site's own reason where the site has no spectrum), so a marker can be placed on the curve of whichever site is shown; and `low_confidence`, true for a track below 2 Hz (`low_confidence_below_hz`), where the estimator's smoothing and the high-pass shape the background and a Muse mostly sees eyes. The eye-activity half of the delta flag in 5.3 is not built.
-- Pairs: for every pair of tracks at or under 30 Hz (8.1) and each of the five targets (golden ratio, octave, 3:1, and the controls 1.5 and 1.8), resolved, miss, closeness, evidence; and the pair's ratio in plain units with its standard error (8.2). A pair's `harmonic` flag is true when the pair is kept out of scoring: marked harmonic, not yet tested, or two harmonics of one fundamental (6.6).
+- Pairs: for every pair of tracks at or under 30 Hz (8.1) and each of the five targets (golden ratio, octave, 3:1, and the controls 1.5 and 1.8), resolved, miss, closeness, evidence; and the pair's ratio in plain units with its standard error (8.2). A pair's `harmonic` flag is true when the pair is kept out of scoring: marked harmonic, not yet decided (pending), or two harmonics of one fundamental (6.6); `harmonic_test` gives the state and the test's numbers (lock, lock shifted, clock, span) for every pair near an integer ratio, null for others. Harmonic pairs stay in the list with their scores.
 - Cascades: golden ratio and octave, as in 8.3.
 - Chance: A and B, expected closeness and percentile, for pairs and cascades, and the reference closeness that 5% of surrogates reach (the chance line, 8.5).
 - States: aligned state per target, with time in state, the statistic and the entry and exit thresholds in force; and the combined state, active only while both are (8.4).
@@ -703,9 +718,11 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Peak location: smoothing half-width | the larger of 0.4 Hz and 6% of the frequency | 6.4 |
 | Peak location: two peaks, not one, when the valley is deeper than ripple at | 1% | 6.4 |
 | A track resumes if its rhythm returns within | 30 s (the integration time) | 6.5 |
-| Harmonic test: mark at, release above | probability 1%, 20% | 6.6 |
-| Harmonic test: tests before a pair may be scored | 12 (3 s) | 6.6 |
-| Harmonic test: one-window limits | locking 0.7, excess over shifted copies 0.3 | 6.6 |
+| Harmonic test (December 2026): pending until, `harmonic_min_span_s` | 12 s of clean data | 6.6 |
+| Harmonic test: co-movement mark at, release below, `harmonic_comove_mark`, `harmonic_comove_release` | 0.3, 0.2 | 6.6 |
+| Harmonic test: smallest shift, shift step, `harmonic_shift_min_s`, `harmonic_shift_step_s` | 2 s, 1 s | 6.6 |
+| Harmonic test, periodic waveform: clock and lock to mark, to hold, `harmonic_clock_min`, `harmonic_periodic_lock`, `harmonic_clock_release`, `harmonic_periodic_release` | 0.95 and 0.85; 0.92 and 0.75 (over the full integration time) | 6.6 |
+| Harmonic test: clock offsets searched, clock reset after the lower rhythm moves, `harmonic_clock_half_hz`, `harmonic_reclock_hz` | ±0.3 Hz, 2 Hz | 6.6 |
 | Muscle band | 65 to 95 Hz, 6 dB over the resting median | 5.3 |
 | Motion resting level | 25th percentile of the first minute | 5.3 |
 | Plausible amplitude (standard deviation) | 1 to 100 µV; 200 µV in the child preset | 5.2, 5.4 |
@@ -762,7 +779,7 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | Band power chart | the fixed edges (`bands_fixed`: 1 to 4, 4 to 8, 8 to 13, 13 to 30, 30 to 45 Hz); individual-alpha edges for training; gamma stays 30 to 45 Hz | 9 | decision |
 | Sites the peak test runs on | all seven, as now. Candidate: the temporal and frontal composites only (2 tests instead of 7), per-channel spectra kept for display. Adopt only if the battery shows at most 1% false peaks per window on every background shape | 6.3 | decision |
 | Blink and muscle reference levels | to become the 25th percentile of the first minute, as motion already is, with the thresholds rescaled on the battery. Not yet in the engine, which still uses the median | 5.3 | decision |
-| Harmonics count toward octave alignment | no, by default. `harmonic_release_p` stays 0.2 until a real alpha with its true second harmonic is on file | 6.6 | engine |
+| Harmonics count toward octave alignment | no, by default. The co-movement thresholds (`harmonic_comove_mark` 0.3) stay until a real alpha with its true second harmonic is on file | 6.6 | engine |
 | RMSSD window, `heart.hrv_window_s` | 60 s | 13 | engine |
 | Largest acceptable error of headset RMSSD | 5 ms, against planted beats and against a chest strap | 13 | decision |
 | Lowest pulse quality at which headset RMSSD is reported | the detection limit, `heart.ppg_min_quality` 0.45, until the planted-beat test sets a separate one | 13 | decision |

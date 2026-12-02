@@ -318,20 +318,31 @@ params! {
     fast_relock_s: f64 = 0.25,
     /// Fast path: disagreement limit with the slow path, standard errors (spec 7: 3).
     fast_lock_se: f64 = 3.0,
-    /// Harmonics: largest integer multiple tested, phase locking needed, and its excess over a time-shifted surrogate.
+    /// Harmonics: largest integer multiple tested (spec 6.6).
     harmonic_max_n: usize = 3,
-    harmonic_plv_min: f64 = 0.7,
-    harmonic_plv_excess: f64 = 0.3,
-    /// Harmonics: the mean locking vector over the last integration time marks a pair when
-    /// unlocked rhythms would reach its length with at most probability `harmonic_alpha`, and
-    /// the mark is taken off when that probability is above `harmonic_release_p` (spec 6.6).
-    harmonic_alpha: f64 = 0.01,
-    harmonic_release_p: f64 = 0.2,
-    /// Harmonics: a pair in a harmonic's band stays out of scoring until this many phase
-    /// tests have been made (3 s at four a second).
-    harmonic_pending_tests: usize = 12,
-    /// Phase comparisons: number of time-shifted surrogates and their minimum shift, s.
-    compare_shifts: usize = 8,
+    /// Harmonics, the co-movement test (spec 6.6). The statistic runs over the last integration
+    /// time; a pair is pending until `harmonic_min_span_s` of clean data is behind it. It is
+    /// marked when co-movement (locking minus the largest locking with the upper rhythm
+    /// shifted by `harmonic_shift_min_s` or more, in steps of `harmonic_shift_step_s`) reaches
+    /// `harmonic_comove_mark`; the mark comes off below `harmonic_comove_release`.
+    harmonic_min_span_s: f64 = 12.0,
+    harmonic_comove_mark: f64 = 0.3,
+    harmonic_comove_release: f64 = 0.2,
+    harmonic_shift_min_s: f64 = 2.0,
+    harmonic_shift_step_s: f64 = 1.0,
+    /// Harmonics, the periodic case: over the full integration time, a lower rhythm that keeps
+    /// time like a clock (`harmonic_clock_min`, searched within `harmonic_clock_half_hz` of
+    /// its frequency) and a locking of at least `harmonic_periodic_lock` mark the pair as one
+    /// periodic waveform; held while above the release values.
+    harmonic_clock_half_hz: f64 = 0.3,
+    harmonic_clock_min: f64 = 0.95,
+    harmonic_periodic_lock: f64 = 0.85,
+    harmonic_clock_release: f64 = 0.92,
+    harmonic_periodic_release: f64 = 0.75,
+    /// Harmonics: the test's clock is set again (and its data dropped) only when the lower
+    /// rhythm has moved further than this from it, Hz.
+    harmonic_reclock_hz: f64 = 2.0,
+    /// Phase comparisons between sites: smallest shift of the chance level, s.
     compare_min_shift_s: f64 = 1.0,
     /// Confidence that a surrogate-derived aligned-state threshold is not below the true one
     /// (Monte Carlo error must never make alignment easier).
