@@ -366,6 +366,7 @@ function SettingsBody() {
 
       <Card>
         <h2>Headset</h2>
+        <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
         <HeadsetLogPanel />
       </Card>
 

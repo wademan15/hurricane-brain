@@ -174,6 +174,16 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             </Button>
           ) : null}
         </div>
+        {/* Tune in: offered once, after the first connection to a real headset. */}
+        {!settings.firstContact?.offered && st.link?.kind === 'live' && st.muse.state === 'streaming' && !controller.simulating ? (
+          <div className="note row split" data-testid="home-tune-in">
+            <span>New headset? Tune in, step by step.</span>
+            <span className="row" style={{ gap: 4 }}>
+              <Button size="small" variant="gold" onClick={() => { settingsStore.update({ firstContact: { ...settings.firstContact, offered: true } }); navigate('first-contact'); }}>Tune in</Button>
+              <Button size="small" variant="ghost" aria-label="Not now" onClick={() => settingsStore.update({ firstContact: { ...settings.firstContact, offered: true } })}>Not now</Button>
+            </span>
+          </div>
+        ) : null}
         <InterruptedSessions onChange={() => { sessions.reload(); recs.reload(); }} />
         {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
         {st.bluetooth && st.bluetoothOff && !connected ? <Note tone="warn">{BLUETOOTH_OFF_TEXT}</Note> : null}

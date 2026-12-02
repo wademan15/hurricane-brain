@@ -246,6 +246,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               </button>
             )}
             {st.notice && !streaming ? <p className="ob-small ob-warn">{st.notice}</p> : null}
+            <button type="button" className="ob-link" disabled={busy} data-testid="ob-tune-in" onClick={() => { settings.update({ onboarded: true, photoNoticeSeen: true }); navigate('first-contact'); }}>
+              Tune in step by step
+            </button>
             <button type="button" className="ob-link" disabled={busy} onClick={() => void finish(false)}>
               {streaming ? 'Look around first' : 'Not now, look around'}
             </button>

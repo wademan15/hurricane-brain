@@ -7,6 +7,7 @@ import { DensityToggle } from './ui/components/Density';
 import { Button, Icon, Toast } from './ui/components/kit';
 import { useServices } from './ui/state/app';
 import { FitCheck } from './ui/screens/FitCheck';
+import { FirstContact } from './ui/screens/FirstContact';
 import { Discover } from './ui/screens/Discover';
 import { HistoryDetail, HistoryList } from './ui/screens/History';
 import { Home } from './ui/screens/Home';
@@ -50,7 +51,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
   sleep: 'Sleep', sessions: 'Sessions',
-  ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
+  ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
 export function App() {
@@ -152,6 +153,9 @@ export function App() {
       break;
     case 'fit':
       screen = <FitCheck navigate={navigate} />;
+      break;
+    case 'first-contact':
+      screen = <FirstContact navigate={navigate} />;
       break;
     case 'programs':
       screen = path[1] ? <ProgramDetail id={path[1]} navigate={navigate} /> : <ProgramList navigate={navigate} />;

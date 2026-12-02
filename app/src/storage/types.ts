@@ -348,7 +348,38 @@ export interface AppSettings {
   progress?: Partial<ProgressSettings>;
   /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
   sentic?: Partial<SenticSettings>;
+  /** The guided first contact with a headset ("Tune in"): offered once on Home, and its last results. */
+  firstContact?: FirstContactSettings;
 }
+
+/** One step of a first-contact run, as measured. */
+export interface FirstContactStepRecord {
+  id: string;
+  outcome: 'pass' | 'note' | 'fail' | 'not_measured' | 'skipped';
+  line: string;
+  /** Wall time the step took, ms (null when skipped). */
+  ms: number | null;
+  numbers: Record<string, number | null>;
+}
+
+/** A first-contact run: when, with which headset, whether it was the simulator, and each step. */
+export interface FirstContactRecord {
+  at: string;
+  simulator: boolean;
+  device: string | null;
+  firmware: string | null;
+  hardware: string | null;
+  steps: FirstContactStepRecord[];
+}
+
+export interface FirstContactSettings {
+  /** The Home card offering the flow after a first real connection was shown and answered. */
+  offered?: boolean;
+  /** The latest runs, newest first (at most FIRST_CONTACT_KEEP). */
+  runs?: FirstContactRecord[];
+}
+
+export const FIRST_CONTACT_KEEP = 5;
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */
 export interface FitCheckSettings {

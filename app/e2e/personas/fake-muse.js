@@ -4,7 +4,9 @@
   const SIG = (n) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
   const MU = (n) => `273e${n.toString(16).padStart(4, '0')}-4c4d-454d-96be-f03bac821358`;
   const fm = (window.__fm = {
-    mode: 'good', // good | bad-ear | noisy | flat | railed | blinks | jaw | off-head
+    mode: 'good', // good | bad-ear | left-ear-off | noisy | flat | railed | blinks | jaw | off-head
+    alpha: 1, // scale of the 10 Hz rhythm (eyes closed > 1, eyes open < 1)
+    offUntil: 0, // switched off until this wall time (ms): connects fail
     deny: false, // requestDevice rejects like a cancelled chooser
     noBluetooth: false,
     failConnects: 0,
@@ -36,6 +38,7 @@
     connect: async () => {
       await new Promise((r) => setTimeout(r, 150));
       if (fm.failConnects > 0) { fm.failConnects--; throw Object.assign(new Error('Connection failed for unknown reason.'), { name: 'NetworkError' }); }
+      if (Date.now() < fm.offUntil) throw Object.assign(new Error('Connection failed for unknown reason.'), { name: 'NetworkError' });
       device.gatt.connected = true; return device.gatt;
     },
     disconnect: () => { if (device.gatt.connected) fm.drop(); },
@@ -44,6 +47,8 @@
   let streaming = false;
   fm.drop = () => { device.gatt.connected = false; streaming = false; for (const c of chars.values()) c.notifying = false; device.dispatchEvent(new Event('gattserverdisconnected')); };
   fm.isStreaming = () => streaming;
+  // The power button: off for `ms`, then it answers connects again.
+  fm.switchOff = (ms) => { fm.offUntil = Date.now() + ms; fm.drop(); };
 
   function reply(json) {
     const b = new TextEncoder().encode(json);
@@ -68,9 +73,10 @@
     if (m === 'flat' || m === 'off-head') return m === 'flat' ? 0 : 900 * Math.sin(2 * Math.PI * 50 * t) + 300 * gauss();
     if (m === 'railed') return 999;
     pink[ch] = 0.97 * pink[ch] + gauss() * 3;
-    let v = 14 * Math.sin(2 * Math.PI * 10 * t + ch) + 8 * Math.sin(2 * Math.PI * 6.18 * t + ch * 0.7) + pink[ch] + 2 * gauss();
+    let v = 14 * fm.alpha * Math.sin(2 * Math.PI * 10 * t + ch) + 8 * Math.sin(2 * Math.PI * 6.18 * t + ch * 0.7) + pink[ch] + 2 * gauss();
     if (m === 'noisy') v += 90 * gauss();
     if (m === 'bad-ear' && (ch === 0 || ch === 3)) v = 700 * Math.sin(2 * Math.PI * 50 * t) + 250 * gauss();
+    if (m === 'left-ear-off' && ch === 0) v = 700 * Math.sin(2 * Math.PI * 50 * t) + 250 * gauss();
     if (m === 'blinks' && (ch === 1 || ch === 2) && (t % 2.5) < 0.25) v += 300 * Math.sin(Math.PI * ((t % 2.5) / 0.25));
     if (m === 'jaw') v += 120 * Math.sin(2 * Math.PI * 70 * t) * gauss();
     return v;
