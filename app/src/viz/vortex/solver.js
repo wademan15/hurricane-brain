@@ -1,6 +1,6 @@
 // GENERATED FILE. DO NOT EDIT.
 // Copied from docs/design/vortex-lab/vortex.js by `pnpm sync-vortex` (app/scripts/sync-vortex.mjs).
-// Source sha256 (first 16 hex digits): f6dc75d8ae707049
+// Source sha256 (first 16 hex digits): adfd486bc5972f76
 // Change the solver in the lab file and run the script again.
 /*
  * Vortex lab: the nested, scale-invariant vortex family.
@@ -122,6 +122,7 @@ struct Fld {
   float rim;    // thin line at each confirmed rhythm's own radius
   float heat;   // unorganised tracer, unshaped
   vec2 agrad;   // screen direction up the smooth arm tracer, length 0..1
+  float same;   // 1 when the next confirmed ring out has the same skin: one world, no edge between them
 };
 
 float armProfile(float psi, float n, float sharp, out float slope) {
@@ -154,9 +155,12 @@ Fld field(float rho, float theta, vec2 rhat) {
   float prev = u_ring[0] - u_inner;
   float found = 0.0;
   if (rho < prev) { f.k = -1.0; found = 1.0; }
+  f.same = 0.0;
+  float pending = 0.0;
   for (int i = 0; i < 8; i++) {
+    if (pending > 0.5) { if (float(i) < u_ringC && abs(u_skin[i] - f.k) < 0.5) f.same = 1.0; pending = 0.0; }
     if (float(i) < u_ringN && found < 0.5) {
-      if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; }
+      if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; pending = 1.0; }
       prev = u_ring[i];
       if (float(i) < u_ringC) f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
     }
@@ -299,10 +303,13 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col = mix(col, bandCol, band * (0.72 + 0.28 * streak));
     col += u_cGold * core * core * 0.16 * (0.6 + 0.8 * f.fil);
     col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - band * 0.6);
-    float limb = ss(0.955, 0.99, t);
+    // The storm's edge is drawn once, at the outermost rhythm of this scale. A second rhythm at the
+    // same scale keeps its fine ring but does not get an edge of its own inside the storm.
+    float edge = 1.0 - f.same;
+    float limb = ss(0.955, 0.99, t) * edge;
     col = mix(col, u_cAccent * 0.55, limb * 0.6);
-    col *= 1.0 - ss(0.985, 0.998, t);
-    col += u_cAccent * exp(-pow((t - 0.994) / 0.006, 2.0)) * 0.55;
+    col *= 1.0 - ss(0.985, 0.998, t) * edge;
+    col += u_cAccent * exp(-pow((t - 0.994) / 0.006, 2.0)) * 0.55 * edge;
     col += space;
   } else if (f.k > 0.5) {
     // Whirlpool in the eye's open water: fine ripple lines, glints, foam, a dark throat.
