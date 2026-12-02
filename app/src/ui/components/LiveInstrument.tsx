@@ -175,6 +175,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const pagerRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef(0);
   const touchingRef = useRef(false);
+  const flickRef = useRef<{ x: number; y: number; at: number; page: number } | null>(null);
   const settle = (el: HTMLDivElement) => {
     if (touchingRef.current) return;
     const want = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) * el.clientWidth;
@@ -321,11 +322,34 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           window.clearTimeout(settleRef.current);
           if (!touchingRef.current) settleRef.current = window.setTimeout(() => settle(el), 220);
         }}
-        onTouchStart={() => { touchingRef.current = true; window.clearTimeout(settleRef.current); }}
+        onTouchStart={(e) => {
+          touchingRef.current = true;
+          window.clearTimeout(settleRef.current);
+          const t = e.touches[0];
+          const el = e.currentTarget;
+          flickRef.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, at: performance.now(), page: Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) } : null;
+        }}
         onTouchEnd={(e) => {
           touchingRef.current = e.touches.length > 0;
+          if (touchingRef.current) return;
           const el = e.currentTarget;
-          if (!touchingRef.current) { window.clearTimeout(settleRef.current); settleRef.current = window.setTimeout(() => settle(el), 350); }
+          window.clearTimeout(settleRef.current);
+          // A flick turns one page by its direction and speed, as a thumb expects: a fifth of the
+          // width, or a quick short flick, is enough.
+          const f = flickRef.current;
+          const t = e.changedTouches[0];
+          flickRef.current = null;
+          if (f && t) {
+            const dx = t.clientX - f.x;
+            const dy = t.clientY - f.y;
+            const v = Math.abs(dx) / Math.max(1, performance.now() - f.at);
+            if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > el.clientWidth * 0.2 || (v > 0.3 && Math.abs(dx) > 24))) {
+              const to = Math.max(0, Math.min(pages.length - 1, f.page + (dx < 0 ? 1 : -1)));
+              el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' });
+              return;
+            }
+          }
+          settleRef.current = window.setTimeout(() => settle(el), 120);
         }}
         onTouchCancel={() => { touchingRef.current = false; }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>

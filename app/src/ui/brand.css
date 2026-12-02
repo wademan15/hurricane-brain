@@ -850,5 +850,9 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-phone .inst-name { display: none; }
 .inst-phone .inst-title .title small { font-size: 0.95rem; color: var(--text); }
 .inst-page-read { min-height: 4.6rem; }
-.inst-page-read .inst-word { min-width: 0; overflow-wrap: anywhere; }
+.inst-page-read .inst-word { min-width: 0; }
+.inst-page-read .inst-word .w { white-space: nowrap; font-size: clamp(1.6rem, 7.6vw, 2.2rem); }
+.inst-page-read .inst-word small { overflow-wrap: break-word; }
 .inst-page-under .inst-chains { min-height: 2.9rem; }
+
+.inst-pager .hb-hurricane, .inst-pager .hb-hurricane-picture, .inst-pager .hb-hurricane-canvas { touch-action: pan-x; }
