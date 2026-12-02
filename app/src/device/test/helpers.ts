@@ -7,14 +7,15 @@ import type { DeviceEvents, DeviceInput } from '../types';
 export type Collected = { [K in keyof DeviceEvents]: DeviceEvents[K][] };
 
 export function emptyCollected(): Collected {
-  return { status: [], streams: [], eeg: [], ppg: [], motion: [], rr: [], heartRate: [], battery: [], gap: [], info: [], error: [], input: [] };
+  return { status: [], streams: [], eeg: [], ppg: [], motion: [], rr: [], heartRate: [], battery: [], gap: [], info: [], error: [], command: [], input: [] };
 }
 
 export function runPipelines(inputs: DeviceInput[], opts: { eegRateHz?: number | null; settleSamples?: number } = {}) {
   const got = emptyCollected();
   const out = <K extends keyof DeviceEvents>(type: K, ev: DeviceEvents[K]) => (got[type] as DeviceEvents[K][]).push(ev);
   const clock = new SessionClock({ eegRateHz: opts.eegRateHz === undefined ? 256 : opts.eegRateHz });
-  const muse = new MusePipeline(out, { clock, settleSamples: opts.settleSamples });
+  // Tests written for the 2 s settle keep it; the 4 s default is covered in headset.test.ts.
+  const muse = new MusePipeline(out, { clock, settleSamples: opts.settleSamples ?? 512 });
   const strap = new ChestStrapPipeline(out, clock);
   for (const i of inputs) {
     muse.push(i);

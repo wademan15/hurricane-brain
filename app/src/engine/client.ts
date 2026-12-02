@@ -5,7 +5,7 @@
  * Frames are delivered in time order. There is no simulated or demo implementation of
  * this interface: when no device or replay is feeding the engine, no frames arrive.
  */
-import type { DepthFrame, EngineConfig, Frame, Marker } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, WaveFrame } from './frames';
 
 export interface EngineClient {
   /** Start a fresh engine for a session. Resolves when the WebAssembly module is ready. */
@@ -35,6 +35,11 @@ export interface EngineClient {
   subscribe(listener: (frame: Frame) => void): () => void;
   /** Subscribe to depth frames (once a second). They never arrive through `subscribe`. */
   subscribeDepth?(listener: (frame: DepthFrame) => void): () => void;
+  /**
+   * Subscribe to wave frames: the display trace of every EEG channel and the pulse, 8 a second,
+   * about 0.75 s behind the newest sample. They never arrive through `subscribe`.
+   */
+  subscribeWave?(listener: (frame: WaveFrame) => void): () => void;
   /** Engine version and the parameter set in force, for the session record. */
   info(): Promise<{ version: string; params: Record<string, number | string | boolean> }>;
   /** Stop and release the engine. */

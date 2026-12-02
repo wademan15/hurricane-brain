@@ -41,6 +41,12 @@ pub struct ScoreCtx<'a> {
     pub null_bands: Vec<[f64; 2]>,
 }
 
+/// Upper end of the range in which tracks are paired and scored (spec 8.1): the peak search
+/// range, cut at `ratio_search_hi_hz`.
+pub fn ratio_hi(p: &Params) -> f64 {
+    p.ratio_search_hi_hz.min(p.peak_search_hi_hz).max(p.peak_search_lo_hz * 1.01)
+}
+
 /// The default chance A placement ranges: the named bands of spec 6.5, clipped to the search range.
 pub fn default_null_bands(p: &Params) -> Vec<[f64; 2]> {
     clip_null_bands(&[[1.0, 4.0], [4.0, 8.0], [8.0, 13.0], [13.0, 30.0], [30.0, 45.0]], p)
@@ -50,7 +56,7 @@ pub fn default_null_bands(p: &Params) -> Vec<[f64; 2]> {
 /// every searched frequency belongs to exactly one range. Empty ranges are dropped; with
 /// none left the whole search range is one range.
 pub fn clip_null_bands(bands: &[[f64; 2]], p: &Params) -> Vec<[f64; 2]> {
-    let (lo, hi) = (p.peak_search_lo_hz, p.peak_search_hi_hz);
+    let (lo, hi) = (p.peak_search_lo_hz, ratio_hi(p));
     let mut out: Vec<[f64; 2]> = Vec::new();
     for b in bands {
         let a = b[0].max(lo);
@@ -76,7 +82,7 @@ impl<'a> ScoreCtx<'a> {
             ln_t: [m::ln(phi), m::ln(2.0), m::ln(p.control_ratio_a), m::ln(p.control_ratio_b), m::ln(3.0)],
             harmonic,
             baselines,
-            ln_range: m::ln(p.peak_search_hi_hz / p.peak_search_lo_hz),
+            ln_range: m::ln(ratio_hi(p) / p.peak_search_lo_hz),
             null_bands: default_null_bands(p),
         }
     }
@@ -89,7 +95,7 @@ impl<'a> ScoreCtx<'a> {
                 return *b;
             }
         }
-        nb.first().copied().unwrap_or([self.p.peak_search_lo_hz, self.p.peak_search_hi_hz])
+        nb.first().copied().unwrap_or([self.p.peak_search_lo_hz, ratio_hi(self.p)])
     }
 
     fn key(a: u32, b: u32) -> (u32, u32) {
@@ -402,8 +408,9 @@ pub struct NullDist {
 }
 
 impl NullDist {
-    /// Expected closeness, p-value and p_steps for an observed cascade (spec 8.5).
-    pub fn level(&self, steps: usize, closeness: Option<f64>) -> ChanceLevel {
+    /// Mean closeness, p-value, p_steps and the chance line (the closeness only a fraction
+    /// `excess_level` of surrogates reach, `ref_closeness`) for an observed cascade (spec 8.5).
+    pub fn level(&self, steps: usize, closeness: Option<f64>, excess_level: f64) -> ChanceLevel {
         let cs: Vec<f64> = self.draws.iter().filter_map(|d| d.closeness).collect();
         if cs.len() * 2 < self.draws.len() || cs.is_empty() {
             return ChanceLevel::null(Reason::NotAvailable);
@@ -420,7 +427,7 @@ impl NullDist {
             None => Measured::null(Reason::Unresolved),
         };
         let ks = self.draws.iter().filter(|d| d.steps >= steps).count();
-        ChanceLevel { closeness: Measured::with_se(mean, m::sqrt(var / n)), p, p_steps: Measured::ok((1.0 + ks as f64) / (1.0 + total)) }
+        ChanceLevel { closeness: Measured::with_se(mean, m::sqrt(var / n)), p, p_steps: Measured::ok((1.0 + ks as f64) / (1.0 + total)), ref_closeness: self.reference(steps, excess_level).map(Measured::ok).unwrap_or(Measured::null(Reason::NotAvailable)) }
     }
 
     /// Excess alignment of an observed cascade over this chance distribution (spec 8.5), and
@@ -436,6 +443,15 @@ impl NullDist {
     /// tolerance, and one such pair read "0.96 over chance" beside p = 0.4.)
     /// None if too few surrogates could be scored.
     pub fn excess(&self, steps: usize, closeness: f64, level: f64) -> Option<(f64, f64)> {
+        let reference = self.reference(steps, level)?;
+        let ex = if reference < 1.0 && closeness > reference { (closeness - reference) / (1.0 - reference) } else { 0.0 };
+        Some((ex.clamp(0.0, 1.0), reference))
+    }
+
+    /// The reference closeness of `excess`: what only a fraction `level` of the surrogates
+    /// reach or beat, for an observed cascade of `steps` steps. It needs no observed
+    /// closeness, so it is the chance line to draw whether or not the observed set scores.
+    pub fn reference(&self, steps: usize, level: f64) -> Option<f64> {
         let scored = self.draws.iter().filter(|d| d.closeness.is_some()).count();
         if self.draws.is_empty() || scored * 2 < self.draws.len() {
             return None;
@@ -453,9 +469,7 @@ impl NullDist {
         // The k-th largest, k = floor(level (N + 1)): beating it puts at most k - 1 surrogates
         // at or above the observed value, so p = (1 + count) / (1 + N) <= level.
         let k = m::floor(level * (e.len() as f64 + 1.0)) as usize;
-        let reference = if k == 0 { 1.0 } else { e[(k - 1).min(e.len() - 1)] };
-        let ex = if reference < 1.0 && closeness > reference { (closeness - reference) / (1.0 - reference) } else { 0.0 };
-        Some((ex.clamp(0.0, 1.0), reference))
+        Some(if k == 0 { 1.0 } else { e[(k - 1).min(e.len() - 1)] })
     }
 
     pub fn mean_closeness(&self) -> Option<f64> {
@@ -948,7 +962,7 @@ mod tests {
             let sc = score_set(&t, &ctx);
             let mut r2 = Rng::derive(7, 0xA, tr as u64);
             let a = chance_a(&t, &ctx, &mut r2);
-            let lv = a[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok());
+            let lv = a[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok(), 0.05);
             let pv = lv.p.v.expect("p");
             if pv <= 0.05 {
                 p05 += 1;
@@ -975,7 +989,9 @@ mod tests {
         let mut p = Params::default();
         let nb = default_null_bands(&p);
         assert_eq!(nb.first().unwrap()[0], p.peak_search_lo_hz);
-        assert_eq!(nb.last().unwrap()[1], p.peak_search_hi_hz);
+        // The scored range ends at `ratio_search_hi_hz` (30), inside the peak search range (45).
+        assert_eq!(nb.last().unwrap()[1], ratio_hi(&p));
+        assert_eq!(ratio_hi(&p), 30.0);
         for w in nb.windows(2) {
             assert_eq!(w[0][1], w[1][0]);
         }
@@ -989,7 +1005,9 @@ mod tests {
         let ctx = ScoreCtx::new(&pd, &h, &b);
         assert_eq!(ctx.null_band_of(6.0), [4.0, 8.0]);
         assert_eq!(ctx.null_band_of(8.0), [8.0, 13.0]);
-        assert_eq!(ctx.null_band_of(45.0), [30.0, 45.0]);
+        // Above the scored range there is no placement range of its own: the last one.
+        assert_eq!(ctx.null_band_of(29.0), [13.0, 30.0]);
+        assert_eq!(ctx.null_band_of(45.0), [13.0, 30.0]);
         assert_eq!(ctx.null_band_of(0.5), [1.0, 4.0]);
     }
 
@@ -1049,7 +1067,7 @@ mod tests {
         // Constant histories: every surrogate equals the observation, so p = 1.
         let now = [ScoreTrack { id: 1, f: 6.0, se: 0.02 }, ScoreTrack { id: 2, f: 9.8, se: 0.03 }];
         let sc = score_set(&now, &ctx);
-        let lv = cb.dists[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok());
+        let lv = cb.dists[0].level(sc.cascades[0].steps, sc.cascades[0].closeness.ok(), 0.05);
         assert_eq!(lv.p.v, Some(1.0));
     }
 

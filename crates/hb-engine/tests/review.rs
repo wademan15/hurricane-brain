@@ -231,12 +231,17 @@ fn a_periodic_waveform_is_a_harmonic_not_an_octave() {
     }
     let (frames, _) = run(&ch, 1, &[]);
     let s = slow(&frames);
-    let both: Vec<_> = s.iter().filter(|f| track_near(f, 4.0, 0.3).is_some() && track_near(f, 8.0, 0.4).is_some()).collect();
+    // December 2026: nothing in a strictly periodic waveform moves, so the co-movement test
+    // cannot see it and the pair is pending (kept out of scoring) until the full integration
+    // time is behind the test; the periodic rule marks it then. The mark is counted from 40 s.
+    let both: Vec<_> = s.iter().filter(|f| f.t > 40.0 && track_near(f, 4.0, 0.3).is_some() && track_near(f, 8.0, 0.4).is_some()).collect();
     let flagged = both.iter().filter(|f| f.tracks.iter().any(|t| t.harmonic_of.is_some())).count();
     let octave_step = s.iter().filter(|f| f.cascades.octave.steps >= 1).count();
     let octave_on = s.iter().filter(|f| f.states.octave.active).count();
     println!("frames {}; 4 and 8 Hz both tracked {}; flagged harmonic {flagged}; octave step {octave_step}; octave state {octave_on}", s.len(), both.len());
     assert!(both.len() > 100, "the test needs both lines tracked ({})", both.len());
+    let pending_or_marked = s.iter().filter(|f| f.pairs.iter().any(|p| p.harmonic)).count();
+    println!("frames with a pair kept out of scoring {pending_or_marked}");
     assert!(flagged as f64 >= 0.95 * both.len() as f64, "flagged {flagged} of {}", both.len());
     assert_eq!(octave_on, 0);
     assert!(octave_step as f64 <= 0.02 * s.len() as f64, "octave step credited in {octave_step} frames");
@@ -331,7 +336,7 @@ fn excess_is_zero_unless_the_percentile_is_small() {
     }
     let level = 0.05;
     for &(steps, c) in &[(1usize, 0.7), (1, 0.9), (1, 0.96), (1, 0.999), (0, 0.5), (2, 0.8)] {
-        let lv = d.level(steps, Some(c));
+        let lv = d.level(steps, Some(c), 0.05);
         let p = lv.p.v.unwrap();
         let (ex, reference) = d.excess(steps, c, level).unwrap();
         println!("steps {steps} closeness {c}: p {p:.3}, reference {reference:.3}, excess {ex:.3}");
@@ -434,6 +439,14 @@ fn the_harmonic_mark_is_stable_and_no_octave_is_credited() {
         let (frames, _) = run(&ch, 1, &[]);
         for f in slow(&frames) {
             frames_n += 1;
+            oct_step += (f.cascades.octave.steps >= 1) as usize;
+            oct_state += f.states.octave.active as usize;
+            c15 += f.pairs.iter().filter(|p| p.targets.control_1_5.aligned).count();
+            // December 2026: a new harmonic track is pending (kept out of scoring, not yet
+            // marked) for its first 12 s of test data. The mark is counted from 40 s.
+            if f.t <= 40.0 {
+                continue;
+            }
             let lo = track_near(f, 8.0, 0.6);
             let hi = track_near(f, 16.0, 1.2);
             if let (Some(lo), Some(hi)) = (lo, hi) {
@@ -442,9 +455,6 @@ fn the_harmonic_mark_is_stable_and_no_octave_is_credited() {
                     marked += 1;
                 }
             }
-            oct_step += (f.cascades.octave.steps >= 1) as usize;
-            oct_state += f.states.octave.active as usize;
-            c15 += f.pairs.iter().filter(|p| p.targets.control_1_5.aligned).count();
         }
     }
     println!("frames {frames_n}; 8 and 16 Hz both tracked {both_tracked}; 16 Hz marked harmonic {marked}; octave step {oct_step}; octave state {oct_state}; 1.5 pairs aligned {c15}");
@@ -452,6 +462,9 @@ fn the_harmonic_mark_is_stable_and_no_octave_is_credited() {
     assert!(marked as f64 >= 0.95 * both_tracked as f64, "marked {marked} of {both_tracked}");
     assert_eq!(oct_state, 0);
     assert_eq!(oct_step, 0, "octave step credited to a harmonic");
+    // Two stray tracks of the broad harmonics, neither at an integer ratio to the fundamental,
+    // can still meet at 1.5 for a frame or two (4 of 960 frames in December 2026).
+    assert!(c15 <= 10, "1.5 pairs aligned in {c15} frames");
 }
 
 /// Two independent rhythms an octave apart are not a harmonic: the history test must not

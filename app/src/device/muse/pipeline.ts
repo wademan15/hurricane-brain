@@ -34,6 +34,7 @@ import {
   parseClassicTelemetry,
 } from './classic';
 import {
+  ATHENA_PRESETS,
   CLASSIC_EEG_CHARS,
   CLASSIC_EEG_NAMES,
   CLASSIC_EEG_SAMPLES_PER_PACKET,
@@ -43,6 +44,7 @@ import {
   CLASSIC_PPG_SAMPLES_PER_PACKET,
   EEG_RATE_HZ,
   MOTION_RATE_HZ,
+  MUSE_SETTLE_SAMPLES,
   MuseChar,
   PPG_RATE_HZ,
   athenaEegNames,
@@ -56,7 +58,7 @@ export interface MusePipelineOptions {
   clock: SessionClock;
   /**
    * EEG samples to collect before declaring the stream description. Streams that have not
-   * produced data by then are declared absent. Default 512 (2 s).
+   * produced data by then are declared absent. Default MUSE_SETTLE_SAMPLES (1024, 4 s).
    */
   settleSamples?: number;
   /** Classic: packets a missing channel may lag before its packet is declared lost. Default 3. */
@@ -250,7 +252,7 @@ export class MusePipeline {
   constructor(out: Out, opts: MusePipelineOptions) {
     this.out = out;
     this.clock = opts.clock;
-    this.settleSamples = opts.settleSamples ?? 512;
+    this.settleSamples = opts.settleSamples ?? MUSE_SETTLE_SAMPLES;
     this.reorder = opts.reorderWindow ?? 3;
   }
 
@@ -427,6 +429,12 @@ export class MusePipeline {
       const t = parseClassicTelemetry(n.bytes);
       if (!t) return void this.stats.malformed++;
       this.out('battery', { slot: DeviceSlot.MUSE, t: this.clock.toSession(n.tUs), percent: t.batteryPercent });
+      // Diagnostic only: the fuel gauge (mV, per muse-js and muse-rs) and the raw temperature
+      // reading (unit unverified). Nothing in the app shows them as measurements of the person.
+      this.out('info', {
+        slot: DeviceSlot.MUSE,
+        json: { source: 'telemetry', fuel_gauge_mv: t.fuelGaugeMv, temperature_raw: t.temperatureRaw },
+      });
     }
   }
 
@@ -789,9 +797,25 @@ export class MusePipeline {
       chest_strap: null,
     };
     this.out('streams', this.description);
+    // A stream that was subscribed but sent nothing in time is off for this connection. Say so.
+    const s = this.settleSamples / EEG_RATE_HZ;
+    const preset = athena ? ATHENA_PRESETS[this.config?.preset ?? ''] : undefined;
+    const expectPpg = athena ? (preset?.optics ?? 0) > 0 : (this.config?.ppgChars?.length ?? 0) > 0;
+    const expectMotion = athena ? !!preset : (this.config?.motionChars?.length ?? 0) > 0;
+    if (expectPpg && !this.description.ppg) {
+      this.out('error', { slot: DeviceSlot.MUSE, message: `optical stream did not start within ${s} s; heart rate off this connection` });
+    }
+    if (expectMotion && !this.description.motion) {
+      this.out('error', { slot: DeviceSlot.MUSE, message: `motion stream did not start within ${s} s; movement checks off this connection` });
+    }
     const q = this.queued;
     this.queued = [];
     for (const [type, ev] of q) this.queueOrEmit(type, ev as never);
+  }
+
+  /** EEG samples collected before the stream description is fixed. */
+  get settle(): number {
+    return this.settleSamples;
   }
 
   private mismatch(message: string): void {

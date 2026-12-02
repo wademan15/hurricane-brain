@@ -8,7 +8,7 @@ import type { CascadeEvent, CascadeSnapshot, KeyCell } from '../../storage';
 import { fmtDuration, measuredLine, notMeasuredText, numberLine, reasonPlain } from '../measured';
 import { chainText, type Live } from './LiveReadout';
 import { StateIcon } from './kit';
-import { statusesOf, type StateStatus } from '../stateStatus';
+import { holdInSession, statusesOf, type StateStatus } from '../stateStatus';
 
 type Kind = 'phi' | 'octave' | 'both';
 const STATE_NAME: Record<Kind, string> = { phi: 'Golden ratio', octave: 'Octave', both: 'Both at once' };
@@ -37,14 +37,15 @@ function StateBadge({ kind, status, forS, live }: { kind: Kind; status: StateSta
 }
 
 /** The pinned strip: the three states, each with its own icon and a filled badge while holding. */
-export function StateStrip({ live }: { live: Live }) {
+export function StateStrip({ live, tStart = null }: { live: Live; tStart?: number | null }) {
   const st = live.slow?.states;
   const sx = st ? statusesOf(st) : null;
+  const ft = live.slow ? live.slow.t : null;
   return (
     <div className="state-strip" role="group" aria-label="Golden ratio, octave, and both at once: holding or not">
-      <StateBadge kind="phi" status={sx ? sx.phi : null} forS={st ? st.phi.for_s : null} live={live} />
-      <StateBadge kind="octave" status={sx ? sx.octave : null} forS={st ? st.octave.for_s : null} live={live} />
-      <StateBadge kind="both" status={sx ? sx.both : null} forS={st ? st.both.for_s : null} live={live} />
+      <StateBadge kind="phi" status={sx ? sx.phi : null} forS={st ? holdInSession(st.phi.for_s, ft, tStart) : null} live={live} />
+      <StateBadge kind="octave" status={sx ? sx.octave : null} forS={st ? holdInSession(st.octave.for_s, ft, tStart) : null} live={live} />
+      <StateBadge kind="both" status={sx ? sx.both : null} forS={st ? holdInSession(st.both.for_s, ft, tStart) : null} live={live} />
     </div>
   );
 }
@@ -79,15 +80,15 @@ function StateCell({ kind, cascades, status, forS, live }: { kind: Kind; cascade
   );
 }
 
-export function CascadeStates({ live }: { live: Live }) {
+export function CascadeStates({ live, tStart = null }: { live: Live; tStart?: number | null }) {
   const f: SlowFrame | null = live.slow;
   const phi = f?.cascades.phi;
   const oct = f?.cascades.octave;
   return (
     <div className="trio" role="group" aria-label="Golden ratio state, octave state, and both at once" data-testid="state-cells">
-      <StateCell kind="phi" cascades={phi ? [phi] : []} status={f ? statusesOf(f.states).phi : null} forS={f ? f.states.phi.for_s : null} live={live} />
-      <StateCell kind="octave" cascades={oct ? [oct] : []} status={f ? statusesOf(f.states).octave : null} forS={f ? f.states.octave.for_s : null} live={live} />
-      <StateCell kind="both" cascades={phi && oct ? [phi, oct] : []} status={f ? statusesOf(f.states).both : null} forS={f ? f.states.both.for_s : null} live={live} />
+      <StateCell kind="phi" cascades={phi ? [phi] : []} status={f ? statusesOf(f.states).phi : null} forS={f ? holdInSession(f.states.phi.for_s, f.t, tStart) : null} live={live} />
+      <StateCell kind="octave" cascades={oct ? [oct] : []} status={f ? statusesOf(f.states).octave : null} forS={f ? holdInSession(f.states.octave.for_s, f.t, tStart) : null} live={live} />
+      <StateCell kind="both" cascades={phi && oct ? [phi, oct] : []} status={f ? statusesOf(f.states).both : null} forS={f ? holdInSession(f.states.both.for_s, f.t, tStart) : null} live={live} />
     </div>
   );
 }

@@ -1,0 +1,140 @@
+diff -ru hb-engine.orig/src/engine.rs hb-engine/src/engine.rs
+--- hb-engine.orig/src/engine.rs	2026-12-02 00:05:21.034477043 +0000
++++ hb-engine/src/engine.rs	2026-12-02 00:05:21.046476248 +0000
+@@ -1379,7 +1379,18 @@
+         // Per channel windows and spectra.
+         let mut cw: Vec<ChanWin> = (0..self.nch).map(|c| self.chan_window(c, end)).collect();
+         // Sites.
+-        let alpha_site = p.alpha_peak / nsites as f64;
++        // Which sites may confirm a peak (spec 6.3). With "composites" the test is made at the
++        // temporal and frontal composites only (or at "all" when the headset has neither), and
++        // the false-peak allowance is split across those sites alone.
++        let tested: Vec<bool> = if p.peak_test_sites == "composites" {
++            let pick: Vec<usize> = [self.temporal_site, self.frontal_site].iter().flatten().copied().collect();
++            let pick = if pick.is_empty() { vec![nsites - 1] } else { pick };
++            (0..nsites).map(|s| pick.contains(&s)).collect()
++        } else {
++            vec![true; nsites]
++        };
++        let n_tested = tested.iter().filter(|b| **b).count().max(1);
++        let alpha_site = p.alpha_peak / n_tested as f64;
+         let mut analyses: Vec<Result<SiteAnalysis, Reason>> = Vec::with_capacity(nsites);
+         for s in 0..nsites {
+             let sd = &self.sites[s];
+@@ -1405,7 +1416,25 @@
+                 if mbs.is_empty() {
+                     Err(first_why.unwrap_or(Reason::NoData))
+                 } else {
+-                    Ok(SiteSpec::from_members(mbs))
++                    let mut spec = SiteSpec::from_members(mbs);
++                    // Lab: a composite's degrees of freedom measured from how far its members'
++                    // flattened spectra move together (spec 6.1 review, P1-12).
++                    if p.composite_dof == "measured" && spec.members.len() >= 2 {
++                        let flats: Vec<&Vec<f64>> = sd.members.iter().filter_map(|&c| match &analyses[c] {
++                            Ok(a) if !a.flat.is_empty() => Some(&a.flat),
++                            _ => None,
++                        }).collect();
++                        if flats.len() == spec.members.len() {
++                            let lo = (m::ceil(p.bg_fit_lo_hz / df) as usize).max(1);
++                            let hi = (m::floor(p.peak_search_hi_hz / df) as usize).min(flats[0].len() - 1);
++                            let rho = mean_rank_corr(&flats, lo, hi) + p.composite_rho_margin;
++                            let rho = rho.clamp(0.0, 1.0);
++                            let mm = flats.len() as f64;
++                            let k_eff = m::floor(spec.k as f64 * mm / (1.0 + (mm - 1.0) * rho)) as usize;
++                            spec.k = k_eff.max(spec.k);
++                        }
++                    }
++                    Ok(spec)
+                 }
+             };
+             analyses.push(res.map(|spec| analyse_site(spec, df, &p, &mains, alpha_site, &self.response)));
+@@ -1420,7 +1449,7 @@
+                 if let Ok(f) = a.bg_fit {
+                     self.site_bg[s] = Some(f);
+                 }
+-                if !a.peaks.is_empty() {
++                if tested[s] && !a.peaks.is_empty() {
+                     any_pass = true;
+                     self.diag.site_windows_with_passing_peak += 1;
+                 }
+@@ -1436,6 +1465,9 @@
+         // Persistence (spec 6.3, item 3): passing now and in enough earlier non-overlapping windows.
+         let mut persistent: Vec<(usize, Peak)> = Vec::new();
+         for s in 0..nsites {
++            if !tested[s] {
++                continue;
++            }
+             let now: Vec<Peak> = match &analyses[s] {
+                 Ok(a) => a.peaks.clone(),
+                 Err(_) => Vec::new(),
+@@ -2578,3 +2610,36 @@
+         }
+     }
+ }
++
++/// Mean pairwise Spearman rank correlation of the members' flattened spectra over bins lo..=hi.
++/// Ranks make it insensitive to a few tall rhythm bins (a rhythm present in both members raises
++/// it a little, which errs towards fewer degrees of freedom: the safe side).
++fn mean_rank_corr(flats: &[&Vec<f64>], lo: usize, hi: usize) -> f64 {
++    let n = hi + 1 - lo;
++    if n < 8 {
++        return 1.0;
++    }
++    let ranks: Vec<Vec<f64>> = flats
++        .iter()
++        .map(|f| {
++            let mut idx: Vec<usize> = (lo..=hi).collect();
++            idx.sort_by(|&a, &b| f[a].partial_cmp(&f[b]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b)));
++            let mut r = vec![0.0; n];
++            for (rank, &i) in idx.iter().enumerate() {
++                r[i - lo] = rank as f64;
++            }
++            r
++        })
++        .collect();
++    let mean = (n as f64 - 1.0) / 2.0;
++    let var: f64 = (0..n).map(|i| (i as f64 - mean) * (i as f64 - mean)).sum();
++    let (mut acc, mut pairs) = (0.0, 0usize);
++    for a in 0..ranks.len() {
++        for b in a + 1..ranks.len() {
++            let cov: f64 = (0..n).map(|i| (ranks[a][i] - mean) * (ranks[b][i] - mean)).sum();
++            acc += cov / var;
++            pairs += 1;
++        }
++    }
++    if pairs == 0 { 1.0 } else { acc / pairs as f64 }
++}
+diff -ru hb-engine.orig/src/params.rs hb-engine/src/params.rs
+--- hb-engine.orig/src/params.rs	2026-12-02 00:05:21.034591181 +0000
++++ hb-engine/src/params.rs	2026-12-02 00:05:21.046254622 +0000
+@@ -135,6 +135,17 @@
+     bg_fit_hi_hz: f64 = 45.0,
+     /// False peaks allowed per window, all sites together (spec 6.3).
+     alpha_peak: f64 = 0.01,
++    /// Sites at which the confirmation test of spec 6.3 is made: "all" (every channel and every
++    /// composite, the false-peak allowance split evenly across them) or "composites" (the
++    /// temporal and the frontal composite only; the other sites are still analysed, for display
++    /// and for the per-site view of a confirmed rhythm, but cannot confirm one).
++    peak_test_sites: String = "all".to_string(),
++    /// Degrees of freedom of a composite's spectrum for the height test: "min" (the smallest
++    /// member K, as if the members were one channel) or "measured" (K m / (1 + (m - 1) rho), rho
++    /// the mean rank correlation of the members' flattened spectra over the fit range, plus
++    /// `composite_rho_margin`). Lab parameter (P1-12).
++    composite_dof: String = "min".to_string(),
++    composite_rho_margin: f64 = 0.0,
+     /// Widest accepted peak, full width at half height, Hz (spec 6.3).
+     peak_width_max_hz: f64 = 6.0,
+     /// Persistence: a peak must pass in this many of the last `persistence_of` non-overlapping windows (spec 6.3).
+@@ -418,6 +429,12 @@
+         if !matches!(self.state_chance.as_str(), "a" | "b" | "both") {
+             return Err("state_chance must be \"a\", \"b\" or \"both\"".into());
+         }
++        if !matches!(self.composite_dof.as_str(), "min" | "measured") {
++            return Err("composite_dof must be \"min\" or \"measured\"".into());
++        }
++        if !matches!(self.peak_test_sites.as_str(), "all" | "composites") {
++            return Err("peak_test_sites must be \"all\" or \"composites\"".into());
++        }
+         if self.surrogates < 20 {
+             return Err("surrogates must be at least 20".into());
+         }

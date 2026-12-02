@@ -7,6 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
+import { HeadsetLogPanel } from '../components/HeadsetLog';
 import { SoundCharacterPicker } from '../components/SoundCharacterPicker';
 import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
@@ -397,6 +398,12 @@ function SettingsBody() {
       <StreamSettings />
 
       <HeartSettings />
+
+      <Card>
+        <h2>Headset</h2>
+        <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
+        <HeadsetLogPanel />
+      </Card>
 
       <Card>
         <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>

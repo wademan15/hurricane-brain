@@ -82,8 +82,8 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
                   {map.pairs.map((pp) => <tr key={`${pp.a}-${pp.b}`}><td>{pp.a} : {pp.b}</td><td>{pp.ratio.toFixed(3)}</td><td>{pp.phi.hit ? `φ^${pp.phi.n}` : '-'}</td><td>{pp.octave.hit ? `2^${pp.octave.n}` : '-'}</td></tr>)}
                 </tbody></table>
               </>
-            ) : <p className="dim">Needs at least two measured rhythms (heart, breathing, the slow heart wave or a confirmed brain rhythm).</p>}
-            
+            ) : <p className="dim">Needs a heart or breathing rhythm and one more measured rhythm.</p>}
+            <p className="small dim">Brain-to-brain pairs are scored on the live screen.</p>
           </Card>
           <Card>
             <div className="row split"><h2 className="h-sm">Exhale and inhale</h2></div>

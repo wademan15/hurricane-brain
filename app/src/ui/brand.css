@@ -721,3 +721,8 @@ details > summary:hover { color: var(--accent); }
 @media (max-width: 899px) and (max-height: 800px) {
   .instrument[data-view='full'] .inst-waves { min-height: 76px; }
 }
+/* the scene picker stays on one line on narrow phones */
+@media (max-width: 420px) {
+  .inst-scene .sim-scene { flex-wrap: nowrap; gap: 2px; }
+  .inst-scene .sim-scene button { padding: 0 9px; font-size: 0.8rem; }
+}

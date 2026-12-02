@@ -353,7 +353,9 @@ fn ppg_beats_within_15_ms() {
     let nb: usize = f2.iter().map(|f| f.beats.len()).sum();
     println!("noise-only channel: {nb} beats, final source {:?}", f2.last().unwrap().source);
     assert_eq!(nb, 0);
-    assert!(f2.iter().all(|f| f.source == HeartSource::None && f.hr_bpm.why == Reason::NoData));
+    // Optical data is arriving, so the null says why: warming up, then a weak pulse.
+    assert!(f2.iter().all(|f| f.source == HeartSource::None && matches!(f.hr_bpm.why, Reason::WarmingUp | Reason::Weak)), "{:?}", f2.iter().map(|f| (f.t, f.hr_bpm.why)).collect::<Vec<_>>());
+    assert_eq!(f2.last().unwrap().hr_bpm.why, Reason::Weak, "{:?}", f2.iter().map(|f| (f.t, f.hr_bpm.why)).collect::<Vec<_>>());
 }
 
 #[test]
@@ -501,13 +503,13 @@ fn json_shape_matches_contract() {
     let o = v.as_object().unwrap();
     let keys: Vec<&str> = o.keys().map(|s| s.as_str()).collect();
     for k in [
-        "kind", "schema", "t", "source", "beats", "hr_bpm", "rmssd_ms", "sdnn_ms", "lf_power", "hf_power", "resonance_hz",
+        "kind", "schema", "t", "source", "beats", "hr_bpm", "rmssd_ms", "hrv_clean_s", "sdnn_ms", "lf_power", "hf_power", "resonance_hz",
         "resonance_strength", "breath_bpm", "breath_phase", "pacer_adherence", "corrected_fraction", "high_hrv", "coupling",
         "vagal", "coherence",
     ] {
         assert!(keys.contains(&k), "missing {k}");
     }
-    assert_eq!(keys.len(), 29);
+    assert_eq!(keys.len(), 30);
     assert_eq!(o["kind"], "heart");
     assert_eq!(o["schema"], 1);
     assert_eq!(o["source"], "chest_strap");
@@ -622,4 +624,58 @@ fn throughput_one_hour() {
     }
     let el = start.elapsed().as_secs_f64();
     println!("one hour processed in {el:.2} s ({:.3} ms per session second), {frames} frames", el * 1000.0 / dur);
+}
+
+/// Team review, December 2026: RMSSD's standard error against planted truth. Independent
+/// Gaussian intervals of SD s have a true RMSSD of s sqrt(2); the reported error must match
+/// the actual spread of the estimate over many one-minute windows.
+#[test]
+fn rmssd_se_is_calibrated() {
+    use hb_heart::beats::BeatRec;
+    let mut rng = hb_heart::dsp::Rng::new(77);
+    let mut normal = || {
+        // Sum of 12 uniforms minus 6: close enough to Gaussian for a spread.
+        (0..12).map(|_| (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64).sum::<f64>() - 6.0
+    };
+    for s in [15.0f64, 35.0] {
+        let (mut est, mut se) = (Vec::new(), Vec::new());
+        for _ in 0..3000 {
+            let mut t = 0.0;
+            let beats: Vec<BeatRec> = (0..65)
+                .map(|_| {
+                    let ibi = 920.0 + s * normal();
+                    t += ibi / 1000.0;
+                    BeatRec { t, ibi_ms: ibi, flagged: false, contiguous: true }
+                })
+                .collect();
+            let (r, _) = hb_heart::hrv::rmssd_sdnn(&beats);
+            est.push(r.v.unwrap());
+            se.push(r.se.unwrap());
+        }
+        let n = est.len() as f64;
+        let mean = est.iter().sum::<f64>() / n;
+        let spread = (est.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / (n - 1.0)).sqrt();
+        let reported = se.iter().sum::<f64>() / n;
+        println!("planted RMSSD {:.1} ms: mean {mean:.1}, actual spread {spread:.2}, mean reported se {reported:.2} (ratio {:.2})", s * 2f64.sqrt(), reported / spread);
+        assert!((mean - s * 2f64.sqrt()).abs() < 0.03 * s * 2f64.sqrt());
+        assert!((reported / spread - 1.0).abs() < 0.15, "{}", reported / spread);
+    }
+}
+
+/// The variability window fills: `hrv_clean_s` rises with the clean intervals inside it and
+/// stops at the window length; RMSSD carries a standard error once it is measured.
+#[test]
+fn hrv_clean_seconds_fill_the_window() {
+    let ibis = rr_series(4, 100.0, 900.0, 40.0, 0.1, 10.0);
+    let mut e = engine(4);
+    deliver_rr(&mut e, &beats_from_ibis(0.0, &ibis), 4, 0.1, &[]);
+    let frames = e.drain();
+    let at = |t: f64| frames.iter().find(|f| f.t >= t).unwrap();
+    assert!(at(1.0).hrv_clean_s < 3.0);
+    assert!((at(20.0).hrv_clean_s - 20.0).abs() < 2.5, "{}", at(20.0).hrv_clean_s);
+    assert!((at(40.0).hrv_clean_s - 40.0).abs() < 2.5, "{}", at(40.0).hrv_clean_s);
+    let late = at(90.0);
+    assert!(late.hrv_clean_s > 57.0 && late.hrv_clean_s <= 60.0, "{}", late.hrv_clean_s);
+    assert!(late.rmssd_ms.v.is_some() && late.rmssd_ms.se.is_some_and(|s| s > 0.0), "{:?}", late.rmssd_ms);
+    assert!(frames.iter().all(|f| f.hrv_clean_s >= 0.0 && f.hrv_clean_s <= 60.0));
 }

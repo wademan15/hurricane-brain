@@ -25,6 +25,9 @@ export type FromWorker =
   | { op: 'ready'; version: string }
   | { op: 'error'; message: string; fatal: boolean }
   /**
+   * Every frame kind travels in this one message, in the order the engine produced them: slow,
+   * fast and heart frames (delivered by `subscribe`), depth frames (`subscribeDepth`) and wave
+   * frames (`subscribeWave`). The client splits them by `kind`.
    * Frames as a JSON array string (parsed on the UI thread: one string copy instead of a
    * structured clone of thousands of small objects). `seq` is the push that produced them.
    * `push_ms` is the engine's time for that push, `drain_ms` the time to drain and serialize.
