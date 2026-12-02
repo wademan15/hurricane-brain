@@ -173,6 +173,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const phone = usePhone();
   const [page, setPage] = useState(0);
   const pagerRef = useRef<HTMLDivElement>(null);
+  const settleRef = useRef(0);
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
   useEffect(() => {
     if (!moreOpen) return;
@@ -208,12 +209,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const ownView = p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
     : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
     : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
+  // Phone pages by density: Calm is the picture alone, Balanced adds the look's own view, Full data all four.
   const pages = [
     { id: 'vortex', name: 'Vortex' },
     { id: 'cascade', name: p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : 'Spectrum' },
     { id: 'waves', name: 'Waves' },
     { id: 'body', name: 'Bands' },
-  ];
+  ].slice(0, calm ? 1 : full ? 4 : 2);
   const bottomBar = (
     <footer className="inst-bot">
       {p.soundOn !== null ? (
@@ -284,6 +286,8 @@ export function LiveInstrument(p: LiveInstrumentProps) {
               </div>
             ) : null}
           </div>
+          <Dots sig={sig} />
+          <DensityToggle />
           <InfoToggle />
         </header>
 
@@ -302,16 +306,23 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           const el = e.currentTarget;
           const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
           if (i !== page) setPage(i);
+          // When a swipe or pinch leaves the pages part-way, settle on the nearest page.
+          window.clearTimeout(settleRef.current);
+          settleRef.current = window.setTimeout(() => {
+            const want = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) * el.clientWidth;
+            if (Math.abs(el.scrollLeft - want) > 1) el.scrollTo({ left: want, behavior: 'smooth' });
+          }, 160);
         }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
             <div className="inst-page-pic">{p.picture}</div>
-            {readout}
+            {calm ? <div className="inst-page-read inst-page-calm">{word}</div> : readout}
             {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
           </section>
-          <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
+          {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
             <div className="inst-page-pic inst-page-own">{ownView}</div>
             {readout}
-          </section>
+          </section> : null}
+          {pages.length > 2 ? <>
           <section className="inst-page inst-page-data" aria-label="Waves">
             <div className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></div>
           </section>
@@ -324,13 +335,14 @@ export function LiveInstrument(p: LiveInstrumentProps) {
               <p className="inst-contact-names">{(sig?.sensors.length ? sig.sensors.map((x) => x.name) : ['TP9', 'AF7', 'AF8', 'TP10']).join('  ·  ')}</p>
             </div>
           </section>
+          </> : null}
         </div>
 
-        <nav className="inst-pages" aria-label="Pages">
+        {pages.length > 1 ? <nav className="inst-pages" aria-label="Pages">
           {pages.map((pg, i) => (
             <button key={pg.id} type="button" aria-current={i === page ? 'page' : undefined} onClick={() => go(i)}>{pg.name}</button>
           ))}
-        </nav>
+        </nav> : null}
 
         {bottomBar}
         {sheets}

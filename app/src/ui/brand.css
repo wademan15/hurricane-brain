@@ -831,3 +831,13 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-page-bands .bands-key { display: none; }
 .inst-page-under > *, .inst-page-under .inst-chains { grid-area: auto; }
 .inst-page-read .inst-word small { white-space: nowrap; }
+/* phone header: contact dots and density beside the timer, on every page */
+.inst-phone .inst-top { flex-wrap: nowrap; gap: 8px; }
+.inst-phone .inst-top .inst-dots { gap: 5px; flex: none; }
+.inst-phone .inst-top .inst-dots li { width: 8px; height: 8px; }
+.inst-phone .inst-top .density-toggle { flex: none; }
+.inst-pages button { min-height: 48px; }
+.inst-page-calm { grid-template-columns: 1fr; justify-items: center; padding-bottom: 8px; }
+/* phone: Sound and More open as whole pages, not over the picture */
+.inst-phone .inst-more, .inst-phone ~ .mix-sheet, .inst-phone .mix-sheet { position: fixed; inset: 0; max-height: none; height: 100dvh; border-radius: 0; z-index: 60; overflow: auto; background: var(--bg); }
+@media (max-width: 400px) { .inst-phone .inst-name { display: none; } .inst-phone .inst-title .title small { font-size: 0.95rem; color: var(--text); } }
