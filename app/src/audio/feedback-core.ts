@@ -33,11 +33,11 @@ export const FEEDBACK_LEVELS = {
 export const FEEDBACK_PARAMS = {
   /** Body drops: rate = minPerS + rangePerS * movement^1.3. */
   /** Pitches here are multiples of the tuning root (the alpha rhythm x 16; dsp.ts Tuning). */
-  drops: { root: 2, minPerS: 0.15, rangePerS: 4.5, decayS: [0.9, 0.35] as const },
+  drops: { root: 1, minPerS: 0.15, rangePerS: 4.5, decayS: [0.9, 0.35] as const },
   /** Harmony layer: just ratios over this root. */
   harmony: { ratios: [1, 1.5, 2, 3] },
   /** Heart chirp: pitch, longest length, and at most this fraction of the beat interval. */
-  heartChirp: { root: 8, maxS: 0.18, ibiFraction: 0.35, attackS: 0.05 },
+  heartChirp: { root: 4, maxS: 0.18, ibiFraction: 0.35, attackS: 0.05 },
   /** Heart pulse: a warm low pulse, softer and rounder than the original heartbeat. */
   heartPulse: { root: 0.5, attackS: 0.06, decayS: 0.14 },
   /** Preview: raised-cosine fade in and out, seconds. */
@@ -372,11 +372,14 @@ export class FeedbackCore {
     this.startPreview(id, len);
   }
   private queuedPreview: { id: SoundscapeId; len: number } | null = null;
+  /** Length the calm-to-active sweep was planned over: stopping early shortens the preview, never jumps the sweep. */
+  private previewSweepN = 1;
   private startPreview(id: SoundscapeId, len: number): void {
     this.previewId = id;
     this.previewScape = createSoundscape(id, this.sr, (this.seed + 7777) >>> 0, this.tuning);
     this.previewT = 0;
     this.previewLen = Math.round(len * this.sr);
+    this.previewSweepN = this.previewLen;
   }
 
   /** Fade the preview out over the preview fade. */
@@ -547,7 +550,7 @@ export class FeedbackCore {
       } else {
         const env = this.previewEnv(t);
         // Sweep calm -> active -> calm so both renderings are heard.
-        const a = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / this.previewLen);
+        const a = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / this.previewSweepN);
         const y = this.previewScape.run(a) * FEEDBACK_LEVELS.preview * v.soundscape * env * (0.6 + 0.4 * a);
         this.previewDry = y;
         this.previewSend = y * this.previewScape.send;

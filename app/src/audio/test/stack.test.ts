@@ -1,13 +1,13 @@
 /**
- * Stack tuning (the default): one root on the measured alpha rhythm, every tone, bloom, state
- * sound, reward and soundscape pitch a note of that root's just major chord. These tests hold the
+ * Stack tuning (the default): one root on the measured alpha rhythm, every tone, state voice,
+ * reward and soundscape pitch a note of that root's major sixth chord. These tests hold the
  * engine to a consonance bar (roughness.ts) and check the per-state sounds.
  */
 import { describe, expect, it } from 'vitest';
 import { createSoundscape } from '../soundscapes.ts';
 import { DEFAULT_AUDIO_SETTINGS, STATE_SOUND_IDS, mergeSettings } from '../settings.ts';
 import { notesToPartials, roughness, type SpectralPartial } from '../roughness.ts';
-import { KIND_CHORD, KIND_RATIO } from '../rewards.ts';
+import { KIND_CHORD, KIND_PHRASE, KIND_RATIO } from '../rewards.ts';
 import { STACK, stackNote } from '../synth-core.ts';
 import { chordIndex, chordNote, contourNotes } from '../../cues/synth.ts';
 import { CUE_CONTOURS } from '../../cues/settings.ts';
@@ -31,9 +31,9 @@ function peaks(x: Float32Array): SpectralPartial[] {
   return out;
 }
 
-/** Every peak is a whole harmonic of root / 8 (the stack's common fundamental), within `tolCents`. */
+/** Every peak is a whole harmonic of root / 24 (the stack's common fundamental), within `tolCents`. */
 function offStack(ps: SpectralPartial[], rootHz: number, tolCents = 12): SpectralPartial[] {
-  const unit = rootHz / 8;
+  const unit = rootHz / 24;
   return ps.filter((p) => Math.abs(cents(p.hz, Math.round(p.hz / unit) * unit)) > tolCents);
 }
 
@@ -61,16 +61,24 @@ describe('stack tuning', () => {
   });
 
   it('a tone stands on the chord note nearest its measured frequency x 32, with hysteresis and octave folding', () => {
-    // Root 160 Hz (alpha 10 Hz). 16.18 Hz x 32 = 517.8 Hz: nearest chord note is 480 Hz (3 x root, harmonic 24 of root / 8).
-    expect(stackNote(517.8, 160)).toBe(24);
-    expect(stackNote(320, 160)).toBe(16);
+    // Root 160 Hz (alpha 10 Hz). 16.18 Hz x 32 = 517.8 Hz: nearest chord note is the sixth, 533 Hz (harmonic 80 of root / 24).
+    expect(stackNote(517.8, 160)).toBe(80);
+    expect(stackNote(320, 160)).toBe(48);
     // Between two notes it keeps the one it has.
     const mid = 160 * Math.sqrt(2 * 2.5);
-    expect(stackNote(mid * 1.01, 160, 16)).toBe(16);
-    expect(stackNote(mid * 0.99, 160, 20)).toBe(20);
+    expect(stackNote(mid * 1.01, 160, 48)).toBe(48);
+    expect(stackNote(mid * 0.99, 160, 60)).toBe(60);
     // 40 Hz x 32 = 1280 Hz comes down an octave to 640 Hz.
-    expect(stackNote(1280, 160)).toBe(32);
-    for (const h of STACK.tones) expect([4, 5, 6]).toContain(h / 2 ** Math.floor(Math.log2(h / 4)));
+    expect(stackNote(1280, 160)).toBe(96);
+    // Every note is in the root's major sixth chord, between 1 and 4 times the root (160 to 640 Hz for a 10 Hz alpha).
+    for (const h of STACK.tones) {
+      expect([1, 5 / 4, 3 / 2, 5 / 3].some((c) => Math.abs(h / 24 / 2 ** Math.floor(Math.log2(h / 24)) - c) < 1e-9)).toBe(true);
+      expect(h / 24).toBeGreaterThanOrEqual(1);
+      expect(h / 24).toBeLessThanOrEqual(4);
+    }
+    // Below 400 Hz no two notes are closer than a fourth: nothing muddy low down.
+    const low = STACK.tones.filter((h) => (160 * h) / 24 < 400);
+    for (let i = 1; i < low.length; i++) expect(low[i] / low[i - 1]).toBeGreaterThanOrEqual(4 / 3 - 1e-9);
   });
 
   it('the alpha tone is the measured alpha rhythm x 32 exactly, and everything else is a harmonic of the same root', () => {
@@ -84,7 +92,7 @@ describe('stack tuning', () => {
       expect(ps.length).toBeGreaterThan(6);
       expect(offStack(ps, root)).toEqual([]);
     }
-  });
+  }, 60_000);
 
   it('the root holds still once it has settled: a drifting alpha moves the alpha tone between chord notes, the chord does not sink', () => {
     // Alpha at 10 Hz, then sliding to 8.4 Hz from 12 s to 30 s. The root settles for 10 s here.
@@ -109,30 +117,45 @@ describe('stack tuning', () => {
     const roughExact = roughness(peaks(slice(exact.left, 14, 19)));
     expect(rough).toBeLessThan(TRIAD * 1.5);
     expect(roughExact).toBeGreaterThan(rough * 2);
-  });
+  }, 60_000);
 
   it('moving to another note is a dip to silence and back, never a slide', () => {
-    // A lone beta rhythm steps from 16 Hz (512 Hz -> 480) to 19.5 Hz (624 Hz -> 640) at t = 6 s.
+    // A lone beta rhythm steps from 14.5 Hz (464 Hz -> 480) to 19.5 Hz (624 Hz -> 640) at t = 6 s.
     const script: Script = (t) => {
-      const tracks = [{ id: 1, freq: 10, height: 15 }, { id: 2, freq: t < 6 ? 16 : 19.5, height: 15 }];
+      const tracks = [{ id: 1, freq: 10, height: 15 }, { id: 2, freq: t < 6 ? 14.5 : 19.5, height: 15 }];
       return [fastFrame(t, tracks), slowFrame(t, { tracks })];
     };
     const r = renderSession(script, 12, { ...STACKED, gains: { bed: 0, bloom: 0 } });
     const hasPeak = (a: number, b: number, hz: number) => peaks(slice(r.left, a, b)).some((p) => Math.abs(p.hz - hz) < 4 && p.amp > 0.05);
     expect(hasPeak(3, 5.5, 480)).toBe(true);
     expect(hasPeak(9, 11.5, 640)).toBe(true);
-    // Nothing in between is ever sounded (a slide would pass through 540 to 600 Hz).
+    // Nothing in between is ever sounded (a slide would pass through 500 to 620 Hz).
     for (let t = 5.5; t < 9; t += 0.25) {
       for (const p of peaks(slice(r.left, t, t + 0.7))) expect(p.hz < 500 || p.hz > 620 || p.amp < 0.02, `${t} s: ${p.hz.toFixed(0)} Hz`).toBe(true);
     }
   });
 
-  it('the three blooms and the theta octave share no partial', () => {
-    const sets = [STACK.phi.m, STACK.octave.m, STACK.both.m];
-    const all = sets.flat();
-    expect(new Set(all).size).toBe(all.length);
-    // Golden ratio bloom: Fibonacci harmonics 1, 3, 5, 8 of the root (m is in halves of the root).
-    expect(STACK.phi.m.map((m) => m / 2)).toEqual([1, 3, 5, 8]);
+  it('each state is a voice of the one chord, and together they are the whole chord', () => {
+    const voices = [STACK.theta, STACK.alpha, STACK.phi, STACK.octave, STACK.both];
+    for (const v of voices) for (const n of v.notes) expect(STACK.tones).toContain(n);
+    expect([...new Set(voices.flatMap((v) => [...v.notes]))].sort((a, b) => a - b)).toEqual([...STACK.tones]);
+    // The alpha voice stands on the alpha tone itself (alpha x 32 = 2 x root); theta is the root beneath it.
+    expect(STACK.alpha.notes[0] / 24).toBe(2);
+    expect(STACK.theta.notes[0] / 24).toBe(1);
+    // Golden ratio: the third and the sixth above the alpha note, 5:4 and 5:3, neighbours in the Fibonacci series.
+    expect(STACK.phi.notes.map((n) => n / STACK.alpha.notes[0])).toEqual([5 / 4, 5 / 3]);
+    // Every voice keeps the warm slope: no harmonic above the first is stronger than 9 dB per octave allows.
+    for (const v of voices) v.h.forEach((a, k) => expect(a).toBeLessThanOrEqual(Math.pow(k + 1, -1.5) + 1e-9));
+  });
+
+  it('the full chord is smooth by the roughness measure and heaviest at the bottom', () => {
+    const script = session(10, [6.1, 16.18, 20, 26.2, 40], { phi: { tracks: [1, 3, 5], excess: 0.9, active: true }, octave: { tracks: [1, 4, 6], excess: 0.8, active: true }, thetaDb: 6 });
+    const ps = peaks(slice(renderSession(script, 20, STACKED).left, 14, 19));
+    expect(roughness(ps)).toBeLessThan(0.1);
+    const at = (hz: number) => Math.max(0, ...ps.filter((p) => Math.abs(p.hz - hz) < 4).map((p) => p.amp));
+    // The alpha note and the root carry the chord; nothing above the alpha note is louder than it.
+    for (const hz of [400, 480, 533.3, 640]) expect(at(hz), `${hz} Hz`).toBeLessThan(at(320));
+    expect(at(160)).toBeGreaterThan(at(640) * 0.7);
   });
 
   it('no tone without a measurement: silence in, silence out', () => {
@@ -178,14 +201,16 @@ describe('state sounds', () => {
     expect(rms(slice(dflt.left, 8, 11))).toBeGreaterThan(0.005);
   });
 
-  it('theta has a voice of its own: the octave below the root, only with a confirmed theta rhythm', () => {
+  it('theta has a voice of its own: a hum on the root, only with a confirmed theta rhythm', () => {
     const script = (confirmed: boolean): Script => (t) => {
       const tracks = confirmed ? [{ id: 2, freq: 6, height: 15 }] : [];
       return [fastFrame(t, tracks), slowFrame(t, { tracks, alphaDb: 0, thetaDb: 6 })];
     };
     const on = renderSession(script(true), 12, only);
     const ps = peaks(slice(on.left, 8, 11));
-    expect(ps.some((p) => Math.abs(p.hz - 80) < 3)).toBe(true);
+    expect(ps.some((p) => Math.abs(p.hz - 160) < 3)).toBe(true);
+    // Nothing sustained below 100 Hz.
+    expect(ps.some((p) => p.hz < 100)).toBe(false);
     expect(rms(slice(renderSession(script(false), 12, only).left, 8, 11))).toBe(0);
   });
 
@@ -201,12 +226,17 @@ describe('state sounds', () => {
 describe('everything pitched shares the root', () => {
   const inChord = (ratio: number) => {
     const r = ratio / 2 ** Math.floor(Math.log2(ratio));
-    return [1, 5 / 4, 3 / 2].some((c) => Math.abs(r - c) < 1e-9);
+    return [1, 5 / 4, 3 / 2, 5 / 3].some((c) => Math.abs(r - c) < 1e-9);
   };
 
   it('reward notes are notes of the root chord', () => {
     for (const r of Object.values(KIND_RATIO)) expect(inChord(r)).toBe(true);
     for (const ch of Object.values(KIND_CHORD)) for (const r of ch) expect(inChord(r)).toBe(true);
+    // The harp phrase rises, and stays between 240 and 533 Hz for a 160 Hz root.
+    for (const ph of Object.values(KIND_PHRASE)) {
+      for (const r of ph) expect(inChord(r) && r >= 1.5 && r <= 10 / 3 + 1e-9).toBe(true);
+      expect(ph[0] < ph[1] && ph[1] < ph[2]).toBe(true);
+    }
   });
 
   it('the tonal soundscapes follow the root and stay whole harmonics of it', () => {

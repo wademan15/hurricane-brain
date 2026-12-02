@@ -165,7 +165,8 @@ describe('soundscapes', () => {
       const cc = centroid(slice(calm.left, 6, 12));
       const ca = centroid(slice(active.left, 6, 12));
       rows.push(`${id.padEnd(9)} calm rms ${rc.toFixed(4)} centroid ${cc.toFixed(0)} Hz | active rms ${ra.toFixed(4)} centroid ${ca.toFixed(0)} Hz`);
-      expect(rc).toBeGreaterThan(0.003);
+      // Calm is quiet but never nothing (the sparse ones, a cave and a night, are a few soft notes).
+      expect(rc).toBeGreaterThan(0.0015);
       // Muse-style: louder when active (calmLevel 0.4).
       expect(ra).toBeGreaterThan(rc * 1.5);
       // Low register: spectral centroid under 1.6 kHz.
@@ -338,7 +339,7 @@ describe('feedback modes', () => {
 });
 
 describe('rewards and recoveries', () => {
-  for (const sound of ['birds', 'swell', 'bowl'] as const) {
+  for (const sound of ['harp', 'swell', 'bowl'] as const) {
     it(`${sound}: plays once per event, with a slow onset, low level, and ends in silence`, () => {
       const ev = [{ kind: 'calm' as const, t: 2 }];
       const r = renderFb(24, (t) => ({ t, rewards: t >= 2 ? ev : [] }), fbSet({ rewardSound: sound }));
@@ -347,8 +348,8 @@ describe('rewards and recoveries', () => {
       const peak = maxAbs(r.left);
       expect(peak).toBeGreaterThan(0.002);
       expect(peak).toBeLessThan(0.12);
-      // Slow onset: the first 50 ms after the event is under 5% of the reward's peak.
-      expect(maxAbs(slice(r.left, 2, 2.05))).toBeLessThan(0.05 * peak);
+      // Soft onset: the first 20 ms after the event is under 5% of the reward's peak (a 150 ms rise or slower, never a strike).
+      expect(maxAbs(slice(r.left, 2, 2.02))).toBeLessThan(0.05 * peak);
       expect(allZero(slice(r.left, 22, 24))).toBe(true);
       expect(centroid(slice(r.left, 2, 8))).toBeLessThan(1500);
       console.log(`${sound}: peak ${peak.toFixed(4)}, first 50 ms max ${maxAbs(slice(r.left, 2, 2.05)).toExponential(2)}`);

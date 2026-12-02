@@ -8,7 +8,9 @@
  * tuner and the sentic voice all read the same recipe, so the app has one voice.
  *
  * Rules every character keeps (design bar section 15, CLAUDE.md rules 5 and 6):
- *  - No bare sine: at least four audible harmonics, with a soft roll-off.
+ *  - Warm: harmonics 1 to 5 only, falling at least 9 dB per octave, a soft vowel formant, and a
+ *    brightness cap that holds everything above 2 kHz at least 30 dB down (WARM below).
+ *  - No bare sine: a note always carries its soft harmonics.
  *  - Every partial is an exact whole multiple of one phase, so nothing in a voice beats.
  *  - Nothing in a recipe moves on its own: there is no vibrato, tremolo or chorus. The sound moves
  *    only when a measured value moves.
@@ -92,6 +94,37 @@ export const TIMBRE_PARAMS = {
   controlRate: 32,
 } as const;
 
+/**
+ * The warm voicing every pitched sound keeps (sound rules 3 to 5, from the polyvagal and timbre
+ * research in the audio README): nothing bright can be dialled in by a character or a setting.
+ *  - a note carries harmonics 1 to `harmonics` only, each at most k^-slope of the first (9 dB per octave);
+ *  - above `capHz` everything falls a further 24 dB per octave, so the band the ear is most
+ *    sensitive in (2 to 5 kHz) stays at least 30 dB under the strongest partial;
+ *  - a character's formant is a soft vowel: its centre is held inside `formantHz`, its lift under `formantMaxDb`;
+ *  - a character can make the roll-off darker (negative tilt), never brighter.
+ */
+export const WARM = {
+  harmonics: 5,
+  slope: 1.5,
+  capHz: 1400,
+  capOrder: 4,
+  formantHz: [250, 900] as const,
+  formantMaxDb: 6,
+} as const;
+
+/** The brightness cap: 1 well below `WARM.capHz`, falling 24 dB per octave above it. */
+export function brightnessCap(hz: number): number {
+  const x = hz / WARM.capHz;
+  const x2 = x * x;
+  return 1 / (1 + x2 * x2);
+}
+
+/** A soft vowel resonance: `db` of lift at `centreHz`, `oct` octaves wide (a bell on a log axis). */
+export function vowel(hz: number, centreHz: number, db: number, oct: number): number {
+  const o = Math.log2(hz / centreHz) / oct;
+  return 1 + (Math.pow(10, db / 20) - 1) * Math.exp(-0.5 * o * o);
+}
+
 const bed = (ratios: number[], calm: number[], warm: number[], q: number): BedRecipe => ({ ratios, calm, warm, q });
 const space = (amount: number, decayS: number, dampHz: number, predelayS: number, width = 1): SpaceRecipe => ({ amount, decayS, dampHz, predelayS, width });
 
@@ -108,47 +141,47 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 1.5, 2, 3, 4, 6], [0.12, 0.2, 0.3, 0.3, 0.2, 0.1], [1, 0.9, 0.8, 0.5, 0.25, 0.1], 14),
     space: space(0.55, 2.8, 2600, 0.09),
     heart: [1, 0.55, 0.3, 0.16, 0.08, 0.04],
-    tiltDb: 0, air: 1, trimDb: -0.1, bedDb: -0.9,
+    tiltDb: 0, air: 1, trimDb: 1, bedDb: -0.9,
   },
-  // Clear and high: octave-heavy voice, a ringing bed two to four octaves up.
+  // Clear and light: an octave-heavy voice over a bed of octaves, in a soft open room.
   glass: {
-    id: 'glass', name: 'Glass', line: 'Clear, light, floating',
+    id: 'glass', name: 'Glass', line: 'Clear, soft, floating',
     partials: [1, 0.62, 0.08, 0.4, 0.04, 0.2, 0.02, 0.16],
-    formantHz: 2600, formantDb: 7, formantOct: 1.0,
-    bed: bed([2, 4, 6, 8, 16, 32], [0.05, 0.2, 0.25, 0.35, 0.3, 0.3], [0.5, 0.7, 0.5, 0.5, 0.4, 0.35], 48),
-    space: space(0.7, 4.2, 6500, 0.11, 0.8),
+    formantHz: 640, formantDb: 5, formantOct: 1.0,
+    bed: bed([1, 2, 3, 4, 6, 8], [0.05, 0.2, 0.25, 0.35, 0.3, 0.2], [0.5, 0.7, 0.5, 0.5, 0.4, 0.25], 48),
+    space: space(0.7, 4.2, 3200, 0.11, 0.8),
     heart: [1, 0.4, 0.12, 0.2, 0.04, 0.06],
-    tiltDb: 5, air: 0.4, trimDb: 1.5, bedDb: -3.6,
+    tiltDb: 0, air: 0.4, trimDb: 0.5, bedDb: -3.6,
   },
   // Hollow and dry: odd harmonics only, a breathy bed of twelfths, a short dark room.
   cedar: {
     id: 'cedar', name: 'Cedar', line: 'Hollow, woody, calm',
-    partials: [1, 0.03, 0.55, 0.02, 0.3, 0.01, 0.14, 0.005],
-    formantHz: 950, formantDb: 6, formantOct: 0.5,
+    partials: [1, 0.08, 0.55, 0.12, 0.3, 0.01, 0.14, 0.005],
+    formantHz: 800, formantDb: 6, formantOct: 0.5,
     bed: bed([1, 3, 5, 6, 9, 10], [0.08, 0.3, 0.25, 0.1, 0.12, 0.06], [0.9, 0.8, 0.45, 0.18, 0.2, 0.08], 18),
     space: space(0.3, 1.5, 2200, 0.08),
     heart: [1, 0.2, 0.45, 0.08, 0.18, 0.03],
-    tiltDb: -1, air: 0.9, trimDb: 0.6, bedDb: -1.3,
+    tiltDb: -1, air: 0.9, trimDb: -0.6, bedDb: -1.3,
   },
-  // A far choir: a strong vowel, a soft high cluster, a long bright room held narrow.
+  // A far choir: a soft open vowel, a long room held narrow.
   halo: {
-    id: 'halo', name: 'Halo', line: 'A far choir, open and high',
+    id: 'halo', name: 'Halo', line: 'A far choir, open and soft',
     partials: [1, 0.72, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08],
-    formantHz: 1150, formantDb: 10, formantOct: 0.45,
-    bed: bed([2, 3, 4, 6, 16, 32], [0.08, 0.2, 0.3, 0.25, 0.3, 0.3], [0.6, 0.75, 0.7, 0.5, 0.45, 0.4], 10),
-    space: space(0.8, 5.0, 5200, 0.12, 0.6),
+    formantHz: 800, formantDb: 6, formantOct: 0.6,
+    bed: bed([1, 2, 3, 4, 6, 8], [0.08, 0.2, 0.3, 0.25, 0.3, 0.2], [0.6, 0.75, 0.7, 0.5, 0.45, 0.3], 10),
+    space: space(0.8, 5.0, 3000, 0.12, 0.6),
     heart: [1, 0.5, 0.25, 0.12, 0.06, 0.03],
-    tiltDb: 3.5, air: 0.8, trimDb: 2.5, bedDb: -3.7,
+    tiltDb: 0, air: 0.8, trimDb: 0.6, bedDb: -3.7,
   },
-  // A reed organ: strong, slightly nasal harmonics over a major chord.
+  // A soft reed organ: full, even harmonics over a major chord.
   amber: {
     id: 'amber', name: 'Amber', line: 'Glowing, full, like a reed organ',
     partials: [1, 0.8, 0.6, 0.5, 0.3, 0.3, 0.16, 0.16],
-    formantHz: 1400, formantDb: 9, formantOct: 0.6,
+    formantHz: 850, formantDb: 6, formantOct: 0.6,
     bed: bed([2, 2.5, 3, 4, 5, 6], [0.1, 0.12, 0.25, 0.25, 0.18, 0.15], [0.9, 0.6, 0.8, 0.55, 0.35, 0.25], 40),
     space: space(0.45, 3.2, 3400, 0.09),
     heart: [1, 0.6, 0.36, 0.22, 0.1, 0.06],
-    tiltDb: 2, air: 0.6, trimDb: 2.8, bedDb: -1.8,
+    tiltDb: 0, air: 0.6, trimDb: 1.2, bedDb: -1.8,
   },
   // Deep and slow: the one character that lives low, a broad surf of air in a long dark room.
   tide: {
@@ -158,37 +191,37 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([0.75, 1, 1.5, 2, 3, 4], [0.05, 0.2, 0.3, 0.2, 0.12, 0.06], [0.6, 1, 0.7, 0.4, 0.2, 0.1], 4),
     space: space(0.7, 5.5, 1500, 0.13),
     heart: [1, 0.62, 0.34, 0.14, 0.06, 0.02],
-    tiltDb: -3, air: 1.5, trimDb: -1.1, bedDb: -2.3,
+    tiltDb: -3, air: 1.5, trimDb: 1.2, bedDb: -2.3,
   },
   // A low flute: nearly pure, wrapped in a lot of breath.
   silk: {
     id: 'silk', name: 'Silk', line: 'Soft and breathy, like a low flute',
     partials: [1, 0.3, 0.12, 0.05, 0.02, 0.01, 0.004, 0.002],
-    formantHz: 1800, formantDb: 4, formantOct: 1.6,
+    formantHz: 600, formantDb: 4, formantOct: 1.6,
     bed: bed([1.5, 2, 3, 4, 6, 8], [0.1, 0.2, 0.3, 0.25, 0.2, 0.14], [0.8, 0.75, 0.65, 0.4, 0.25, 0.15], 2.5),
-    space: space(0.55, 3.0, 4200, 0.1),
+    space: space(0.55, 3.0, 3000, 0.1),
     heart: [1, 0.35, 0.14, 0.06, 0.03, 0.01],
-    tiltDb: 2.5, air: 1.5, trimDb: -1.5, bedDb: -3.6,
+    tiltDb: 0, air: 1.5, trimDb: 0.9, bedDb: -3.6,
   },
   // A singing bowl: the bed rings on a bowl's own overtones, long and still.
   bronze: {
     id: 'bronze', name: 'Bronze', line: 'A singing bowl, long and still',
     partials: [1, 0.12, 0.5, 0.04, 0.28, 0.03, 0.12, 0.06],
     formantHz: 780, formantDb: 4, formantOct: 0.7,
-    bed: bed([2, 4, 5.5, 10.5, 17, 25], [0.1, 0.05, 0.35, 0.25, 0.15, 0.08], [1, 0.3, 0.8, 0.5, 0.3, 0.15], 40),
+    bed: bed([1, 2, 3, 4, 5, 6], [0.1, 0.05, 0.35, 0.25, 0.15, 0.08], [1, 0.3, 0.8, 0.5, 0.3, 0.15], 40),
     space: space(0.7, 6.0, 3000, 0.1, 0.85),
     heart: [1, 0.3, 0.4, 0.1, 0.15, 0.04],
-    tiltDb: 1, air: 0.5, trimDb: 0.7, bedDb: -1.6,
+    tiltDb: 0, air: 0.5, trimDb: 0, bedDb: -1.6,
   },
-  // Bright and shimmering: a flat, rich voice and a bed that reaches the top of hearing.
+  // Wide and glowing: the richest voice the warm voicing allows, in a long wide room.
   aurora: {
-    id: 'aurora', name: 'Aurora', line: 'Bright, wide, shimmering',
+    id: 'aurora', name: 'Aurora', line: 'Wide, rich, glowing',
     partials: [1, 0.7, 0.6, 0.5, 0.42, 0.36, 0.3, 0.26],
-    formantHz: 3400, formantDb: 6, formantOct: 1.1,
-    bed: bed([2, 3, 6, 10, 16, 32], [0.05, 0.15, 0.3, 0.22, 0.2, 0.1], [0.5, 0.6, 0.6, 0.4, 0.3, 0.15], 26),
-    space: space(0.8, 5.4, 9000, 0.13, 0.65),
+    formantHz: 900, formantDb: 6, formantOct: 1.1,
+    bed: bed([1, 2, 3, 4, 5, 6], [0.05, 0.15, 0.3, 0.22, 0.2, 0.1], [0.5, 0.6, 0.6, 0.4, 0.3, 0.15], 26),
+    space: space(0.8, 5.4, 3200, 0.13, 0.65),
     heart: [1, 0.5, 0.3, 0.22, 0.14, 0.1],
-    tiltDb: 6, air: 1, trimDb: 1.6, bedDb: -2.3,
+    tiltDb: 0, air: 1, trimDb: 0.7, bedDb: -2.3,
   },
   // Low strings, near: a bowed, harmonic-rich voice, almost no room.
   ember: {
@@ -198,7 +231,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 5, 6], [0.05, 0.25, 0.3, 0.25, 0.18, 0.12], [0.6, 0.9, 0.8, 0.6, 0.4, 0.28], 24),
     space: space(0.2, 1.2, 2400, 0.08),
     heart: [1, 0.7, 0.45, 0.28, 0.14, 0.07],
-    tiltDb: 4.5, air: 0.5, trimDb: 2.7, bedDb: -4.4,
+    tiltDb: 0, air: 0.5, trimDb: 0.6, bedDb: -4.4,
   },
   // Almost nothing: a near-pure tone and two soft bands of air.
   moss: {
@@ -208,17 +241,17 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1.5, 3, 2, 4, 6, 8], [0.15, 0.3, 0, 0, 0, 0], [1, 0.4, 0, 0, 0, 0], 12),
     space: space(0.4, 2.4, 1900, 0.09),
     heart: [1, 0.45, 0.2, 0.09, 0.04, 0.015],
-    tiltDb: -2, air: 0.7, trimDb: -1.6, bedDb: 0.9,
+    tiltDb: -2, air: 0.7, trimDb: 1, bedDb: 0.9,
   },
   // A cathedral: nothing but octaves, in the voice and the bed, in the longest room.
   zenith: {
     id: 'zenith', name: 'Zenith', line: 'A cathedral of octaves',
     partials: [1, 0.8, 0.02, 0.6, 0.01, 0.02, 0.005, 0.45],
     formantHz: 760, formantDb: 3, formantOct: 1.3,
-    bed: bed([0.5, 1, 2, 4, 8, 16], [0.02, 0.1, 0.35, 0.3, 0.25, 0.15], [0.25, 0.8, 0.8, 0.55, 0.4, 0.25], 34),
+    bed: bed([0.5, 1, 2, 3, 4, 8], [0.02, 0.1, 0.35, 0.3, 0.25, 0.15], [0.25, 0.8, 0.8, 0.55, 0.4, 0.25], 34),
     space: space(0.85, 7.0, 3600, 0.14, 0.6),
     heart: [1, 0.6, 0.2, 0.3, 0.06, 0.1],
-    tiltDb: 3, air: 0.8, trimDb: 2.4, bedDb: 1.5,
+    tiltDb: 0, air: 0.8, trimDb: 1.2, bedDb: 1.5,
   },
 };
 
@@ -250,18 +283,26 @@ export interface Shape {
 
 /**
  * Gain of a partial at `hz` for a character: the roll-off above `rolloffStartHz`, the character's
- * formant, and a fade to zero before the top of the band (no partial ever folds back).
+ * formant (held to a soft vowel), the brightness cap, and a fade to zero before the top of the band
+ * (no partial ever folds back).
  */
 export function partialGain(c: SoundCharacter, hz: number, sh: Shape): number {
   const lo = TIMBRE_PARAMS.aliasFade[0] * sh.sampleRate;
   const hi = TIMBRE_PARAMS.aliasFade[1] * sh.sampleRate;
   if (hz >= hi) return 0;
-  const roll = sh.rollExp - (c.tiltDb ?? 0) / 6.0206;
+  const roll = sh.rollExp - Math.min(0, c.tiltDb ?? 0) / 6.0206;
   let g = hz > sh.rolloffStartHz ? Math.pow(sh.rolloffStartHz / hz, roll) : 1;
-  const o = Math.log2(hz / c.formantHz) / c.formantOct;
-  g *= 1 + (Math.pow(10, c.formantDb / 20) - 1) * Math.exp(-0.5 * o * o);
+  const centre = Math.min(WARM.formantHz[1], Math.max(WARM.formantHz[0], c.formantHz));
+  g *= vowel(hz, centre, Math.min(WARM.formantMaxDb, c.formantDb), c.formantOct);
+  g *= brightnessCap(hz);
   if (hz > lo) g *= (hi - hz) / (hi - lo);
   return g;
+}
+
+/** Level of harmonic k (1..8) of a character's note: its recipe, held under the warm slope; nothing above `WARM.harmonics`. */
+export function harmonicLevel(c: SoundCharacter, k: number): number {
+  if (k > WARM.harmonics) return 0;
+  return Math.min(c.partials[k - 1], Math.pow(k, -WARM.slope));
 }
 
 const NORM_SHAPE: Shape = { rolloffStartHz: 700, rollExp: 1, sampleRate: 48000 };
@@ -277,7 +318,7 @@ export function characterNorm(c: SoundCharacter): number {
   const f0 = TIMBRE_PARAMS.refHz;
   let p = 0;
   for (let k = 1; k <= 8; k++) {
-    const a = c.partials[k - 1] * partialGain(c, k * f0, NORM_SHAPE) * aWeight(k * f0);
+    const a = harmonicLevel(c, k) * partialGain(c, k * f0, NORM_SHAPE) * aWeight(k * f0);
     p += a * a;
   }
   const n = aWeight(f0) / Math.sqrt(p);
@@ -286,17 +327,19 @@ export function characterNorm(c: SoundCharacter): number {
 }
 
 /**
- * Fill `out[k-1]` with the levelled amplitude of harmonic k = 1..8 of a tone at `hz`.
+ * Fill `out[k-1]` with the levelled amplitude of harmonic k = 1..8 of a tone at `hz` (harmonics 6 to 8 are silent: WARM).
  */
 export function toneTable(c: SoundCharacter, hz: number, sh: Shape, out: Float64Array): void {
   const n = characterNorm(c);
-  for (let k = 1; k <= 8; k++) out[k - 1] = n * c.partials[k - 1] * partialGain(c, k * hz, sh);
+  for (let k = 1; k <= 8; k++) out[k - 1] = n * harmonicLevel(c, k) * partialGain(c, k * hz, sh);
 }
 
 /** The golden ratio. */
 export const PHI = (1 + Math.sqrt(5)) / 2;
 
 let laminarNorm = 0;
+/** The golden-damped level of harmonic k, held under the warm slope like every other voice. */
+const laminarLevel = (k: number): number => (k > WARM.harmonics ? 0 : Math.min(fibonacciDamping(k), Math.pow(k, -WARM.slope)));
 /** The first twelve Fibonacci numbers: the damping series of the harmonic interference model. */
 export const FIBONACCI = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144] as const;
 
@@ -331,7 +374,7 @@ export function laminarTable(c: SoundCharacter, hz: number, sh: Shape, out: Floa
     for (let k = 1; k <= 8; k++) {
       const hzK = k * f0;
       const roll = hzK > NORM_SHAPE.rolloffStartHz ? NORM_SHAPE.rolloffStartHz / hzK : 1;
-      const a = fibonacciDamping(k) * roll * aWeight(hzK);
+      const a = laminarLevel(k) * roll * brightnessCap(hzK) * aWeight(hzK);
       p += a * a;
     }
     laminarNorm = aWeight(f0) / Math.sqrt(p);
@@ -343,7 +386,7 @@ export function laminarTable(c: SoundCharacter, hz: number, sh: Shape, out: Floa
     const hzK = k * hz;
     let g = hzK >= hi ? 0 : hzK > sh.rolloffStartHz ? Math.pow(sh.rolloffStartHz / hzK, sh.rollExp) : 1;
     if (hzK > lo && hzK < hi) g *= (hi - hzK) / (hi - lo);
-    out[k - 1] = laminarNorm * fibonacciDamping(k) * g;
+    out[k - 1] = laminarNorm * laminarLevel(k) * g * brightnessCap(hzK);
   }
 }
 

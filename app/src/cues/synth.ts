@@ -4,7 +4,7 @@
  * Designed as a safety signal (polyvagal: warm, low, slow-onset, prosodic), never an alarm:
  *  - every note rises on a raised-cosine fade of at least CUE_LIMITS.minOnsetS and falls on a
  *    raised-cosine fade of at least minReleaseS, so the cue starts and ends at exact zero;
- *  - fundamentals stay between 65 and 440 Hz and everything passes two low-pass stages capped at
+ *  - fundamentals stay between 110 and 440 Hz and everything passes two low-pass stages capped at
  *    2.2 kHz, so there is nothing piercing;
  *  - the notes follow a spoken-phrase contour (a gentle step down, a soft rise and return, or a
  *    two-note "mm-hm"), the melody of a calm voice. Every note is a note of the just major chord on
@@ -186,11 +186,11 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
       continue;
     }
     const f = noteHz(base + note.step);
-    // Bowl and chord add the next two notes of the chord (an octave up for the bowl's shimmer).
-    const up = s.voice === 'bowl' ? 2 : 1;
+    // Bowl and chord add the next two notes of the chord, an octave up: an open voicing, never a close low cluster.
+    const up = 2;
     const parts: [number, number][] =
       s.voice === 'bowl' || s.voice === 'chord'
-        ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 1)) / f, s.voice === 'bowl' ? 0.3 : 0.7], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 2)) / f, s.voice === 'bowl' ? 0.16 : 0.6]]
+        ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 1)) / f, s.voice === 'bowl' ? 0.3 : 0.4], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 2)) / f, s.voice === 'bowl' ? 0.16 : 0.3]]
         : PARTIALS[s.voice];
     const phases = parts.map(() => rng.next() * TWO_PI);
     const breathy = s.voice === 'flute' ? new Pink() : null;
@@ -201,7 +201,8 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
       let y = 0;
       for (let k = 0; k < parts.length; k++) {
         const pf = f * parts[k][0];
-        if (pf > L.maxLowpassHz * 1.6) continue;
+        // Nothing bright and nothing that rumbles: partials outside the warm band are left out.
+        if (pf > L.maxLowpassHz * 1.6 || pf < L.minPartialHz) continue;
         phases[k] += (TWO_PI * pf) / sr;
         if (phases[k] > TWO_PI) phases[k] -= TWO_PI;
         // Upper partials of a bowl fade sooner, like a real bowl after the hand lifts.

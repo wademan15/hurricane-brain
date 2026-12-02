@@ -22,7 +22,7 @@ export const SOUNDSCAPE_LABEL: Record<SoundscapeId, string> = {
   ocean: 'Ocean',
   stream: 'Stream',
   campfire: 'Campfire',
-  crickets: 'Night crickets',
+  crickets: 'Night',
   forest: 'Forest',
   cavern: 'Crystal cavern',
   drone: 'Warm drone',
@@ -47,7 +47,7 @@ const OUTPUTS: { value: OutputMode; label: string; help: string }[] = [
 ];
 
 const REWARDS: { value: RewardSound; label: string }[] = [
-  { value: 'birds', label: 'Distant birds' },
+  { value: 'harp', label: 'Soft harp' },
   { value: 'swell', label: 'Warm swell' },
   { value: 'bowl', label: 'Bowl hum' },
   { value: 'none', label: 'None' },
@@ -173,7 +173,7 @@ export function HeadsetSoundPanel({ value, onChange, onReset }: { value: Partial
       ) : null}
       {h.mode === 'heart' || h.mode === 'combined' ? (
         <Field label="Heartbeat voice" group>
-          <Segmented label="Heartbeat voice" value={h.heartSound} onChange={(v) => set({ heartSound: v })} options={[{ value: 'crickets', label: 'Cricket' }, { value: 'pulse', label: 'Soft pulse' }]} />
+          <Segmented label="Heartbeat voice" value={h.heartSound} onChange={(v) => set({ heartSound: v })} options={[{ value: 'crickets', label: 'Soft note' }, { value: 'pulse', label: 'Soft pulse' }]} />
         </Field>
       ) : null}
       {h.mode === 'combined' ? (

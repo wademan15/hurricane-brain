@@ -76,7 +76,7 @@ export type StateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>
 export const STATE_SOUND_IDS: readonly StateSoundId[] = ['default', 'none', 'rain', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'drone', 'bowl', 'wind', 'cavern'];
 export const STATE_SOUND_NAMES: Record<StateSoundId, string> = {
   default: 'Cohereah', none: 'Silence', rain: 'Rain', wind: 'Wind', ocean: 'Ocean', stream: 'Stream', campfire: 'Campfire',
-  crickets: 'Crickets', forest: 'Forest', cavern: 'Cavern', drone: 'Drone', bowl: 'Singing bowl',
+  crickets: 'Night', forest: 'Forest', cavern: 'Cavern', drone: 'Drone', bowl: 'Singing bowl',
 };
 export interface StateSoundSetting {
   sound: StateSoundId;
@@ -96,7 +96,7 @@ export interface StateSoundSetting {
  */
 export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm' | 'program';
 export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm', 'program'];
-export type RewardSound = 'birds' | 'swell' | 'bowl' | 'none';
+export type RewardSound = 'harp' | 'swell' | 'bowl' | 'none';
 export type RecoverySound = 'settle' | 'none';
 /** full: everything for the mode. rewards_only: just the rewards ("just birds"). tracking_only: silent. rhythm_only: rhythm tones, bed, blooms. */
 export type OutputMode = 'full' | 'rewards_only' | 'tracking_only' | 'rhythm_only';
@@ -178,7 +178,7 @@ export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
   combinedBreath: false,
   mindInvert: false,
   heartSound: 'crickets',
-  rewardSound: 'birds',
+  rewardSound: 'harp',
   recoverySound: 'settle',
   outputMode: 'full',
   volumes: { soundscape: 1, feedback: 1, rewards: 1, rhythm: 1, heartbeat: 1, breathGuide: 1 },
@@ -535,7 +535,7 @@ export function mergeFeedbackSettings(base: Partial<FeedbackSettings> | null | u
     combinedBreath: m.combinedBreath === true,
     mindInvert: m.mindInvert === true,
     heartSound: oneOf(m.heartSound, ['crickets', 'pulse'] as const, d.heartSound),
-    rewardSound: oneOf(m.rewardSound, ['birds', 'swell', 'bowl', 'none'] as const, d.rewardSound),
+    rewardSound: oneOf((m.rewardSound as string) === 'birds' ? 'harp' : m.rewardSound, ['harp', 'swell', 'bowl', 'none'] as const, d.rewardSound),
     recoverySound: oneOf(m.recoverySound, ['settle', 'none'] as const, d.recoverySound),
     outputMode: oneOf(m.outputMode, ['full', 'rewards_only', 'tracking_only', 'rhythm_only'] as const, d.outputMode),
     volumes: {

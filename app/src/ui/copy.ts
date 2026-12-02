@@ -230,8 +230,8 @@ export const RESULTS_COPY = {
 // ---- Session modes and the live headset readouts ----
 
 export const SESSION_MODE_COPY: Record<'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer', { title: string; line: string }> = {
-  mind: { title: 'Mind', line: 'The soundscape swells with an active mind and softens as you settle. Birds come when calm holds.' },
-  heart: { title: 'Heart', line: 'Your pulse becomes night crickets. The soundscape slows and darkens as your heart eases below today’s level.' },
+  mind: { title: 'Mind', line: 'The soundscape swells with an active mind and softens as you settle. A soft harp answers when calm holds.' },
+  heart: { title: 'Heart', line: 'Your pulse becomes a soft night note. The soundscape slows and darkens as your heart eases below today’s level.' },
   body: { title: 'Body', line: 'Water drops gather with movement and thin to silence as you become still.' },
   breath: { title: 'Breath', line: 'Breathe with the guide. A warm chord blooms as your breath settles into its rhythm.' },
   focus: { title: 'Focus', line: 'Light reads the oxygen rising behind your forehead. The soundscape fills out as focus builds.' },

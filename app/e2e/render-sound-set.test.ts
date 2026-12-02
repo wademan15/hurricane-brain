@@ -7,7 +7,8 @@
  */
 import { it } from 'vitest';
 import { SILENT_FEEDBACK } from '../src/audio/feedback-types.ts';
-import type { AudioSettingsPatch } from '../src/audio/settings.ts';
+import { type AudioSettingsPatch, STATE_SOUND_IDS } from '../src/audio/settings.ts';
+import { SOUND_CHARACTER_IDS } from '../src/audio/timbre.ts';
 import { SynthCore, type SynthControl, type VoiceControl } from '../src/audio/synth-core.ts';
 import { renderCueStereo } from '../src/cues/synth.ts';
 import { CUE_EVENT_IDS, CUE_VOICES, DEFAULT_CUE_SETTINGS } from '../src/cues/settings.ts';
@@ -73,8 +74,38 @@ it('renders the listening set', () => {
   write('state-octave', cascade('octave', [10, 20, 40]));
   write('state-both', cascade('both', [10, 16.18, 20, 26.18]));
 
+  // Everything at once: theta, alpha, the golden ratio cascade, the octave cascade and both, entering
+  // one after another over six measured rhythms, with a reward near the end. One chord.
+  // theta from 1 s, alpha from 7 s, the golden ratio cascade from 13 s, the octave cascade from 20 s, both from 27 s.
+  const all: [number, number][] = [[6, 1], [10, 7], [16.18, 13], [26.18, 13], [20, 20], [40, 20]];
+  const endAll = 40;
+  write(
+    'all-at-once',
+    render(
+      46,
+      (t) => ({
+        voices: all.flatMap(([f, from], k) => (t >= from && t < endAll ? [voice(k + 1, f, { phi: k >= 1 && k <= 3 ? ramp(t, 13, 18) : 0, octave: k === 1 || k >= 4 ? ramp(t, 20, 25) : 0, both: k > 0 ? ramp(t, 27, 32) : 0 })] : [])),
+        bed: t >= 7 && t < endAll ? { on: true, warmth: ramp(t, 7, 12), artifact: false, freqHz: 10 } : off,
+        theta: t >= 1 && t < endAll ? ramp(t, 1, 6) : null,
+      }),
+      {},
+      (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, rewards: t >= 34 && t < 34 + 128 / SR ? ['calm'] : [] }),
+    ),
+  );
+
+  // A nature sound chosen as the alpha state's sound (the choice is the same for every state).
+  for (const id of STATE_SOUND_IDS) {
+    if (id === 'default' || id === 'none') continue;
+    write(`scape-${id}`, render(17, (t) => ({ voices: [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off }), { stateSounds: { alpha: { sound: id } } }));
+  }
+
+  // One measured alpha and beta tone in each sound character.
+  for (const id of SOUND_CHARACTER_IDS) {
+    write(`voice-${id}`, render(12, (t) => ({ voices: t < 8 ? [voice(1, 10), voice(2, 15)] : [], bed: off }), { character: id }));
+  }
+
   // Rewards and the recovery, alone.
-  for (const sound of ['swell', 'bowl', 'birds'] as const) {
+  for (const sound of ['harp', 'swell', 'bowl'] as const) {
     write(`reward-${sound}`, render(sound === 'bowl' ? 15 : 9, () => ({ voices: [], bed: off }), { feedback: { rewardSound: sound } }, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, rewards: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] })));
   }
   write('reward-settle', render(6, () => ({ voices: [], bed: off }), {}, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, recoveries: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] })));

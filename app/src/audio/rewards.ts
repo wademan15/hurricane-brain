@@ -5,34 +5,41 @@
  * Every one is soft, low-level and slow to arrive: no strike, no sharp chirp, no beep.
  * Every pitch is a note of the just major chord on the tuning root (the measured alpha rhythm x 16,
  * dsp.ts Tuning), read when the sound starts, so a reward is always in tune with the tones.
- *  birds   2 to 4 distant whistles on high chord notes (5, 6 and 8 times the root), each with a
- *          raised-cosine window of 180 to 320 ms (attack >= 70 ms), barely bending, the phrase rising
- *          over 0.8 s and over its first notes, low-passed and sent to the room so it sounds far away.
- *  swell   a warm chord of the root in the chosen sound character (eight harmonics a note), rising
- *          over 2.5 s, falling over 5 s.
- *  bowl    a sustained note with its octaves and a shimmer of the root's third and fifth harmonics,
- *          rising over 1.5 s, no strike, a long smooth decay over 12 s. Whole ratios only.
+ *  harp    three soft plucked notes rising through the chord (320 to 533 Hz for a 160 Hz root), each
+ *          with a 150 ms raised-cosine attack and a slow ring: a rising phrase reads as "yes", and a
+ *          warm low pluck is the least urgent way to say it.
+ *  swell   a warm chord of the root in the chosen sound character, rising over 2.5 s, falling over 5 s.
+ *  bowl    one low sustained note with its own soft harmonics, rising over 1.5 s, no strike, a long
+ *          smooth decay over 12 s.
  *  settle  (recovery) two still notes of the chord, the upper handing over to the lower (a
  *          crossfade, never a slide), rising over 1 s and releasing over 3 s.
  *
  * Each event kind has its own voicing of the same chord, so the kinds can be told apart.
  */
 
-import { DEFAULT_ROOT_HZ, OnePole, Partials, Pings, Rng, TWO_PI, type Tuning } from './dsp.ts';
-import { DEFAULT_CHARACTER, RichNote, type SoundCharacterId } from './timbre.ts';
+import { DEFAULT_ROOT_HZ, Partials, Pings, TWO_PI, type Tuning } from './dsp.ts';
+import { DEFAULT_CHARACTER, RichNote, type SoundCharacterId, brightnessCap } from './timbre.ts';
 import type { RewardSound } from './settings.ts';
 import type { FeedbackEventKind } from './feedback-types.ts';
 
 /** Provisional reward parameters (README "Rewards"). */
 export const REWARD_PARAMS = {
-  birds: { level: 0.26, onsetS: 0.8, notes: [5, 6, 8] as const, bend: [0.985, 1.02] as const, noteS: [0.18, 0.32] as const, gapS: [0.09, 0.22] as const, lpHz: 1800, send: 0.55 },
+  harp: { level: 0.085, attackS: 0.15, decayS: 1.5, stepS: 0.42, shape: [0.8, 0.9, 1] as const, h2: 0.22, h3: 0.07, send: 0.55 },
   swell: { level: 0.09, riseS: 2.5, holdS: 0.8, releaseS: 5 },
-  bowl: { level: 0.08, shimmer: [3, 5] as const, riseS: 1.5, releaseS: 12 },
+  bowl: { level: 0.08, harmonics: [1, 0.35, 0.19, 0.1, 0.05] as const, maxHz: 330, riseS: 1.5, releaseS: 12 },
   settle: { level: 0.045, riseS: 1, releaseS: 3, glideS: 3.5 },
 } as const;
 
-/** The single note each event kind stands on (bowl, settle, the birds' register), as a multiple of the root: all in its chord. */
+/** The single note each event kind stands on (bowl, settle), as a multiple of the root: all in its chord. */
 export const KIND_RATIO: Record<FeedbackEventKind, number> = { calm: 1, still: 3 / 4, heart: 5 / 4, breath: 3 / 2, focus: 2 };
+/** The harp's rising phrase per event kind: three notes of the root's major sixth chord. */
+export const KIND_PHRASE: Record<FeedbackEventKind, readonly number[]> = {
+  calm: [2, 5 / 2, 10 / 3],
+  still: [3 / 2, 2, 5 / 2],
+  heart: [2, 5 / 2, 3],
+  breath: [3 / 2, 2, 3],
+  focus: [5 / 2, 3, 10 / 3],
+};
 /** The swell's voicing per event kind: four notes of the root's just major chord. */
 export const KIND_CHORD: Record<FeedbackEventKind, readonly number[]> = {
   calm: [1, 3 / 2, 2, 5 / 2],
@@ -57,43 +64,31 @@ function envAt(t: number, rise: number, hold: number, release: number, squaredRe
   return squaredRelease ? c * c : c;
 }
 
-class Birds implements Voice {
+/** Three soft plucked notes rising through the chord, each a warm note with two quiet harmonics, ringing out slowly. */
+class Harp implements Voice {
   private pings: Pings;
-  private lp = new OnePole();
-  private notes: { at: number; f: number; amp: number; len: number; glide: number }[] = [];
+  private notes: { at: number; f: number; amp: number }[] = [];
   private n = 0;
   private end: number;
-  private sr: number;
-  constructor(sr: number, rng: Rng, rootHz: number, level: number) {
-    this.sr = sr;
-    const P = REWARD_PARAMS.birds;
-    this.pings = new Pings(4, sr);
-    this.lp.set(P.lpHz, sr);
-    const count = 2 + Math.floor(rng.next() * 3);
-    let at = 0;
-    const shape = [0.35, 0.7, 1, 0.8];
-    for (let k = 0; k < count; k++) {
-      const len = rng.range(P.noteS[0], P.noteS[1]);
-      const f = P.notes[Math.floor(rng.next() * P.notes.length)] * rootHz;
-      this.notes.push({ at: Math.round(at * sr), f: Math.min(f, 1700), amp: level * shape[k], len, glide: rng.range(P.bend[0], P.bend[1]) });
-      at += len + rng.range(P.gapS[0], P.gapS[1]);
-    }
-    this.end = Math.round((at + 0.5) * sr);
+  constructor(sr: number, rootHz: number, phrase: readonly number[], level: number) {
+    const P = REWARD_PARAMS.harp;
+    this.pings = new Pings(2 * phrase.length, sr);
+    phrase.forEach((r, k) => this.notes.push({ at: Math.round(k * P.stepS * sr), f: rootHz * r, amp: level * P.shape[k] }));
+    this.end = Math.round((phrase.length * P.stepS + 6 * P.decayS) * sr);
   }
   run(out: { dry: number; send: number }): boolean {
+    const P = REWARD_PARAMS.harp;
     while (this.notes.length && this.notes[0].at <= this.n) {
       const no = this.notes.shift()!;
-      // Attack 40% of the note (>= 70 ms): a smooth whistle, never a chirp.
-      this.pings.trigger(no.f, no.amp, Math.max(0.07, no.len * 0.4), no.len, 'hann', no.glide, 0.14);
+      // The note with its octave, and a quieter twelfth that dies sooner: a soft pluck, never a strike.
+      this.pings.trigger(no.f, no.amp, P.attackS, P.decayS, 'exp', 1, P.h2 * brightnessCap(2 * no.f));
+      this.pings.trigger(3 * no.f, no.amp * P.h3 * brightnessCap(3 * no.f), P.attackS, P.decayS * 0.5, 'exp', 1, 0);
     }
-    // Slow onset over the whole phrase (raised cosine over onsetS), on top of each note's own window.
-    const on = REWARD_PARAMS.birds.onsetS * this.sr;
-    const ph = this.n < on ? 0.5 - 0.5 * Math.cos((Math.PI * this.n) / on) : 1;
-    const y = this.lp.run(this.pings.run()) * ph;
-    out.dry += y * 0.5;
-    out.send += y * REWARD_PARAMS.birds.send;
+    const y = this.pings.run();
+    out.dry += y * 0.6;
+    out.send += y * P.send;
     this.n++;
-    return this.n < this.end || this.pings.active > 0;
+    return this.n < this.end;
   }
 }
 
@@ -132,10 +127,12 @@ class BowlHum implements Voice {
     const P = REWARD_PARAMS.bowl;
     this.sr = sr;
     this.level = level;
-    const fs = [ratio, 2 * ratio, 4 * ratio, ...P.shimmer].map((r) => rootHz * r);
+    // One warm note, brought down by octaves into the low register, with its own soft harmonics.
+    let f0 = rootHz * ratio;
+    while (f0 > P.maxHz) f0 /= 2;
+    const fs = P.harmonics.map((_, k) => f0 * (k + 1));
     this.partials = new Partials(fs, sr, 0.001);
-    const a = [1, 0.3, 0.08, 0.14, 0.07];
-    for (let j = 0; j < fs.length; j++) this.partials.amps[j] = a[j] * (fs[j] > 700 ? 700 / fs[j] : 1);
+    for (let j = 0; j < fs.length; j++) this.partials.amps[j] = P.harmonics[j] * brightnessCap(fs[j]);
   }
   run(out: { dry: number; send: number }): boolean {
     const P = REWARD_PARAMS.bowl;
@@ -179,7 +176,7 @@ class Settle implements Voice {
     // One phase at 1 Hz steps keeps both notes and their octaves exact.
     this.ph += 1 / this.sr;
     const a = TWO_PI * this.ph;
-    const y = this.level * e * 1.6 * ((1 - x) * 0.7 * Math.sin(a * this.hi) + (0.3 + 0.7 * x) * (Math.sin(a * this.lo) + 0.25 * Math.sin(2 * a * this.lo)));
+    const y = this.level * e * 1.6 * ((1 - x) * 0.7 * (Math.sin(a * this.hi) + 0.2 * Math.sin(2 * a * this.hi)) + (0.3 + 0.7 * x) * (Math.sin(a * this.lo) + 0.35 * Math.sin(2 * a * this.lo) + 0.19 * Math.sin(3 * a * this.lo)));
     this.t++;
     out.dry += y;
     out.send += y * 0.45;
@@ -190,7 +187,6 @@ class Settle implements Voice {
 /** Plays rewards and recoveries; at most 3 at once (an extra one replaces nothing: it is skipped). */
 export class RewardBank {
   private voices: Voice[] = [];
-  private rng: Rng;
   private acc = { dry: 0, send: 0 };
   played = 0;
   private sr: number;
@@ -199,7 +195,7 @@ export class RewardBank {
   private tuning: Tuning;
   constructor(sr: number, seed: number, tuning: Tuning = { rootHz: DEFAULT_ROOT_HZ }) {
     this.sr = sr;
-    this.rng = new Rng(seed ^ 0x7e3a);
+    void seed;
     this.tuning = tuning;
   }
   get active(): number {
@@ -212,8 +208,8 @@ export class RewardBank {
     const P = REWARD_PARAMS;
     const root = this.tuning.rootHz;
     this.voices.push(
-      sound === 'birds'
-        ? new Birds(this.sr, this.rng, root, P.birds.level)
+      sound === 'harp'
+        ? new Harp(this.sr, root, KIND_PHRASE[kind] ?? KIND_PHRASE.calm, P.harp.level)
         : sound === 'swell'
           ? new Swell(this.sr, root, KIND_CHORD[kind] ?? KIND_CHORD.calm, P.swell.level, this.character)
           : new BowlHum(this.sr, root, r, P.bowl.level),

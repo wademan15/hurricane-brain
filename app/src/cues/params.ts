@@ -24,8 +24,10 @@ export const CUE_LIMITS = {
   /** Lowest corner used at full warmth, Hz. */
   minLowpassHz: 420,
   /** Fundamental limits, Hz: low and voice-like, never shrill. */
-  minRootHz: 65,
+  minRootHz: 110,
   maxRootHz: 440,
+  /** No partial of a cue sounds below this, Hz: a low rumble reads as threat, not calm. */
+  minPartialHz: 110,
   /** Pitch offset range the person can choose, semitones from the voice's own root. */
   minPitchSt: -12,
   maxPitchSt: 7,
