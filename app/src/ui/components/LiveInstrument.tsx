@@ -215,7 +215,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       {calm ? null : (
         <>
           <section className="inst-state">
-            {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
+            {p.layout === 'dial' ? <div className="inst-dial-sub"><span className="inst-dial-word">{word}</span><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
             <RatioNums sig={sig} />
           </section>
           <div className="inst-chains">

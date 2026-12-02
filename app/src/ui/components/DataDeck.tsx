@@ -77,13 +77,13 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         ctx.fillStyle = u === undefined ? css(c, '--dim', '#999') : u ? css(c, '--ok', '#7FD6A2') : css(c, '--warn', '#E3B866');
         const lx = stagger && ch % 2 ? 42 : 0;
         ctx.beginPath();
-        ctx.arc(lx + 4, mid, 3, 0, Math.PI * 2);
+        ctx.arc(lx + 4, Math.max(fontPx / 2 + 1, mid), 3, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = css(c, '--dim', '#999');
         ctx.font = `${fontPx}px ${css(c, '--font-num', 'system-ui')}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(scope.channels[ch] ?? '', lx + 11, mid);
+        ctx.fillText(scope.channels[ch] ?? '', lx + 11, Math.max(fontPx / 2 + 1, mid));
         ctx.strokeStyle = grid;
         ctx.lineWidth = 1;
         ctx.beginPath();

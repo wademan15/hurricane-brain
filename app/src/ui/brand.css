@@ -704,3 +704,20 @@ details > summary:hover { color: var(--accent); }
     grid-template-rows: auto auto minmax(120px, 24%) auto auto minmax(64px, 1fr) auto auto; }
   .instrument[data-view='full'] .inst-low .bands-canvas { height: 40px; }
 }
+
+/* Dial looks: the word sits in the dial's centre, except in Full data on a phone, where the dial is too
+   small to hold it clear of the chords; there it moves into the row under the dial. */
+.inst-dial-word { display: none; }
+@media (max-width: 899px) {
+  .instrument[data-view='full'][data-layout='dial'] .inst-centre { display: none; }
+  .instrument[data-view='full'][data-layout='dial'] .inst-dial-word { display: block; }
+  .instrument[data-view='full'][data-layout='dial'] .inst-dial-word .w { font-size: 1.6rem; }
+}
+.inst-dial-word small { display: none; }
+@media (max-width: 899px) {
+  .instrument[data-view='full'][data-layout='dial'] .inst-dial-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+  .instrument[data-view='full'][data-layout='dial'] .inst-dial-word { flex-basis: 100%; }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .instrument[data-view='full'] .inst-waves { min-height: 76px; }
+}
