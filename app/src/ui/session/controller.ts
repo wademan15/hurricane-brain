@@ -898,7 +898,7 @@ export class SessionController {
     a.view.programName = programName;
     this.lastSleepScape = null;
     this.active = a;
-    if (this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec));
+    if (this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
       link.sessions.push({ sessionId: id, kind: spec.kind, programId: spec.programId, programName, tStart: t0, tEnd: null });
@@ -1028,7 +1028,7 @@ export class SessionController {
     this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });
     const a = this.active;
-    if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null));
+    if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
     await this.audio.start();
   }
 
@@ -1050,7 +1050,7 @@ export class SessionController {
     this.audio?.setSettings(headsetFeedbackToAudioPatch(s.headsetFeedback));
     const a = this.active;
     if (a && !a.finishing) {
-      this.audio?.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null));
+      this.audio?.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(s.headsetFeedback).mindInvert));
       if (this.lastSleepScape) {
         const [scape, fade] = this.lastSleepScape.split('|');
         this.audio?.setSettings({ feedback: { soundscape: sleepSoundscapeId(scape), sleep: { fadeOutS: Number(fade) } } });

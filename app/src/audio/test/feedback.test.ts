@@ -250,6 +250,10 @@ describe('feedback modes', () => {
     expect(fb.handle({ programReward: 0.8, programGated: false }).scape).toBeCloseTo(0.2);
     expect(fb.handle({ programReward: 0.1 }).scape).toBeCloseTo(0.9);
     expect(fb.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
+    // Inverted (the mixer's "Blooms"): reaching the target fills the soundscape out instead.
+    const inv = new FeedbackBinder({ feedback: { mode: 'program', mindInvert: true } });
+    expect(inv.handle({ programReward: 0.8 }).scape).toBeCloseTo(0.8);
+    expect(inv.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
     expect(fb.handle({ mindIndex: 0.9 }).scape).toBeNull();
   });
 
