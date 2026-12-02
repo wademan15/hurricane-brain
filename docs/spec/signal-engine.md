@@ -784,7 +784,7 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | Harmonics count toward octave alignment | no, by default. The co-movement thresholds (`harmonic_comove_mark` 0.3) stay until a real alpha with its true second harmonic is on file | 6.6 | engine |
 | RMSSD window, `heart.hrv_window_s` | 60 s | 13 | engine |
 | Largest acceptable error of headset RMSSD | 5 ms, against planted beats and against a chest strap | 13 | decision |
-| Lowest pulse quality at which headset RMSSD is reported | the detection limit, `heart.ppg_min_quality` 0.45, until the planted-beat test sets a separate one | 13 | decision |
+| Lowest pulse quality at which headset RMSSD is reported | the detection limit, `heart.ppg_min_quality` 0.35 and `heart.ppg_regularity_tol` 0.25 (planted-beat lab test, lab/results/2026-12-01-headset-rmssd-and-sensitivity.md: more windows reported, no added error, 0 of 1920 no-pulse windows reported) | 13 | decision |
 | Pass marks on the first real recordings | eyes closed 5 min: alpha confirmed in at least 80% of frames; headset on a desk: no confirmed track; eyes open reading 5 min: no aligned state | 10.3 | decision |
 | True sampling rate of the Muse 2 | to be measured. Ratios are immune to a clock error; every Hz label is not | 15 | decision |
 | Recordings to ask for | 5 min eyes closed; 5 min eyes open; 1 min deliberate blinks; 1 min jaw clench and brow raise; 2 min headset on a desk; one eyes-closed session with a chest strap worn as the reference for headset RMSSD (a test instrument, not a product feature) | 10 | decision |

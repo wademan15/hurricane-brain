@@ -199,9 +199,9 @@ heart_params! {
     /// Length of the stretch the channel quality is computed over, s.
     ppg_quality_window_s: 7.5,
     /// Consecutive pulse intervals within this fraction of their median count as regular (quality).
-    ppg_regularity_tol: 0.15,
+    ppg_regularity_tol: 0.25,
     /// Channel quality (periodicity x regularity, see ppg::pulse_quality) needed to detect beats.
-    ppg_min_quality: 0.45,
+    ppg_min_quality: 0.35,
     /// A channel replaces the current one only when better by this much.
     ppg_switch_margin: 0.1,
     /// Longest pulse period considered in the quality measure, s.
