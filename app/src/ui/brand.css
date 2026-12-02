@@ -700,3 +700,5 @@ input.mix-level:disabled { opacity: 0.4; }
 /* the vortex on the stage: it fits the stage, and the instrument's own numerals carry the alignments */
 .inst-storm .hb-vortex.hb-vortex { min-height: 0; }
 .instrument:not([data-view='calm']) .inst-storm .hb-vortex-align { display: none; }
+/* on a narrow stage outside Calm the vortex keeps its picture clear: pinch or scroll still zooms */
+@media (max-width: 900px) { .instrument:not([data-view='calm']) .inst-storm .hb-vortex-tools { display: none; } }
