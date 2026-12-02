@@ -174,6 +174,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const [page, setPage] = useState(0);
   const pagerRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef(0);
+  const touchingRef = useRef(false);
+  const settle = (el: HTMLDivElement) => {
+    if (touchingRef.current) return;
+    const want = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) * el.clientWidth;
+    if (Math.abs(el.scrollLeft - want) > 1) el.scrollTo({ left: want, behavior: 'smooth' });
+  };
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
   useEffect(() => {
     if (!moreOpen) return;
@@ -310,13 +316,18 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           const el = e.currentTarget;
           const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
           if (i !== page) setPage(i);
-          // When a swipe or pinch leaves the pages part-way, settle on the nearest page.
+          // When a swipe or pinch leaves the pages part-way, settle on the nearest page,
+          // but never while a finger is still on the screen.
           window.clearTimeout(settleRef.current);
-          settleRef.current = window.setTimeout(() => {
-            const want = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) * el.clientWidth;
-            if (Math.abs(el.scrollLeft - want) > 1) el.scrollTo({ left: want, behavior: 'smooth' });
-          }, 160);
-        }}>
+          if (!touchingRef.current) settleRef.current = window.setTimeout(() => settle(el), 220);
+        }}
+        onTouchStart={() => { touchingRef.current = true; window.clearTimeout(settleRef.current); }}
+        onTouchEnd={(e) => {
+          touchingRef.current = e.touches.length > 0;
+          const el = e.currentTarget;
+          if (!touchingRef.current) { window.clearTimeout(settleRef.current); settleRef.current = window.setTimeout(() => settle(el), 350); }
+        }}
+        onTouchCancel={() => { touchingRef.current = false; }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
             <div className="inst-page-pic">{p.picture}</div>
             {calm ? <div className="inst-page-read inst-page-calm">{word}</div> : readout}
