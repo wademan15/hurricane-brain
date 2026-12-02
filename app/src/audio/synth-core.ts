@@ -38,7 +38,7 @@ import type { FeedbackControl } from './feedback-types.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import { Svf } from './dsp.ts';
 import { Space } from './space.ts';
-import { type Shape, type SoundCharacter, TIMBRE_PARAMS, characterOf, laminarTable, partialGain, toneTable } from './timbre.ts';
+import { type Shape, type SoundCharacter, TIMBRE_PARAMS, characterOf, interference, laminarTable, partialGain, toneTable } from './timbre.ts';
 
 const TIMBRE_REF_HZ = TIMBRE_PARAMS.refHz;
 
@@ -256,17 +256,32 @@ interface Pulse {
 }
 
 /**
- * Bloom recipes: which whole multiples m of the tone's half-frequency phase each bloom adds, and
- * how much. The three sets share no partial, so the blooms are told apart by ear and by spectrum.
- *  golden ratio: the sub-octave (m 1), a doubling of the tone (m 2) and a sweet tenth above the sub (m 5, 10)
- *  octave:       hollow upper octaves (m 4, 8, 16)
- *  both:         fifths and a ninth (m 3, 6, 9, 12), the widest spread
+ * Bloom recipes: which whole multiples m of the tone's half-frequency phase each bloom adds. Each
+ * partial's strength is the harmonic interference function at m (the square of m over the mth
+ * Fibonacci number, `interference` in timbre.ts), scaled so the whole bloom has the level given
+ * here. The three sets share no partial, so the blooms are told apart by ear and by spectrum.
+ *  golden ratio: m 3 and 5 make a 5 to 3 major sixth, the place of greatest resonance beside the
+ *                golden ratio's damping, over the sub-octave (m 1) and with the tenth doubled (m 10)
+ *  octave:       hollow upper octaves (m 4, 8, 16; m 16 is past the twelfth partial, so it is silent)
+ *  both:         built on partial 9, the harmonic centre, with the twelfths either side (m 6, 12)
  */
-export const BLOOM_PARTIALS = {
-  phi: { m: [1, 2, 5, 10], a: [0.75, 0.25, 0.3, 0.14] },
-  octave: { m: [4, 8, 16], a: [0.5, 0.275, 0.1] },
-  both: { m: [3, 6, 9, 12], a: [0.55, 0.25, 0.1, 0.07] },
+export const BLOOM_SETS = {
+  phi: { m: [1, 3, 5, 10], level: 0.857 },
+  octave: { m: [4, 8, 16], level: 0.579 },
+  both: { m: [6, 9, 12], level: 0.616 },
 } as const;
+
+function bloomAmps(set: { m: readonly number[]; level: number }): { m: readonly number[]; a: number[] } {
+  const y = set.m.map((m) => interference(m));
+  const norm = Math.sqrt(y.reduce((s2, v) => s2 + v * v, 0));
+  return { m: set.m, a: y.map((v) => (set.level * v) / norm) };
+}
+
+export const BLOOM_PARTIALS = {
+  phi: bloomAmps(BLOOM_SETS.phi),
+  octave: bloomAmps(BLOOM_SETS.octave),
+  both: bloomAmps(BLOOM_SETS.both),
+};
 
 /** How much of each layer goes to the space (the space's own return level is set by the character). */
 export const SPACE_SENDS = { tone: 0.45, bloom: 0.15, bed: 1, heart: 0.3, breath: 1 } as const;
@@ -943,15 +958,15 @@ export class SynthCore {
           let bloom = 0;
           if (v.phi > 0 && g.bPhi > 0) {
             const a = BP.phi.a;
-            bloom += g.bPhi * bn.phi * v.phi * (a[0] * bt[1] * sH[1] + a[1] * bt[2] * sH[2] + a[2] * bt[5] * sH[5] + a[3] * bt[10] * sH[10]);
+            bloom += g.bPhi * bn.phi * v.phi * (a[0] * bt[1] * sH[1] + a[1] * bt[3] * sH[3] + a[2] * bt[5] * sH[5] + a[3] * bt[10] * sH[10]);
           }
           if (v.oct > 0 && g.bOct > 0) {
             const a = BP.octave.a;
-            bloom += g.bOct * bn.octave * v.oct * (a[0] * bt[4] * sH[4] + a[1] * bt[8] * sH[8] + a[2] * bt[16] * sH[16]);
+            bloom += g.bOct * bn.octave * v.oct * (a[0] * bt[4] * sH[4] + a[1] * bt[8] * sH[8]);
           }
           if (v.both > 0 && g.bBoth > 0) {
             const a = BP.both.a;
-            bloom += g.bBoth * bn.both * v.both * (a[0] * bt[3] * sH[3] + a[1] * bt[6] * sH[6] + a[2] * bt[9] * sH[9] + a[3] * bt[12] * sH[12]);
+            bloom += g.bBoth * bn.both * v.both * (a[0] * bt[6] * sH[6] + a[1] * bt[9] * sH[9] + a[2] * bt[12] * sH[12]);
           }
           const bl = g.bloom * mR * LAYER_LEVELS.bloom * v.pres * bloom;
           dry += bl;

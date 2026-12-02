@@ -107,12 +107,12 @@ and the body of the heartbeat. No sound is a bare tone.
 | Element | What changed | Declared numbers |
 | --- | --- | --- |
 | Tracking tone | eight harmonics of the measured pitch x 32, all from one phase (nothing in a voice beats); levelled per character | `pitchTauS` 0.8 s (was 0.15: the fast estimate wanders by hundreds of cents a second), `toneLoudnessTauS` 1 s |
-| Blooms | golden ratio: sub-octave, doubling and a tenth (m 1, 2, 5, 10 of the half-frequency phase); octave: m 4, 8, 16; both: m 3, 6, 9, 12. No shared partial | `BLOOM_PARTIALS` |
+| Blooms | Partials of the half-frequency phase, each weighted by the harmonic interference function (harmonic squared over its Fibonacci number, 12 harmonics; Merrick, Interference Theory, principle 6). Golden ratio: m 1, 3, 5, 10 (m 3 and 5 are a 5 to 3 major sixth, the greatest resonance beside the golden ratio's damping); octave: m 4, 8; both: m 6, 9, 12 around partial 9, the harmonic centre. No shared partial | `BLOOM_SETS`, `interference` |
 | Bed | a chord of resonant air tuned to `SlowFrame.tracks[band=alpha].freq.v` x 32 / 2 (`BedControl.freqHz`); fuller and deeper as alpha rises | `bedPitchTauS` 4 s, `CHARACTERS[id].bed` |
 | Heartbeat | harmonics 1, 2, 3, 4, 6, 8, 10, 12 of the pulse pitch, upper ones dying first, 60 ms raised-cosine attack | `heartPitchHz` 76, `VOICE_PARAMS` |
 | Breath guide | air through a soft band that opens with the lungs; the tone voice is the character at 110 Hz with its fifth | `VOICE_PARAMS` |
 | Space (`space.ts`) | one static late tail for every layer: predelay >= 80 ms, three allpass diffusers, eight delay lines 47 to 137 ms in a Householder loop, low-passed, decorrelated left and right. Decays to exact zero | `SPACE_PARAMS`, `SPACE_SENDS`, `settings.space.amount` |
-| Turbulence | each tone carries a band of air around its pitch and its character's rough harmonics; its golden ratio bloom amount (or `VoiceControl.rough` from the vortex damping model, docs/spec/vortex-physics.md section 13) damps the air and moves the harmonics to the golden-damped series (each harmonic the one below divided by phi) | `VOICE_PARAMS.airQ`, `airLevel`, `settings.turbulence.amount` |
+| Turbulence | each tone carries a band of air around its pitch and its character's rough harmonics; its golden ratio bloom amount (or `VoiceControl.rough` from the vortex damping model, docs/spec/vortex-physics.md section 13) damps the air and moves the harmonics to the Fibonacci-damped series (harmonic n divided by the nth Fibonacci number, which tends to a step of one over phi) | `VOICE_PARAMS.airQ`, `airLevel`, `settings.turbulence.amount` |
 
 Why the tone and bloom sends are low: the tail of a tone is at the same frequencies as the tone, so the
 two add in or out of phase as the measured pitch wanders, and that is a level change that is not in the

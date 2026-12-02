@@ -263,6 +263,24 @@ export function toneTable(c: SoundCharacter, hz: number, sh: Shape, out: Float64
 export const PHI = (1 + Math.sqrt(5)) / 2;
 
 let laminarNorm = 0;
+/** The first twelve Fibonacci numbers: the damping series of the harmonic interference model. */
+export const FIBONACCI = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144] as const;
+
+/**
+ * The harmonic interference function (Merrick, Interference Theory, principle 6): the square of
+ * harmonic n over the nth Fibonacci number, n = 1..12. Resonance (n squared) held by golden ratio
+ * damping (the Fibonacci series). It peaks at harmonic 4 and returns to 1 at harmonic 12; from
+ * harmonic 13 up, partials die out (principle 15), so it is 0 there.
+ */
+export function interference(n: number): number {
+  return n >= 1 && n <= 12 ? (n * n) / FIBONACCI[n - 1] : 0;
+}
+
+/** Golden ratio damping of harmonic n on its own: 1 over the nth Fibonacci number (0 above 12). */
+export function fibonacciDamping(n: number): number {
+  return n >= 1 && n <= 12 ? 1 / FIBONACCI[n - 1] : 0;
+}
+
 /**
  * The golden-damped voicing: each harmonic is the one below it divided by the golden ratio
  * (1, 0.618, 0.382, 0.236, ...), the smoothest roll-off a harmonic series can have. A tone moves
@@ -279,7 +297,7 @@ export function laminarTable(c: SoundCharacter, hz: number, sh: Shape, out: Floa
     for (let k = 1; k <= 8; k++) {
       const hzK = k * f0;
       const roll = hzK > NORM_SHAPE.rolloffStartHz ? NORM_SHAPE.rolloffStartHz / hzK : 1;
-      const a = Math.pow(PHI, -(k - 1)) * roll * aWeight(hzK);
+      const a = fibonacciDamping(k) * roll * aWeight(hzK);
       p += a * a;
     }
     laminarNorm = aWeight(f0) / Math.sqrt(p);
@@ -291,7 +309,7 @@ export function laminarTable(c: SoundCharacter, hz: number, sh: Shape, out: Floa
     const hzK = k * hz;
     let g = hzK >= hi ? 0 : hzK > sh.rolloffStartHz ? Math.pow(sh.rolloffStartHz / hzK, sh.rollExp) : 1;
     if (hzK > lo && hzK < hi) g *= (hi - hzK) / (hi - lo);
-    out[k - 1] = laminarNorm * Math.pow(PHI, -(k - 1)) * g;
+    out[k - 1] = laminarNorm * fibonacciDamping(k) * g;
   }
 }
 

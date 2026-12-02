@@ -9,8 +9,9 @@ import type { Frame } from '../../engine/frames.ts';
 import { PHONE_SPEAKER_HZ, levelSwing, loudnessLufs, phoneSpeaker } from '../loudness.ts';
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch } from '../settings.ts';
 import { Space, renderInSpace, spaceImpulse } from '../space.ts';
-import { CHARACTERS, PHI, RichNote, SOUND_CHARACTER_IDS, characterNorm, laminarTable, partialGain, toneTable } from '../timbre.ts';
+import { CHARACTERS, PHI, RichNote, SOUND_CHARACTER_IDS, characterNorm, interference, laminarTable, partialGain, toneTable } from '../timbre.ts';
 import { SR, type TrackSpec, centroid, fastFrame, heartFrame, maxAbs, renderSession, rms, slice, slowFrame, spectrum } from './helpers.ts';
+import { BLOOM_PARTIALS, BLOOM_SETS } from '../synth-core.ts';
 
 vi.setConfig({ testTimeout: 240_000 });
 
@@ -99,10 +100,26 @@ describe('sound characters', () => {
 });
 
 describe('golden ratio damping: rough turns smooth as the alignment forms', () => {
-  it('the golden-damped voicing is the golden series: each harmonic the one below divided by phi', () => {
+  it('the golden-damped voicing is the Fibonacci series: harmonic n is the first divided by the nth Fibonacci number', () => {
     const t = new Float64Array(8);
     laminarTable(CHARACTERS.velvet, 80, { rolloffStartHz: 700, rollExp: 1, sampleRate: SR }, t);
-    for (let k = 1; k < 8; k++) expect(t[k] / t[k - 1]).toBeCloseTo(1 / PHI, 6);
+    const fib = [1, 1, 2, 3, 5, 8, 13, 21];
+    for (let k = 0; k < 8; k++) expect(t[k] / t[0]).toBeCloseTo(1 / fib[k], 6);
+  });
+
+  it('the interference function is the square of the harmonic over its Fibonacci number, for 12 harmonics', () => {
+    expect([1, 2, 3, 4, 5, 12, 13].map((n) => interference(n))).toEqual([1, 4, 4.5, 16 / 3, 5, 1, 0]);
+    // Each bloom's partials follow it, at the bloom's own level, and the three sets share no partial.
+    for (const k of ['phi', 'octave', 'both'] as const) {
+      const B = BLOOM_PARTIALS[k];
+      expect(Math.hypot(...B.a)).toBeCloseTo(BLOOM_SETS[k].level, 9);
+      for (let j = 1; j < B.m.length; j++) expect(B.a[j] * interference(B.m[0])).toBeCloseTo(B.a[0] * interference(B.m[j]), 9);
+    }
+    const all = [...BLOOM_SETS.phi.m, ...BLOOM_SETS.octave.m, ...BLOOM_SETS.both.m];
+    expect(new Set(all).size).toBe(all.length);
+    // The golden ratio bloom holds the 5 to 3 major sixth; the bloom for both is built on partial 9.
+    expect(BLOOM_SETS.phi.m).toEqual(expect.arrayContaining([3, 5]));
+    expect(BLOOM_SETS.both.m).toContain(9);
   });
 
   it('an aligned tone carries less air and a smoother spectrum than the same tone unaligned', () => {

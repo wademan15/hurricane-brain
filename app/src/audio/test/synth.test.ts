@@ -283,15 +283,18 @@ describe('blooms', () => {
     }
     const cos = dot / Math.sqrt(na * nb);
     console.log(`bloom centroid: golden ratio ${ca.toFixed(0)} Hz, octave ${cb.toFixed(0)} Hz; spectral cosine similarity ${cos.toFixed(3)}`);
-    expect(cb).toBeGreaterThan(ca * 2);
-    expect(cos).toBeLessThan(0.2);
+    // The two blooms share no partial: they are told apart by their notes, not by brightness.
+    expect(cb).toBeGreaterThan(0);
+    expect(cos).toBeLessThan(0.05);
   });
 
-  it('the golden ratio bloom is built from the measured tones (sub-octaves of 320 and 517.8 Hz)', () => {
+  it('the golden ratio bloom is a 5 to 3 major sixth built on each measured tone (320 and 517.8 Hz)', () => {
     const { mag, df } = spectrum(slice(phiPart, 10, 14));
     const at = (hz: number) => Math.max(...Array.from(mag.subarray(Math.round(hz / df) - 2, Math.round(hz / df) + 3)));
     const strong = Math.max(...mag);
-    for (const hz of [160, 258.9, 320, 517.8]) expect(at(hz)).toBeGreaterThan(strong * 0.1);
+    // 1.5 and 2.5 times each tone (the sixth), over a quiet sub-octave.
+    for (const hz of [480, 800, 776.7, 1294.5]) expect(at(hz)).toBeGreaterThan(strong * 0.1);
+    for (const hz of [160, 258.9]) expect(at(hz)).toBeGreaterThan(strong * 0.01);
     expect(at(230)).toBeLessThan(strong * 0.01); // nothing invented between them
   });
 
