@@ -252,6 +252,19 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   );
 
   if (phone) {
+    // The same readout, in the same place, under the picture on pages 1 and 2.
+    const readout = (
+      <div className="inst-page-under">
+        <div className="inst-page-read">
+          {word}
+          <RatioNums sig={sig} />
+        </div>
+        <div className="inst-chains">
+          <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
+          <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+        </div>
+      </div>
+    );
     const go = (i: number) => {
       const el = pagerRef.current;
       if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
@@ -292,22 +305,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
             <div className="inst-page-pic">{p.picture}</div>
-            <div className="inst-page-read">
-              {word}
-              <RatioNums sig={sig} />
-            </div>
+            {readout}
             {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
           </section>
           <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
             <div className="inst-page-pic inst-page-own">{ownView}</div>
-            <div className="inst-page-read">
-              {p.layout === 'dial' ? <div className="inst-dial-sub"><span className="inst-dial-word">{word}</span><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
-              <RatioNums sig={sig} />
-            </div>
-            <div className="inst-chains">
-              <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
-              <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
-            </div>
+            {readout}
           </section>
           <section className="inst-page inst-page-data" aria-label="Waves">
             <div className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></div>

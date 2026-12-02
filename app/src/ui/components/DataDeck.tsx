@@ -238,10 +238,11 @@ export function BandHistory({ since = null }: { since?: number | null }) {
     }
     // Each line named at its latest value when there is room; otherwise the key below names them.
     if (h < 5 * 13) return;
-    const last = hist[hist.length - 1];
-    const ends = BANDS.map((b) => ({ b, v: last?.[b] ?? null })).filter((e) => e.v !== null)
+    // Each line's latest measured value (the newest frame may carry none for a band).
+    const lastOf = (b: BandName) => { for (let i = hist.length - 1; i >= Math.max(0, hist.length - 8); i--) { const v = hist[i]?.[b]; if (v !== null && v !== undefined) return v; } return null; };
+    const ends = BANDS.map((b) => ({ b, v: lastOf(b) })).filter((e) => e.v !== null)
       .map((e) => ({ b: e.b, y: h - 4 - (Math.max(0, e.v!) / max) * (h - 8) })).sort((a, b2) => a.y - b2.y);
-    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 12) ends[i].y = ends[i - 1].y + 12;
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
     const over = ends.length ? Math.max(0, ends[ends.length - 1].y - (h - 6)) : 0;
     ctx.font = `12px ${css(c, '--font-body', 'system-ui')}`;
     ctx.textAlign = 'left';
