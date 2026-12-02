@@ -4,9 +4,12 @@
 #   lab/native/build.sh      (from anywhere; needs cargo; works offline once the registry is warm)
 #
 # 1. Copies crates/hb-engine to lab/native/gen/hb-engine (git-ignored) and applies
-#    patches/two_composite.patch, which adds the parameter `peak_test_sites` ("all" = the engine as
-#    it is, the default; "composites" = the two-composite peak test). With the default the copy
-#    gives byte-identical frames to the engine in crates/ (lab/native/check_identical.py).
+#    patches/peak_test.patch, which adds two lab parameters: `peak_test_sites` ("all" = the
+#    engine as it is, the default; "composites" = the two-composite peak test) and
+#    `composite_dof` ("min" = the engine as it is, the default; "measured" = a composite's
+#    degrees of freedom from the measured correlation of its members, with
+#    `composite_rho_margin`). With the defaults the copy gives byte-identical frames to the
+#    engine in crates/ (lab/native/check_identical.py).
 # 2. Builds eeg-run (the engine copy over a fixture, compact JSON out) and ppg-run (the headset
 #    pulse detector of crates/hb-heart called directly, plus the timing variants of
 #    src/ppg_variant.rs).
@@ -19,7 +22,7 @@ root=$(cd "$here/../.." && pwd)
 rm -rf "$here/gen"
 mkdir -p "$here/gen"
 cp -r "$root/crates/hb-engine" "$here/gen/hb-engine"
-(cd "$here/gen" && patch -p0 -s < "$here/patches/two_composite.patch")
+(cd "$here/gen" && patch -p0 -s < "$here/patches/peak_test.patch")
 # The copy lives outside the repo workspace: give it literal package fields.
 sed -i -e 's/^version.workspace = true/version = "0.1.0"/' \
        -e 's/^edition.workspace = true/edition = "2021"/' \

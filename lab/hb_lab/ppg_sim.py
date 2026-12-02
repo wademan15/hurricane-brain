@@ -12,6 +12,7 @@ recalled from the literature on finger and forehead PPG, not measured on this he
   * the reflected wave's size varies beat to beat (it moves the peak a little, the upstroke hardly);
   * transit time varies beat to beat by a few milliseconds, partly with breathing;
   * baseline wander with breathing and a slow drift, each of the order of the pulse amplitude;
+    the drift is below the pulse band ("smooth") unless a condition says otherwise ("rw");
   * sensor noise as a fraction of the pulse amplitude ("noise" below). The Muse's real figure is
     not known to us; results are therefore given across a range of it.
 
@@ -34,6 +35,12 @@ class Condition:
     pink: float = 0.0             # 1/f noise SD (0.5 to 8 Hz), fraction of the pulse amplitude
     resp_wander: float = 0.0      # baseline wander with breathing, amplitude, fraction of pulse amplitude
     drift: float = 0.0            # slow baseline drift SD (time constant 20 s), fraction of pulse amplitude
+    drift_kind: str = "smooth"    # "smooth": the drift has no power above about 0.3 Hz (vasomotion, posture,
+                                  #   slow contact change: below the pulse band);
+                                  # "rw": a random walk sampled at 4 Hz and joined linearly, whose
+                                  #   1/f^2 tail reaches into the pulse band (contact pressure changing
+                                  #   continually). With drift 1.5 that tail is about 14% of the pulse
+                                  #   amplitude between 0.5 and 5 Hz, the largest timing error source.
     amp_resp: float = 0.0         # pulse amplitude modulation with breathing (fraction)
     amp_rand: float = 0.0         # pulse amplitude random variation per beat (fraction, slowly varying)
     dicrotic_var: float = 0.0     # reflected wave amplitude variation per beat (fraction, slowly varying)
@@ -72,6 +79,8 @@ CONDITIONS = {
 }
 for _k in ("clean", "still", "still_noisy", "moving"):
     CONDITIONS[_k + "_rounded"] = replace(CONDITIONS[_k], name=_k + "_rounded", shape="rounded")
+# "still" with the contact-pressure random walk: drift power reaching into the pulse band
+CONDITIONS["still_rw"] = replace(CONDITIONS["still"], name="still_rw", drift_kind="rw")
 
 
 @dataclass
@@ -157,10 +166,16 @@ def make_ppg(seed, rmssd_target_ms, cond: Condition, duration=300.0, amp=200.0, 
     # breathing phase as a function of time (interpolated from the beats), for the baseline wander
     resp_t = np.interp(t, r_times, resp_at_beat)
     wander = cond.resp_wander * np.sin(resp_t + 2.0)
-    if cond.drift > 0:
+    if cond.drift > 0 and cond.drift_kind == "rw":
         m = n // 16 + 2
         z = _ar1(rng, m, float(np.exp(-16 / FS / 20.0)))
         wander = wander + cond.drift * np.interp(np.arange(n) / 16.0, np.arange(m), z)
+    elif cond.drift > 0:
+        # the same 20 s Lorentzian, rolled off steeply above 0.3 Hz
+        f = np.fft.rfftfreq(n, 1 / FS)
+        w = 1.0 / np.sqrt(1.0 + (f / (1.0 / (2 * np.pi * 20.0))) ** 2) / np.sqrt(1.0 + (f / 0.3) ** 8)
+        z = np.fft.irfft(w * (rng.standard_normal(f.size) + 1j * rng.standard_normal(f.size)), n)
+        wander = wander + cond.drift * z / z.std()
 
     def pink(sd):
         if sd <= 0:
@@ -198,9 +213,33 @@ def make_ppg(seed, rmssd_target_ms, cond: Condition, duration=300.0, amp=200.0, 
 
     data = np.empty((n, 3), np.float32)
     gains = (0.0, 1.0, 0.4)          # ambient, infrared, red
+    inband = {}
     for c, g in enumerate(gains):
-        x = dc + amp * (g * pulse + wander + art + cond.noise * rng.standard_normal(n) + pink(cond.pink))
+        sensor = cond.noise * rng.standard_normal(n) + pink(cond.pink)
+        x = dc + amp * (g * pulse + wander + art + sensor)
         data[:, c] = x.astype(np.float32)
+        if c == 1:
+            inband = inband_levels(g * pulse, sensor, wander)
     truth = {"seed": seed, "rmssd_target_ms": rmssd_target_ms, "condition": cond.name, "mean_rr_s": mean_rr,
-             "duration_s": duration, "events": events}
+             "duration_s": duration, "events": events, **inband}
     return PpgRecording(data=data, imu=imu, r_times=r_times, onset_times=onset, truth=truth)
+
+
+def _band(x, lo=0.5, hi=5.0):
+    from scipy.signal import butter, sosfiltfilt
+    sos = np.vstack([butter(2, lo, "high", fs=FS, output="sos"), butter(2, hi, "low", fs=FS, output="sos")])
+    return sosfiltfilt(sos, x)
+
+
+def inband_levels(pulse, sensor, wander):
+    """Noise in the detector's band (0.5 to 5 Hz, the engine's ppg_band), as a fraction of the
+    band-passed pulse's typical height (median beat peak minus trough). This is the axis on which
+    a real recording can be placed: on a real headset the same ratio can be measured from the
+    residual around an averaged pulse."""
+    bp = _band(pulse)
+    if not np.any(bp):
+        return {"inband_sensor": None, "inband_wander": None}
+    k = int(1.0 * FS)
+    heights = [bp[i:i + k].max() - bp[i:i + k].min() for i in range(int(10 * FS), bp.size - k, k)]
+    h = float(np.median(heights))
+    return {"inband_sensor": float(_band(sensor).std() / h), "inband_wander": float(_band(wander).std() / h)}

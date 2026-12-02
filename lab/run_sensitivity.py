@@ -17,13 +17,22 @@ variant. Variants differ only in engine parameters:
   two_comp        peak_test_sites "composites": test at the temporal and frontal composites only
                   (alpha_peak / 2 each); smoothing as in `current`
   two_comp_no_smooth   both changes
-(`peak_test_sites` exists only in the lab copy: lab/native/patches/two_composite.patch.)
+  two_comp_keff   two_comp with composite_dof "measured" (a composite's degrees of freedom from the
+                  measured rank correlation of its members' flattened spectra)
+  all_keff        the current 7-site test with composite_dof "measured"
+  all_keff_m20, all_keff_m40   all_keff with composite_rho_margin 0.2, 0.4
+(`peak_test_sites`, `composite_dof` and `composite_rho_margin` exist only in the lab copy:
+lab/native/patches/peak_test.patch.)
+
+Commands: sens, sens_extra (the *_keff variants), false N, false_extra N, margin, tables.
+LAB_PROCS sets the number of worker processes. Report: lab/results/2026-12-01-headset-rmssd-and-sensitivity.md.
 
 Widths are the standard deviation of the rhythm's Gaussian spectral shape, as everywhere in the spec
 (full width at half height = 2.355 x that). SNR is peak density over background density at the centre.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import subprocess
@@ -47,6 +56,10 @@ VARIANTS = {
     "no_smooth": {"peak_smooth_hz": 0.0, "peak_smooth_rel": 0.0},
     "two_comp": {"peak_test_sites": "composites"},
     "two_comp_no_smooth": {"peak_test_sites": "composites", "peak_smooth_hz": 0.0, "peak_smooth_rel": 0.0},
+    "two_comp_keff": {"peak_test_sites": "composites", "composite_dof": "measured"},
+    "all_keff": {"composite_dof": "measured"},
+    "all_keff_m20": {"composite_dof": "measured", "composite_rho_margin": 0.2},
+    "all_keff_m40": {"composite_dof": "measured", "composite_rho_margin": 0.4},
 }
 COMMON = {"depth_enabled": False}
 NOMINAL = (5.3, 10.0, 19.0)
@@ -79,11 +92,13 @@ def make_sens(seed, snr, bw, topo, duration=120.0):
 
 
 def sens_job(args):
-    seed, snr, bw, topo = args
+    seed, snr, bw, topo = args[:4]
+    variants = args[4] if len(args) > 4 else tuple(VARIANTS)
     data, truth = make_sens(seed, snr, bw, topo)
     os.makedirs(TMP, exist_ok=True)
     res = {"seed": seed, "snr": snr, "bw": bw, "topo": topo, "variants": {}}
-    for vn, vp in VARIANTS.items():
+    for vn in variants:
+        vp = VARIANTS[vn]
         out = run_engine(os.path.join(TMP, f"s_{seed}_{vn}"), data, seed, vp)
         frames = [f for f in out["frames"] if f["t"] >= T_FROM]
         per = []
@@ -180,12 +195,13 @@ def make_background(seed, shape, duration):
 
 
 def false_job(args):
-    seed, shape, duration = args
+    seed, shape, duration = args[:3]
+    variants = args[3] if len(args) > 3 else FALSE_VARIANTS
     data = make_background(seed, shape, duration)
     os.makedirs(TMP, exist_ok=True)
     res = {"seed": seed, "shape": shape, "duration": duration, "variants": {}}
-    for vn in FALSE_VARIANTS:
-        out = run_engine(os.path.join(TMP, f"f_{seed}_{vn}"), data, seed, VARIANTS[vn])
+    for vn in variants:
+        out = run_engine(os.path.join(TMP, f"f_{shape}_{seed}_{vn}"), data, seed, VARIANTS[vn])
         d = out["diag"]
         frames = out["frames"]
         with_track = sum(1 for f in frames if any(t["state"] != "fading" for t in f["tracks"]))
@@ -199,32 +215,64 @@ def false_job(args):
     return res
 
 
-def false_jobs(n_rec=10, duration=600.0):
+def false_jobs(n_rec=10, duration=600.0, variants=None):
+    """Seeds depend on the shape and the recording number only, so runs of different lengths
+    and variant sets share their first recordings."""
     jobs = []
-    k = 0
-    for shape in FALSE_SHAPES:
+    for s_i, shape in enumerate(FALSE_SHAPES):
         for i in range(n_rec):
-            jobs.append((SEED_BASE + 500_000 + k, shape, duration))
-            k += 1
+            j = (SEED_BASE + 500_000 + 1000 * s_i + i, shape, duration)
+            jobs.append(j if variants is None else j + (variants,))
     return jobs
+
+
+EXTRA = ("two_comp_keff", "all_keff")
+MARGIN = ("all_keff_m20", "all_keff_m40")
+MARGIN_SHAPES = ("powerlaw", "knee5", "lowpass30", "highpass4")
+
+
+def merged(tag, extras=("_keff", "_margin")):
+    """Results of `tag` with the variants of `tag`_keff and `tag`_margin (same recordings, extra
+    variants) merged in. Recordings missing from `tag`_keff are dropped; `tag`_margin covers a
+    subset and is merged where present."""
+    res = load(tag)
+    for ext in extras:
+        try:
+            extra = {r["seed"]: r for r in load(tag + ext)}
+        except FileNotFoundError:
+            continue
+        out = []
+        for r in res:
+            if r["seed"] in extra:
+                r = {**r, "variants": {**r["variants"], **extra[r["seed"]]["variants"]}}
+                out.append(r)
+            elif ext != "_keff" and ext == "_margin":
+                out.append(r)
+        res = out
+    return res
 
 
 # ------------------------------------------------------------------ running and tables
 
 
-def run(tag, fn, jobs, procs=3):
+def run(tag, fn, jobs, procs=int(os.environ.get("LAB_PROCS", "3"))):
     with Pool(procs) as pool:
         res = pool.map(fn, jobs, chunksize=1)
     os.makedirs(DATA, exist_ok=True)
     path = os.path.join(DATA, f"sensitivity_{tag}.json")
-    with open(path, "w") as f:
+    with gzip.open(path + ".gz", "wt") as f:
         json.dump(res, f)
     print("wrote", path, len(res), "recordings")
     return res
 
 
 def load(tag):
-    with open(os.path.join(DATA, f"sensitivity_{tag}.json")) as f:
+    """Saved results: lab/results/data/sensitivity_<tag>.json.gz (or an uncompressed .json)."""
+    path = os.path.join(DATA, f"sensitivity_{tag}.json")
+    if os.path.exists(path + ".gz"):
+        with gzip.open(path + ".gz", "rt") as f:
+            return json.load(f)
+    with open(path) as f:
         return json.load(f)
 
 
@@ -280,14 +328,16 @@ def table_location(res, variants=tuple(VARIANTS), topo="all"):
     return "\n".join(lines)
 
 
-def table_false(res):
+def table_false(res, variants=FALSE_VARIANTS):
     lines = ["| Background | Variant | hours | windows with a passing peak (any tested site) | per tested site | frames with a track | tracks born | sites null |",
              "|---|---|---|---|---|---|---|---|"]
     for shape in FALSE_SHAPES:
         rows = [r for r in res if r["shape"] == shape]
         if not rows:
             continue
-        for v in FALSE_VARIANTS:
+        for v in variants:
+            if not all(v in r["variants"] for r in rows):
+                continue
             w = sum(r["variants"][v]["windows"] for r in rows)
             wp = sum(r["variants"][v]["windows_pass"] for r in rows)
             sw = sum(r["variants"][v]["site_windows"] for r in rows)
@@ -296,7 +346,7 @@ def table_false(res):
             ft = sum(r["variants"][v]["frames_with_track"] for r in rows)
             tk = sum(r["variants"][v]["tracks"] for r in rows)
             nul = np.mean([r["variants"][v]["null_sites"] for r in rows])
-            n_tested = 7 if v == "current" else 2
+            n_tested = 2 if v.startswith("two_comp") else 7
             hours = sum(r["duration"] for r in rows) / 3600.0
             lines.append(f"| {shape} | {v} | {hours:.2f} | {wp}/{w} = {100 * wp / max(w, 1):.2f}% | {100 * sp / max(sw * n_tested / 7, 1):.2f}% | {ft}/{fr} = {100 * ft / max(fr, 1):.2f}% | {tk} | {100 * nul:.1f}% |")
     return "\n".join(lines)
@@ -304,18 +354,30 @@ def table_false(res):
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tables"
+    if cmd == "sens_extra":
+        run("sens_keff", sens_job, [j + (EXTRA,) for j in sens_jobs()])
+        sys.exit(0)
+    if cmd == "false_extra":
+        run("false_keff", false_job, false_jobs(int(sys.argv[2]) if len(sys.argv) > 2 else 10, variants=EXTRA))
+        sys.exit(0)
+    if cmd == "margin":
+        run("sens_margin", sens_job, [j + (MARGIN,) for j in sens_jobs()])
+        run("false_margin", false_job, [j for j in false_jobs(10, variants=MARGIN) if j[1] in MARGIN_SHAPES])
+        sys.exit(0)
     if cmd == "sens":
         r = run("sens", sens_job, sens_jobs())
     elif cmd == "false":
         n_rec = int(sys.argv[2]) if len(sys.argv) > 2 else 10
         r = run("false", false_job, false_jobs(n_rec))
     if cmd in ("sens", "tables"):
-        r = load("sens")
+        r = merged("sens")
         for topo in TOPOLOGY:
-            print(table_sens(r, topo))
-        print(table_location(r))
+            print(table_sens(r, topo, tuple(v for v in VARIANTS if v in r[0]["variants"])))
+        print(table_location(r, tuple(v for v in VARIANTS if v in r[0]["variants"])))
     if cmd in ("false", "tables"):
         try:
-            print(table_false(load("false")))
+            fr = merged("false")
+            print(f"({len(fr)} recordings with every variant)")
+            print(table_false(fr, FALSE_VARIANTS + EXTRA))
         except FileNotFoundError:
             print("(false not run)")

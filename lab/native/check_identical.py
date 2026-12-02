@@ -3,7 +3,7 @@
     python3 lab/native/check_identical.py [fixture names...]
 
 Runs `hb-run` (crates/hb-engine, unmodified) and `eeg-run --full` (the copy with
-patches/two_composite.patch) on cross-check fixtures and compares the frame streams byte for
+patches/peak_test.patch) on cross-check fixtures and compares the frame streams byte for
 byte. Both binaries must be built: `cargo build -p hb-engine --release --bin hb-run` and
 `lab/native/build.sh`, with the same CARGO_TARGET_DIR (default: lab/native/target).
 """

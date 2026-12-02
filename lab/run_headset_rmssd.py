@@ -2,10 +2,12 @@
 
     lab/native/build.sh                              # once
     python3 lab/run_headset_rmssd.py main            # conditions x true RMSSD x timing modes
-    python3 lab/run_headset_rmssd.py sweep           # error against sensor noise
-    python3 lab/run_headset_rmssd.py null            # "nothing there": no pulse in the signal
-    python3 lab/run_headset_rmssd.py quality         # error against the engine's ppg_quality
+    python3 lab/run_headset_rmssd.py sweep           # error against in-band sensor noise, both pulse shapes
+    python3 lab/run_headset_rmssd.py gate            # channel-quality settings (GATES) on the same recordings
+    python3 lab/run_headset_rmssd.py null            # "nothing there": no pulse, every gate setting
+    python3 lab/run_headset_rmssd.py quality         # error against the engine's ppg_quality (not used in the report)
     python3 lab/run_headset_rmssd.py tables          # print the Markdown tables from the saved results
+    (LAB_PROCS sets the number of worker processes, default 3.)
 
 Planted beats go through a synthetic 64 Hz pulse waveform (lab/hb_lab/ppg_sim.py) and then through
 the heart engine's own code (lab/native/src/bin/ppg_run.rs):
@@ -13,15 +15,17 @@ the heart engine's own code (lab/native/src/bin/ppg_run.rs):
   peak    the same detector called directly (must agree with `engine`; checked here on every file).
   slope, foot, half, rise[@band]   the detector with the pulse timed on its upstroke; cleaning and
           RMSSD are still hb_heart's. `@8` reads the upstroke on a 0.5 to 8 Hz band-pass.
+          (Report: lab/results/2026-12-01-headset-rmssd-and-sensitivity.md.)
 
 Two truths per 60 s window, both from the planted series, over exactly the beats in the window:
   heart   RMSSD of the planted heartbeat (R wave) intervals: what a chest strap would report.
   pulse   RMSSD of the planted pulse arrival intervals: heart plus transit time variability.
           The difference between the two is physiology, not a detector error.
-Results go to lab/results/data/headset_rmssd_*.json (seeds fixed; the run is deterministic).
+Results go to lab/results/data/headset_rmssd_*.json.gz (seeds fixed; the run is deterministic).
 """
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import subprocess
@@ -44,7 +48,7 @@ RMSSD_LEVELS = (15, 30, 50, 80)
 EVAL_T = (75.0, 105.0, 135.0, 165.0, 195.0, 225.0, 255.0, 285.0)
 MATCH_S = 0.15
 
-MODES = ["engine", "peak", "slope", "foot", "half", "rise", "slope@8", "foot@8", "half@8", "rise@8"]
+MODES = ["engine", "peak", "slope", "foot", "half", "rise", "slope@8", "half@8"]
 
 
 def run_mode(base, mode):
@@ -114,15 +118,32 @@ def score(rec, out):
     return res
 
 
+def planted_flagged(rec, tol=0.2, n_med=11, span_s=30.0):
+    """Share of the planted heartbeat intervals that the engine's beat cleaning rule
+    (hb_heart::beats::BeatSeries::push, clean_tolerance 0.2 against the median of up to 11 preceding
+    intervals within 30 s) would flag on the TRUE series: a limit of the cleaning rule, not of the
+    pulse detector, and shared with the chest strap."""
+    t = rec.r_times
+    rr = np.diff(t) * 1000.0
+    flagged = 0
+    for k in range(rr.size):
+        prev = [rr[j] for j in range(k - 1, max(-1, k - 1 - n_med), -1) if t[j + 1] >= t[k + 1] - span_s]
+        if len(prev) >= 3:
+            med = float(np.median(prev))
+            flagged += abs(rr[k] - med) > tol * med
+    return flagged / max(rr.size, 1)
+
+
 def job(args):
-    tag, seed, level, cond, modes = args
+    tag, seed, level, cond, modes = args[:5]
+    params = args[5] if len(args) > 5 else {}
     rec = S.make_ppg(seed, level, cond)
     os.makedirs(TMP, exist_ok=True)
     base = os.path.join(TMP, f"{tag}_{cond.name}_{level}_{seed}")
     rec.data.tofile(base + ".f32")
     rec.imu.tofile(base + ".motion.f32")
     with open(base + ".json", "w") as f:
-        json.dump({"rate_hz": S.FS, "n_ch": 3, "params": {}}, f)
+        json.dump({"rate_hz": S.FS, "n_ch": 3, "params": params}, f)
     out = {}
     raw = {}
     for m in modes:
@@ -134,22 +155,29 @@ def job(args):
         out["_peak_equals_engine"] = a == b
     for ext in (".f32", ".motion.f32", ".json"):
         os.remove(base + ext)
-    return {"seed": seed, "level": level, "cond": cond.name, "noise": cond.noise, "modes": out}
+    return {"seed": seed, "level": level, "cond": cond.name, "noise": cond.noise, "params": params,
+            "inband_sensor": rec.truth.get("inband_sensor"), "inband_wander": rec.truth.get("inband_wander"),
+            "true_rmssd_heart": S.rmssd_ms(np.diff(rec.r_times)), "planted_flagged": planted_flagged(rec), "modes": out}
 
 
-def run(tag, jobs, procs=3):
+def run(tag, jobs, procs=int(os.environ.get("LAB_PROCS", "3"))):
     with Pool(procs) as pool:
         res = pool.map(job, jobs, chunksize=1)
     os.makedirs(DATA, exist_ok=True)
     path = os.path.join(DATA, f"headset_rmssd_{tag}.json")
-    with open(path, "w") as f:
+    with gzip.open(path + ".gz", "wt") as f:
         json.dump(res, f)
     print("wrote", path, len(res), "recordings")
     return res
 
 
 def load(tag):
-    with open(os.path.join(DATA, f"headset_rmssd_{tag}.json")) as f:
+    """Saved results: lab/results/data/headset_rmssd_<tag>.json.gz (or an uncompressed .json)."""
+    path = os.path.join(DATA, f"headset_rmssd_{tag}.json")
+    if os.path.exists(path + ".gz"):
+        with gzip.open(path + ".gz", "rt") as f:
+            return json.load(f)
+    with open(path) as f:
         return json.load(f)
 
 
@@ -193,8 +221,8 @@ def fmt(x, d=1):
     return "n/a" if x != x else f"{x:.{d}f}"
 
 
-MAIN_CONDS = ("ideal", "clean", "still", "still_noisy", "moving", "clean_rounded", "still_rounded", "still_noisy_rounded",
-              "moving_rounded")
+MAIN_CONDS = ("ideal", "clean", "still", "still_noisy", "still_rw", "moving", "clean_rounded", "still_rounded",
+              "still_noisy_rounded", "moving_rounded")
 
 
 def table_main(res, modes, truth="true_heart", conds=MAIN_CONDS):
@@ -214,7 +242,7 @@ def table_main(res, modes, truth="true_heart", conds=MAIN_CONDS):
     return "\n".join(lines)
 
 
-def cmd_main(n_seeds=24):
+def cmd_main(n_seeds=16):
     jobs = []
     k = 0
     for cond in MAIN_CONDS:
@@ -228,21 +256,23 @@ def cmd_main(n_seeds=24):
     print(table_main(res, MODES))
 
 
-SWEEP_NOISE = (0.0, 0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.16, 0.20, 0.30)
-SWEEP_MODES = ["engine", "half", "rise", "rise@8", "foot", "slope"]
+SWEEP_NOISE = (0.0, 0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.16, 0.20)
+SWEEP_MODES = ["engine", "half", "slope", "foot"]
 
 
-def cmd_sweep(n_seeds=16):
-    """Sensor noise alone on top of the 'clean' condition's wander and shape variation, no movement
-    and no transit time variation: the detector's own error as a function of noise."""
+def cmd_sweep(n_seeds=10):
+    """Sensor noise (white, plus half as much 1/f noise) on top of the 'clean' condition's wander and
+    shape variation, no movement and no transit time variation: the detector's own error as a
+    function of the noise in its band, for both pulse shapes."""
     jobs = []
     k = 0
-    for nz in SWEEP_NOISE:
-        cond = replace(S.CONDITIONS["clean"], name=f"sweep{nz:g}", noise=nz, pink=0.0)
-        for lv in RMSSD_LEVELS:
-            for i in range(n_seeds):
-                jobs.append(("sweep", SEED_BASE + 500_000 + k, lv, cond, SWEEP_MODES))
-                k += 1
+    for shape in ("notched", "rounded"):
+        for nz in SWEEP_NOISE:
+            cond = replace(S.CONDITIONS["clean"], name=f"sweep_{shape}_{nz:g}", noise=nz, pink=nz / 2, shape=shape)
+            for lv in RMSSD_LEVELS:
+                for i in range(n_seeds):
+                    jobs.append(("sweep", SEED_BASE + 500_000 + k, lv, cond, SWEEP_MODES))
+                    k += 1
     res = run("sweep", jobs)
     print(table_sweep(res))
 
@@ -250,34 +280,96 @@ def cmd_sweep(n_seeds=16):
 def table_sweep(res, modes=None, truth="true_pulse"):
     modes = modes or SWEEP_MODES
     lines = []
-    for m in modes:
-        lines.append(f"\n**{m}** (bias / rms of reported - true pulse RMSSD, ms)\n")
-        lines.append("| Noise, % of pulse amplitude | " + " | ".join(f"true {lv}" for lv in RMSSD_LEVELS) + " | beat time SD ms | reported |")
-        lines.append("|---|" + "---|" * (len(RMSSD_LEVELS) + 2))
+    for shape in ("notched", "rounded"):
+      for m in modes:
+        lines.append(f"\n**{m}, {shape} pulse** (bias / rms of reported - true pulse RMSSD, ms)\n")
+        lines.append("| Sensor noise (white SD, % of pulse) | in-band noise, % of pulse height | " + " | ".join(f"true {lv}" for lv in RMSSD_LEVELS) + " | beat time SD ms | reported |")
+        lines.append("|---|---|" + "---|" * (len(RMSSD_LEVELS) + 2))
         for nz in SWEEP_NOISE:
-            rows = [r for r in res if abs(r["noise"] - nz) < 1e-9]
+            rows = [r for r in res if abs(r["noise"] - nz) < 1e-9 and r["cond"].startswith(f"sweep_{shape}_")]
+            if not rows:
+                continue
             cells = []
             for lv in RMSSD_LEVELS:
                 s = summarize([r for r in rows if r["level"] == lv], m, truth)
                 cells.append(f"{s['bias']:+.1f} / {fmt(s['rms'])}")
             s = summarize(rows, m, truth)
-            lines.append(f"| {100 * nz:g} | " + " | ".join(cells) + f" | {fmt(s['sigma_t'], 2)} | {100 * s['reported']:.0f}% |")
+            ib = np.median([r["inband_sensor"] for r in rows if r.get("inband_sensor") is not None] or [float("nan")])
+            lines.append(f"| {100 * nz:g} | {100 * ib:.1f} | " + " | ".join(cells) + f" | {fmt(s['sigma_t'], 2)} | {100 * s['reported']:.0f}% |")
     return "\n".join(lines)
 
 
-def cmd_null(n_seeds=40):
-    jobs = [("null", SEED_BASE + 900_000 + i, 30, S.CONDITIONS["no_pulse"], ["engine", "rise"]) for i in range(n_seeds)]
+# Channel-quality settings tried against the dropout of high-variability pulses (the pulse
+# quality is periodicity x regularity, and a fast-changing rate lowers both).
+GATES = {
+    "default": {},
+    "regtol25": {"ppg_regularity_tol": 0.25},
+    "minq35": {"ppg_min_quality": 0.35},
+    "regtol25_minq35": {"ppg_regularity_tol": 0.25, "ppg_min_quality": 0.35},
+}
+GATE_CONDS = ("clean", "still", "still_noisy", "moving", "still_rounded")
+NULL_CONDS = ("no_pulse", "no_pulse_still", "no_pulse_noisy")
+
+
+def _null_conds():
+    S.CONDITIONS.setdefault("no_pulse_still", replace(S.CONDITIONS["no_pulse"], name="no_pulse_still", small_moves_per_min=0.0, big_moves_per_min=0.0))
+    S.CONDITIONS.setdefault("no_pulse_noisy", replace(S.CONDITIONS["no_pulse"], name="no_pulse_noisy", noise=0.2, pink=0.2, small_moves_per_min=6.0))
+    return [S.CONDITIONS[c] for c in NULL_CONDS]
+
+
+def cmd_null(n_seeds=20):
+    """'Nothing there': noise, wander and movement with no pulse, for every gate setting."""
+    jobs = []
+    for gname, gp in GATES.items():
+        for ci, cond in enumerate(_null_conds()):
+            for i in range(n_seeds):
+                jobs.append((f"null_{gname}", SEED_BASE + 900_000 + 100 * ci + i, 30, cond, ["engine", "half"], gp))
     res = run("null", jobs)
     print(table_null(res))
 
 
 def table_null(res):
-    lines = ["| Timing | recordings | 60 s windows | windows with an RMSSD reported | beats emitted per minute |", "|---|---|---|---|---|"]
-    for m in ("engine", "rise"):
-        nw = sum(len(r["modes"][m]["windows"]) for r in res)
-        rep = sum(1 for r in res for w in r["modes"][m]["windows"] if w["est"] is not None)
-        nb = sum(r["modes"][m]["n_beats"] for r in res)
-        lines.append(f"| {m} | {len(res)} | {nw} | {rep} | {nb / (len(res) * 5.0):.2f} |")
+    lines = ["| Gate setting | Signal | Timing | recordings | 60 s windows | windows with an RMSSD reported | beats emitted per minute |", "|---|---|---|---|---|---|---|"]
+    for gname, gp in GATES.items():
+        for cn in NULL_CONDS:
+            rows = [r for r in res if r["cond"] == cn and r.get("params", {}) == gp]
+            if not rows:
+                continue
+            for m in ("engine", "half"):
+                nw = sum(len(r["modes"][m]["windows"]) for r in rows)
+                rep = sum(1 for r in rows for w in r["modes"][m]["windows"] if w["est"] is not None)
+                nb = sum(r["modes"][m]["n_beats"] for r in rows)
+                lines.append(f"| {gname} | {cn} | {m} | {len(rows)} | {nw} | {rep} | {nb / (len(rows) * 5.0):.2f} |")
+    return "\n".join(lines)
+
+
+def cmd_gate(n_seeds=10):
+    """The same recordings under each gate setting: how often an RMSSD is reported, and its error."""
+    jobs = []
+    k = 0
+    for cond in GATE_CONDS:
+        for lv in RMSSD_LEVELS:
+            for i in range(n_seeds):
+                for gname, gp in GATES.items():
+                    jobs.append((f"gate_{gname}", SEED_BASE + 300_000 + k, lv, S.CONDITIONS[cond], ["engine", "half"], gp))
+                k += 1
+    res = run("gate", jobs)
+    print(table_gate(res))
+
+
+def table_gate(res):
+    lines = ["| Gate setting | Timing | " + " | ".join(f"true {lv}: reported / rms / p95" for lv in RMSSD_LEVELS) + " | missed beats per 1000 | planted intervals the cleaning rule flags |",
+             "|---|---|" + "---|" * (len(RMSSD_LEVELS) + 2)]
+    for gname, gp in GATES.items():
+        rows = [r for r in res if r.get("params", {}) == gp]
+        for m in ("engine", "half"):
+            cells = []
+            for lv in RMSSD_LEVELS:
+                sm = summarize([r for r in rows if r["level"] == lv], m)
+                cells.append(f"{100 * sm['reported']:.0f}% / {fmt(sm['rms'])} / {fmt(sm['p95'])}")
+            sm = summarize(rows, m)
+            pf = np.mean([r["planted_flagged"] for r in rows if r["level"] == 80])
+            lines.append(f"| {gname} | {m} | " + " | ".join(cells) + f" | {fmt(sm['missed_per_1000'])} | {100 * pf:.1f}% at true 80 |")
     return "\n".join(lines)
 
 
@@ -289,13 +381,13 @@ def cmd_quality(n_seeds=10):
         cond = replace(S.CONDITIONS["still"], name=f"q{nz:g}", noise=nz)
         for lv in RMSSD_LEVELS:
             for i in range(n_seeds):
-                jobs.append(("quality", SEED_BASE + 700_000 + k, lv, cond, ["engine", "rise"]))
+                jobs.append(("quality", SEED_BASE + 700_000 + k, lv, cond, ["engine"]))
                 k += 1
     res = run("quality", jobs)
     print(table_quality(res))
 
 
-def table_quality(res, modes=("engine", "rise")):
+def table_quality(res, modes=("engine",)):
     edges = [0.0, 0.45, 0.55, 0.65, 0.75, 0.85, 1.01]
     lines = []
     for m in modes:
@@ -318,7 +410,7 @@ def cmd_tables():
     print(table_main(res, MODES, "true_heart"))
     print("\n## main, against true pulse RMSSD")
     print(table_main(res, MODES, "true_pulse"))
-    for tag, fn in (("sweep", table_sweep), ("null", table_null), ("quality", table_quality)):
+    for tag, fn in (("sweep", table_sweep), ("null", table_null), ("gate", table_gate), ("quality", table_quality)):
         try:
             print(f"\n## {tag}")
             print(fn(load(tag)))
@@ -328,4 +420,4 @@ def cmd_tables():
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "main"
-    {"main": cmd_main, "sweep": cmd_sweep, "null": cmd_null, "quality": cmd_quality, "tables": cmd_tables}[cmd]()
+    {"main": cmd_main, "sweep": cmd_sweep, "null": cmd_null, "gate": cmd_gate, "quality": cmd_quality, "tables": cmd_tables}[cmd]()
