@@ -17,7 +17,7 @@ import { SOUNDSCAPE_LABEL } from './HeadsetSoundSettings';
 export type HoldingState = '' | 'phi' | 'oct' | 'both';
 
 const REWARDS: { value: RewardSound; label: string }[] = [
-  { value: 'birds', label: 'Birds' },
+  { value: 'harp', label: 'Harp' },
   { value: 'swell', label: 'Swell' },
   { value: 'bowl', label: 'Bowl' },
   { value: 'none', label: 'None' },
@@ -174,7 +174,7 @@ export function SoundMixer(p: SoundMixerProps) {
             <Group title="Heart">
               <div className="mix-row stack">
                 <span>Beat</span>
-                <Chips label="Heartbeat voice" value={hf.heartSound} options={[{ value: 'crickets', label: 'Cricket' }, { value: 'pulse', label: 'Soft pulse' }]} onChange={(v) => setFb({ heartSound: v })} />
+                <Chips label="Heartbeat voice" value={hf.heartSound} options={[{ value: 'crickets', label: 'Soft note' }, { value: 'pulse', label: 'Soft pulse' }]} onChange={(v) => setFb({ heartSound: v })} />
               </div>
             </Group>
           ) : null}
