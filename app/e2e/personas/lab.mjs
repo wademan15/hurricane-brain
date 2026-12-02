@@ -97,6 +97,8 @@ export function verdict(frames, t0 = 0, t1 = Infinity) {
     goldenCloseness: r(mean(pick((f) => f.cascades.phi.closeness)), 3),
     goldenChanceA: r(mean(pick((f) => f.cascades.phi.chance.a.closeness)), 3),
     goldenP: r(mean(pick((f) => f.cascades.phi.chance.a.p)), 3),
+    /** Fraction of frames where golden ratio alignment is above chance (the engine's excess against chance A). */
+    goldenExcess: frac((f) => (val(f.cascades.phi.excess_a) ?? 0) > 0),
     octaveCloseness: r(mean(pick((f) => f.cascades.octave.closeness)), 3),
     octaveChanceA: r(mean(pick((f) => f.cascades.octave.chance.a.closeness)), 3),
     thetaAlphaPairFrames: ratios.length,

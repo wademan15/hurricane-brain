@@ -46,9 +46,12 @@ export const SIM = {
   mainsHz: 50,
   mainsUv: 1.2,
   /** Rhythms. rmsUv is at a sensor with weight 1; widths are full width at half height. */
-  alpha: { hz: 10.0, widthHz: 0.8, rmsUv: 7.5, wanderHz: 0.1, weights: [1, 0.45, 0.45, 1] },
+  alpha: { hz: 10.0, widthHz: 0.8, rmsUv: 6.0, wanderHz: 0.1, weights: [1, 0.45, 0.45, 1] },
   theta: { hz: 6.6, widthHz: 0.7, rmsUv: 2.8, wanderHz: 0.06, weights: [0.8, 1, 1, 0.8] },
-  beta: { hz: 17.2, widthHz: 1.8, rmsUv: 2.0, wanderHz: 0.25, weights: [1, 0.9, 0.9, 1] },
+  /** Beta sits at 1.8 x alpha, clear of the golden ratio (1.618) and the octave (2) even as both
+   *  wander. At 17.2 Hz (1.72 x alpha) it wandered to 16.7 Hz in one seed and the engine, rightly,
+   *  measured a golden ratio pair: a persona meant to be non-golden must not be near-golden. */
+  beta: { hz: 18.0, widthHz: 1.8, rmsUv: 1.6, wanderHz: 0.25, weights: [1, 0.9, 0.9, 1] },
   /** The golden persona's theta, planted at alpha / 1.618: a little stronger, so it is there most of the time. */
   goldenThetaUv: 4.0,
   /** Share of each rhythm common to both hemispheres. */

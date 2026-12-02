@@ -8,9 +8,13 @@
  * The link (headset.ts) is not tidy either: bursts by connection event, catch-up after a late
  * timer, shuffled notifications, a rare lost one, counters that wrap in the first minute.
  *
- * The story is a slow tour (SIM.tour, 300 s a cycle): no rhythm, alpha alone, an octave partner,
- * a golden ratio partner, both, and back. Whether the app shows "octave", "golden ratio" or
- * nothing at each point is the engine's measurement of that signal, not a script.
+ * Scenes (SIM_SCENES). The default, "realistic", is an ordinary resting person: alpha, a theta
+ * rhythm at 6.6 Hz and a weak beta at 18 Hz, none of them at a golden ratio or an octave, with
+ * natural blinks and an occasional jaw burst. The engine should, and does, read "not holding"
+ * there. "golden" is the same person with theta planted at alpha / 1.618. "tour" is a slow
+ * 300 s story (SIM.tour): no rhythm, alpha alone, an octave partner, a golden ratio partner, both,
+ * and back. In every scene the rhythms have real widths and wax and wane; whether the app shows
+ * "octave", "golden ratio" or nothing is the engine's measurement of that signal, not a script.
  *
  * Deterministic: the signal and which notifications are lost depend on the seed only. When the
  * bursts arrive depends on the browser's timers, as it does with a real radio.
@@ -52,17 +56,27 @@ class Char extends EventTarget {
   }
 }
 
+export type SimScene = 'realistic' | 'golden' | 'tour';
+
+/** The simulator's scenes, default first. */
+export const SIM_SCENES: readonly { id: SimScene; label: string }[] = [
+  { id: 'realistic', label: 'Realistic' },
+  { id: 'golden', label: 'Golden ratio' },
+  { id: 'tour', label: 'Tour of every state' },
+];
+
 export interface SimMuse {
   bluetooth: BluetoothLike;
   stop(): void;
 }
 
-export function createSimMuse(): SimMuse {
+export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
+  const scene = opts.scene ?? 'realistic';
   const headset = createHeadset({
     name: SIM_DEVICE_NAME,
     seed: SIM_SEED,
-    persona: 'tour',
-    blinks: false, // the tour blinks by itself while the "eyes are open" (no alpha)
+    persona: scene === 'realistic' ? 'resting' : scene,
+    blinks: scene !== 'tour', // the tour blinks by itself while the "eyes are open" (no alpha)
     muscle: true,
     shuffle: SIM_LINK.shuffle,
     lossRate: SIM_LINK.lossRate,

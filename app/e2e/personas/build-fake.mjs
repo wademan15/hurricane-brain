@@ -13,7 +13,9 @@ const sim = join(here, '..', '..', 'src', 'device', 'sim');
 const part = (file) => {
   const js = stripTypeScriptTypes(readFileSync(join(sim, file), 'utf8'), { mode: 'strip' })
     .replace(/^import\b[^;]*;[ \t]*$/gm, '')
-    .replace(/^export\s+(?=(const|function|class|let)\b)/gm, '');
+    .replace(/^export\s+(?=(const|function|class|let)\b)/gm, '')
+    // Stripped types leave blank space behind (a stripped "µ" can leave a no-break space): drop it.
+    .replace(/[^\S\n]+$/gm, '');
   if (/^\s*(import|export)\b/m.test(js)) throw new Error(`${file}: an import or export survived`);
   return `// ---- from src/device/sim/${file} ----\n${js.replace(/\n{3,}/g, '\n\n').trim()}\n`;
 };

@@ -184,3 +184,13 @@ describe('synthetic headset through the real Muse pipeline', () => {
     expect(h.advance(1000)).toEqual([]); // nothing flows before d
   });
 });
+
+describe('in-app simulator scenes', () => {
+  it('"Realistic" is the default scene', async () => {
+    const { SIM_SCENES, createSimMuse } = await import('./simMuse');
+    expect(SIM_SCENES[0]).toEqual({ id: 'realistic', label: 'Realistic' });
+    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'golden', 'tour']);
+    const sim = createSimMuse();
+    sim.stop();
+  });
+});
