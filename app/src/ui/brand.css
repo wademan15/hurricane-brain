@@ -734,3 +734,6 @@ details > summary:hover { color: var(--accent); }
 /* the vortex on the stage: it fits the stage, and the instrument's own numerals carry the alignments */
 .inst-storm .hb-vortex.hb-vortex { min-height: 0; }
 .instrument:not([data-view='calm']) .inst-storm .hb-vortex-align { display: none; }
+/* phones, outside Calm: the vortex's own tools row stays off the instrument stage (pinch and scroll still zoom) */
+@media (max-width: 899px) { .instrument:not([data-view='calm']) .inst-storm .hb-vortex-tools { display: none; } }
+.inst-storm .hb-hurricane { min-height: 0; }
