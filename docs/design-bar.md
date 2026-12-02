@@ -140,6 +140,9 @@ Sources are the published store listings, teardown articles and studio case stud
 
 ### 15. Sound
 - [ ] Every sound is musical: tuned intervals, soft attack (50 ms or more), long release, a warm timbre with gentle harmonics. No raw sine, square or saw tone on its own.
+- [ ] Everything sounding at one moment belongs to one harmonic series or one just chord on a shared root. Measured on short windows (2 s): spectral peaks within 10 cents of whole-number ratios, and Plomp-Levelt roughness under 0.1. No two sounds in the app sit on unrelated pitches.
+- [ ] The root moves rarely and by musical intervals, never as a slow sag or climb.
+- [ ] Characters are measurably different from each other, and level within 2 dB of each other.
 - [ ] There is space in the sound (reverb or a soft pad bed), so it never feels dry or clinical.
 - [ ] State changes are slow changes in a continuous sound (engine rule 5). No beeps, chimes, clicks or sudden level changes.
 - [ ] No binaural, monaural or isochronic beating (engine rule 6).
