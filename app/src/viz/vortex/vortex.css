@@ -102,3 +102,8 @@
 
 .hb-vortex-zoom .k { color: var(--hb-ink-dim); text-transform: uppercase; font-size: var(--hb-font-size-tiny); letter-spacing: 0.08em; }
 .hb-vortex-zoom .v { color: var(--hb-ink); min-width: 9ch; }
+
+/* the looks as a plain list, for a menu outside the picture */
+.hb-vortex-lookpicker { display: flex; flex-wrap: wrap; gap: 8px; }
+.hb-vortex-lookpicker button { min-height: var(--hb-touch-target, 44px); padding: 0 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; font: inherit; font-size: 0.9rem; }
+.hb-vortex-lookpicker button[aria-pressed='true'] { background: var(--hb-gold, #d9b25f); border-color: transparent; color: #1a1408; font-weight: 600; }
