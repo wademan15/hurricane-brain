@@ -2,6 +2,15 @@
  * Night sounds: the app's soundscapes and sleep stories for nights without the headband.
  * A timer fades everything out slowly; stories are read by the device's own voice, slower and
  * lower than speech, with long pauses between passages.
+ *
+ * Rule 1 (measured or null) does not apply here, by design. Night sounds is a listening player
+ * the person chose for nights WITHOUT the headband (the owner asked for exactly that), not
+ * feedback: nothing here stands for a measurement, nothing claims to, and no screen or tone moves
+ * as if a measured value moved. It sits with the other chosen, labelled sounds (the breath guide,
+ * sound previews). It still keeps the other rules: deterministic (seeded noise, fixed story text),
+ * gentle (slow fades only, under the shared master volume and ceiling), and no entrainment
+ * (broadband noise beds, no beats or pulses). The moment a headband session starts, feedback
+ * sounds take over and follow rule 1 as usual.
  */
 
 import type { SoundscapeId } from '../audio/settings';

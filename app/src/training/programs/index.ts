@@ -16,7 +16,7 @@ import { BRAIN_HEART, HIGH_HRV, RESONANCE_BREATHING, RESONANCE_FINDING } from '.
 import { CALIBRATION, DISCOVERY } from './profiling';
 import { DAILY_PROGRAMS } from './daily';
 import { QUICK_CALM } from './quick';
-import { BAND_PROGRAMS, BETA_FOCUS, DELTA_DEEP_REST, GAMMA_CLARITY, LOW_BETA_FOCUS } from './bands';
+import { OFFERED_BAND_PROGRAMS, BETA_FOCUS, DELTA_DEEP_REST, GAMMA_CLARITY, LOW_BETA_FOCUS } from './bands';
 
 export const PROGRAMS: Program[] = [
   QUICK_CALM,
@@ -28,7 +28,7 @@ export const PROGRAMS: Program[] = [
   THETA,
   ALPHA_THETA,
   SLEEP_ONSET,
-  ...BAND_PROGRAMS,
+  ...OFFERED_BAND_PROGRAMS,
   GOLDEN_RATIO_ALIGNMENT,
   GOLDEN_CASCADE,
   OCTAVE_ALIGNMENT,
@@ -55,6 +55,8 @@ export function getProgram(id: string): Program | undefined {
 export const NOT_OFFERED: { target: string; reason: string }[] = [
   { target: 'frontal_midline_theta', reason: 'Focus-related theta sits at the top-centre of the forehead (Fz); the forehead sensors here mostly pick up eye movement in that range.' },
   { target: 'upper_alpha', reason: 'Calm-focus upper-alpha practice needs an upper-alpha band measurement that the engine does not provide yet.' },
+  { target: 'waking_delta', reason: 'Held until a real recording shows 2 to 4 Hz at the ear sensors does not follow slow eye rolls.' },
+  { target: 'gamma', reason: 'Held until confirmed 30 to 45 Hz peaks are seen on real heads with the jaw quiet.' },
   { target: 'entrainment', reason: 'Binaural, monaural and isochronic stimulation are not part of this app; they arrive later with EarthSync.' },
 ];
 

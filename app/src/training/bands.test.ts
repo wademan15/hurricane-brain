@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BodyBlock, HeartFrame, Measured, SiteSpectrum } from '../engine/frames';
 import { compileField, rangeAboveBg } from './fields';
 import { instantiateProgram, validateProgram } from './program';
-import { BAND_PROGRAMS, DELTA_DEEP_REST, GAMMA_CLARITY } from './programs/bands';
+import { BAND_PROGRAMS, BETA_FOCUS, DELTA_DEEP_REST, GAMMA_CLARITY, LOW_BETA_FOCUS } from './programs/bands';
 import { PROGRAMS } from './programs';
 import { createSessionRunner } from './runner';
 import { heartFrame, slowFrame } from './test-fixtures';
@@ -15,13 +15,20 @@ function spectrum(gainDb: (f: number) => number): SiteSpectrum {
   const off = 1;
   const ex = 1.5;
   const psd: number[] = [];
-  for (let f = f0; f <= 60 + 1e-9; f += df) psd.push((10 ** off / f ** ex) * 10 ** (gainDb(f) / 10));
+  const flat: number[] = [];
+  for (let f = f0; f <= 60 + 1e-9; f += df) {
+    // The engine's background here is a gentle curve, not a straight power law.
+    const bg = (10 ** off / f ** ex) * (1 + 0.3 * Math.exp(-((Math.log(f) - Math.log(8)) ** 2)));
+    const p = bg * 10 ** (gainDb(f) / 10);
+    psd.push(p);
+    flat.push(p / bg);
+  }
   const band = { above_bg_db: M(0), power: M(1) };
-  return { site: 'temporal', why: 'ok', f0, df, psd, flat: [], bg_exponent: M(ex), bg_offset: M(off), k: 7, bands: { delta: band, theta: band, alpha: band, beta: band, gamma: band } };
+  return { site: 'temporal', why: 'ok', f0, df, psd, flat, bg_exponent: M(ex), bg_offset: M(off), k: 7, bands: { delta: band, theta: band, alpha: band, beta: band, gamma: band } };
 }
 
 describe('custom band range', () => {
-  it('reads power above the fitted background over any range', () => {
+  it("reads power above the engine's own background (psd over flat), even where it bends", () => {
     const sp = spectrum((f) => (f >= 12 && f < 15 ? 3 : 0));
     const r = rangeAboveBg(sp, 12, 15);
     expect(r.v).toBeCloseTo(3, 6);
@@ -30,7 +37,7 @@ describe('custom band range', () => {
   });
   it('is null when the range is outside the spectrum or the fit is missing', () => {
     expect(rangeAboveBg(spectrum(() => 0), 70, 90).v).toBeNull();
-    expect(rangeAboveBg({ ...spectrum(() => 0), bg_offset: M(null) }, 12, 15).v).toBeNull();
+    expect(rangeAboveBg({ ...spectrum(() => 0), flat: [] }, 12, 15).v).toBeNull();
   });
   it('compiles as a field path', () => {
     expect(compileField('spectra[temporal].range(12,15).above_bg_db').unit).toBe('dB');
@@ -39,11 +46,13 @@ describe('custom band range', () => {
 });
 
 describe('band trainers', () => {
-  it('are in the library and valid', () => {
-    for (const p of BAND_PROGRAMS) {
-      expect(PROGRAMS).toContain(p);
-      expect(validateProgram(p)).toEqual([]);
-    }
+  it('are valid; low beta and beta are offered, delta and gamma are held out as experimental', () => {
+    for (const p of BAND_PROGRAMS) expect(validateProgram(p)).toEqual([]);
+    expect(PROGRAMS).toContain(LOW_BETA_FOCUS);
+    expect(PROGRAMS).toContain(BETA_FOCUS);
+    expect(PROGRAMS).not.toContain(GAMMA_CLARITY);
+    expect(PROGRAMS).not.toContain(DELTA_DEEP_REST);
+    expect(GAMMA_CLARITY.experimental && DELTA_DEEP_REST.experimental).toBe(true);
   });
 
   const body = (still: boolean): BodyBlock => ({
@@ -78,12 +87,11 @@ describe('band trainers', () => {
   });
   it('gamma carries the strict muscle gate', () => {
     const plan = instantiateProgram(GAMMA_CLARITY, {});
-    expect(plan.gating.maxEmgRiseDb).toBe(1);
+    expect(plan.gating.maxEmgRiseDb).toBe(3);
     expect(plan.gating.stillness).toBe(true);
   });
-  it('gamma cancels a clench: muscle lifts 30 to 45 Hz and the muscle level together', () => {
-    const f = compileField(GAMMA_CLARITY.targets[0].field as string);
-    expect(f.unit).toBe('dB');
+  it('gamma reads only a confirmed gamma peak', () => {
+    expect(GAMMA_CLARITY.targets[0].field).toBe('track[gamma].height_db');
   });
   it('every band trainer unlocks from a program that exists and is listed in a Programs group', () => {
     const ids = new Set(PROGRAMS.map((p) => p.id));
