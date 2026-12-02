@@ -266,7 +266,7 @@ interface Pulse {
  *  both:         built on partial 9, the harmonic centre, with the twelfths either side (m 6, 12)
  */
 export const BLOOM_SETS = {
-  phi: { m: [1, 3, 5, 10], level: 0.857 },
+  phi: { m: [1, 3, 5, 10], level: 0.65 },
   octave: { m: [4, 8, 16], level: 0.579 },
   both: { m: [6, 9, 12], level: 0.616 },
 } as const;
@@ -840,7 +840,9 @@ export class SynthCore {
     const BP = BLOOM_PARTIALS;
     const spaceT = s.space.amount;
     const turbT = s.turbulence.amount;
-    const airK = VOICE_PARAMS.airLevel / Math.sqrt(VOICE_PARAMS.airQ);
+    const airK = ((ch.air ?? 1) * VOICE_PARAMS.airLevel) / Math.sqrt(VOICE_PARAMS.airQ);
+    const trim = Math.pow(10, (ch.trimDb ?? 0) / 20);
+    const bedTrim = Math.pow(10, (ch.bedDb ?? 0) / 20);
     const heartH = VOICE_PARAMS.heartHarmonics;
     const brT = this.brTable;
     const bn = this.bloomNorm;
@@ -974,6 +976,10 @@ export class SynthCore {
         }
       }
 
+      // The character's loudness trim for what it voices up to here: tones, air and blooms.
+      dry *= trim;
+      send *= trim;
+
       // ---- b: state bed (a resonant chord of air, tuned to the measured alpha rhythm) ----
       const bedG = this.bedGate.tick();
       const thin = this.thin.tick();
@@ -1001,7 +1007,7 @@ export class SynthCore {
           this.bedBands[j].run(air);
           y += this.bedLv[j] * this.bedBands[j].bp;
         }
-        const bd = g.bed * mR * LAYER_LEVELS.bed * bedG * thin * (0.55 + 0.45 * this.warm) * y;
+        const bd = bedTrim * g.bed * mR * LAYER_LEVELS.bed * bedG * thin * (0.55 + 0.45 * this.warm) * y;
         dry += bd;
         send += bd * SPACE_SENDS.bed;
       }

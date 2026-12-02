@@ -111,7 +111,7 @@ export class Space {
   /** Change the room. While sound is in it, the return dips to zero, the room changes, and it comes back. */
   setRecipe(r: SpaceRecipe): void {
     const c = this.pending ?? this.recipe;
-    if (c.decayS === r.decayS && c.dampHz === r.dampHz && c.predelayS === r.predelayS && c.amount === r.amount) return;
+    if (c.decayS === r.decayS && c.dampHz === r.dampHz && c.predelayS === r.predelayS && c.amount === r.amount && (c.width ?? 1) === (r.width ?? 1)) return;
     if (this.live === 0) {
       this.apply(r);
       this.pending = null;
@@ -208,8 +208,12 @@ export class Space {
     } else if (this.swap < 1) this.swap = Math.min(1, this.swap + this.swapStep);
     const sw = this.swap >= 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * this.swap);
     const out = this.norm * SPACE_PARAMS.returnLevel * this.recipe.amount * sw;
-    this.outL = l * out;
-    this.outR = rr * out;
+    // Width: 1 keeps the two decorrelated taps, 0 folds them to the middle.
+    const w = this.recipe.width ?? 1;
+    const mid = 0.5 * (l + rr);
+    const side = 0.5 * (l - rr) * w;
+    this.outL = (mid + side) * out;
+    this.outR = (mid - side) * out;
   }
   private fbv = new Float64Array(N);
 }

@@ -55,6 +55,8 @@ export interface SpaceRecipe {
   dampHz: number;
   /** Gap before the tail starts, seconds (>= 0.08). */
   predelayS: number;
+  /** Stereo width of the tail: 1 = fully decorrelated left and right, 0 = mono. Default 1. */
+  width?: number;
 }
 
 export interface SoundCharacter {
@@ -72,6 +74,13 @@ export interface SoundCharacter {
   space: SpaceRecipe;
   /** Heartbeat body: levels of harmonics 1..6 of the pulse. */
   heart: readonly number[];
+  /** Brightness: dB per octave given back against the roll-off above `rolloffStartHz` (negative = darker). Default 0. */
+  tiltDb?: number;
+  /** How much air (turbulence) a tone carries, as a multiple of the engine's. Default 1. */
+  air?: number;
+  /** Loudness trims, dB, measured so every character's tone and bed play at the same loudness. Default 0. */
+  trimDb?: number;
+  bedDb?: number;
 }
 
 export const TIMBRE_PARAMS = {
@@ -84,108 +93,132 @@ export const TIMBRE_PARAMS = {
 } as const;
 
 const bed = (ratios: number[], calm: number[], warm: number[], q: number): BedRecipe => ({ ratios, calm, warm, q });
-const space = (amount: number, decayS: number, dampHz: number, predelayS: number): SpaceRecipe => ({ amount, decayS, dampHz, predelayS });
+const space = (amount: number, decayS: number, dampHz: number, predelayS: number, width = 1): SpaceRecipe => ({ amount, decayS, dampHz, predelayS, width });
 
 /**
  * The twelve characters. `velvet` is the default.
  * Bed ratios are just intervals over the bed root, so each bed is a consonant chord.
  */
 export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
+  // Round and close: a full, even voice over a mid chord, a small warm room.
   velvet: {
     id: 'velvet', name: 'Velvet', line: 'Round, warm, close',
     partials: [1, 0.5, 0.3, 0.17, 0.1, 0.06, 0.035, 0.02],
     formantHz: 520, formantDb: 4, formantOct: 0.9,
-    bed: bed([0.5, 1, 1.5, 2, 3, 4], [0.08, 0.3, 0.3, 0.3, 0.14, 0.05], [1, 1, 0.7, 0.55, 0.3, 0.14], 14),
+    bed: bed([1, 1.5, 2, 3, 4, 6], [0.12, 0.2, 0.3, 0.3, 0.2, 0.1], [1, 0.9, 0.8, 0.5, 0.25, 0.1], 14),
     space: space(0.55, 2.8, 2600, 0.09),
     heart: [1, 0.55, 0.3, 0.16, 0.08, 0.04],
+    tiltDb: 0, air: 1, trimDb: -0.1, bedDb: -0.9,
   },
+  // Clear and high: octave-heavy voice, a ringing bed two to four octaves up.
   glass: {
     id: 'glass', name: 'Glass', line: 'Clear, light, floating',
-    partials: [1, 0.62, 0.08, 0.34, 0.04, 0.14, 0.02, 0.08],
-    formantHz: 1100, formantDb: 3, formantOct: 1.2,
-    bed: bed([1, 1.5, 2, 3, 4, 6], [0.12, 0.2, 0.35, 0.25, 0.15, 0.06], [1, 0.7, 0.8, 0.5, 0.35, 0.15], 34),
-    space: space(0.7, 4.2, 3400, 0.11),
+    partials: [1, 0.62, 0.08, 0.4, 0.04, 0.2, 0.02, 0.16],
+    formantHz: 2600, formantDb: 7, formantOct: 1.0,
+    bed: bed([2, 4, 6, 8, 16, 32], [0.05, 0.2, 0.25, 0.35, 0.3, 0.3], [0.5, 0.7, 0.5, 0.5, 0.4, 0.35], 48),
+    space: space(0.7, 4.2, 6500, 0.11, 0.8),
     heart: [1, 0.4, 0.12, 0.2, 0.04, 0.06],
+    tiltDb: 5, air: 0.4, trimDb: 1.5, bedDb: -3.6,
   },
+  // Hollow and dry: odd harmonics only, a breathy bed of twelfths, a short dark room.
   cedar: {
     id: 'cedar', name: 'Cedar', line: 'Hollow, woody, calm',
-    partials: [1, 0.07, 0.42, 0.04, 0.2, 0.02, 0.09, 0.01],
-    formantHz: 440, formantDb: 3, formantOct: 0.8,
-    bed: bed([0.5, 1, 1.5, 2, 2.5, 3], [0.08, 0.3, 0.3, 0.22, 0.08, 0.08], [1, 0.9, 0.75, 0.5, 0.28, 0.25], 11),
-    space: space(0.45, 2.2, 2200, 0.08),
+    partials: [1, 0.03, 0.55, 0.02, 0.3, 0.01, 0.14, 0.005],
+    formantHz: 950, formantDb: 6, formantOct: 0.5,
+    bed: bed([1, 3, 5, 6, 9, 10], [0.08, 0.3, 0.25, 0.1, 0.12, 0.06], [0.9, 0.8, 0.45, 0.18, 0.2, 0.08], 18),
+    space: space(0.3, 1.5, 2200, 0.08),
     heart: [1, 0.2, 0.45, 0.08, 0.18, 0.03],
+    tiltDb: -1, air: 0.9, trimDb: 0.6, bedDb: -1.3,
   },
+  // A far choir: a strong vowel, a soft high cluster, a long bright room held narrow.
   halo: {
     id: 'halo', name: 'Halo', line: 'A far choir, open and high',
     partials: [1, 0.72, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08],
-    formantHz: 680, formantDb: 8, formantOct: 0.55,
-    bed: bed([0.5, 1, 1.5, 2, 2.5, 3], [0.05, 0.25, 0.3, 0.35, 0.12, 0.1], [0.8, 1, 0.8, 0.75, 0.45, 0.35], 9),
-    space: space(0.8, 5.0, 3000, 0.12),
+    formantHz: 1150, formantDb: 10, formantOct: 0.45,
+    bed: bed([2, 3, 4, 6, 16, 32], [0.08, 0.2, 0.3, 0.25, 0.3, 0.3], [0.6, 0.75, 0.7, 0.5, 0.45, 0.4], 10),
+    space: space(0.8, 5.0, 5200, 0.12, 0.6),
     heart: [1, 0.5, 0.25, 0.12, 0.06, 0.03],
+    tiltDb: 3.5, air: 0.8, trimDb: 2.5, bedDb: -3.7,
   },
+  // A reed organ: strong, slightly nasal harmonics over a major chord.
   amber: {
     id: 'amber', name: 'Amber', line: 'Glowing, full, like a reed organ',
-    partials: [1, 0.6, 0.36, 0.3, 0.05, 0.16, 0.02, 0.1],
-    formantHz: 600, formantDb: 2.5, formantOct: 1.1,
-    bed: bed([0.5, 1, 1.25, 1.5, 2, 3], [0.08, 0.3, 0.06, 0.3, 0.28, 0.08], [1, 1, 0.5, 0.75, 0.55, 0.25], 16),
-    space: space(0.5, 3.2, 2800, 0.09),
+    partials: [1, 0.8, 0.6, 0.5, 0.3, 0.3, 0.16, 0.16],
+    formantHz: 1400, formantDb: 9, formantOct: 0.6,
+    bed: bed([2, 2.5, 3, 4, 5, 6], [0.1, 0.12, 0.25, 0.25, 0.18, 0.15], [0.9, 0.6, 0.8, 0.55, 0.35, 0.25], 40),
+    space: space(0.45, 3.2, 3400, 0.09),
     heart: [1, 0.6, 0.36, 0.22, 0.1, 0.06],
+    tiltDb: 2, air: 0.6, trimDb: 2.8, bedDb: -1.8,
   },
+  // Deep and slow: the one character that lives low, a broad surf of air in a long dark room.
   tide: {
     id: 'tide', name: 'Tide', line: 'Deep, dark, slow',
     partials: [1, 0.46, 0.26, 0.16, 0.08, 0.04, 0.02, 0.01],
-    formantHz: 300, formantDb: 5, formantOct: 1.0,
-    bed: bed([0.25, 0.5, 0.75, 1, 1.5, 2], [0.05, 0.2, 0.2, 0.4, 0.2, 0.08], [0.9, 1, 0.7, 0.8, 0.4, 0.2], 12),
-    space: space(0.65, 4.6, 1800, 0.12),
+    formantHz: 260, formantDb: 6, formantOct: 1.0,
+    bed: bed([0.75, 1, 1.5, 2, 3, 4], [0.05, 0.2, 0.3, 0.2, 0.12, 0.06], [0.6, 1, 0.7, 0.4, 0.2, 0.1], 4),
+    space: space(0.7, 5.5, 1500, 0.13),
     heart: [1, 0.62, 0.34, 0.14, 0.06, 0.02],
+    tiltDb: -3, air: 1.5, trimDb: -1.1, bedDb: -2.3,
   },
+  // A low flute: nearly pure, wrapped in a lot of breath.
   silk: {
     id: 'silk', name: 'Silk', line: 'Soft and breathy, like a low flute',
-    partials: [1, 0.34, 0.2, 0.12, 0.055, 0.025, 0.012, 0.006],
-    formantHz: 800, formantDb: 3, formantOct: 1.4,
-    bed: bed([1, 1.5, 2, 2.25, 3, 4], [0.15, 0.25, 0.3, 0.05, 0.14, 0.05], [1, 0.7, 0.7, 0.35, 0.35, 0.16], 6),
-    space: space(0.6, 3.4, 3200, 0.1),
+    partials: [1, 0.3, 0.12, 0.05, 0.02, 0.01, 0.004, 0.002],
+    formantHz: 1800, formantDb: 4, formantOct: 1.6,
+    bed: bed([1.5, 2, 3, 4, 6, 8], [0.1, 0.2, 0.3, 0.25, 0.2, 0.14], [0.8, 0.75, 0.65, 0.4, 0.25, 0.15], 2.5),
+    space: space(0.55, 3.0, 4200, 0.1),
     heart: [1, 0.35, 0.14, 0.06, 0.03, 0.01],
+    tiltDb: 2.5, air: 1.5, trimDb: -1.5, bedDb: -3.6,
   },
+  // A singing bowl: the bed rings on a bowl's own overtones, long and still.
   bronze: {
     id: 'bronze', name: 'Bronze', line: 'A singing bowl, long and still',
-    partials: [1, 0.3, 0.46, 0.06, 0.24, 0.03, 0.1, 0.05],
-    formantHz: 900, formantDb: 4, formantOct: 0.7,
-    bed: bed([0.5, 1, 1.5, 2, 3, 4.5], [0.06, 0.3, 0.25, 0.3, 0.14, 0.04], [0.9, 1, 0.6, 0.6, 0.4, 0.18], 40),
-    space: space(0.75, 6.0, 2400, 0.1),
+    partials: [1, 0.12, 0.5, 0.04, 0.28, 0.03, 0.12, 0.06],
+    formantHz: 780, formantDb: 4, formantOct: 0.7,
+    bed: bed([2, 4, 5.5, 10.5, 17, 25], [0.1, 0.05, 0.35, 0.25, 0.15, 0.08], [1, 0.3, 0.8, 0.5, 0.3, 0.15], 40),
+    space: space(0.7, 6.0, 3000, 0.1, 0.85),
     heart: [1, 0.3, 0.4, 0.1, 0.15, 0.04],
+    tiltDb: 1, air: 0.5, trimDb: 0.7, bedDb: -1.6,
   },
+  // Bright and shimmering: a flat, rich voice and a bed that reaches the top of hearing.
   aurora: {
     id: 'aurora', name: 'Aurora', line: 'Bright, wide, shimmering',
-    partials: [1, 0.66, 0.5, 0.42, 0.32, 0.26, 0.2, 0.15],
-    formantHz: 1500, formantDb: 4, formantOct: 1.0,
-    bed: bed([1, 1.5, 2, 3, 4, 5], [0.12, 0.2, 0.4, 0.28, 0.16, 0.07], [1, 0.6, 0.9, 0.6, 0.45, 0.28], 22),
-    space: space(0.85, 5.4, 4200, 0.13),
+    partials: [1, 0.7, 0.6, 0.5, 0.42, 0.36, 0.3, 0.26],
+    formantHz: 3400, formantDb: 6, formantOct: 1.1,
+    bed: bed([2, 3, 6, 10, 16, 32], [0.05, 0.15, 0.3, 0.22, 0.2, 0.1], [0.5, 0.6, 0.6, 0.4, 0.3, 0.15], 26),
+    space: space(0.8, 5.4, 9000, 0.13, 0.65),
     heart: [1, 0.5, 0.3, 0.22, 0.14, 0.1],
+    tiltDb: 6, air: 1, trimDb: 1.6, bedDb: -2.3,
   },
+  // Low strings, near: a bowed, harmonic-rich voice, almost no room.
   ember: {
     id: 'ember', name: 'Ember', line: 'Low strings, near and tender',
-    partials: [1, 0.8, 0.55, 0.38, 0.27, 0.18, 0.12, 0.08],
-    formantHz: 380, formantDb: 6, formantOct: 0.6,
-    bed: bed([0.5, 0.75, 1, 1.5, 2, 3], [0.1, 0.06, 0.4, 0.3, 0.2, 0.05], [1, 0.6, 1, 0.65, 0.45, 0.2], 18),
-    space: space(0.35, 1.8, 2000, 0.08),
+    partials: [1, 0.85, 0.6, 0.45, 0.36, 0.28, 0.2, 0.16],
+    formantHz: 420, formantDb: 7, formantOct: 0.6,
+    bed: bed([1, 2, 3, 4, 5, 6], [0.05, 0.25, 0.3, 0.25, 0.18, 0.12], [0.6, 0.9, 0.8, 0.6, 0.4, 0.28], 24),
+    space: space(0.2, 1.2, 2400, 0.08),
     heart: [1, 0.7, 0.45, 0.28, 0.14, 0.07],
+    tiltDb: 4.5, air: 0.5, trimDb: 2.7, bedDb: -4.4,
   },
+  // Almost nothing: a near-pure tone and two soft bands of air.
   moss: {
     id: 'moss', name: 'Moss', line: 'Very soft, very simple',
-    partials: [1, 0.36, 0.2, 0.1, 0.045, 0.02, 0.008, 0.003],
+    partials: [1, 0.32, 0.16, 0.1, 0.03, 0.01, 0.003, 0.001],
     formantHz: 450, formantDb: 2, formantOct: 1.2,
-    bed: bed([0.5, 1, 1.5, 2, 3, 4], [0.1, 0.35, 0.2, 0.15, 0.04, 0.01], [1, 0.9, 0.45, 0.3, 0.12, 0.04], 8),
+    bed: bed([1.5, 3, 2, 4, 6, 8], [0.15, 0.3, 0, 0, 0, 0], [1, 0.4, 0, 0, 0, 0], 12),
     space: space(0.4, 2.4, 1900, 0.09),
     heart: [1, 0.45, 0.2, 0.09, 0.04, 0.015],
+    tiltDb: -2, air: 0.7, trimDb: -1.6, bedDb: 0.9,
   },
+  // A cathedral: nothing but octaves, in the voice and the bed, in the longest room.
   zenith: {
     id: 'zenith', name: 'Zenith', line: 'A cathedral of octaves',
-    partials: [1, 0.74, 0.16, 0.52, 0.06, 0.12, 0.03, 0.3],
+    partials: [1, 0.8, 0.02, 0.6, 0.01, 0.02, 0.005, 0.45],
     formantHz: 760, formantDb: 3, formantOct: 1.3,
-    bed: bed([0.5, 1, 2, 3, 4, 8], [0.08, 0.3, 0.4, 0.1, 0.2, 0.03], [1, 1, 0.8, 0.35, 0.5, 0.1], 26),
-    space: space(0.9, 7.0, 2900, 0.14),
+    bed: bed([0.5, 1, 2, 4, 8, 16], [0.02, 0.1, 0.35, 0.3, 0.25, 0.15], [0.25, 0.8, 0.8, 0.55, 0.4, 0.25], 34),
+    space: space(0.85, 7.0, 3600, 0.14, 0.6),
     heart: [1, 0.6, 0.2, 0.3, 0.06, 0.1],
+    tiltDb: 3, air: 0.8, trimDb: 2.4, bedDb: 1.5,
   },
 };
 
@@ -223,7 +256,8 @@ export function partialGain(c: SoundCharacter, hz: number, sh: Shape): number {
   const lo = TIMBRE_PARAMS.aliasFade[0] * sh.sampleRate;
   const hi = TIMBRE_PARAMS.aliasFade[1] * sh.sampleRate;
   if (hz >= hi) return 0;
-  let g = hz > sh.rolloffStartHz ? Math.pow(sh.rolloffStartHz / hz, sh.rollExp) : 1;
+  const roll = sh.rollExp - (c.tiltDb ?? 0) / 6.0206;
+  let g = hz > sh.rolloffStartHz ? Math.pow(sh.rolloffStartHz / hz, roll) : 1;
   const o = Math.log2(hz / c.formantHz) / c.formantOct;
   g *= 1 + (Math.pow(10, c.formantDb / 20) - 1) * Math.exp(-0.5 * o * o);
   if (hz > lo) g *= (hi - hz) / (hi - lo);

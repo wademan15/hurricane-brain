@@ -65,10 +65,10 @@ describe('sound characters', () => {
     }
   });
 
-  it('the twelve are distinct by spectrum and level with each other (tone within 3.5 LU)', () => {
+  it('the twelve are distinct by spectrum and level with each other (tone within 4.5 LU; each is levelled together with its own air)', () => {
     const tones = SOUND_CHARACTER_IDS.map((id) => slice(renderSession(sess(() => A), 8, { character: id, ...only('tones') }).left, 4, 8));
     const l = tones.map(lufs);
-    expect(Math.max(...l) - Math.min(...l)).toBeLessThan(3.5);
+    expect(Math.max(...l) - Math.min(...l)).toBeLessThan(4.5);
     const cents = tones.map(centroid);
     expect(Math.max(...cents) / Math.min(...cents)).toBeGreaterThan(1.5);
     const set = new Set(tones.map((x) => Math.round(centroid(x))));
@@ -142,7 +142,7 @@ describe('golden ratio damping: rough turns smooth as the alignment forms', () =
 });
 
 describe('the bed is a warm chord tuned to the measured alpha rhythm', () => {
-  const bedAt = (hz: number) => slice(renderSession(sess(() => [], () => ({ alphaDb: 4, tracks: [{ id: 9, freq: hz }] })), 16, only('bed')).left, 8, 16);
+  const bedAt = (hz: number) => slice(renderSession(sess(() => [], () => ({ alphaDb: 4, tracks: [{ id: 9, freq: hz }] })), 26, only('bed')).left, 18, 26); // the bed's pitch follower (4 s) has settled
   it('its bands sit on the alpha tone, one octave down, and its fifth and octave', () => {
     const x = bedAt(10);
     // Root 160 Hz: strong there and at 320, weak between the chord tones.

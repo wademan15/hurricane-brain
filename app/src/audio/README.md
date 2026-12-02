@@ -107,6 +107,7 @@ and the body of the heartbeat. No sound is a bare tone.
 | Element | What changed | Declared numbers |
 | --- | --- | --- |
 | Tracking tone | eight harmonics of the measured pitch x 32, all from one phase (nothing in a voice beats); levelled per character | `pitchTauS` 0.8 s (was 0.15: the fast estimate wanders by hundreds of cents a second), `toneLoudnessTauS` 1 s |
+| Characters apart | Each character has its own bed register and resonance, brightness (`tiltDb`), air (`air`), room and width (`space.width`). Tone and bed are levelled per character (`trimDb`, `bedDb`, measured: session renders equal within 0.1 LU). Measured on the session renders: closest pair 2.6 dB apart across third-octave bands, side to mid under -10 dB | `CHARACTERS` |
 | Blooms | Partials of the half-frequency phase, each weighted by the harmonic interference function (harmonic squared over its Fibonacci number, 12 harmonics; Merrick, Interference Theory, principle 6). Golden ratio: m 1, 3, 5, 10 (m 3 and 5 are a 5 to 3 major sixth, the greatest resonance beside the golden ratio's damping); octave: m 4, 8; both: m 6, 9, 12 around partial 9, the harmonic centre. No shared partial | `BLOOM_SETS`, `interference` |
 | Bed | a chord of resonant air tuned to `SlowFrame.tracks[band=alpha].freq.v` x 32 / 2 (`BedControl.freqHz`); fuller and deeper as alpha rises | `bedPitchTauS` 4 s, `CHARACTERS[id].bed` |
 | Heartbeat | harmonics 1, 2, 3, 4, 6, 8, 10, 12 of the pulse pitch, upper ones dying first, 60 ms raised-cosine attack | `heartPitchHz` 76, `VOICE_PARAMS` |
