@@ -840,3 +840,16 @@ The full text of the reference (Merrick, *Interference*, 410 pages) was read on 
 Still open from the book: the general rule that two rhythms at p:q turning against each other make a figure of p + q points (247, 308), of which only 4:1 is built; the pair of wells; `5/3` as the pole of greatest resonance, which lies inside the engine's 0.03 golden tolerance and needs a ratio interval from the engine before the simulation can tell them apart.
 
 The book's own numbers that fail its arithmetic and are not used: 7/122, the standard deviation 1.72845, "five orders of magnitude", "minimum resonance at sqrt 12". The list is in the extract, section 7.
+
+## 23. Corrections from the independent review (2026-12-02)
+
+The review (`/mnt/project-files/vortex/review-solver-v2.md`) found the eddy layer unsound. What changed:
+
+1. **The clock and the vorticity weight must agree (replaces C2's weight under C1's clock).** A per-ring clock `kappa(rho)` is the flow of an ideal fluid on a surface whose area element is `1/kappa`. On that surface the carried quantity is `omega`, the simulated field is `W = omega / kappa`, and along a path `W` changes by `kappa(start)/kappa(end) = exp(d rho / GAMMA)`. The earlier weight `exp(2 d rho)` belongs to the plane, where the clock would be `e^(-2 rho)`; paired with `kappa` it made energy grow with every input null (T1 failed: 0.19 to 2.56 in 20 s) and the state reach NaN at 64 Hz. With the matched weight `(1/2) sum(psi' W')` is conserved by advection. Measured after the change: with every input null energy falls monotonically (0.45 to 0.010 in 20 s at 32 Hz); the unlocked sample at 64 Hz stays bounded for 20 s (largest `W'` 0.84). The mean vorticity gradient becomes `G = b'' - b'/GAMMA`. T6's invariants are `sum(psi' W')` and `sum(W'^2 kappa)`.
+2. **Poisson.** Forty Jacobi sweeps left a residual of 20 to 67 percent of rms(W'). Replaced by multigrid (6 levels, 2 V-cycles, 2 sweeps before and after, warm start). Measured residual 0.3 to 2 percent.
+3. **Drag.** `ALPHA_0` 0.02 to 0.15: the forced eddy level is stirring over drag, and at 0.02 eddies were fifty times the mean flow. Viscosity's `4 nu` drift is dropped.
+4. **Nothing drawn that the fluid did not make.** The drifting grain phase is removed (grain is now fixed material texture); arm order, lobes, ripples, engraved lines, plasma and orbital colour come from the tracers, not from the alignment number or a formula spiral; the octave relief formula is removed.
+5. **Sample signal.** Unorganised amplitude is its own input and no longer falls as alignment rises; octave members have the same height as golden ones; the lock is an input.
+6. **Parameters.** `PENT_GAIN` back to 0.2 until T18 is run.
+
+Still open from the review: the octave chain has rings but no arms and no well (the book gives the well to the golden ratio only; the spec must say so on screen through equal chance readouts); mean-profile jumps at rings and the clamp on `G`; a CPU reference and tests T1 to T19 as automated checks; a second device for determinism. And stated plainly: the eye's existence and radius, and the arms' pitch, are set by the mean flow built from the measurements (sections 3 and 4), not found by the eddy dynamics. What the fluid itself decides is how the tracer and the eddies move in that flow, and whether they hold or break up.

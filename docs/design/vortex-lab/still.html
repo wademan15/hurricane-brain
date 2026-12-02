@@ -18,7 +18,7 @@
     let time = 0;
     const run = (p, secs) => { for (let i = 0; i < secs / ds; i++) { v.step(Vortex.sampleDrive(p, time), ds); time += ds; } };
     if (q.has('from')) { const f = q.get('from').split(',').map(Number); run({ phi: f[0], oct: f[1], rungs: f[2] }, f[3]); }
-    const p = { phi: num('phi', 1), oct: num('oct', 0), rungs: num('rungs', 4), heart: q.has('heart') ? num('heart', 0) : null, lock: num('lock', 0.8) };
+    const p = { phi: num('phi', 1), oct: num('oct', 0), rungs: num('rungs', 4), heart: q.has('heart') ? num('heart', 0) : null, lock: num('lock', 0.8), noise: num('noise', 0.5) };
     run(p, num('secs', 40));
     v.draw(num('view', 11.0));
     console.error('simType ' + v.simType);

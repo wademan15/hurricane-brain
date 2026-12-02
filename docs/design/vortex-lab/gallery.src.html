@@ -100,6 +100,7 @@
     <label for="rungs">Locked peaks</label><input id="rungs" type="range" min="0" max="4" step="1" value="4"><output id="o-rungs"></output>
     <label for="phi">Golden ratio</label><input id="phi" class="gold" type="range" min="0" max="1" step="0.01" value="1"><output id="o-phi"></output>
     <label for="oct">Octave</label><input id="oct" type="range" min="0" max="1" step="0.01" value="0"><output id="o-oct"></output>
+    <label for="noise">Unorganised</label><input id="noise" type="range" min="0" max="1" step="0.01" value="0.5"><output id="o-noise"></output>
     <label for="lock">Phase lock</label><input id="lock" type="range" min="0" max="1" step="0.01" value="0.8"><output id="o-lock"></output>
     <label for="heart">Heart</label><input id="heart" type="range" min="0" max="1" step="0.01" value="0"><output id="o-heart"></output>
     <label for="view">Scale</label><input id="view" type="range" min="5.5" max="14" step="0.01" value="11"><output id="o-view"></output>
@@ -128,7 +129,7 @@
     return;
   }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var p = { rungs: 4, phi: 1, oct: 0, heart: null, lock: 0.8 };
+  var p = { rungs: 4, phi: 1, oct: 0, heart: null, lock: 0.8, noise: 0.5 };
   var view = 11, time = 0, DT = 1 / 60;
   var VMIN = 5.5, VMAX = 14;
   var NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
@@ -173,6 +174,7 @@
   bindRange('rungs', function (x) { p.rungs = x; });
   bindRange('phi', function (x) { p.phi = x; });
   bindRange('oct', function (x) { p.oct = x; });
+  bindRange('noise', function (x) { p.noise = x; });
   bindRange('lock', function (x) { p.lock = x; });
   bindRange('heart', function (x) { p.heart = x < 0.005 ? null : x; });
   bindRange('view', function (x) { view = x; });
@@ -180,6 +182,7 @@
     $('o-rungs').textContent = p.rungs + ' of 4';
     $('o-phi').textContent = p.phi.toFixed(2);
     $('o-oct').textContent = p.oct.toFixed(2);
+    $('o-noise').textContent = p.noise.toFixed(2);
     $('o-lock').textContent = p.lock.toFixed(2);
     $('o-heart').textContent = p.heart == null ? 'off' : p.heart.toFixed(2);
     $('o-view').textContent = levelName();
