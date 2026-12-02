@@ -88,11 +88,11 @@ describe('keyboard parts: every part reachable, named with its measurement', () 
 });
 
 describe('truthful wording', () => {
-  it('left and right match says the locking part is inflated by the shared reference', () => {
+  it('left and right match reads not measured, with no explanation on the immersive surface', () => {
     const s = settle((t) => phiCascadeFrame(t));
-    expect(s.symmetry.label).toBe('Left and right match (frequency and balance; locking is inflated by the shared reference)');
-    expect(readoutFor(s, 'storm').summary).toMatch(/one reference electrode \(the shared reference\)/);
-    expect(readoutFor(s, 'storm').summary).toMatch(/not a measure of synchrony/);
+    expect(s.symmetry.label).toBe('Left and right match');
+    expect(s.symmetry.measured).toBeNull();
+    expect(readoutFor(s, 'storm').summary).not.toMatch(/reference|synchrony/);
   });
 
   it('new excess meaning: an octave chain as common as 30 in 100 has excess 0, so no ring is drawn', () => {

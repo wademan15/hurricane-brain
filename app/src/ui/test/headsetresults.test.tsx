@@ -77,6 +77,17 @@ describe('live headset readouts', () => {
     const html = renderToStaticMarkup(<LiveHeadset heart={headsetHeart(10, { hr: null })} sessionType="heart" />);
     expect(html).toContain('aria-label="not measured"');
   });
+  it('the stillness percent and its word come from the same score (never "100%" over "moving")', () => {
+    const h = headsetHeart(10, { stillness: 1, still: false });
+    const tile = (zone: 'relaxed' | 'neutral' | 'active' | null, v: number | null) => {
+      const f = { ...h, body: { ...h.body!, zone, stillness: v === null ? { v: null, why: 'warming_up' as const } : { v, se: null, why: 'ok' as const } } };
+      return headsetReadouts(f).find((i) => i.key === 'stillness')!;
+    };
+    expect(tile('relaxed', 1)).toMatchObject({ value: '100%', sub: 'still' });
+    expect(tile('active', 0.1)).toMatchObject({ value: '10%', sub: 'moving' });
+    expect(tile('neutral', 0.5)).toMatchObject({ value: '50%', sub: 'settling' });
+    expect(tile(null, null)).toMatchObject({ value: null, sub: null });
+  });
   it('a missing oxygen reading is left out rather than shown', () => {
     expect(headsetReadouts(headsetHeart(10, { focus: 50, spo2: null })).some((i) => i.key === 'oxygen')).toBe(false);
   });

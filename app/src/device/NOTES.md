@@ -107,9 +107,18 @@ Not used: the Polar-specific ECG/PMD service.
 - **Gaps.** Classic packets whose four channels do not all arrive within 3 packets are released
   as a 12-sample gap (`reassembly`). Athena counter skips are gaps of `missing × samples per
   subpacket`. Overlaps (only possible after an estimated resync) are trimmed, never emitted twice.
-- **Stream description** is declared from what actually arrives in the first 512 EEG samples
-  (2 s): channel count from the EEG tag, optics only if optics arrived. Data before it is queued,
-  not dropped. A stream that starts later than that is not declared and its data is dropped.
+- **Stream description** is declared from what actually arrives in the first 1024 EEG samples
+  (4 s; `MUSE_SETTLE_SAMPLES`, spec section 14; 512 before 1 Dec 2026, and replay uses 512 for a
+  recording whose header names none): channel count from the EEG tag, optics only if optics
+  arrived. Data before it is queued, not dropped. A stream that starts later than that is not
+  declared and its data is dropped; if it was subscribed (Classic PPG or motion characteristics,
+  Athena preset with optics), an `error` event says so ("optical stream did not start within 4 s;
+  heart rate off this connection"), which the headset log writes as a NOTE record. Raised from
+  2 s after a stress test where optical started 2.5 s after EEG and was lost silently.
+- **First connect** is retried up to 2 more times, 1 s apart, on NetworkError or a browser GATT
+  failure. Unverified: that Android's first-try GATT failures are cured by this.
+- **Headset log**: commands, status changes and device errors are NOTE records in the HBRAW file;
+  the recording of a connection is kept from connect to close whether or not a session ran.
 - **Arrival times** are integer microseconds since a shared host origin, quantized before decoding,
   so a recording replays bit for bit.
 
@@ -131,3 +140,12 @@ Not used: the Polar-specific ECG/PMD service.
    connection interval, notification bursts, Android permission prompts. Tested only with a fake
    GATT stack in `test/fakeBluetooth.ts`.
 8. The rate trim of optical/motion clocks is tested on synthetic streams (0.5% fast) only.
+9. Chrome's NotFoundError texts used to tell a closed chooser ("User cancelled the
+   requestDevice() chooser.") from an adapter that is off ("Bluetooth adapter not available.")
+   are from memory of Chromium, not checked on the owner's machines.
+10. `navigator.bluetooth.getDevices()` without a Chrome flag, and whether `gatt.connect()` on a
+    remembered device works without `watchAdvertisements()` first: unverified.
+11. Telemetry temperature: the raw value is passed on as `temperature_raw`; its unit is unknown.
+12. Athena 0x53 DRL/REF block: not passed on as a reference-contact signal. Its meaning has not
+    been confirmed on a capture (P2-2 of the 1 Dec 2026 review). Needed: a capture with the
+    centre forehead sensor on skin, then lifted, to see which of its values move.

@@ -125,6 +125,19 @@ export interface Track {
   band: BandName;
   /** If this track is a harmonic of another: that track's id and the integer multiple. */
   harmonic_of: { id: number; n: number } | null;
+  /**
+   * Height above background at every site, in the order of `SlowFrame.spectra`: the passing
+   * peak matched to this track there. Null with 'not_confirmed' where no peak passes at that
+   * site, and with the site's own reason where the site has no spectrum. Place a marker on a
+   * site's curve with this, never with `height_db` (which is the height at `site` only).
+   * The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  heights?: { site: Site; height_db: Measured }[];
+  /**
+   * True for a track below 2 Hz (`low_confidence_below_hz`): the background there is shaped by
+   * the estimator and the high-pass, and on a Muse the signal is mostly eyes. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  low_confidence?: boolean;
 }
 
 export interface PairScore {
@@ -132,8 +145,47 @@ export interface PairScore {
   hi: number; // track id, higher frequency
   /** ln(f_hi / f_lo) with its standard error. Null if either track lacks an integrated frequency. */
   log_ratio: Measured;
+  /**
+   * f_hi / f_lo in plain units; `se` is its standard error. The label to print on a pair.
+   * Print two decimals only when `se` is at or under the parameter `ratio_label_fine_se`
+   * (0.006), otherwise one. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  ratio?: Measured;
+  /**
+   * True when the pair is kept out of scoring: marked harmonic, pending (not yet decided), or two
+   * harmonics of one fundamental. The pair stays in the list with its scores; draw it in the
+   * harmonic style. `harmonic_test.state` says which.
+   */
   harmonic: boolean;
+  /**
+   * The harmonic test (spec 6.6) for a pair near an integer ratio, null for every other pair.
+   * The engine always sends the key; optional here only so that hand-built test frames and frames
+   * recorded before December 2026 still type-check.
+   */
+  harmonic_test?: HarmonicTest | null;
   targets: Record<Target, PairTargetScore>;
+}
+
+/**
+ * Where a pair stands in the harmonic test. 'pending': near an integer ratio and not yet decided
+ * (kept out of scoring, at most 12 s, or 27 s when nothing moves). 'marked': the upper rhythm
+ * follows the lower one at exactly n times; it is a harmonic. 'not_harmonic': tested, independent,
+ * scored. 'family': two harmonics of one fundamental.
+ */
+export type HarmonicState = 'pending' | 'marked' | 'not_harmonic' | 'family';
+
+export interface HarmonicTest {
+  state: HarmonicState;
+  /** The integer multiple tested; null for a family pair. */
+  n: number | null;
+  /** Seconds of clean data behind the numbers below (at most the integration time). */
+  span_s: number;
+  /** Locking of the upper phase to n times the lower one over the span, amplitude weighted, 0..1. */
+  lock: Measured;
+  /** The largest locking with the upper rhythm shifted 2 s or more: lock minus this is co-movement. */
+  lock_shifted: Measured;
+  /** How steadily the lower rhythm keeps time over the span, 0..1 (near 1: nothing moves). */
+  clock: Measured;
 }
 
 export interface PairTargetScore {
@@ -159,15 +211,27 @@ export interface Cascade {
   /** Seconds the cascade has held with at least its current number of steps. */
   held_s: number;
   chance: ChancePair;
-  /** (closeness - chance A closeness) / (1 - chance A closeness), floored at 0. Drives the hurricane. */
+  /**
+   * Excess over chance A: (closeness - chance.a.ref_closeness) / (1 - chance.a.ref_closeness),
+   * 0 at or below that reference. Above zero only when `chance.a.p` is at or under 5 %%.
+   * Drives the hurricane.
+   */
   excess_a: Measured;
   /** The same against chance B. */
   excess_b: Measured;
 }
 
 export interface ChanceLevel {
-  /** Expected closeness of the best cascade under this null. */
+  /** Mean closeness of the best cascade under this null. Kept for the record; not the chance line. */
   closeness: Measured;
+  /**
+   * The chance line: the closeness that only 5 % (`excess_level`) of the surrogates reach or
+   * beat, for a cascade of the observed number of steps. This is the number to draw beside a
+   * closeness, and what excess alignment is measured from. Chance A's stays the same from
+   * refresh to refresh while the set of scored tracks is the same. Null 'warming_up' for chance B
+   * while its history cannot support a 5 % percentile. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  ref_closeness?: Measured;
   /** Fraction of surrogates scoring at least as well as observed (a p-value). */
   p: Measured;
   /** Fraction of surrogates in which a cascade of at least the observed number of steps appears. */
@@ -199,10 +263,29 @@ export interface SiteComparison {
   freq_diff: Measured;
   /** (A - B) / (A + B) of amplitude, -1..1. */
   balance: Measured;
-  /** Phase locking between the two sides in excess of a time-shifted surrogate, 0..1. */
+  /**
+   * Retired, December 2026: always null, 'not_available'. It read low for steady rhythms and
+   * counted shared-reference activity as locking. Use `wpli` against `wpli_chance`.
+   */
   locking_excess: Measured;
-  /** 0..1 summary: 1 when frequency matches, balance is even and locking is high. */
+  /**
+   * Not bound: always null, 'not_available', until a summary has been validated on a real
+   * headset. Hurricane symmetry must not read it.
+   */
   match: Measured;
+  /**
+   * Weighted phase lag index between the two sides around the track's frequency, 0..1, over the
+   * epochs of the slow window. Blind to zero-lag coupling, so the shared reference electrode does
+   * not raise it (and a true source at zero lag does not either). Read it only against
+   * `wpli_chance`: with 15 epochs unrelated rhythms give about 0.34, not 0. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  wpli?: Measured;
+  /**
+   * The same index with one side's epochs shifted against the other's by whole epochs: what
+   * unrelated rhythms with these spectra give. As high as `wpli` for a rhythm that stays
+   * coherent for seconds (a pure sinusoid): its locking cannot be told from its steadiness.
+   */
+  wpli_chance?: Measured;
 }
 
 export interface SlowFrame {
@@ -245,6 +328,14 @@ export interface SlowFrame {
    * (theta 0.4-0.8 x, alpha 0.8-1.2 x, beta 1.2 x to 30 Hz).
    */
   band_edges: Record<BandName, [number, number]>;
+  /** Engine version, e.g. 'hb-engine/0.1.0'. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check. */
+  engine_version?: string;
+  /**
+   * Identifier of the EEG parameter set in force (16 hex digits, a hash of every parameter name
+   * and value). Two sessions with the same id ran the same numbers. The values themselves are
+   * in `EngineClient.info().params`.
+   */
+  param_id?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -264,6 +355,13 @@ export interface FastTrack {
   locked: boolean;
   /** Processing delay of this reading, seconds (already subtracted from nothing: `t` is output time). */
   delay_s: number;
+  /**
+   * 1 - exp(-(amplitude / background RMS amplitude)^2): one minus the probability that the
+   * background alone gives an envelope this large in the tracker's band. 0.95 at the amplitude
+   * floor. Reported whenever `amp_uv` is, locked or not; null with the reading's reason while
+   * gated or settling. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  confidence?: Measured;
 }
 
 export interface FastFrame {
@@ -298,7 +396,13 @@ export interface HeartFrame {
   /** Beats detected since the previous heart frame. The heartbeat sound fires on these. */
   beats: Beat[];
   hr_bpm: Measured;
+  /** `se` is one standard error, allowing for neighbouring successive differences sharing a beat. */
   rmssd_ms: Measured;
+  /**
+   * Seconds of clean intervals now inside the RMSSD window (0 to 60), so the first minute can
+   * be drawn as a measured window filling. 0 without a heart source. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
+   */
+  hrv_clean_s?: number;
   sdnn_ms: Measured;
   /** Power of the heart rhythm in 0.04-0.15 Hz and 0.15-0.4 Hz, ms squared. */
   lf_power: Measured;
@@ -572,6 +676,51 @@ export interface DepthFrame {
   sync: SyncPair[];
   /** Kuramoto order parameter of the four alpha phases (includes shared-reference coupling). */
   kuramoto: Measured;
+}
+
+// ---------------------------------------------------------------------------
+// Wave frames: the display trace. 8 per second. Delivered on their own channel
+// (`EngineClient.subscribeWave`), never through `subscribe`. Spec section 9.
+// This is the only thing a screen may draw as "the live signal" of a sensor: the raw samples the
+// device layer holds have not been through the engine's conditioning or gating.
+// ---------------------------------------------------------------------------
+
+export interface WaveChannel {
+  name: string;
+  /**
+   * Microvolts, 16 samples per frame (8 frames per second at 128 Hz). The last sample is at
+   * `WaveFrame.t`, the others 1 / rate_hz apart before it. Empty when the channel is not usable
+   * or not yet gated ('bad_contact', 'gap', 'warming_up' in `why`): draw nothing, say why.
+   */
+  uv: number[];
+  why: Reason;
+  /**
+   * Gated stretches inside this frame as sample index ranges, `from` inclusive, `to` exclusive,
+   * with the artifact kind. Ranges of different kinds may overlap. The samples are still in
+   * `uv` (a blink is drawn, dimmed, not hidden). This is the per-sample artifact mask.
+   */
+  gated: { from: number; to: number; kind: ArtifactKind }[];
+}
+
+export interface WaveFrame {
+  kind: 'wave';
+  schema: number;
+  /** Session time of the last sample in this frame. */
+  t: number;
+  /** 128. The conditioned signal (high-pass, mains notch, low-pass at 45 Hz), decimated by 2. */
+  rate_hz: number;
+  /**
+   * Processing delay of these samples, seconds: how long after `t` the frame was produced
+   * (0.75). The trace is held back so that artifact flags set after the fact are in `gated`.
+   */
+  delay_s: number;
+  channels: WaveChannel[];
+  /**
+   * Best headset pulse channel, band-passed 0.5 to 5 Hz, 64 Hz (8 samples per frame, the last at
+   * `t`), arbitrary units; empty when there is no pulse stream, no channel with a pulse, or the
+   * pulse stream has not reached `t`.
+   */
+  pulse: number[];
 }
 
 // ---------------------------------------------------------------------------

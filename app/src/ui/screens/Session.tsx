@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView } from '../../viz';
+import { HurricaneView, SpectrumView, VortexView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -16,7 +16,7 @@ import { LiveInstrument, useLostFor } from '../components/LiveInstrument';
 import { lookOf } from '../looks';
 import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
-import { useAppearance, useController, useProfileInfo, useServices, useSettings } from '../state/app';
+import { useAppearance, useController, useCoupling, useProfileInfo, useServices, useSettings } from '../state/app';
 import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
@@ -27,6 +27,19 @@ import { LiveHeadset } from '../components/LiveHeadset';
 import { batteryLevel, useContactWatch } from '../state/fit';
 
 type Panel = 'none' | 'spectrum' | 'details' | 'signal';
+
+/**
+ * After this much session time with no mains frequency, the line says none was found rather than
+ * "detecting". The engine decides within its own detection window (hb-engine `mains_detect_s`,
+ * 4 s); this allows two and a half of those.
+ */
+const MAINS_NOT_FOUND_AFTER_S = 10;
+
+function mainsText(slow: { t: number; mains_hz: number | null } | null): string {
+  if (slow?.mains_hz != null) return `Mains ${slow.mains_hz} Hz`;
+  if (slow && slow.t >= MAINS_NOT_FOUND_AFTER_S) return 'No mains line found';
+  return 'Mains: detecting';
+}
 
 const RATING_TEXT: Record<RatingKey, { q: string; lo: string; hi: string }> = {
   ease: { q: 'How easy was that?', lo: 'hard', hi: 'easy' },
@@ -170,6 +183,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const live = useLive();
   const liveSig = useLiveSignal();
+  const couplingReading = useCoupling();
   const ap = useAppearance();
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
@@ -245,9 +259,27 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const sig = summarizeSignal(live.slow);
   const motion = settings.reducedMotion === 'on' ? 'reduced' : settings.reducedMotion === 'off' ? 'full' : 'auto';
+  // The vortex fluid is the live picture. The earlier procedural hurricane is kept only as the
+  // fallback for a device that cannot run the simulation.
   const hurricane = useMemo(
     () => <HurricaneView source={view} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} showFieldNames={ap.technicalNames} />,
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
+  );
+  const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' ? 'data' : 'balanced';
+  const picture = useMemo(
+    () => (
+      <VortexView
+        source={view}
+        depth={view}
+        coupling={couplingReading}
+        density={vortexDensity}
+        quality={settings.vizQuality}
+        chance={settings.chanceDriver}
+        motion={motion}
+        fallback={hurricane}
+      />
+    ),
+    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.
@@ -290,7 +322,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         <div className="live-banner" data-testid="replay-finished" role="status">
           <strong>{replay?.error ? 'The recording could not be played.' : 'The recording has ended.'}</strong>{' '}
           <span className="live-sub">
-            {replay?.error ? replay.error : 'Frames have stopped, so the picture has dissolved and nothing is measured now. The numbers below show not measured.'}
+            {replay?.error ? replay.error : 'Frames have stopped, so the picture is still and nothing is measured now. The numbers below show not measured.'}
           </span>
           <div className="row" style={{ marginTop: 8 }}>
             <Button size="small" variant="primary" onClick={exitReplay}>Exit</Button>
@@ -346,7 +378,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           <h2 className="h-sm">Left and right</h2>
           <HemisphereTable slow={live.slow} />
           <p className="small live-sub">
-            Mains {live.slow?.mains_hz ?? 'detecting'} Hz · individual alpha {live.slow?.iaf_hz != null ? `${live.slow.iaf_hz.toFixed(2)} Hz` : 'not set'} · the hurricane and blooms follow chance {settings.chanceDriver.toUpperCase()}.
+            {mainsText(live.slow)} · individual alpha {live.slow?.iaf_hz != null ? `${live.slow.iaf_hz.toFixed(2)} Hz` : 'not set'} · the hurricane and blooms follow chance {settings.chanceDriver.toUpperCase()}.
           </p>
         </div>
       ) : null}
@@ -389,7 +421,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <details className="live-details" open={details} onToggle={(e) => setDetails((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>Details: states, chance and the precise terms</summary>
         <div className="stack">
-          <CascadeStates live={live} />
+          <CascadeStates live={live} tStart={s?.tStart ?? null} />
           <AlignmentDetails live={live} chanceDriver={settings.chanceDriver} />
           <dl className="small live-glossary">
             {GLOSSARY.map((g) => <div key={g.term}><dt>{g.term}</dt><dd>{g.text}</dd></div>)}
@@ -478,7 +510,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       ) : (
       <>
       <div className="live-stage" inert={eyesClosed}>
-        {hurricane}
+        {picture}
         <div className="live-top">
           {stopButton}
           <h1 className="title" tabIndex={-1} ref={titleRef}>
@@ -505,7 +537,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <div className="live-dock" inert={eyesClosed}>
         <div className="live-strip">
           <SignalLine live={live} compact />
-          <StateStrip live={live} />
+          <StateStrip live={live} tStart={s?.tStart ?? null} />
         </div>
         {simple ? (
           <div className="simple-view" data-testid="simple-view">

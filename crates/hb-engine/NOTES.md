@@ -87,7 +87,7 @@ Findings and changes, with the measurements behind them. Spec sections 6.2, 6.4,
 - **Chance A (ratios.rs).** Surrogates over 1 to 45 Hz made the chance level about three times too low for a theta and alpha pair: P(p ≤ 0.05) = 0.16, state threshold exceeded by 10% of unrelated pairs. Now placed within each track's band (`ScoreCtx::null_bands`, set by the engine from the band edges in force): 0.054 and 0.033.
 - **Chance B (ratios.rs).** Lags were independent per track, so the relative lag between two tracks was often near zero. Now separated by `chance_b_min_relative_lag`; `chance_b_feasible` tells the engine when histories are long enough, and until then chance B is `warming_up`.
 - **Fast path (fast.rs).** `fast_amp_floor` 1.0 to 1.73 (background alone reported a frequency in 31% of frames; now about 5%). Settling after gated input 2 to 4 filter delays (13% of the zero-filled transient was left when output resumed; now under 2%).
-- **Digests.** All numeric output changed, so the two digests below are out of date. Regenerate them natively and in wasm before relying on them.
+- **Digests.** Regenerated and pinned in December 2026 (see the end of this file).
 
 Left open, in order of weight (details in the review report):
 
@@ -175,6 +175,43 @@ Item 2 of the list above (broad rhythms) is partly answered: one track at 20 Hz 
 - **Planted octave cascade:** errors +0.87%, +0.24% and −0.42%. Octave steps 2, phi 0.
 - **10 Hz sine:** integrated 9.9996 ± 0.0029 Hz. Fast reading 10.017 Hz, locked, delay 0.300 s.
 - **Slow update (64 samples, 4 channels, chance B active):** mean 6.5 ms, median 5.6 ms, p99 21.9 ms, max 30.6 ms.
-- **Native = wasm32 digests:**
-  - digest(7, 45) = 0x4c475e0d4b434194
-  - digest(7, 150) = 0xc6d8a431edda3d25
+- **Native = wasm32 digests** (superseded; see "Digests, December 2026" at the end).
+
+## Harmonic co-movement and the team review fields, December 2026 (signal architect)
+
+Spec 6.6 ("Team review, December 2026") carries the rule and the numbers. Code: `src/harmonic.rs`
+(the statistic), `engine.rs` `detect_harmonics`, `harmonic_states`, `harmonic_test_out`. Tests:
+`tests/harmonic.rs`; the harmonic tests of `tests/review.rs` and `tests/engine.rs`.
+
+- Tests belong to (lower track, n), not to a pair: a harmonic that fades and returns as a new
+  track keeps the data and the decision, and every upper track seen in the band (`his`) is that
+  harmonic. Before this, each rebirth restarted a 12 s pending period and old fading tracks were
+  scored as octaves.
+- Results, 150 s recordings, frames after 40 s:
+
+  | Case | Recordings right | Pair-frames marked harmonic | Octave state |
+  | --- | --- | --- | --- |
+  | Simulator octave chain (5/10/20 Hz, independent 0.4 % wander) | 6 of 6 | 0 of 5280 | reached in 6 of 6, on in 2640 of 2640 frames |
+  | Independent 5/10/20 Hz, 2 % jitter, waxing and waning | 6 of 6 | 0 of 5280 | reached in 6 of 6, on in 2598 of 2640 |
+  | Broad independent 10 and 20 Hz (review test, 4 seeds) | 4 of 4 | 0 of 1760 frames | octave step in 1760 of 1760 |
+  | Arch-shaped 10 Hz alpha, waxing and waning, true 20 Hz harmonic | 6 of 6 | 2639 of 2639 | never (no octave step either) |
+  | Arch-shaped alpha, steady amplitude | 6 of 6 | 2639 of 2639 | never |
+  | Lab harmonic recording (8 Hz with 2f and 3f, 2 seeds) | 2 of 2 | 567 of 569 | never; 1.5 pairs aligned in 4 of 960 frames |
+  | Pulse train (strictly periodic, 4 and 8 Hz) | 1 of 1 | 429 of 440 | never; pending until 27 s |
+
+- Statistic distributions behind the thresholds: `collect_statistics` (ignored test, writes a CSV).
+- Cost: one band-pass pair per candidate (as before) plus 13k complex products per test per update.
+  `slow_update_timing` max 48.5 ms alone on a machine with load 12 (budget 50 ms); it fails under
+  heavier load, as before this change (116 ms was seen in November).
+- `ChanceLevel.ref_closeness` is set by `NullDist::level` itself (it now takes `excess_level`), so
+  every chance level carries its chance line; chance B's is null "warming up" while its history
+  cannot support a 5 % percentile.
+
+## Digests, December 2026
+
+Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-unknown-unknown
+--release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
+`tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
+
+- digest(7, 45) = 0xd1dfb76c8435ae9d
+- digest(7, 150) = 0x360b66d5d292d1d7

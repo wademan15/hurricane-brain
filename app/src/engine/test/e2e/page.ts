@@ -64,6 +64,8 @@ async function run(opts: RunOptions) {
     texts.push(JSON.stringify(f));
     listenerMs += performance.now() - a;
   });
+  const waveTexts: string[] = [];
+  client.subscribeWave((w) => waveTexts.push(JSON.stringify(w)));
 
   const per = 12 * nch;
   const packets = Math.ceil(samples.length / per);
@@ -114,6 +116,8 @@ async function run(opts: RunOptions) {
     fast: fast.length,
     in_order: frames.every((f, i) => i === 0 || f.t >= frames[i - 1].t),
     hash: await sha256(texts.join('\n')),
+    waves: waveTexts.length,
+    wave_hash: await sha256(waveTexts.join('\n')),
     last: last && {
       t: last.t,
       tracks: last.tracks.map((t) => ({ id: t.id, state: t.state, f: t.freq_integrated.v, h: t.height_db.v })),

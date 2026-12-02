@@ -199,13 +199,19 @@ heart_params! {
     /// Length of the stretch the channel quality is computed over, s.
     ppg_quality_window_s: 7.5,
     /// Consecutive pulse intervals within this fraction of their median count as regular (quality).
-    ppg_regularity_tol: 0.15,
+    ppg_regularity_tol: 0.25,
     /// Channel quality (periodicity x regularity, see ppg::pulse_quality) needed to detect beats.
-    ppg_min_quality: 0.45,
+    ppg_min_quality: 0.35,
     /// A channel replaces the current one only when better by this much.
     ppg_switch_margin: 0.1,
     /// Longest pulse period considered in the quality measure, s.
     ppg_max_period_s: 1.5,
+    /// Seconds of the band-passed display trace kept for wave frames.
+    ppg_trace_keep_s: 4.0,
+    /// Pulse polarity: a channel is read upside down (raw counts dip with each pulse, as reflected
+    /// light does) when the skewness of its filtered slope is below minus this, upright above it;
+    /// in between the previous reading stands (see ppg.rs).
+    ppg_polarity_min_skew: 0.2,
 
     // ---- optics: fNIRS prefrontal oxygenation, blood oxygen estimate (optics.rs) ----
     /// 1: run the optics analysis when the PPG stream names its wavelengths; 0: off.

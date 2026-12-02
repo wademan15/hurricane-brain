@@ -1,6 +1,6 @@
 # Signal engine specification
 
-Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"). Awaiting the owner's approval (roadmap gate 1).
+Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"), and then by the team review of 1 December 2026 (sections 6.6, 7, 8.1, 8.5, 9, 10.3, 13 and 14; marked "Team review"). Awaiting the owner's approval (roadmap gate 1).
 Owner of this document: the signal architect. Changes go through a pull request reviewed at the Fable tier.
 
 This document says what the signal engine must measure, what it must output, which methods are candidates for each stage, and how we will choose between them by testing. It is written so that an implementer can build the engine without redesigning it.
@@ -286,6 +286,21 @@ The rule now:
 
 Measured after the change: the lab's harmonic recording is marked in 297 of 297 frames in which the harmonic is tracked, with no octave step and no octave state; the pulse train is marked in 656 of 657; synthetic harmonics of a wandering rhythm are marked in 100% of frames at moderate wander and 95% at strong wander (27% before). The cost: two independent rhythms an octave apart are marked in 0.6 to 0.8% of frames (4 of 16 files at some moment), and keep their octave step in 99%. Still open: "the two frequencies move together" is used only through the candidate band, not as a test of its own; and two rhythms that really are phase-locked at 2:1 are, by this rule, one waveform. The engine cannot tell those apart and says "harmonic".
 
+Team review, December 2026: **the co-movement test replaces the marking rule above.** Octave chains are first class in this product, and the rule above failed them. On the simulator's octave chain (5, 10 and 20 Hz sinusoids, each wandering 0.4% on its own) all three peaks were confirmed and the screen read octave 0.00: within one 8 s window a slowly wandering sinusoid is its own shifted copy, so every window was "decisive" and both pairs were marked. Locking within a window, and the shifted copies of that window, cannot tell a harmonic from two steady rhythms. What tells them apart is movement: a harmonic does whatever its fundamental does, at exactly n times; an independent rhythm wanders on its own.
+
+The test now belongs to a lower track and a multiple n (not to whichever upper track is confirmed in that band, so a harmonic that fades and returns as a new track keeps the test's data). Candidates are found as in rule 1. Each slow update adds four 1/16 s slots from the middle of the slow window (so successive updates tile time with no overlap), on one channel kept for the test's life: for the lower rhythm A = Σ|a_lo|e^{inφ_lo} and for the upper B = Σa_hi, both demodulated by one fixed clock at n times the lower frequency. Over the slots of the last integration time:
+
+- **lock** = |Σ B Ā| / Σ|B||A|: how steadily the upper phase sits against n times the lower one over the whole span, amplitude weighted (the time-domain form of the bicoherence at (f, f) → 2f).
+- **lock shifted**: the largest of the same with the upper slots shifted against the lower ones by 2 s or more, in 1 s steps (circularly). A shift keeps each rhythm's own steadiness and wander and breaks only their relation in time.
+- **co-movement** = lock − lock shifted. For a harmonic only the true pairing follows the fundamental's movements; for independent rhythms the shifted pairings are as locked as the true one.
+- **clock**: how steadily the lower rhythm keeps time over the span, the best |Σ A e^{−i2πnδt}| / Σ|A| over clock offsets δ within ±0.3 Hz.
+
+Rules: a test is pending, and its pair kept out of scoring, until 12 s of clean slots are behind it. It marks the pair when co-movement reaches 0.3; the mark comes off below 0.2. Below 0.3 at 12 s or more it is decided "not a harmonic" and the pair is scored, unless the lower rhythm keeps time like a clock: then nothing moves, co-movement cannot be seen (a strictly periodic waveform is its own shifted copy), and the test waits for the full integration time. Over the full time, clock at least 0.95 with lock at least 0.85 marks the pair as one periodic waveform (held while clock ≥ 0.92 and lock ≥ 0.75). Two harmonics, or two pending candidates, of one fundamental are a family pair and kept out (rule 4). A test with no upper track in its band for one slow window marks nothing; one idle for the integration time is dropped. Every pair near an integer ratio carries the test in the frame (`pairs[].harmonic_test`: state pending, marked, not harmonic or family; n; span; lock; lock shifted; clock), and harmonic pairs stay in `pairs[]` with their scores and `harmonic: true`, so a screen can draw them in a harmonic style.
+
+Why these numbers (in-engine, `tests/harmonic.rs` `collect_statistics`, 8 recordings of 150 s per case, every frame): for independent rhythms (the simulator's chain, 5/10/20 Hz with independent 2% jitter and waxing and waning, the broad 10 and 20 Hz pair) co-movement never exceeded 0.20 at spans of 12.5 s or more (0.29 at 10 to 12.5 s, 0.88 under 6 s, which is why the test waits); for true harmonics (arch-shaped alpha with and without waxing, the lab's harmonic recording) it was never below 0.31 at 12.5 s or more and its median was 0.70. The simulator's chain reached clock 0.95 and lock 0.81 at most; the pulse train sat at clock 0.96 to 0.99 and lock 0.88 to 0.95.
+
+Measured after the change: see the results table in NOTES ("Harmonic co-movement"), reproduced by `tests/harmonic.rs` and the harmonic tests of `tests/review.rs` and `tests/engine.rs`. Limits that stay: two rhythms that keep exact clock time at exactly n:1 for 30 s are one periodic waveform as far as anything measurable can tell, and are marked; and a true harmonic is pending for its first 12 s (and an independent pair whose lower rhythm keeps clock time, for 27 s).
+
 ## 7. Fast path: tracking
 
 Runs for each confirmed track on the channel or composite where that track is strongest. Emits 32 times a second (every 8 samples).
@@ -296,6 +311,8 @@ Per track it outputs:
 - Instantaneous strength: amplitude in microvolts, and height above the background in decibels.
 - Phase.
 - A lock flag and a confidence.
+
+  Team review: the confidence is defined, and is a measurement. It is 1 − exp(−(a ÷ r)²), where a is the instantaneous amplitude and r the background's RMS amplitude in the tracker's band: one minus the probability that the background alone gives an envelope this large (the same Rayleigh law as the amplitude floor below, so a reading exactly at the floor has confidence 0.95). It is reported whenever the amplitude is, locked or not, and is null with the reading's reason while the tracker is gated or settling. Checked on background alone: the confidence is at or above 0.95 in 5% of frames and at or above 0.5 in half of them, within sampling error (`fast.rs`, test `confidence_is_calibrated_on_background`).
 
 Requirements:
 
@@ -324,6 +341,8 @@ Control targets are scored the same way and reported with them: 1.5 and 1.8 (pro
 
 Decision: a fifth target, 3:1 (ln 3 = 1.0986), is scored and logged for every pair exactly like the controls, and like them never forms a cascade or a state. The reason is the published work this app's question comes from: the studies of alpha against theta frequency tested 2:1 and 3:1 relationships, not the golden ratio (recalled from the literature, not re-read in this review). Logging the distance of every pair to all three lets the app's own recordings test the golden ratio hypothesis against the two ratios the literature did test, with the same procedure and the same chance levels.
 
+Team review: **where ratios may be scored.** Only tracks whose integrated frequency is at or under 30 Hz (`ratio_search_hi_hz`, provisional) are paired. A track above it is still confirmed, tracked, drawn and sounded; it forms no pair, no cascade and no chance surrogate, and the unrelated-peaks density of 8.4 and the placement ranges of chance A end at the same frequency. The reason: jaw or brow tension under the muscle gate leaves a hump near 33 Hz that is confirmed as a rhythm in 3 to 50% of frames (6.2), and 33.0 is 1.618 times 20.4, so an alpha harmonic and a muscle hump would draw a golden ratio pair. The limit stays until the muscle band (65 to 95 Hz, 5.3) has been checked on a real headset. It costs the top member of a five-member golden ratio chain that starts at 3.8 Hz (26.2 Hz is inside, 42.4 Hz is not).
+
 Useful identity: φ² = φ + 1. In a golden ratio cascade each frequency is the sum of the two below it, for example 3.8, 6.2, 10.0, 16.2, 26.2 Hz. An octave cascade from the same start runs 3.8, 7.6, 15.2, 30.4 Hz.
 
 ### 8.2 Pair alignment
@@ -332,6 +351,7 @@ For each pair of tracks and each target t the engine reports:
 
 - **Resolved or not.** If s_x is above a limit (provisional: 0.03) the pair is "unresolved" and its alignment is null. Uncertainty must never make alignment easier to reach.
 - **Miss:** x − t, in log units and as a percentage.
+- **Ratio** (Team review): f₂ ÷ f₁ in plain units with its standard error, ratio × s_x. This is the number every screen prints on a pair, so the digits come from one place. A second decimal is earned only when that standard error is at or under 0.006 (`ratio_label_fine_se`, provisional): a pair at the resolved limit is known to ±3%, about ±0.05 on a ratio of 1.6.
 - **Closeness:** c = exp(−½ ((x − t)/ε)²), from 0 to 1, where ε is the tolerance (provisional: 0.03, about 3%, visible setting).
 - **Evidence:** how much more likely the measured x is if the true ratio is the target than if the ratio is just a draw from this person's own usual spread for that pair. Defined in 8.4.
 
@@ -433,6 +453,10 @@ The engine computes two chance levels, live, by rule 5:
 
 For each, the engine reports the expected closeness under chance, and where the observed value falls in the chance distribution (a percentile). At least 200 surrogates (provisional), from the session's seed, refreshed every 5 s.
 
+Team review: **chance A keeps its random placements while the set of scored tracks is the same.** With 200 fresh placements at every refresh the chance level of a stationary signal read 0.10, 0.11, 0.12, 0.13, 0.09, 0.12 on successive refreshes (its standard error is 0.017 to 0.019) and the percentile flipped between two values: a number on screen moving with nothing measured behind it, which rule 1 forbids. The generator for chance A is now seeded from the session seed and the update at which the set of scored track ids last changed, so every refresh re-scores the same 200 placements with the tracks' present uncertainties, bands and harmonic marks. The chance level, its percentile, the reference below and the state threshold then change only when one of those measured things changes, and are redrawn when a track joins or leaves. Still deterministic (rule 6). What it costs: the Monte Carlo error of one draw no longer averages out over a minute; it stays for as long as the set does. The state threshold already carries a 90% confidence margin against that error (8.4), which is why this is acceptable. Chance B is unchanged: its surrogates are redrawn at each refresh because the histories they are cut from have moved.
+
+Team review: **the chance line.** The number to stand beside a closeness is not the surrogates' mean closeness but the closeness that only 5% of them reach or beat, for a cascade of the observed number of steps: the reference that excess alignment is measured from (below). It is output as `ref_closeness` in each chance level, per target. The mean stays in the frame for the record. For chance B it is null ("warming up") while the history cannot support a 5% percentile.
+
 **Excess alignment.** Decision (fake test): the first definition, (observed closeness − mean chance closeness) ÷ (1 − mean chance closeness), was wrong for its purpose. Among five tracks the mean chance closeness is about 0.15, while a quarter of random spectra hold a pair within tolerance. One aligned pair then read "0.96 over chance" beside a percentile of 0.4, and rings were drawn for it.
 
 Excess alignment is now measured from the closeness that only 5% of the surrogates reach or beat (provisional level; a surrogate with a longer cascade counts as closeness 1, one with a shorter cascade as 0, which is the order the percentile uses). Excess = (observed − that reference) ÷ (1 − reference), and 0 at or below the reference. So excess is above zero only when the percentile is at or under 5%, and it cannot be large beside an unremarkable percentile. A cascade longer than chance produces 5% of the time has the whole of its closeness as excess. The mean chance closeness is still reported as "the chance level"; it is no longer what excess is measured from. Both excess values, against chance A and against chance B, are always output; the one against chance B is null with the reason "warming up" while chance B is missing or its history cannot support a 5% percentile (see the floor above: about 166 s of history at the default speed). This is the quantity the hurricane's winding is bound to.
@@ -447,28 +471,37 @@ Golden ratio alignment, octave alignment, the controls, and the chance level, si
 
 ## 9. Outputs: the measurement frame
 
-The engine emits two kinds of frames, plus a once-a-second depth frame (end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
+The engine emits two kinds of frames, plus a once-a-second depth frame and a display trace eight times a second (the wave frame; both at the end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
 
 **Slow frame, 4 per second**
 
-- Time, engine version, parameter set id.
+- Time, engine version, parameter set id. Team review: both are now in every slow frame (`engine_version`, `param_id`). The id is a 64-bit hash of every EEG parameter name and value, as 16 hex digits; two sessions with the same id ran the same numbers. The heart parameters are recorded with the session (`info().params`) and are not part of the id.
 - Per channel: signal quality measures, artifact reason, clean fraction.
 - Per channel and composite: spectrum, background exponent and offset, flattened spectrum.
 - Band summaries per channel and composite: power above background, and total power, for each named band, twice: over the band edges in force (scaled to the individual alpha frequency when one is set) and over the fixed edges (`bands_fixed`). Power above background is the one training uses, so that a change in overall signal level is not mistaken for a change in a rhythm.
-- Tracks: id, centre frequency and standard error, integrated frequency and standard error, height above background, width, age, state (new, confirmed, fading), harmonic-of.
-- Pairs: for every pair and each of the five targets (golden ratio, octave, 3:1, and the controls 1.5 and 1.8), resolved, miss, closeness, evidence. A pair's `harmonic` flag is true when the pair is kept out of scoring: marked harmonic, not yet tested, or two harmonics of one fundamental (6.6).
+- Tracks: id, centre frequency and standard error, integrated frequency and standard error, height above background, width, age, state (new, confirmed, fading), harmonic-of. Team review: also the track's height at every site (`heights`, one entry per site in site order: the height of the passing peak matched to the track there; null with "not confirmed" where no peak passes at that site, and with the site's own reason where the site has no spectrum), so a marker can be placed on the curve of whichever site is shown; and `low_confidence`, true for a track below 2 Hz (`low_confidence_below_hz`), where the estimator's smoothing and the high-pass shape the background and a Muse mostly sees eyes. The eye-activity half of the delta flag in 5.3 is not built.
+- Pairs: for every pair of tracks at or under 30 Hz (8.1) and each of the five targets (golden ratio, octave, 3:1, and the controls 1.5 and 1.8), resolved, miss, closeness, evidence; and the pair's ratio in plain units with its standard error (8.2). A pair's `harmonic` flag is true when the pair is kept out of scoring: marked harmonic, not yet decided (pending), or two harmonics of one fundamental (6.6); `harmonic_test` gives the state and the test's numbers (lock, lock shifted, clock, span) for every pair near an integer ratio, null for others. Harmonic pairs stay in the list with their scores.
 - Cascades: golden ratio and octave, as in 8.3.
-- Chance: A and B, expected closeness and percentile, for pairs and cascades.
+- Chance: A and B, expected closeness and percentile, for pairs and cascades, and the reference closeness that 5% of surrogates reach (the chance line, 8.5).
 - States: aligned state per target, with time in state, the statistic and the entry and exit thresholds in force; and the combined state, active only while both are (8.4).
 - Hemispheres: for each track present on both sides, the frequency difference between TP9 and TP10, the amplitude balance, and phase locking between the sides. Caveat to carry into the UI text: all channels share one reference electrode, which inflates measured locking between them. The engine reports locking in excess of a time-shifted surrogate, not the raw value.
 
   Review: the time shift does not remove the shared reference. It removes only the locking that two narrow-band signals show by accident. Activity at the reference electrode appears in both channels at the same instant, and a time shift destroys it in the surrogate while leaving it in the measurement, so it is counted as excess. Measured with two independent sources: excess 0.09 with a silent reference (it should be 0; the floor at zero biases it upward), 0.12 when the reference carries the rhythm at half the sources' amplitude, 0.27 at equal amplitude. A truly shared source gives 0.65. On a Muse the number therefore cannot be read as synchrony between hemispheres, and "left and right symmetry" in 9.1 must not be bound to it as it stands. The field to add (schema change, not yet made) is locking that excludes zero lag, such as the imaginary part of coherency, reported beside this one, with the UI saying that zero-lag locking cannot be told from the reference.
+
+  Team review: **locking and match are retired; lagged locking replaces them.** A second fault was found in the same field. The surrogate was a circular time shift, and a steady rhythm shifted in time is still locked to its partner: with one sinusoid on all four channels (complete locking) the excess read 0.16 for a 20 dB rhythm and 0.89 for a 12 dB one, and the "match" built on it read 0, 0.37, 0.61, 0.54, 0.46 within five seconds of a stationary input. So the measure read low for steady rhythms and high for reference activity. `locking_excess` and `match` stay in the frame for compatibility and are always null with the reason "not available". In their place each comparison carries:
+
+  - `wpli`: the weighted phase lag index between the two sides in a band around the track's frequency (±1 Hz or half the track's width, whichever is larger), from Hann-windowed 1 s epochs overlapping by half over the longest stretch of the slow window that is clean on both sides (at least 6 epochs, 3.5 s; otherwise null, "insufficient clean"). A cross-spectrum at zero lag contributes nothing to it, so activity at the shared reference does not raise it.
+  - `wpli_chance`: the same index, through the same code, with side B's epochs shifted against side A's by whole epochs of at least 1 s, wrapping, averaged over every such shift. The shift keeps both spectra, the number of epochs and the estimator's bias, and removes the relationship in time.
+
+  Measured on 8 s windows (15 epochs), `compare.rs` tests: two independent rhythms read 0.344 against a chance level of 0.342; the same with a shared reference rhythm of equal amplitude 0.343 against 0.334 (the old measure: 0.27 excess); a common source arriving 23 ms later at the second site 1.00 against 0.37. Two limits belong in any text that shows the number. A common source at zero lag is invisible to it (0.25 against 0.31), so a low value does not mean the sides are unrelated. And a rhythm that stays coherent for longer than the shifts is locked to any copy of itself: for two pure sinusoids both the index and its chance level read 1, and then the locking cannot be told from steadiness. With 15 epochs the chance level is about 0.34, not 0: the index is only ever read against it.
+
+  No summary replaces `match`. A "left and right match" number needs frequency agreement, amplitude balance and lagged locking combined by a rule validated on a real headset, and none has been.
 - Front and back: the same comparison between the frontal pair and the temporal pair.
 
 **Fast frame, 32 per second**
 
 - Time.
-- Per track: instantaneous frequency, amplitude, height above background, phase, lock, confidence, delay.
+- Per track: instantaneous frequency, amplitude, height above background, phase, lock, confidence (defined in section 7), delay.
 - Artifact flag for the current moment, so the sound can thin immediately when the signal is bad.
 
 ### 9.1 Bindings
@@ -488,7 +521,34 @@ Sound:
 | A third, distinct bloom when both hold at once | Combined state (`states.both`), and both excess alignments. It must be recognisably neither of the other two |
 | Thinning of the sound | Artifact flag, lost lock, or null |
 
-Hurricane, from the plan's table:
+Vortex, the live picture (2 December 2026). The picture is the fluid simulation of `vortex-physics.md`. Its full variable table is section 9 of that document; this is the part the app binds today, as implemented in `app/src/viz/vortex/drive.ts` (`driveFromFrame`) and stepped by `app/src/viz/vortex/timeline.ts`. One engine field per input. Every input moves to its new measured value on the declared ramp (`viz.ramp_s`); the fluid is stepped only across session time that slow frames have covered, each step using the latest slow frame at or before it, so with no frames nothing moves.
+
+| What you see | Field | On null |
+| --- | --- | --- |
+| A ring for each rhythm, and where it sits | `slow.tracks[j].freq_integrated`, for tracks that are `confirmed`, not a harmonic, with a height | No ring |
+| How strongly a ring turns, and how bright its moisture source is | `slow.tracks[j].height_db` | Not a member |
+| Which rings are joined by inflow (spiral arms), and how many arms | `slow.cascades.phi.tracks`. A cascade track that is not a member breaks the chain at that point | No inflow, no arms |
+| Strength of the arms and of the inflow | `slow.cascades.phi.excess_a` or `excess_b` (the chance setting, section 15) | No chain. At or below chance (excess 0) there is no chain either |
+| The pitch of each annulus | The measured ratio of its two members' integrated frequencies (the same quantity as `slow.pairs[].log_ratio`) | No inflow |
+| Octave rings and the standing wave between them | `slow.cascades.octave.tracks` and `excess_a` or `excess_b` | No chain |
+| Arms and rings together | Nothing of its own: both chains present in the same fluid. `states.both` selects only the words of the text alternative | |
+| Stirring of each electrode's sector at each level | `slow.spectra[e].bands[k].power` and `.above_bg_db` (the background's share of the band power), minus its own running mean (`vortex.stir_mean_tau`), for AF7, AF8, TP9, TP10. Beta and gamma share the innermost level | Paddle off at once, mean frozen |
+| Heat of unorganised activity | The same amplitude, not mean-removed | Off |
+| How hard a paddle acts | `slow.quality[e].usable` and `.clean_fraction` | Zero |
+| Paddles paused | `fast.artifact` | |
+| Heat under the storm (how far the inflow reaches) | `heart.coherence.score` | Reference ocean |
+| Drag on asymmetries | `heart.vagal.vagal_index` | Base drag |
+| Slow swell of the inflow | `heart.respiration.phase`, else `heart.breath_phase`; depth from `heart.rsa_bpm` | No swell |
+| Swell of the whole field | `heart.coupling[]` (`value`, `chance`, `p`, not `suspect_artifact`); and the coupling service's cardiac-phase locking of alpha (`CouplingReading.relations.cardiac`), by the same formula | Zero |
+| Pulse through the inflow | `heart.beats[]` not flagged: time since the latest beat | No pulse |
+| Lock between the two layers; the well | `depth.sync[].wpli`, mean over measured pairs | Zero |
+| Calm water, with the reason shown | No member; reason from channel quality, then spectra, then "no confirmed peak". Frames stopped: the picture stays as it was, veiled, with "No data" | |
+
+Shown beside the picture in Data, never driving it: `slow.cascades.phi.closeness` as golden ratio alignment, `slow.cascades.octave.closeness` as octave alignment, and each one's `chance.a.closeness` or `chance.b.closeness` as its chance level (rule 4); a ring and label at each member's integrated frequency.
+
+In `vortex-physics.md` section 9 and not bound yet, because the solver has no input for them: hemisphere match and balance (the `m = 1` forcing), `depth.lrtc` (memory of the moisture), `band_edges` and `iaf_hz` (the solver's level edges are fixed), fog from channel quality, and pausing the arm sources on `fast.artifact`. `ch2` is not an engine output.
+
+Hurricane, from the plan's table. This is the earlier procedural visualizer (`app/src/viz/hurricane.ts`), now shown only on a device that cannot run the fluid:
 
 | What you see | Field |
 | --- | --- |
@@ -499,7 +559,7 @@ Hurricane, from the plan's table:
 | Arms and rings together, in a form of their own | Combined state (`states.both`). Distinct from arms alone and from rings alone, so that "both at once" can be seen without reading the numbers |
 | Brightness of each arm | That track's height above background |
 | Clarity of the eye | Time the cascade has held |
-| Left and right symmetry | Hemisphere match |
+| Left and right symmetry | Not bound. `match` is null ("not available") until a validated summary exists (section 9, hemispheres); the halves are drawn aligned and the readout says "not measured" |
 | Pulse through the eye wall | Detected heartbeat (section 13) |
 | Slow swell | Measured breathing rhythm (section 13) |
 | Scattered cloud, no structure | Null, with the reason shown |
@@ -512,6 +572,19 @@ Hurricane, from the plan's table:
 - Phase-amplitude coupling on the temporal signal, theta phase to beta and to gamma amplitude: Tort modulation index, the mean of 50 circular-shift surrogates through the same code (seeded from the session seed and update count), z, and coupled at z of 3 or more.
 - Weighted phase lag index in the alpha band for TP9-TP10, AF7-AF8, AF7-TP9 and AF8-TP10, and the Kuramoto order parameter of all usable channels' alpha phases.
 - Every value measured or null with a reason. The app receives depth frames on their own channel (`EngineClient.subscribeDepth`), so every consumer of slow, fast and heart frames is unchanged. `depth_enabled` switches them off.
+
+**Wave frame, 8 per second** (Team review, 1 December 2026)
+
+The display trace: what a screen may draw as "the live signal" of each sensor. Before it existed no frame carried a trace, and drawing the raw samples the app holds would have been a private filter (the rule in every role's brief: nothing computes its own version of a measurement).
+
+- `t`: session time of the last sample in the frame. `rate_hz`: 128. `delay_s`: seconds between `t` and the moment the frame was produced (0.76 with the values below).
+- Per EEG channel, in stream order: `name`; `uv`, 16 samples in microvolts; `why`; `gated`.
+  - The signal is the conditioned one of 5.1 (high-pass, mains notch once the mains is known), then a linear-phase low-pass (Hamming-windowed sinc, half amplitude at 45 Hz, ±0.125 s long, under 0.1% left above 52 Hz) and every second sample. The low-pass is symmetric, so it adds no shift in time: `t` is exact for it. The high-pass and the notch are causal and their delay (a few milliseconds above 3 Hz) is not removed.
+  - `uv` is empty, with the reason in `why`, when the channel is not usable (the channel's quality reason: "bad contact", "gap", or "warming up" during the 3 s recovery), when the frame holds samples flagged as failing quality, and while the gating detectors have no reference level yet ("warming up"). Never zeros, never a held trace.
+  - `gated`: the gated stretches inside the frame as ranges of sample index, `from` inclusive to `to` exclusive, each with its artifact kind (blink, eye movement, muscle, motion, pop, gap). Ranges of different kinds may overlap; a sample is gated if any of the 256 Hz samples it stands for is. The samples themselves are still given, so a blink is drawn, dimmed, not hidden. This is the per-sample artifact mask in run-length form.
+  - **Why the frame is 0.75 s behind.** Artifact flags are set after the fact: a step is seen 0.2 s late and padded 0.25 s backwards; the muscle detector looks at half a second and pads the same. A frame sent at once would show the start of every blink as clean signal. Frames are held back by `wave_hold_s` (0.75 s, the longest reach of those flags) so that the mask is right when the samples are drawn. Two things can still arrive later than that and are then missing from the mask: movement reported by the motion sensor more than 0.5 s late, and a channel failing quality, which is judged once a second (its trace then stops at the next frame).
+- `pulse`: the pulse channel in use, through a causal 0.5 to 5 Hz band-pass, at the pulse stream's rate (64 Hz, 8 samples a frame), covering the same stretch of time, in the sensor's own units (arbitrary). Empty when there is no pulse stream, when no channel passes the pulse quality, when the pulse stream has not yet reached `t`, or on a dropout. The session glue fills it from the heart engine.
+- Its own channel, like depth frames (`EngineClient.subscribeWave`). `wave_enabled` switches it off. No wave frames are produced for a stream whose rate is not a whole multiple of 128 Hz and of 8 per second.
 
 ## 10. Choosing the methods: the bake-off
 
@@ -571,6 +644,7 @@ The skeptic builds and owns the battery. The implementer of a candidate never se
 | H | Bit-identical on repeat. Offset changes results by no more than the reported uncertainty |
 | Calibration | Reported standard errors match the actual spread of errors on test A, within a factor of 1.5 |
 | Roadmap gate 2 | A synthetic 10 Hz signal reads 10.0 Hz within 0.1 |
+| First real recordings (Team review) | Eyes closed, 5 minutes: an alpha track confirmed in at least 80% of frames. Headset on a desk, 2 minutes or more: no confirmed track. Eyes open, reading, 5 minutes: no aligned state. Headset pulse against a chest strap worn as a test instrument: RMSSD within 5 ms |
 
 ### 10.4 Decision rule
 
@@ -625,7 +699,7 @@ Processing:
 
 - **Beat cleaning.** Missed and extra beats and ectopic beats are detected from the interval series (an interval far from the local median) and marked. They are excluded from variability measures and never interpolated silently. The corrected fraction is reported, and above a limit (provisional: 5% in the window) the variability outputs are null.
 - **Heart rate** per beat and smoothed, with the smoothing declared.
-- **Variability.** RMSSD and SDNN over a moving window (provisional: 60 s, with a 30 s fast option marked as less reliable). Power in the low band around 0.1 Hz and the high band, from the evenly resampled interval series. A resonance measure: how much of the heart rhythm's power sits in one narrow peak between 0.04 and 0.26 Hz, with that peak's frequency. Each needs a minimum window of clean beats or it is null.
+- **Variability.** RMSSD and SDNN over a moving window (provisional: 60 s, with a 30 s fast option marked as less reliable). Team review: the frame also says how full that window is, `hrv_clean_s`, the seconds of clean intervals inside it (0 to 60), so the first minute is drawn as a window filling and not as a blank. RMSSD's standard error now allows for neighbouring successive differences sharing an interval (the variance of the mean square is the squares' variance plus twice their lag-1 covariance, over their number). Against planted independent intervals the reported error is 1.0 times the actual spread of RMSSD (0.83 before; `tests/heart.rs`, `rmssd_se_is_calibrated`). From the headset's pulse sensor the value itself is still unvalidated: 64 Hz sampling alone adds a floor of about 11 ms in quadrature if pulse times were only as good as one sample, and the lab test against planted beats (15, 30, 50 and 80 ms) has not been run. Power in the low band around 0.1 Hz and the high band, from the evenly resampled interval series. A resonance measure: how much of the heart rhythm's power sits in one narrow peak between 0.04 and 0.26 Hz, with that peak's frequency. Each needs a minimum window of clean beats or it is null.
 - **Breathing.** Rate estimated from the heart rhythm, marked as an estimate with a confidence, null when the rhythm has no clear peak. When the breath pacer is running, the engine reports how closely the measured rhythm follows it.
 - **High variability state.** Defined relative to the person's own baseline, entered and left by the same threshold, dwell and hysteresis rules as section 8.4. It can be a training target and part of a signature (12.1).
 
@@ -671,9 +745,11 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Peak location: smoothing half-width | the larger of 0.4 Hz and 6% of the frequency | 6.4 |
 | Peak location: two peaks, not one, when the valley is deeper than ripple at | 1% | 6.4 |
 | A track resumes if its rhythm returns within | 30 s (the integration time) | 6.5 |
-| Harmonic test: mark at, release above | probability 1%, 20% | 6.6 |
-| Harmonic test: tests before a pair may be scored | 12 (3 s) | 6.6 |
-| Harmonic test: one-window limits | locking 0.7, excess over shifted copies 0.3 | 6.6 |
+| Harmonic test (December 2026): pending until, `harmonic_min_span_s` | 12 s of clean data | 6.6 |
+| Harmonic test: co-movement mark at, release below, `harmonic_comove_mark`, `harmonic_comove_release` | 0.3, 0.2 | 6.6 |
+| Harmonic test: smallest shift, shift step, `harmonic_shift_min_s`, `harmonic_shift_step_s` | 2 s, 1 s | 6.6 |
+| Harmonic test, periodic waveform: clock and lock to mark, to hold, `harmonic_clock_min`, `harmonic_periodic_lock`, `harmonic_clock_release`, `harmonic_periodic_release` | 0.95 and 0.85; 0.92 and 0.75 (over the full integration time) | 6.6 |
+| Harmonic test: clock offsets searched, clock reset after the lower rhythm moves, `harmonic_clock_half_hz`, `harmonic_reclock_hz` | ±0.3 Hz, 2 Hz | 6.6 |
 | Muscle band | 65 to 95 Hz, 6 dB over the resting median | 5.3 |
 | Motion resting level | 25th percentile of the first minute | 5.3 |
 | Plausible amplitude (standard deviation) | 1 to 100 µV; 200 µV in the child preset | 5.2, 5.4 |
@@ -706,9 +782,57 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Coupling: shortest clean stretch, bins, surrogates, edge, smallest shift, threshold | 6 s, 18, 50, 0.5 s, 1 s, z 3 | 9 |
 | Lagged synchrony segment, minimum segments | 1 s, 4 | 9 |
 | Spectrum view: closeness at which an unaligned pair touching a cascade is drawn as the step forming (display only) | 0.3 | 8.3 |
+| Vortex view: declared ramp of every drive input (`viz.ramp_s`) | 0.5 s of session time | 9.1 |
+| Vortex view: running mean of each paddle's unorganised amplitude (`vortex.stir_mean_tau`) | 30 s | 9.1 |
+| Vortex view: a heart frame, a depth frame, a coupling reading is not used when older than | 2.5 s, 2.5 s, 10 s against the slow frame | 9.1 |
+| Vortex view: frames stopped (picture veiled, "No data") after; opacity of the veiled picture | 1 s of wall time; 0.35 | 9.1 |
+| Vortex view: a jump in slow-frame time that restarts the fluid from rest | 2 s (or time running backwards) | 9.1 |
+| Vortex view: steps per drawn frame at most (the steps owed are spread evenly over one slow-frame interval); wall time on stepping per drawn frame | 5; 10 ms | 9.1 |
+| Vortex view: how far the picture may run behind the newest frame before steps are dropped | 2 s of session time | 9.1 |
+| Vortex view: too slow for the device (fallback visualizer) when stepped frames stay further apart than | 100 ms for 5 s | 9.1 |
+| Vortex view: reduced motion, share of session time each step advances the fluid | 0.35 | 9.1 |
+| Vortex view: device pixel ratio cap, narrow (below 700 px) and wide | 1.5, 1.25, and the quality setting's own cap | 9.1 |
+| Vortex view: zoom limits and start (rho at the edge of the circle); wheel, key step | 5.5 to 14, start 11; 0.003 per px, 0.25 | 9.1 |
+| Vortex view: automatic framing until the person zooms: margin of the outermost confirmed ring inside the circle; fastest the view moves | 0.12 in rho; 1 rho per second of session time stepped | 9.1 |
+| Vortex view: the scale control names the level whose ring is first at or outside the view edge less | 0.6 in rho | 9.1 |
+| Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
+| Vortex view: a changed state is announced after holding | 2 s | 9.1 |
+| Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
+| First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
 | Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
 | Storm picture, medium quality: highest device pixel ratio drawn (display only, VIZ_QUALITY) | 2 | 8.3 |
+
+Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
+
+| Parameter | Value | Section | Kind |
+| --- | --- | --- | --- |
+| Highest frequency paired and scored, `ratio_search_hi_hz` | 30 Hz, until the 65 to 95 Hz muscle band is checked on a real headset | 8.1 | engine |
+| Tolerance ε and resolved limit on s_x | both stay 0.03 | 8.2 | engine |
+| A ratio label earns a second decimal at a standard error of, `ratio_label_fine_se` | 0.006 or less | 8.2 | display |
+| Which chance level sets the state threshold, `state_chance` | stays "a" | 8.4 | engine |
+| Surrogates per chance estimate | stays 200 | 8.5 | engine |
+| Chance A placements | kept while the scored track ids are unchanged; redrawn when they change | 8.5 | engine |
+| The chance line beside a closeness | the 5% reference (`ref_closeness`), not the mean | 8.5 | engine |
+| Track flagged low confidence below, `low_confidence_below_hz` | 2 Hz | 9 | engine |
+| Wave frame: rate, frames, low-pass, `wave_rate_hz`, `wave_frames_per_s`, `wave_lowpass_hz` | 128 Hz, 8 per second, 45 Hz | 9 | engine |
+| Wave frame: low-pass half-length, hold, `wave_fir_half_s`, `wave_hold_s` | 0.125 s, 0.75 s | 9 | engine |
+| Pulse display trace kept, `heart.ppg_trace_keep_s` | 4 s | 9 | engine |
+| Lagged locking between sites: epoch, fewest epochs, band half-width, smallest shift, `compare_wpli_seg_s`, `compare_wpli_min_epochs`, `compare_wpli_half_band_hz`, `compare_min_shift_s` | 1 s overlapping by half, 6, 1 Hz, 1 s | 9 | engine |
+| Hero spectrum site, `display_site` | temporal | 9.1 | display |
+| Spectrum frequency axis, `display_f_lo_hz`, `display_f_hi_hz` | 1 to 45 Hz, logarithmic | 9.1 | display |
+| Flattened spectrum vertical axis, fixed, `display_flat_lo_db`, `display_flat_hi_db` | −3 to +20 dB above background; until the first recording | 9.1 | display |
+| Spectral density vertical axis, fixed, `display_psd_lo_db`, `display_psd_hi_db` | −20 to +30 dB re 1 µV²/Hz; until the first recording | 9.1 | display |
+| Band power chart | the fixed edges (`bands_fixed`: 1 to 4, 4 to 8, 8 to 13, 13 to 30, 30 to 45 Hz); individual-alpha edges for training; gamma stays 30 to 45 Hz | 9 | decision |
+| Sites the peak test runs on | all seven, as now. Candidate: the temporal and frontal composites only (2 tests instead of 7), per-channel spectra kept for display. Adopt only if the battery shows at most 1% false peaks per window on every background shape | 6.3 | decision |
+| Blink and muscle reference levels | to become the 25th percentile of the first minute, as motion already is, with the thresholds rescaled on the battery. Not yet in the engine, which still uses the median | 5.3 | decision |
+| Harmonics count toward octave alignment | no, by default. The co-movement thresholds (`harmonic_comove_mark` 0.3) stay until a real alpha with its true second harmonic is on file | 6.6 | engine |
+| RMSSD window, `heart.hrv_window_s` | 60 s | 13 | engine |
+| Largest acceptable error of headset RMSSD | 5 ms, against planted beats and against a chest strap | 13 | decision |
+| Lowest pulse quality at which headset RMSSD is reported | the detection limit, `heart.ppg_min_quality` 0.35 and `heart.ppg_regularity_tol` 0.25 (planted-beat lab test, lab/results/2026-12-01-headset-rmssd-and-sensitivity.md: more windows reported, no added error, 0 of 1920 no-pulse windows reported) | 13 | decision |
+| Pass marks on the first real recordings | eyes closed 5 min: alpha confirmed in at least 80% of frames; headset on a desk: no confirmed track; eyes open reading 5 min: no aligned state | 10.3 | decision |
+| True sampling rate of the Muse 2 | to be measured. Ratios are immune to a clock error; every Hz label is not | 15 | decision |
+| Recordings to ask for | 5 min eyes closed; 5 min eyes open; 1 min deliberate blinks; 1 min jaw clench and brow raise; 2 min headset on a desk; one eyes-closed session with a chest strap worn as the reference for headset RMSSD (a test instrument, not a product feature) | 10 | decision |
 
 ## 15. User settings and things to verify
 

@@ -160,5 +160,14 @@ export const ATHENA_PRESETS: Record<string, { eeg: number; optics: number }> = {
   p21: { eeg: 4, optics: 0 },
 };
 
+/**
+ * EEG samples collected before the stream description is fixed (spec section 14, "Muse stream
+ * settle"). An optical or motion stream that has sent nothing by then is off for the connection.
+ * Raised from 512 (2 s) after a stress test where optical started 2.5 s after EEG.
+ */
+export const MUSE_SETTLE_SAMPLES = 1024;
+/** The settle length of recordings whose header does not name one (all made before 1 Dec 2026). */
+export const LEGACY_SETTLE_SAMPLES = 512;
+
 /** The longest command one control write takes (muse-rs MAX_COMMAND_LEN, measured). */
 export const MAX_COMMAND_LEN = 18;

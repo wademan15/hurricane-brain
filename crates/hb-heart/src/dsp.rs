@@ -367,6 +367,13 @@ pub fn analytic_bandpass(x: &[f64], fs: f64, lo: f64, hi: f64) -> (Vec<f64>, Vec
 // Biquads (RBJ cookbook) and zero-phase filtering
 // ---------------------------------------------------------------------------
 
+/// The memory of one `Biquad` used sample by sample.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct BiquadState {
+    z1: f64,
+    z2: f64,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Biquad {
     b: [f64; 3],
@@ -394,6 +401,21 @@ impl Biquad {
             a: [-2.0 * c / a0, (1.0 - alpha) / a0],
         }
     }
+    /// State for sample-by-sample use (`step`), at the steady state for a constant input x0.
+    pub fn prime(&self, x0: f64) -> BiquadState {
+        let g = (self.b[0] + self.b[1] + self.b[2]) / (1.0 + self.a[0] + self.a[1]);
+        let y0 = g * x0;
+        BiquadState { z1: y0 - self.b[0] * x0, z2: self.b[2] * x0 - self.a[1] * y0 }
+    }
+
+    /// One sample through the filter (direct form II transposed, as `run`).
+    pub fn step(&self, st: &mut BiquadState, x: f64) -> f64 {
+        let y = self.b[0] * x + st.z1;
+        st.z1 = self.b[1] * x - self.a[0] * y + st.z2;
+        st.z2 = self.b[2] * x - self.a[1] * y;
+        y
+    }
+
     /// Run over x from rest with the initial state set to the steady state for x[0].
     pub fn run(&self, x: &mut [f64]) {
         if x.is_empty() {

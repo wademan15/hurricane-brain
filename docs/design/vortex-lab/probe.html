@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="64" height="64"></canvas>
+<script src="vortex.js"></script>
+<script>
+// Numeric probe: ?secs=&hz=&phi=&oct=&rungs=&heart=  -> window.result (per-row summaries)
+const q = new URLSearchParams(location.search); const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
+try {
+  const v = Vortex.create(document.getElementById('c'), Vortex.TAKES[0]);
+  const ds = 1 / num('hz', 16); let time = 0;
+  const p = { phi: num('phi', 1), oct: num('oct', 0), rungs: num('rungs', 4), heart: q.has('heart') ? num('heart', 0) : null };
+  for (let i = 0; i < num('secs', 10) / ds; i++) { v.step(Vortex.sampleDrive(p, time), ds); time += ds; }
+  // Optional second phase with every input null (spin-down test): ?null=secs ; energy logged every 2 s
+  const ke = () => { const s = v.read('state'); let e = 0; for (let i = 0; i < s.length; i += 4) e += s[i] * s[i + 1]; return 0.5 * e * Math.pow(Vortex.SIM.SPAN / Vortex.SIM.H, 2); };
+  const kes = [ke()];
+  if (q.has('null')) { const d0 = Vortex.sampleDrive({ rungs: 0, phi: 0, oct: 0, heart: null }, 0); d0.xi = d0.xi.map(() => 0); d0.heat = d0.heat.map(() => 0);
+    const n = num('null', 10) / ds; for (let i = 0; i < n; i++) { v.step(d0, ds); if ((i + 1) % Math.round(2 / ds) === 0) kes.push(ke()); } }
+  const W = Vortex.SIM.W, H = Vortex.SIM.H, st = v.read('state'), dy = v.read('dye'), pr = v.profiles();
+  const rows = [];
+  for (let r = 0; r < H; r++) {
+    let w2 = 0, dr = 0, dmax = 0, db = 0, amax = 0, cx = 0, sx = 0;
+    for (let c = 0; c < W; c++) { const i = (r * W + c) * 4; w2 += st[i] * st[i]; dr += dy[i]; dmax = Math.max(dmax, dy[i]); db += dy[i + 2];
+      cx += dy[i] * Math.cos(4 * c * 2 * Math.PI / W); sx += dy[i] * Math.sin(4 * c * 2 * Math.PI / W); }
+    rows.push({ rho: (r + 0.5) * Vortex.SIM.SPAN / H, Wrms: Math.sqrt(w2 / W), dye: dr / W, dmax, heat: db / W, m4: Math.hypot(cx, sx) / W, ph4: Math.atan2(sx, cx) / 4,
+      a: pr.pa[r * 4], b: pr.pa[r * 4 + 1], E: pr.pa[r * 4 + 3], kappa: pr.pb[r * 4], lam: pr.pb[r * 4 + 1] });
+  }
+  let nan = 0, wmax = 0, pmax = 0, first = -1; for (let i = 0; i < st.length; i += 4) { if (st[i] !== st[i] || st[i+1] !== st[i+1]) { nan++; if (first < 0) first = i / 4; } else { wmax = Math.max(wmax, Math.abs(st[i])); pmax = Math.max(pmax, Math.abs(st[i + 1])); } }
+  // Poisson residual: rms(W + lap psi / h^2) / rms(W)
+  let r2 = 0, w2s = 0; const hh = Math.pow(Vortex.SIM.SPAN / H, 2);
+  for (let r = 2; r < H - 2; r++) for (let c = 0; c < W; c++) { const i = (r * W + c) * 4, l = (r * W + (c + W - 1) % W) * 4, rr = (r * W + (c + 1) % W) * 4, u = ((r + 1) * W + c) * 4, d = ((r - 1) * W + c) * 4;
+    const res = st[i] + (st[l + 1] + st[rr + 1] + st[u + 1] + st[d + 1] - 4 * st[i + 1]) / hh; r2 += res * res; w2s += st[i] * st[i]; }
+  const resid = Math.sqrt(r2 / Math.max(w2s, 1e-30));
+  window.result = { kes, resid, nan, wmax, pmax, first, rows, rings: pr.rings, src: pr.src, simType: v.simType };
+  document.title = 'ok';
+} catch (e) { window.result = { err: e.message }; document.title = 'err'; }
+</script>

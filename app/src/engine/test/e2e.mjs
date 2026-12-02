@@ -36,10 +36,16 @@ try {
   playwright = require(join(globalRoot, 'playwright'));
 }
 
-function nativeHash(name) {
+/**
+ * SHA-256 of the native hb-run frames of one channel: `main` is what `subscribe` delivers (slow,
+ * fast and heart frames), `wave` what `subscribeWave` delivers. Depth frames are on their own
+ * channel and not compared here.
+ */
+function nativeHash(name, channel = 'main') {
   execFileSync('cargo', ['build', '--release', '-p', 'hb-engine', '--bin', 'hb-run'], { cwd: repo, stdio: 'ignore' });
   const out = execFileSync(join(targetDir, 'release', 'hb-run'), [join(fixtures, name)], { encoding: 'utf8', maxBuffer: 1 << 30 });
-  const lines = out.split('\n').filter(Boolean).map((l) => JSON.stringify(JSON.parse(l)));
+  const keep = (f) => (channel === 'wave' ? f.kind === 'wave' : f.kind !== 'wave' && f.kind !== 'depth');
+  const lines = out.split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter(keep).map((f) => JSON.stringify(f));
   return createHash('sha256').update(lines.join('\n')).digest('hex');
 }
 
@@ -103,6 +109,7 @@ try {
   check(phi.in_order, 'phi3_10db: frames delivered in time order');
   check(phi.slow === 480 && phi.fast === 3840, `phi3_10db: 480 slow and 3840 fast frames (got ${phi.slow}, ${phi.fast})`);
   check(phi.hash === nativeHash('phi3_10db'), 'phi3_10db: Chromium frames identical to native hb-run (SHA-256)');
+  check(phi.waves > 0 && phi.wave_hash === nativeHash('phi3_10db', 'wave'), `phi3_10db: Chromium wave frames identical to native hb-run (SHA-256, ${phi.waves} frames)`);
   check(
     planted.every((f) => confirmed.some((t) => Math.abs(t.f - f) / f < 0.03)),
     `phi3_10db: confirmed tracks within 3% of the planted ${planted.map((f) => f.toFixed(2)).join(', ')} Hz`,
