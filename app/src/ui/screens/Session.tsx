@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView, VortexView } from '../../viz';
+import { HurricaneView, SpectrumView, VIZ_VORTEX, VortexView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -280,9 +280,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         motion={motion}
         fallback={hurricane}
         fallbackWhenSlow={!forceVortex}
+        defaultTake={lookOf(ap.look).light ? VIZ_VORTEX.TAKE_LIGHT : undefined}
       />
     ),
-    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
+    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, ap.look],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.

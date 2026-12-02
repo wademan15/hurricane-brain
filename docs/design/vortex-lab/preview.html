@@ -185,6 +185,7 @@ uniform float u_pres;      // any confirmed peak 0..1
 uniform float u_ring[8];   // rho of each confirmed member's ring, inside to outside
 uniform float u_skin[8];   // skin of the annulus inside each ring: 0 atom, 1 whirlpool, 2 hurricane, 3 galaxy
 uniform float u_ringN;
+uniform float u_ringC;     // how many of the rings are confirmed rhythms; the rest are the fixed band levels
 uniform float u_inner;     // width of the annulus inside the innermost ring
 uniform vec2 u_span;       // innermost and outermost rho worth showing
 uniform sampler2D u_dye;   // simulation tracers: r arms, g rings, b unorganised
@@ -259,7 +260,7 @@ Fld field(float rho, float theta, vec2 rhat) {
     if (float(i) < u_ringN && found < 0.5) {
       if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; }
       prev = u_ring[i];
-      f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
+      if (float(i) < u_ringC) f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
     }
   }
   f.rin = u_ring[0] - u_inner;
@@ -386,8 +387,8 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     float groove = (f.fil - 0.5) * 0.30;
     float tops = 0.60 + 0.9 * relief + groove + 0.55 * (f.fn - 0.5) + 0.75 * (f.fn2 - 0.5) + 0.25 * (f.fil - 0.5) + 0.16 * cdo;
     float armShare = f.arm / max(f.arm + f.turb, 1e-3);
-    vec3 lit0 = mix(vec3(0.17, 0.21, 0.28), mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.86, 0.58), 0.45 * f.order), armShare);
-    vec3 cloud = mix(vec3(0.10, 0.16, 0.30), lit0, sat(mix(0.55, tops, armShare)));
+    vec3 lit0 = mix(vec3(0.34, 0.38, 0.46), mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.86, 0.58), 0.45 * f.order), armShare);
+    vec3 cloud = mix(vec3(0.10, 0.16, 0.30), lit0, sat(mix(0.10 + 0.75 * tops, tops, armShare)));
     cloud = mix(cloud, vec3(0.30, 0.40, 0.56), ss(0.62, 0.30, cover + puff * 0.8) * 0.6);
     col = mix(ocean * (1.0 - 0.55 * sat(cover * 1.3)), cloud, c);
     col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - c * 0.6);
@@ -436,7 +437,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col = vec3(0.0, 0.002, 0.006);
     col += cc * p * 0.50 + cc * dots * 0.8 + vec3(0.9, 0.95, 1.0) * p * p * 0.6;
     col += vec3(1.0, 0.82, 0.5) * f.ring * radial * 0.9 * a;
-    float na = u_pres * step(0.5, u_ringN);
+    float na = u_pres * step(0.5, u_ringC);
     col += vec3(1.0, 0.66, 0.30) * (exp(-pow(rr / 0.30, 2.0)) * 3.5 + exp(-rr * 2.2) * 0.35) * na;
     col += vec3(1.0, 0.95, 0.85) * exp(-pow(rr / 0.10, 2.0)) * 4.0 * na;
   }
@@ -1261,7 +1262,7 @@ void main() {
       prolong: program(SIM_VERT, MG_PROLONG, ['t', 'px', 'h2', 'c']),
       dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw', 'lock'])),
     };
-    var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'inner', 'span'];
+    var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'ringC', 'inner', 'span'];
     var outs = {};
     function outFor(tk) {
       if (!outs[tk.id]) outs[tk.id] = program(VERT, '#extension GL_OES_standard_derivatives : enable\n' + frag(tk.style, tk.view), OUT_U);
@@ -1364,10 +1365,19 @@ void main() {
         gl.uniform2f(U.flow, flow - Math.floor(flow), flow + 0.5 - Math.floor(flow + 0.5));
         var rg = new Float32Array(8), sk = new Float32Array(8), nr = prof ? Math.min(8, prof.rings.length) : 0;
         for (var i = 0; i < 8; i++) { rg[i] = i < nr ? prof.rings[i] : 99; sk[i] = i < nr ? prof.skins[i] : 0; }
+        // Beyond the outermost confirmed rhythm the levels are the four fixed bands of the frequency
+        // axis, so measured unorganised activity has water to show in before any peak is confirmed.
+        var conf = nr, lastRho = nr ? rg[nr - 1] : -1e9;
+        var inner = conf > 0 ? prof.inner : rhoOf(BAND_EDGES[3]) - rhoOf(BAND_EDGES[4]);
+        for (var bi = 3; bi >= 0 && nr < 8; bi--) {
+          var edge = rhoOf(BAND_EDGES[bi]);
+          if (edge > lastRho + 1.0) { rg[nr] = edge; sk[nr] = SKIN_OF_BAND[bi]; nr++; }
+        }
         gl.uniform1fv(U.ring, rg); gl.uniform1fv(U.skin, sk);
         gl.uniform1f(U.ringN, nr);
-        gl.uniform1f(U.inner, prof ? prof.inner : 1.92);
-        gl.uniform2f(U.span, nr ? rg[0] - (prof.inner) : 6, nr ? rg[nr - 1] + 0.1 : 13);
+        gl.uniform1f(U.ringC, conf);
+        gl.uniform1f(U.inner, inner);
+        gl.uniform2f(U.span, conf ? rg[0] - inner : rg[0] - inner, conf ? rg[conf - 1] + 0.1 : rg[nr - 1] + 0.1);
         gl.uniform1f(U.n, d ? d.members.length : 0);
         gl.uniform1f(U.b, d && d.tanpRef > 0 ? 1 / d.tanpRef : 3.27);
         gl.uniform1f(U.coh, d ? d.coh : 0);
