@@ -223,10 +223,18 @@ export function VortexView({
     tl.setCoupling(coupling);
     tlRef.current = tl;
     const wall = () => performance.now() / 1000;
-    let lastSlowAt: number | null = null;
+    // Frames stopped: a timer re-armed by every slow frame. It is a task like the frames themselves,
+    // so a busy page that delivers frames late does not read as frames having stopped.
+    let framesStopped = false;
+    let staleTimer: ReturnType<typeof setTimeout> | undefined;
     const offFrames = source.subscribe((f) => {
       tl.push(f);
-      if (f.kind === 'slow') lastSlowAt = wall();
+      if (f.kind !== 'slow') return;
+      framesStopped = false;
+      clearTimeout(staleTimer);
+      staleTimer = setTimeout(() => {
+        framesStopped = true;
+      }, VIZ_VORTEX.SLOW_STALE_S * 1000);
     });
     const offDepth = depth?.subscribeDepth((f) => tl.pushDepth(f));
 
@@ -304,6 +312,7 @@ export function VortexView({
       return true;
     };
     if (!build()) {
+      clearTimeout(staleTimer);
       offFrames();
       offDepth?.();
       tlRef.current = null;
@@ -380,6 +389,7 @@ export function VortexView({
     // --- the loop: step across measured time, draw only when something changed ---
     let raf = 0;
     let lastStepTick: number | null = null;
+    let lastTick: number | null = null;
     let slowSince: number | null = null;
     let shown: Texts = EMPTY_TEXTS;
     let shownStale = false;
@@ -405,7 +415,16 @@ export function VortexView({
       let n = 0;
       let stepped = false;
       const began = performance.now();
-      while (n < VIZ_VORTEX.MAX_STEPS_PER_DRAW) {
+      // Pace the steps owed evenly over one frame interval of wall time, so sixteen steps that
+      // arrive together four times a second are drawn as steady motion and not as four jolts.
+      // This only spreads measured steps out; it never adds one.
+      const sinceTick = lastTick === null ? 0 : Math.min(VIZ_VORTEX.SLOW_FRAME_MS, began - lastTick) / 1000;
+      lastTick = began;
+      const interval = tl.frameIntervalS();
+      const owed = tl.pendingSteps();
+      const quota = owed === 0 ? 0 : interval === null ? VIZ_VORTEX.MAX_STEPS_PER_DRAW
+        : Math.min(VIZ_VORTEX.MAX_STEPS_PER_DRAW, Math.max(1, Math.ceil((owed * sinceTick) / interval)));
+      while (n < quota) {
         const step = tl.next();
         if (!step) break;
         // A fluid at rest under a drive that forces nothing stays exactly at rest: no work to do.
@@ -438,7 +457,7 @@ export function VortexView({
         live.dirty = false;
       }
       const t = wall();
-      const isStale = lastSlowAt !== null && t - lastSlowAt > VIZ_VORTEX.SLOW_STALE_S;
+      const isStale = framesStopped;
       if (slow !== seenSlow || isStale !== shownStale) {
         seenSlow = slow;
         if (isStale !== shownStale) {
@@ -465,6 +484,7 @@ export function VortexView({
     const stop = () => {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
+      lastTick = null;
     };
     const onVis = () => {
       if (document.visibilityState !== 'visible') return stop();
@@ -482,6 +502,7 @@ export function VortexView({
     function dispose() {
       if (disposed) return;
       disposed = true;
+      clearTimeout(staleTimer);
       stop();
       document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();

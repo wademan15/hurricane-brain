@@ -36,10 +36,13 @@ device that cannot run the simulation; nothing else mounts it.
 How time works:
 
 - Session time comes only from slow-frame times. Step `n` covers `[n/64, (n+1)/64)` seconds and
-  uses the latest slow frame at or before it, so the picture runs one slow frame (250 ms) behind
-  the newest. That is interpolation between frames; nothing is extrapolated.
+  uses the latest slow frame at or before it, so the picture runs one to two slow frames (250 to
+  500 ms) behind the newest. That is interpolation between frames; nothing is extrapolated.
 - Every drive input moves to its new value on the declared ramp (`VIZ_VORTEX.RAMP_S`, a straight
   line restarted at each frame).
+- The sixteen steps a slow frame brings are spread evenly over the following frame interval of wall
+  time (about one step per drawn frame), so the motion is steady and not four jolts a second. The
+  pacing decides only when a measured step is drawn; it never adds one.
 - No frame, no step, no redraw. When frames stop the picture stays exactly as it was; after
   `SLOW_STALE_S` it is veiled and says "No data".
 - A jump in frame time over `GAP_RESET_S`, time running backwards, or a return from a hidden tab

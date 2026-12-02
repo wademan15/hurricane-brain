@@ -355,7 +355,10 @@ describe('VortexTimeline: the fluid advances only across measured time', () => {
   it('each quarter second of frames is exactly 16 fixed steps, then it stops', () => {
     const tl = new VortexTimeline();
     tl.push(goldenFrame(10));
+    expect(tl.frameIntervalS()).toBeNull();
     tl.push(goldenFrame(10.25));
+    expect(tl.frameIntervalS()).toBeCloseTo(0.25, 12);
+    expect(tl.pendingSteps()).toBe(16);
     const steps = drain(tl);
     expect(steps).toHaveLength(16);
     expect(steps.every((s) => s.ds === H)).toBe(true);

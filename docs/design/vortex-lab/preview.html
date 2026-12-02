@@ -861,7 +861,7 @@ void main() {
       });
     });
     return {
-      pa: pa, pb: pb, pc: pc, src: src, oct: oct, pent: pent, E: Ev, memF: mem.map(function (m) { return m.f; }),
+      pa: pa, pb: pb, pc: pc, src: src, oct: oct, pent: pent, E: Ev, memF: mem.map(function (m) { return m.f; }), memId: d.members.map(function (m, i) { return m.id == null ? 'i' + i : 'k' + m.id; }),
       rings: rings.map(function (m) { return m.rho; }),
       skins: rings.map(function (m) { return SKIN_OF_BAND[bandOf(m.f)]; }),
       inner: rings.length > 1 ? (rings[rings.length - 1].rho - rings[0].rho) / (rings.length - 1) : GAMMA * Math.log(PHI),
@@ -875,8 +875,10 @@ void main() {
    */
   function waveStep(st, prof, ds) {
     var n = SIM_H, P = PRM, pb = prof.pb, k, r;
-    for (k = 0; k < prof.memF.length; k++) st.phase[k] = (st.phase[k] || 0) + (prof.memF[k] / F_REF) * P.B0 * ds;
-    st.phase.length = prof.memF.length;
+    // Phases follow each rhythm by its identity, so they do not swap when another rhythm appears or ends.
+    var byId = st.byId || {}, next = {};
+    for (k = 0; k < prof.memF.length; k++) { var id = prof.memId ? prof.memId[k] : 'i' + k; next[id] = (byId[id] || 0) + (prof.memF[k] / F_REF) * P.B0 * ds; st.phase[k] = next[id]; }
+    st.byId = next; st.phase.length = prof.memF.length;
     var lo = n, hi = -1;
     prof.oct.forEach(function (o) { lo = Math.min(lo, Math.floor(o.lo / HCELL) - 2); hi = Math.max(hi, Math.ceil(o.hi / HCELL) + 2); });
     lo = Math.max(1, lo); hi = Math.min(n - 2, hi);
@@ -1079,8 +1081,7 @@ void main() {
     var hrPeriod = 1.0, breathPeriod = 10;
     return {
       members: members, chains: chains, xi: xi, heat: heat,
-      heat_score: null,
-      heat: heat, heart: p.heart,
+      heart: p.heart,
       coh: coh, octv: p.oct, tanpRef: 2 * Math.log(R) / Math.PI,
       profile: { members: members, chains: chains, heat: p.heart == null ? null : 4 * p.heart, vagal: p.heart == null ? null : p.heart,
         breath: p.heart == null ? null : (2 * Math.PI * time / breathPeriod) % (2 * Math.PI), rsa: p.heart == null ? 0 : 12 * p.heart,
@@ -1221,6 +1222,11 @@ void main() {
       unit: function () { return (this.radius || Math.min(canvas.width, canvas.height) * 0.5) * 0.94; },
       profiles: function () { return prof; },
       wave: function () { return wave; },
+      /** Return the fluid to rest without rebuilding anything. */
+      reset: function () {
+        [st[0], st[1], dye[0], dye[1]].forEach(function (t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
+        wave.eta.fill(0); wave.prev.fill(0); wave.phase = []; wave.byId = {}; flow = 0; last = null; prof = null;
+      },
       /** Advance the fluid by one fixed step of session time under drive `d`. */
       step: function (d, ds) {
         last = d;

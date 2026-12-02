@@ -203,8 +203,12 @@ export const VIZ_VORTEX = {
    * the fluid again from rest: the time between was not measured, so it is not simulated.
    */
   GAP_RESET_S: 2,
-  /** Simulation steps run per drawn frame at most (64 steps a second of session time are needed at 1x). */
-  MAX_STEPS_PER_DRAW: 4,
+  /**
+   * Simulation steps run per drawn frame at most. At 1x, 64 steps a second of session time are
+   * needed, about one per drawn frame; the steps owed are spread evenly over one slow-frame interval.
+   * 5 a frame keeps up with a 4x replay at 60 drawn frames a second.
+   */
+  MAX_STEPS_PER_DRAW: 5,
   /** No further step is started in a drawn frame once this much wall time has gone on stepping, ms. */
   STEP_BUDGET_MS: 10,
   /**

@@ -738,7 +738,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: a heart frame, a depth frame, a coupling reading is not used when older than | 2.5 s, 2.5 s, 10 s against the slow frame | 9.1 |
 | Vortex view: frames stopped (picture veiled, "No data") after; opacity of the veiled picture | 1 s of wall time; 0.35 | 9.1 |
 | Vortex view: a jump in slow-frame time that restarts the fluid from rest | 2 s (or time running backwards) | 9.1 |
-| Vortex view: steps per drawn frame at most; wall time on stepping per drawn frame | 4; 10 ms | 9.1 |
+| Vortex view: steps per drawn frame at most (the steps owed are spread evenly over one slow-frame interval); wall time on stepping per drawn frame | 5; 10 ms | 9.1 |
 | Vortex view: how far the picture may run behind the newest frame before steps are dropped | 2 s of session time | 9.1 |
 | Vortex view: too slow for the device (fallback visualizer) when stepped frames stay further apart than | 100 ms for 5 s | 9.1 |
 | Vortex view: reduced motion, share of session time each step advances the fluid | 0.35 | 9.1 |

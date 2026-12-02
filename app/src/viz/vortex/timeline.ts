@@ -68,6 +68,7 @@ export class VortexTimeline {
   private beats: number[] = [];
   private fast: { t: number; artifact: boolean }[] = [];
   private artifact = false;
+  private interval: number | null = null;
 
   constructor(o: TimelineOptions = {}) {
     this.chance = o.chance ?? 'a';
@@ -116,6 +117,7 @@ export class VortexTimeline {
       this.beats = this.beats.filter((t) => t >= f.t - Vortex.PRM.PULSE_LEN!);
     } else {
       this.queue.push({ t0: prev.t, t1: f.t, to: this.lastDrive, from: null });
+      this.interval = f.t - prev.t;
     }
     this.stir = advanceStir(this.stir, f);
     this.lastDrive = driveFromFrame(f, this.heart, this.coupling, { depth: this.depth, stir: this.stir, chance: this.chance });
@@ -140,6 +142,16 @@ export class VortexTimeline {
   /** Session time the fluid has reached. */
   simT(): number {
     return this.base + this.n * this.h;
+  }
+
+  /** Session seconds between the two newest slow frames, or null before the second. */
+  frameIntervalS(): number | null {
+    return this.interval;
+  }
+
+  /** Steps owed: measured session time not yet simulated, in fixed steps. */
+  pendingSteps(): number {
+    return Math.max(0, Math.floor(this.pendingS() / this.h + 1e-6));
   }
 
   /** Session seconds of measured time not yet simulated. */
