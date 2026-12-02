@@ -146,23 +146,25 @@ function splitDiff(inner: string): [string, string] {
 
 
 /**
- * Mean power above the fitted background over [lo, hi) Hz: 10 log10(sum psd / sum bg), the same
- * ratio as the engine's band summaries. Standard error from the chi-squared spread of K averaged
+ * Power above the engine's own fitted background over any range LO to HI Hz at a site: the sum of
+ * the spectrum over the sum of the background, where the background per bin is psd / flat (the
+ * engine's curve, exactly as it divides for its named bands). Standard error from the chi-squared
  * estimates over n bins (TRAINING_PARAMS.rangeSeFactor widens it for overlapping tapers).
- * Null when the range holds too few bins or the fit is missing.
+ * Null when the range holds too few bins or the flattened spectrum is missing.
  */
 export function rangeAboveBg(sp: SiteSpectrum, lo: number, hi: number): Measured {
-  const off = sp.bg_offset.v;
-  const ex = sp.bg_exponent.v;
-  if (off === null || ex === null || !sp.psd.length || !(sp.df > 0)) return nul('not_available');
+  if (!sp.psd.length || sp.flat.length !== sp.psd.length || !(sp.df > 0)) return nul('not_available');
   let sumS = 0;
   let sumBg = 0;
   let n = 0;
   for (let j = 0; j < sp.psd.length; j++) {
     const f = sp.f0 + j * sp.df;
     if (f < lo || f >= hi || f <= 0) continue;
-    sumS += sp.psd[j];
-    sumBg += 10 ** off / f ** ex;
+    const p = sp.psd[j];
+    const fl = sp.flat[j];
+    if (!(p > 0) || !(fl > 0)) continue;
+    sumS += p;
+    sumBg += p / fl;
     n++;
   }
   if (n < TRAINING_PARAMS.rangeMinBins || !(sumBg > 0) || !(sumS > 0)) return nul('not_available');
