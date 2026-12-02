@@ -10,6 +10,7 @@ import { VIZ_VORTEX } from '../params.ts';
 import { advanceStir, driveFromFrame, emptyDrive, EMPTY_STIR, paddleAmplitude, rampDrive, type DriveMember } from '../vortex/drive.ts';
 import { Vortex } from '../vortex/solver.js';
 import { VortexTimeline } from '../vortex/timeline.ts';
+import { textsFor } from '../vortex/texts.ts';
 import { allNullSlow, cascade, emptyCascade, heartFrame, m, nul, nullHeart, phiCascadeFrame, slowFrame, spectrum, track } from './fixtures.ts';
 
 const SITES = ['AF7', 'AF8', 'TP9', 'TP10'];
@@ -500,5 +501,51 @@ describe('the fake test: no measured alignment, no structure', () => {
     const prof = Vortex.buildProfiles(d.profile);
     expect(prof.src).toEqual([]);
     expect(sum(prof.pa, 4, 0)).toBe(0);
+  });
+});
+
+describe('the words the vortex view shows', () => {
+  it('golden ratio alignment and octave alignment each read their own value and their own chance level', () => {
+    const f = phiCascadeFrame(10);
+    const oct = cascade('octave', [1, 3], 0.6, 10);
+    const frame: SlowFrame = {
+      ...f,
+      cascades: {
+        phi: f.cascades.phi,
+        octave: { ...oct, closeness: m(0.74), chance: { a: { ...oct.chance.a, closeness: m(0.27) }, b: { ...oct.chance.b, closeness: m(0.38) } } },
+      },
+    };
+    const tl = new VortexTimeline();
+    tl.push(frame);
+    const rows = Object.fromEntries(textsFor(tl, false).align.map((r) => [r.kind, r]));
+    expect(rows.phi).toMatchObject({ label: 'Golden ratio alignment', value: '0.90', chance: '0.31' });
+    expect(rows.oct).toMatchObject({ label: 'Octave alignment', value: '0.74', chance: '0.27' });
+    tl.chance = 'b';
+    const b = Object.fromEntries(textsFor(tl, false).align.map((r) => [r.kind, r]));
+    expect(b.phi!.chance).toBe('0.42');
+    expect(b.oct!.chance).toBe('0.38');
+  });
+
+  it('a chance level that was not measured says so and is not borrowed from the other target', () => {
+    const f = phiCascadeFrame(10);
+    const tl = new VortexTimeline();
+    tl.push(f);
+    const rows = Object.fromEntries(textsFor(tl, false).align.map((r) => [r.kind, r]));
+    expect(rows.phi!.chance).toBe('0.31');
+    expect(rows.oct!.chance).toBe('not measured');
+  });
+
+  it('with no usable channel the message is the signal line\'s wording with the reason', () => {
+    const tl = new VortexTimeline();
+    tl.push(allNullSlow(1));
+    const t = textsFor(tl, false);
+    expect(t.message).toBe('Signal not usable (poor sensor contact)');
+    expect(t.description).toBe('Vortex: calm water, poor sensor contact.');
+  });
+
+  it('usable channels and nothing confirmed is calm water with its reason', () => {
+    const tl = new VortexTimeline();
+    tl.push(slowFrame({ t: 1, tracks: [], dominant: null }));
+    expect(textsFor(tl, false).message).toMatch(/^Calm water: /);
   });
 });

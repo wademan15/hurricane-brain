@@ -15,13 +15,12 @@
  */
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { CouplingReading } from '../../coupling/state.ts';
-import type { BandName, DepthFrame, SlowFrame } from '../../engine/frames.ts';
-import { calmReason } from '../bindings.ts';
+import type { DepthFrame, SlowFrame } from '../../engine/frames.ts';
 import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
-import { reasonText } from '../reasons.ts';
 import { isEmptyDrive, VORTEX_LOOKS, type DriveMember } from './drive.ts';
 import { Vortex, type VortexInstance, type VortexTake } from './solver.js';
+import { peaksOf, textsFor, type Texts } from './texts.ts';
 import { VortexTimeline } from './timeline.ts';
 import '../viz.css';
 import './vortex.css';
@@ -58,6 +57,9 @@ export interface VortexViewProps {
   style?: CSSProperties;
 }
 
+/** The solver's four skins, by index. */
+const LEVEL_NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
+
 const TAKE_KEY = 'hb.vortex.take';
 const lookOf = (id: number): VortexTake => VORTEX_LOOKS.find((t) => t.id === id) ?? VORTEX_LOOKS[0]!;
 
@@ -81,73 +83,6 @@ function useReducedMotionQuery(): boolean {
     return () => mq.removeEventListener('change', on);
   }, []);
   return reduced;
-}
-
-interface AlignRow {
-  label: string;
-  kind: 'phi' | 'oct';
-  value: string;
-  chance: string;
-}
-
-interface PeakRow {
-  id: number;
-  f: number;
-  h: number;
-  band: BandName;
-  phi: boolean;
-  oct: boolean;
-}
-
-interface Texts {
-  message: string | null;
-  description: string;
-  align: AlignRow[];
-  peaks: PeakRow[];
-}
-
-const num = (v: number | null, digits = 2) => (v === null ? 'not measured' : v.toFixed(digits));
-
-/** Confirmed members of the latest frame, as the drive sees them, with their chain membership. */
-function peaksOf(slow: SlowFrame, members: DriveMember[], chains: { kind: 'phi' | 'oct'; idx: number[] }[]): PeakRow[] {
-  return members.map((m, i) => ({
-    id: m.id,
-    f: m.f,
-    h: m.h,
-    band: slow.tracks.find((t) => t.id === m.id)?.band ?? 'alpha',
-    phi: chains.some((c) => c.kind === 'phi' && c.idx.includes(i)),
-    oct: chains.some((c) => c.kind === 'oct' && c.idx.includes(i)),
-  }));
-}
-
-function textsFor(tl: VortexTimeline, stale: boolean): Texts {
-  const slow = tl.latest();
-  if (!slow) return { message: 'No data', description: 'Vortex: no data.', align: [], peaks: [] };
-  const target = tl.target();
-  const peaks = peaksOf(slow, target.members as DriveMember[], target.chains);
-  const c = slow.cascades;
-  const ch = tl.chance;
-  // Rule 3: golden ratio alignment beside octave alignment, each with the chance level computed by the same procedure.
-  const align: AlignRow[] = [
-    { label: 'Golden ratio alignment', kind: 'phi', value: num(c.phi.closeness.v), chance: num(c.phi.chance[ch].closeness.v) },
-    { label: 'Octave alignment', kind: 'oct', value: num(c.octave.closeness.v), chance: num(c.octave.chance[ch].closeness.v) },
-  ];
-  if (stale) {
-    return { message: `No data: ${reasonText('stale').replace(/^no data: /, '')}`, description: 'Vortex: no data, frames stopped arriving.', align, peaks };
-  }
-  if (!peaks.length) {
-    const why = reasonText(calmReason(slow));
-    return { message: `Calm water: ${why}`, description: `Vortex: calm water, ${why}.`, align, peaks };
-  }
-  const nPhi = peaks.filter((p) => p.phi).length;
-  const nOct = peaks.filter((p) => p.oct).length;
-  const n = peaks.length;
-  const description =
-    `Vortex: ${n} confirmed rhythm${n === 1 ? '' : 's'}; ` +
-    `${nPhi >= 2 ? `golden ratio chain of ${nPhi}` : 'golden ratio: none'}; ` +
-    `${nOct >= 2 ? `octave chain of ${nOct}` : 'octave: none'}` +
-    `${slow.states.both.active ? '; both at once' : ''}.`;
-  return { message: null, description, align, peaks };
 }
 
 const sameTexts = (a: Texts, b: Texts) =>
@@ -189,13 +124,14 @@ export function VortexView({
   const pictureRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLCanvasElement>(null);
   const tlRef = useRef<VortexTimeline | null>(null);
-  const liveRef = useRef({ density, reduced, quality, look, slowGuard: fallbackWhenSlow, selected: null as number | null, view: VIZ_VORTEX.VIEW_START as number, dirty: true });
+  const liveRef = useRef({ density, reduced, quality, look, slowGuard: fallbackWhenSlow, selected: null as number | null, view: VIZ_VORTEX.VIEW_START as number, autoFit: true, onView: (_v: number, _level: string) => {}, dirty: true });
   const [unsupported, setUnsupported] = useState(false);
   const [lost, setLost] = useState(false);
   const [stale, setStale] = useState(false);
   const [texts, setTexts] = useState<Texts>(EMPTY_TEXTS);
   const [announcement, setAnnouncement] = useState('');
   const [view, setViewState] = useState<number>(VIZ_VORTEX.VIEW_START);
+  const [level, setLevel] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
   const [looksOpen, setLooksOpen] = useState(false);
   const ids = useId();
@@ -203,8 +139,12 @@ export function VortexView({
   // Latest props for the draw loop, which lives for the life of the source.
   useEffect(() => {
     const l = liveRef.current;
-    Object.assign(l, { density, reduced, quality, look, selected, view, slowGuard: fallbackWhenSlow, dirty: true });
-  }, [density, reduced, quality, look, selected, view, fallbackWhenSlow]);
+    Object.assign(l, { density, reduced, quality, look, selected, slowGuard: fallbackWhenSlow, dirty: true });
+    l.onView = (v, name) => {
+      setViewState(v);
+      setLevel(name);
+    };
+  }, [density, reduced, quality, look, selected, fallbackWhenSlow]);
   useEffect(() => {
     if (tlRef.current) tlRef.current.chance = chance;
   }, [chance]);
@@ -311,6 +251,12 @@ export function VortexView({
       size();
       return true;
     };
+    /** Return the fluid to rest (new session clock, an unmeasured gap). */
+    const rest = () => {
+      sim?.reset();
+      atRest = true;
+      live.dirty = true;
+    };
     if (!build()) {
       clearTimeout(staleTimer);
       offFrames();
@@ -390,6 +336,8 @@ export function VortexView({
     let raf = 0;
     let lastStepTick: number | null = null;
     let lastTick: number | null = null;
+    let shownLevel = '';
+    let shownViewValue: number = VIZ_VORTEX.VIEW_START;
     let slowSince: number | null = null;
     let shown: Texts = EMPTY_TEXTS;
     let shownStale = false;
@@ -402,7 +350,7 @@ export function VortexView({
       if (tl.epoch !== epoch) {
         // A new session clock or an unmeasured gap: the fluid starts again from rest.
         epoch = tl.epoch;
-        if (!build()) return;
+        rest();
       }
       if (!sim) return;
       if (lookId !== live.look.id) {
@@ -446,6 +394,32 @@ export function VortexView({
         }
       } else if (stepped) slowSince = null;
       lastStepTick = stepped ? began : null;
+      // Framing: until the person zooms, the outermost confirmed ring is kept just inside the circle,
+      // so the whole vortex is in view. It moves only as steps are taken, at a declared rate.
+      if (n > 0 && live.autoFit) {
+        const ms = tl.current().members;
+        if (ms.length) {
+          let outer = -Infinity;
+          for (const m of ms) outer = Math.max(outer, Vortex.rhoOf(m.f));
+          const want = Math.max(VIZ_VORTEX.VIEW_MIN, Math.min(VIZ_VORTEX.VIEW_MAX, outer + VIZ_VORTEX.FIT_MARGIN_RHO));
+          const maxMove = VIZ_VORTEX.FIT_RHO_PER_S * n * tl.stepS();
+          const next = live.view + Math.max(-maxMove, Math.min(maxMove, want - live.view));
+          if (next !== live.view) {
+            live.view = next;
+            live.dirty = true;
+          }
+        }
+      }
+      // The level at the edge of view, for the scale control's label.
+      const pr = sim.profiles();
+      let name = '';
+      if (pr) for (let i = 0; i < pr.rings.length; i++) if (pr.rings[i]! >= live.view - VIZ_VORTEX.LEVEL_EDGE_RHO) { name = LEVEL_NAMES[pr.skins[i]!] ?? ''; break; }
+      const shownView = Math.round(live.view / VIZ_VORTEX.KEY_RHO_STEP) * VIZ_VORTEX.KEY_RHO_STEP;
+      if (name !== shownLevel || shownView !== shownViewValue) {
+        shownLevel = name;
+        shownViewValue = shownView;
+        live.onView(shownView, name);
+      }
       const slow = tl.latest();
       if (stepped || live.dirty || slow !== seenSlow) {
         if (stepped || live.dirty) {
@@ -491,7 +465,7 @@ export function VortexView({
       // Time that passed unseen was not simulated: start from rest at the newest frame.
       if (tl.pendingS() > VIZ_VORTEX.GAP_RESET_S) {
         tl.dropBacklog(0);
-        build();
+        rest();
       }
       start();
     };
@@ -517,11 +491,14 @@ export function VortexView({
   }, [source, depth]);
 
   // --- zoom: wheel, pinch, and a slider for keys and screen readers ---
-  const setView = (x: number) => setViewState(Math.max(VIZ_VORTEX.VIEW_MIN, Math.min(VIZ_VORTEX.VIEW_MAX, x)));
-  const viewNow = useRef(view);
-  useEffect(() => {
-    viewNow.current = view;
-  }, [view]);
+  // The view lives in the draw loop's state; the slider shows it. A zoom by hand ends the automatic framing.
+  const setView = (x: number) => {
+    const l = liveRef.current;
+    l.view = Math.max(VIZ_VORTEX.VIEW_MIN, Math.min(VIZ_VORTEX.VIEW_MAX, x));
+    l.autoFit = false;
+    l.dirty = true;
+    setViewState(l.view);
+  };
   useEffect(() => {
     const el = pictureRef.current;
     if (!el || unsupported) return;
@@ -531,7 +508,7 @@ export function VortexView({
     const onWheel = (e: WheelEvent) => {
       if (!zooms) return;
       e.preventDefault();
-      setView(viewNow.current + e.deltaY * VIZ_VORTEX.WHEEL_RHO_PER_PX);
+      setView(liveRef.current.view + e.deltaY * VIZ_VORTEX.WHEEL_RHO_PER_PX);
     };
     const down = (e: PointerEvent) => {
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
@@ -548,7 +525,7 @@ export function VortexView({
       if (pts.size === 2 && zooms) {
         const [a, b] = [...pts.values()];
         const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-        if (pinch !== null && d > 0) setView(viewNow.current - Math.log(d / pinch));
+        if (pinch !== null && d > 0) setView(liveRef.current.view - Math.log(d / pinch));
         pinch = d;
       }
     };
@@ -561,7 +538,7 @@ export function VortexView({
       const rect = el.getBoundingClientRect();
       const r = Math.hypot(e.clientX - rect.left - rect.width / 2, e.clientY - rect.top - rect.height / 2);
       const unit = (Math.min(rect.width, rect.height) / 2) * VIZ_VORTEX.RADIUS_FRACTION * 0.94;
-      const rho = viewNow.current + Math.log(Math.max(r, 1e-3) / unit);
+      const rho = liveRef.current.view + Math.log(Math.max(r, 1e-3) / unit);
       let best: number | null = null;
       let bestD: number = VIZ_VORTEX.TAP_RHO;
       for (const m of (tlRef.current?.target().members ?? []) as DriveMember[]) {
@@ -656,23 +633,25 @@ export function VortexView({
         ))}
       </ul>
       {sel ? (
-        <p className="hb-sr-only" role="status">
+        <p className="hb-sr-only" role="status" data-testid="vortex-selected">
           Selected ring: {sel.f.toFixed(1)} Hz {sel.band}, {sel.h.toFixed(1)} dB above background.
         </p>
       ) : null}
 
       <div className="hb-vortex-tools">
-        {zooms ? (
+        {zooms && density !== 'calm' ? (
           <label className="hb-vortex-zoom">
-            <span className="hb-sr-only">Scale: zoom through the nested levels</span>
+            <span className="k">Scale<span className="hb-sr-only">: zoom through the nested levels</span></span>
             <input
               type="range"
               min={VIZ_VORTEX.VIEW_MIN}
               max={VIZ_VORTEX.VIEW_MAX}
               step={VIZ_VORTEX.KEY_RHO_STEP}
               value={view}
+              aria-valuetext={level || undefined}
               onChange={(e) => setView(Number(e.currentTarget.value))}
             />
+            <output className="v" data-testid="vortex-level">{level || 'Still water'}</output>
           </label>
         ) : null}
         <button

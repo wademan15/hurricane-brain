@@ -92,6 +92,8 @@ export interface VortexInstance {
   /** Draw the current state. `viewRho` is the rho at the edge of the vortex circle. */
   draw(viewRho: number, off?: [number, number]): void;
   read(which: 'state' | 'dye'): Float32Array;
+  /** Return the fluid to rest without rebuilding anything. */
+  reset(): void;
   destroy(): void;
 }
 

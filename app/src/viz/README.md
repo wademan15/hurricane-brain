@@ -16,6 +16,7 @@ device that cannot run the simulation; nothing else mounts it.
 | `vortex/solver.d.ts` | Its types, hand-written. Change with the lab file's API |
 | `vortex/drive.ts` | `driveFromFrame(frame, heart?, coupling?, ctx?)`: one slow frame to one drive, pure. `advanceStir` (the running mean of the stirring, passed in and out), `rampDrive` (the declared ramp) |
 | `vortex/timeline.ts` | `VortexTimeline`: the only clock. Turns the stream of frames into fixed steps of session time. Reads no wall clock |
+| `vortex/texts.ts` | `textsFor`: every word the view shows (calm reason, text alternative, alignment readout with each target's own chance level). Pure |
 | `vortex/VortexView.tsx` | React component: canvas, stepping and drawing, looks, zoom, density overlay, tap, fallback, context loss |
 | `vortex/vortex.css` | Its styles (tokens from `viz.css`) |
 | `test/vortexDrive.test.ts` | Unit tests of the binding and the clock |
@@ -66,7 +67,10 @@ the plan-view looks; the mandala, orbit and funnel looks list the frequencies in
 Accessibility: the picture is a `role="img"` named with one sentence of structure ("Vortex: 4
 confirmed rhythms; golden ratio chain of 4; octave: none."), the same sentence goes to a polite
 live region once it has held 2 s, the confirmed rhythms are a list for screen readers, and zoom is
-a real slider. Calm water always carries its reason.
+a real slider labelled "Scale" that names the level at the edge of view (Atom, Whirlpool, Hurricane,
+Galaxy). It is not shown in Calm. Until the person zooms, the view frames itself on the outermost
+confirmed ring, moving only as steps are taken. Calm water always carries its reason; with no usable
+channel the text is the signal line's own, "Signal not usable (poor sensor contact)".
 
 Checks:
 

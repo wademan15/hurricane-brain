@@ -89,12 +89,18 @@ async function snapshotText() {
   });
 }
 async function inspect(dx = 0, dy = 0) {
-  if (!(await page.locator('.hb-hurricane').count())) return null;
-  const box = await page.locator('.hb-hurricane').first().boundingBox({ timeout: 2000 }).catch(() => null);
+  const pic = page.locator('[data-testid="vortex-view"], .hb-hurricane').first();
+  if (!(await pic.count())) return null;
+  const box = await pic.boundingBox({ timeout: 2000 }).catch(() => null);
   if (!box) return null;
-  await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+  const x = box.x + box.width / 2 + dx, y = box.y + box.height / 2 + dy;
+  await page.mouse.click(x, y);
   await sleep(150);
-  const txt = await page.evaluate(() => document.querySelector('.hb-readout')?.innerText?.replace(/\s+/g, ' ').trim() ?? null);
+  // The vortex names a tapped ring in [data-testid="vortex-selected"]; a tap that is on no confirmed
+  // ring names nothing (null). The fallback picture still opens .hb-readout.
+  const txt = await page.evaluate(() => (document.querySelector('[data-testid="vortex-selected"]') ?? document.querySelector('.hb-readout'))?.textContent?.replace(/\s+/g, ' ').trim() ?? null);
+  // Put it back: the same tap again clears a selected ring; the fallback's readout has a close button.
+  if (await page.locator('[data-testid="vortex-selected"]').count()) await page.mouse.click(x, y);
   await page.evaluate(() => document.querySelector('.hb-readout button')?.click());
   return txt;
 }

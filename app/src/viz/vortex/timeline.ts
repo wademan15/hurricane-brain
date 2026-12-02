@@ -144,6 +144,11 @@ export class VortexTimeline {
     return this.base + this.n * this.h;
   }
 
+  /** Session seconds one step covers. */
+  stepS(): number {
+    return this.h;
+  }
+
   /** Session seconds between the two newest slow frames, or null before the second. */
   frameIntervalS(): number | null {
     return this.interval;

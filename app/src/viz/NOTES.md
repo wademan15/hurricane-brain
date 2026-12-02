@@ -79,13 +79,11 @@ these would remove a workaround or let a spec row be bound.
 1. **A presence input to `draw`.** `u_pres` is fixed at 1 and `draw` takes no state, so the view
    cannot fade the picture to calm on a declared ramp. Today: members ramp to zero height, then the
    rings and skins disappear in one frame; frames stopping is shown with a CSS veil over the canvas.
-2. **`reset()`.** Starting again from rest (new session clock, an unmeasured gap) is done by
-   destroying the instance and creating another on a new canvas, which recompiles every shader.
+2. **`reset()`.** Done in the solver; the view calls it for a new session clock, an unmeasured gap
+   and a return from a hidden tab.
 3. **`destroy()` loses the context, so the canvas cannot be reused.** The view builds a new canvas
    each time. A `dispose()` that deletes its GL objects without `loseContext` would allow reuse.
-4. **Stable member identity.** The standing-wave phase (`wave.phase[k]`) is keyed by the member's
-   index in `drive.members`. When a rhythm appears or ends, the indices of the others shift and
-   their phases are swapped. The drive carries `members[].id` (engine track id): key the phase by it.
+4. **Stable member identity.** Done in the solver: wave phases are keyed by `members[].id`.
 5. **Inputs the spec's variable table has and the drive does not** (so not bound today): hemisphere
    `match` and `balance` per member (the `m = 1` forcing), `depth.lrtc` (moisture memory), the band
    edges in force (`slow.band_edges`; the solver's are fixed at 1, 4, 8, 13, 45 Hz), a per-electrode
@@ -105,7 +103,10 @@ these would remove a workaround or let a spec row be bound.
 `app/e2e/fake-test.mjs`, `fake-dwell.mjs` and `ui-verify.cjs` find the live picture by
 `.hb-hurricane`, its calm text by `.hb-calm-message` and tap readouts by `.hb-readout`. The vortex
 view keeps the first two class names so screenshots and the calm reason still work. It has no
-`.hb-readout` panel (a tap selects a ring and labels it on the picture), so the "inspect by tapping"
-steps of those scripts need rewriting against `[data-testid="vortex-view"]`. On a machine that
+`.hb-readout` panel: a tap selects the nearest confirmed ring, labels it on the picture and names it
+in `[data-testid="vortex-selected"]`; the same tap again clears it; a tap on no ring names nothing.
+`inspect()` in `fake-test.mjs` and `fake-dwell.mjs` reads that (and `.hb-readout` when the fallback
+is showing). `ui-verify.cjs` still taps the picture and checks `.hb-readout` against the Eyes closed
+button; with the vortex there is no such panel, so that check passes on null and proves nothing. On a machine that
 draws with software graphics the app switches to the fallback hurricane within a few seconds, and
 there the old selectors all still apply.

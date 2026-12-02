@@ -4,9 +4,10 @@
  *
  *   ?density=calm|balanced|data   ?take=1..12   ?nogl=1 (pretend the device has no WebGL)
  *   ?guard=1 (keep the too-slow fallback on; off by default because CI draws with software graphics)
- *   ?jacobi=N (fewer pressure iterations, so software graphics can step the fluid at all)
+ *   ?mg=N (pressure multigrid cycles per step; 1 so software graphics can step the fluid at all)
  *   window.__vortex.run(scenario)   'null' | 'golden' | 'octave' | 'both' | 'chance' | 'stop'
  *   window.__vortex.frames          slow frames emitted so far
+ *   window.__vortex.frameFor(s,t,k) the frame a scenario emits at session time t, frame number k
  */
 import { createRoot } from 'react-dom/client';
 import type { Frame, SlowFrame } from '../../engine/frames.ts';
@@ -20,7 +21,7 @@ type Scenario = 'null' | 'golden' | 'octave' | 'both' | 'chance' | 'stop';
 const q = new URLSearchParams(location.search);
 if (q.get('nogl')) HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext'];
 
-if (q.get('jacobi')) (Vortex.PRM as Record<string, number>).JACOBI_PSI = Number(q.get('jacobi'));
+if (q.get('mg')) (Vortex.PRM as Record<string, number>).MG_CYCLES = Number(q.get('mg'));
 
 const listeners = new Set<(f: Frame) => void>();
 const source: FrameSource = {
@@ -57,7 +58,7 @@ function frameFor(s: Scenario, t: number, k: number): SlowFrame {
   }
   if (s === 'both') {
     const tracks = [track(1, 3.82, 8, 'delta'), track(2, 6.18, 10, 'theta'), track(3, 10, 13), track(4, 16.18, 9, 'beta'), track(5, 5, 8, 'theta'), track(6, 20, 8, 'beta')];
-    return withSpectra(slowFrame({ t, tracks, dominant: 3, phi: cascade('phi', [1, 2, 3, 4], 0.8, t), octave: cascade('octave', [5, 3, 6], 0.7, t), both: { active: true, for_s: t } }), k);
+    return withSpectra(slowFrame({ t, tracks, dominant: 3, phi: cascade('phi', [1, 2, 3, 4], 0.8, t), octave: OCT(t), both: { active: true, for_s: t } }), k);
   }
   if (s === 'chance') {
     // The same four rhythms, no alignment beyond chance.
@@ -66,6 +67,12 @@ function frameFor(s: Scenario, t: number, k: number): SlowFrame {
   }
   return allNullSlow(t);
 }
+
+/** The octave cascade with its own closeness and its own chance level, so the readout can be seen to read each field. */
+const OCT = (t: number) => {
+  const c = cascade('octave', [5, 3, 6], 0.7, t);
+  return { ...c, closeness: m(0.74), chance: { ...c.chance, a: { ...c.chance.a, closeness: m(0.27) } } };
+};
 
 let scenario: Scenario = 'stop';
 let k = 0;
@@ -85,6 +92,8 @@ setInterval(() => {
     scenario = s;
   },
   frames,
+  /** The frame a scenario emits at session time t (frame number k): for stills stepped off the wall clock. */
+  frameFor,
 };
 
 const density = (q.get('density') ?? 'balanced') as VortexDensity;

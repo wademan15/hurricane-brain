@@ -744,6 +744,8 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: reduced motion, share of session time each step advances the fluid | 0.35 | 9.1 |
 | Vortex view: device pixel ratio cap, narrow (below 700 px) and wide | 1.5, 1.25, and the quality setting's own cap | 9.1 |
 | Vortex view: zoom limits and start (rho at the edge of the circle); wheel, key step | 5.5 to 14, start 11; 0.003 per px, 0.25 | 9.1 |
+| Vortex view: automatic framing until the person zooms: margin of the outermost confirmed ring inside the circle; fastest the view moves | 0.12 in rho; 1 rho per second of session time stepped | 9.1 |
+| Vortex view: the scale control names the level whose ring is first at or outside the view edge less | 0.6 in rho | 9.1 |
 | Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |

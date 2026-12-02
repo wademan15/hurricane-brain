@@ -221,6 +221,7 @@ struct Fld {
   float bead;   // arm crossing ring 0..1
   vec2 across;  // screen direction across the arm
   float can;    // canopy aloft
+  float lam;    // arm structure alone
 };
 
 float armProfile(float psi, float n, float sharp, out float slope) {
@@ -287,6 +288,7 @@ Fld field(float rho, float theta, vec2 rhat) {
   float turb = ss(0.25, 0.85, tur * 1.3 + (blot - 0.5) * 0.5 + (f.fn - 0.5) * 0.45) * ss(0.02, 0.25, tur);
   f.turb = turb;
   f.dens = max(lam, turb * 0.8);
+  f.lam = lam;
   f.ring = ss(0.18, 0.75, dye.g);
   f.bead = ss(0.45, 0.9, f.arm) * ss(0.30, 0.8, dye.g) * u_both;
   // Relief from the screen-space gradient of the structure.
@@ -335,22 +337,24 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
   } else if (f.k > 2.5) {
     // Galaxy: exponential disc, star clouds along the arms, dust on their inner edge, warm bulge.
     float env = ss(1.02, 0.97, t) * ss(0.03, 0.22, t);
-    float d = f.dens * env * a * vary;
+    float d = f.lam * env * a * vary;
+    float haze = f.turb * env * a;
     float grain = 0.45 + 1.6 * f.fil * f.fn + 0.5 * f.fn2;
     vec2 q = vec2(theta / TAU, f.rho / TAU);
     float s = starLayer(q, 256.0, 0.05 + 0.60 * d) * 0.8 + starLayer(q + 0.37, 128.0, 0.04 + 0.45 * d)
             + starLayer(q + 0.61, 64.0, 0.02 + 0.25 * d * d) * 1.5;
     col = space;
-    col += vec3(0.07, 0.09, 0.20) * exp(-t * 2.6) * env * a * (0.5 + 1.0 * f.blot);
+    col += vec3(0.030, 0.034, 0.050) * haze;
     col += vec3(0.10, 0.20, 0.66) * d * grain * 0.50;
     col += vec3(0.42, 0.60, 1.0) * d * d * grain * 0.75;
+    col += vec3(1.0, 0.78, 0.42) * d * d * 0.55 * f.order;
     float knot = starLayer(q + 0.83, 64.0, 0.30 * d * d) + starLayer(q + 0.47, 128.0, 0.22 * d * d);
     col += vec3(1.0, 0.22, 0.40) * knot * 1.6;
     float dust = sat(f.slope * 1.8 + 0.1) * ss(0.38, 0.60, f.fil) * env * a;
     col *= 1.0 - 0.9 * dust;
     col += vec3(0.92, 0.95, 1.0) * s * (0.25 + 2.0 * d);
     float bulge = exp(-t * 7.0) * ss(0.0, 0.05, t);
-    col += vec3(1.0, 0.70, 0.36) * bulge * (0.06 + 1.7 * a) * (0.75 + 0.5 * f.fn);
+    col += vec3(1.0, 0.70, 0.36) * bulge * 1.7 * a * f.arm * (0.75 + 0.5 * f.fn);
     col += vec3(1.0, 0.80, 0.50) * f.ring * env * 0.7 * a;
   } else if (f.k > 1.5) {
     // Hurricane on a planet: central dense overcast with a sharp eye, rain bands, open ocean.
@@ -1196,7 +1200,7 @@ void main() {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-      gl.clearColor(0, 0, 0, 1);
+      gl.clearColor(0, 0, 0, 0);   // every channel is a field that starts at rest
       gl.clear(gl.COLOR_BUFFER_BIT);
       return ok ? { t: t, fb: fb, w: w, h: h } : null;
     }

@@ -231,6 +231,15 @@ export const VIZ_VORTEX = {
   VIEW_MIN: 5.5,
   VIEW_MAX: 14,
   VIEW_START: 11,
+  /**
+   * Automatic framing (until the person zooms): the outermost confirmed ring sits this far inside
+   * the edge of the circle, in rho, and the view moves toward that at most this fast, rho per
+   * session second of steps taken.
+   */
+  FIT_MARGIN_RHO: 0.12,
+  FIT_RHO_PER_S: 1,
+  /** The scale control names the level whose ring is the first at or outside the view edge less this, rho. */
+  LEVEL_EDGE_RHO: 0.6,
   WHEEL_RHO_PER_PX: 0.003,
   KEY_RHO_STEP: 0.25,
   /** A tap selects the ring within this distance in rho. */

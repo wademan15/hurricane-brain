@@ -71,7 +71,7 @@
   font: inherit; font-size: var(--hb-font-size-small); letter-spacing: 0.04em; cursor: pointer;
 }
 .hb-vortex-look svg { width: 18px; height: 18px; fill: none; stroke: var(--hb-gold); stroke-width: 1.4; }
-.hb-vortex-zoom { display: inline-flex; align-items: center; min-height: var(--hb-touch-target); padding: 0 12px; border-radius: 999px; background: var(--hbv-glass); border: 1px solid var(--hbv-line); }
+.hb-vortex-zoom { display: inline-flex; align-items: center; gap: 10px; font-size: var(--hb-font-size-small); letter-spacing: 0.04em; min-height: var(--hb-touch-target); padding: 0 12px; border-radius: 999px; background: var(--hbv-glass); border: 1px solid var(--hbv-line); }
 .hb-vortex-zoom input { -webkit-appearance: none; appearance: none; width: 96px; height: 28px; margin: 0; background: transparent; }
 .hb-vortex-zoom input::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--hb-ink) 22%, transparent); }
 .hb-vortex-zoom input::-moz-range-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--hb-ink) 22%, transparent); }
@@ -99,3 +99,6 @@
 @media (prefers-reduced-motion: reduce) {
   .hb-vortex-tools { transition: none; }
 }
+
+.hb-vortex-zoom .k { color: var(--hb-ink-dim); text-transform: uppercase; font-size: var(--hb-font-size-tiny); letter-spacing: 0.08em; }
+.hb-vortex-zoom .v { color: var(--hb-ink); min-width: 9ch; }
