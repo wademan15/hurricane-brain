@@ -1,6 +1,6 @@
 // GENERATED FILE. DO NOT EDIT.
 // Copied from docs/design/vortex-lab/vortex.js by `pnpm sync-vortex` (app/scripts/sync-vortex.mjs).
-// Source sha256 (first 16 hex digits): b44af2c87bd97148
+// Source sha256 (first 16 hex digits): 889cceb007464a7a
 // Change the solver in the lab file and run the script again.
 /*
  * Vortex lab: the nested, scale-invariant vortex family.
@@ -467,7 +467,8 @@ vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
   float sh = 0.80 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
   vec3 clay = u_cPaper;
   col = clay * sat(sh) + u_cInk * (1.0 - sat(sh));
-  float groove = ss(0.30, 0.04, f.arm) * env * a * ss(0.35, 0.9, u_coh);
+  // The bands are the grooves: gold fills them as the cascade locks, on plain clay.
+  float groove = ss(0.06, 0.55, f.arm) * env * a * ss(0.35, 0.9, u_coh);
   vec3 gilt = u_cGold * vec3(0.80, 1.0, 1.41) * (0.75 + 0.6 * f.st + 0.5 * pow(sat(0.5 + lit * 0.5), 6.0));
   col = mix(col, gilt, groove * 0.92);
   col = mix(col, vec3(0.95, 0.78, 0.36), sat(f.bead * 3.0 * a));
@@ -655,7 +656,7 @@ void main() {
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
     X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.15, ALPHA_V: 2, VRW_GAIN: 1,
-    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06, SRC_BAND: 0.35, ARM_FADE: 5,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
     UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
@@ -798,12 +799,19 @@ void main() {
     // Golden-chain sources: N members, N sources per ring, on the reference golden spiral.
     var src = [];
     d.chains.forEach(function (c) {
-      if (c.kind !== 'phi' || c.idx.length < 2) return;
+      // Arms belong to a cascade: three rhythms or more. One pair alone never draws them.
+      if (c.kind !== 'phi' || c.idx.length < 3) return;
       var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
       var N = c.idx.length, tanPhi = 2 * Math.log(PHI) / Math.PI;
+      // Rain forms all along the inflow line, not at one point: each source is a band from just inside
+      // its ring to its eyewall, lying on the spiral of the chain's own measured pitch.
+      var rr = c.idx.map(function (i) { return mem[i].rho; });
+      var meanStep = (Math.max.apply(null, rr) - Math.min.apply(null, rr)) / ((N - 1) * GAMMA);
+      var tanp = Math.max(0.05, 2 * meanStep / Math.PI);
       c.idx.forEach(function (i) {
-        var m = mem[i];
-        src.push({ rho: m.rho - 2 * P.SRC_W, ang: P.THETA_0 - m.rho / tanPhi, n: N, str: P.SRC_GAIN * (F_IN / F_REF) * Math.exp(-m.rho / GAMMA) * m.h * chi });
+        var m = mem[i], xe = Math.min(0.95, Math.sqrt(P.B0 * m.D / (P.B_C0 * H)));
+        src.push({ rho: m.rho - 2 * P.SRC_W, ang: P.THETA_0 - m.rho / tanPhi, n: N, str: P.SRC_GAIN * (F_IN / F_REF) * Math.exp(-m.rho / GAMMA) * m.h * chi,
+          wind: 1 / tanp, len: Math.max(0, -Math.log(xe) - 2 * P.SRC_W) });
       });
     });
     return {
@@ -976,6 +984,7 @@ void main() {
 uniform sampler2D u_dye;
 uniform float u_srcN;
 uniform vec4 u_src[8];      // rho, first angle, arms, strength
+uniform vec2 u_srcB[8];     // band: winding (1 / tan pitch), length inward in rho
 uniform float u_lock;
 uniform float u_heat[16];   // unorganised amplitude per electrode per band, times gain and quality
 uniform vec4 u_el;
@@ -990,14 +999,16 @@ void main() {
   vec2 vel = velocity(pa, kappa, 0.0);
   vec2 back = v_uv - u_ds * vel / vec2(TAU, SPAN);
   vec4 c = texture2D(u_dye, back);
-  c.rgb /= 1.0 + kappa * u_ds * vec3(pb.y, pb.y, pb.y * 3.0);
+  // Rain bands are fed all along their length, so they also fade soon after the feed stops.
+  c.rgb /= 1.0 + kappa * u_ds * vec3(pb.y * ${PRM.ARM_FADE.toFixed(1)}, pb.y, pb.y * 3.0);
   for (int j = 0; j < 8; j++) {
     if (float(j) >= u_srcN) break;
     vec4 sj = u_src[j];
-    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float along = clamp(sj.x - rho, 0.0, u_srcB[j].y);       // how far in along the band this row is
+    float dr = (rho - (sj.x - along)) / ${PRM.SRC_W.toFixed(3)};
     float seg = TAU / sj.z;
-    float dth = (mod(theta - sj.y + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
-    c.r += u_ds * sj.w * exp(-dr * dr - dth * dth);
+    float dth = (mod(theta - sj.y - along * u_srcB[j].x + 0.5 * seg, seg) - 0.5 * seg) / ${(PRM.SRC_W*1.6).toFixed(3)};
+    c.r += u_ds * sj.w * ${PRM.SRC_BAND.toFixed(3)} * pa.w * exp(-dr * dr - dth * dth);
   }
   for (int i = 0; i < 16; i++) {
     float k = floor(float(i) / 4.0);
@@ -1012,14 +1023,15 @@ void main() {
   vec4 pc = texture2D(u_pc, vec2(0.5, v_uv.y));
   vec2 backUp = v_uv - u_ds * kappa * vec2(pc.x, pa.x) / vec2(TAU, SPAN);
   float m = texture2D(u_dye, backUp).a;
-  m /= 1.0 + kappa * u_ds * pb.y;
+  m /= 1.0 + kappa * u_ds * pb.y * ${PRM.ARM_FADE.toFixed(1)};
   for (int j = 0; j < 8; j++) {
     if (float(j) >= u_srcN) break;
     vec4 sj = u_src[j];
-    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float along = clamp(sj.x - rho, 0.0, u_srcB[j].y);
+    float dr = (rho - (sj.x - along)) / ${PRM.SRC_W.toFixed(3)};
     float seg = TAU / sj.z;
-    float dth = (mod(theta - sj.y - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
-    m += u_ds * sj.w * u_lock * exp(-dr * dr - dth * dth);
+    float dth = (mod(theta - sj.y - along * u_srcB[j].x - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${(PRM.SRC_W*1.6).toFixed(3)};
+    m += u_ds * sj.w * ${PRM.SRC_BAND.toFixed(3)} * pa.w * u_lock * exp(-dr * dr - dth * dth);
   }
   c = min(c, vec4(2.0));
   c *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
@@ -1177,7 +1189,7 @@ void main() {
       smooth: program(SIM_VERT, MG_SMOOTH, ['t', 'px', 'h2']),
       restrict: program(SIM_VERT, MG_RESTRICT, ['t', 'px', 'h2', 'pf', 'hf2']),
       prolong: program(SIM_VERT, MG_PROLONG, ['t', 'px', 'h2', 'c']),
-      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw', 'lock'])),
+      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'srcB', 'heat', 'el', 'prho', 'pw', 'lock'])),
     };
     var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'ringC', 'inner', 'span', 'cSpace', 'cSea', 'cAccent', 'cGold', 'cPaper', 'cInk'];
     var outs = {};
@@ -1261,6 +1273,9 @@ void main() {
         for (var j = 0; j < ns; j++) { sv[j * 4] = prof.src[j].rho; sv[j * 4 + 1] = prof.src[j].ang; sv[j * 4 + 2] = prof.src[j].n; sv[j * 4 + 3] = prof.src[j].str; }
         gl.uniform1f(P.dye.U.srcN, ns);
         gl.uniform4fv(P.dye.U.src, sv);
+        var sb = new Float32Array(16);
+        for (j = 0; j < ns; j++) { sb[j * 2] = prof.src[j].wind; sb[j * 2 + 1] = prof.src[j].len; }
+        gl.uniform2fv(P.dye.U.srcB, sb);
         gl.uniform1fv(P.dye.U.heat, d.heat);
         gl.uniform1f(P.dye.U.lock, d.profile.lock || 0);
         pass(dye[1]); dye.reverse();
