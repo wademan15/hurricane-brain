@@ -97,6 +97,43 @@ moves a 13 Hz tone by several Hz within a second) into level swings that are not
 | Breath guide (NOT a measurement) | settings `breathGuide.enabled` (default **false**), `breathGuide.bpm` | slow swell of soft air at the pacer rate, louder and brighter on the in-breath | on/off fade `breathFadeS` 2 s |
 | Personal anchor | explicit `playAnchor(params)` only | parametric voice | its own attack and release (each >= 1 s) |
 
+## Stack tuning: one root, nothing can clash (2026-12-02)
+
+The person's verdict on the build before this one was "horror movie sound effects". Every measurement
+passed (loudness, level swing, no beating) and it still sounded wrong: tones sat at unrelated
+frequencies and slid, the golden ratio itself is a dissonant interval (833 cents), a bed of wind lay
+under it, and the rewards, drops, drone, bowl, heartbeat and cues each had a root of their own
+(130.8, 330, 98, 174, 58, 220 Hz). `settings.tuning = 'stack'` (the default) puts everything on one root.
+
+| Element | Stack tuning | Declared numbers |
+| --- | --- | --- |
+| Root | the confirmed alpha track's frequency x 16 (160 Hz for 10 Hz); 160 Hz until one is measured. It follows the measurement for the first 30 s of alpha in a session and then holds for the session (a chord that keeps sinking is uneasy; design gate 2026-12-02). One master phase at root / 8 drives every tone and state sound, so nothing can beat | `bedPitchTauS` 4 s, `rootSettleS` 30 s, `dsp.ts` `Tuning`, `DEFAULT_ROOT_HZ` |
+| Tracking tone | sounds on the note of the root's just major chord (4 : 5 : 6 in any octave) nearest its measured frequency x 32, brought down by octaves above 6 x root. While the root settles the alpha tone is alpha x 32 exactly; after that it moves between chord notes like the rest. A change of note is a dip to silence and back, never a slide. Loudness, presence and fade are as before: no tone without a confirmed, locked peak | `STACK.tones`, `STACK.hysteresisOct` 0.06, `noteFadeS` 0.7 s |
+| Alpha | the alpha chord: root, fifth and octaves, fuller as alpha rises (replaces the bed of air) | `STACK.alpha`, `STACK.levels` |
+| Theta | the octave below the root with two soft harmonics; theta above background at the bed site, only with a confirmed theta track there | `STACK.theta`, `SynthControl.theta` |
+| Golden ratio bloom | Fibonacci harmonics 1, 3, 5, 8 of the root (its fifth and major third; 3 and 5 are the 5 to 3 sixth) | `STACK.phi` |
+| Octave bloom | the root's octaves only (root / 2, 2 x, 4 x): hollow and clear | `STACK.octave` |
+| Both | the close major chord low in the stack (1.5 x and 2.5 x root, and 6 x) | `STACK.both` |
+| Bloom amount | the strongest among the tones (presence x state amount), followed once more with `bloomFollowTauS` | |
+| Air | off by default (`turbulence.amount` 0). Raising it brings back the air on each tone and the bed of air under the alpha chord | |
+| Heartbeat, breath tone | 3/8 of the root (60 Hz), falling 20%; the breath tone is the root with its fifth | |
+| Rewards, drops, drone, bowl, heart layer | notes of the same chord, read from the root when they start (drone, bowl and the harmony layer follow it) | `KIND_RATIO`, `KIND_CHORD`, `DROP_RATIOS`, `SCAPE_PARAMS`, `FEEDBACK_PARAMS` |
+| Cues (`src/cues`) | notes of the chord on 160 Hz; contours are steps between chord notes, held still | `CUE_ROOT_HZ`, `chordNote` |
+
+`settings.tuning = 'exact'` keeps the earlier behaviour (each tone at its measured frequency x 32, per-tone
+blooms, the bed of air); the older tests run in it.
+
+State sounds (`settings.stateSounds`): each of alpha, theta, golden ratio, octave and both has `sound`
+(`default` = the voice above, `none`, or any soundscape), `level` and `invert`. A chosen soundscape is as
+loud as the state is strong (or, inverted, loud while the state is weak and quiet as it forms), smoothed
+with `stateSoundTauS` 3 s, silent without a measurement, and swapped only while silent.
+
+Roughness (`roughness.ts`, Plomp and Levelt in Sethares' form) is the test bar: a session with five
+rhythms and both cascades must score within 1.5 x of a just major triad, and at most half of the same
+session in exact tuning. On the recorded session `both_phi_octave_12db` (scratch analysis of the
+renders, 40 strongest spectral peaks per frame): 0.64 to 1.13 before, 0.04 to 0.07 now, for all twelve
+characters. The score can only say a sound is not rough. Only the person's ears say it is beautiful.
+
 ## Sound characters, space and turbulence (2026-12-01)
 
 Every pitched sound reads one recipe, the sound character (`settings.character`, `timbre.ts`). There are

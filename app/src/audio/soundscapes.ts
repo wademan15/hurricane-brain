@@ -22,7 +22,7 @@
  * Provisional design numbers (README "Soundscape parameters" lists them) live in SCAPE_PARAMS.
  */
 
-import { Brown, OnePole, Partials, Pings, Pink, Rng, Svf, Wander, lerp } from './dsp.ts';
+import { Brown, DEFAULT_ROOT_HZ, OnePole, Partials, Pings, Pink, Rng, Svf, type Tuning, Wander, lerp } from './dsp.ts';
 import type { SoundscapeId } from './settings.ts';
 
 export interface Soundscape {
@@ -32,6 +32,8 @@ export interface Soundscape {
   /** Render one sample at activity `a` (0 calm .. 1 active). */
   run(a: number): number;
 }
+
+const FIXED: Tuning = { rootHz: DEFAULT_ROOT_HZ };
 
 /** Control-rate interval, samples. */
 const CR = 32;
@@ -49,13 +51,13 @@ export const SCAPE_PARAMS = {
   campfire: { cracklesPerS: [1.2, 9], rumbleHz: 180, norm: 1.111 },
   crickets: { chirpsPerS: [0.25, 1.5], pitchHz: [1250, 1480, 1720], norm: 1.9 },
   forest: { rustleHz: 1300, leafDropsPerS: [0.1, 0.9], gustS: [[2.5, 6], [1, 3]], norm: 3.134 },
-  cavern: { dropsPerS: [0.25, 3], rootHz: 392, decayS: [1.6, 0.6], norm: 1.579 },
-  drone: { rootHz: 98, ratios: [0.5, 1, 1.5, 2, 3, 4], calm: [0.45, 1, 0.3, 0.12, 0, 0], active: [0.4, 1, 0.6, 0.45, 0.28, 0.14], norm: 0.163 },
-  bowl: { rootHz: 174, ratios: [1, 2.76, 5.4, 8.93], calm: [1, 0.22, 0.05, 0.015], active: [1, 0.55, 0.24, 0.09], norm: 0.181 },
+  cavern: { dropsPerS: [0.25, 3], root: 2, decayS: [1.6, 0.6], norm: 1.579 },
+  drone: { ratios: [0.5, 1, 1.5, 2, 3, 4], calm: [0.45, 1, 0.3, 0.12, 0, 0], active: [0.4, 1, 0.6, 0.45, 0.28, 0.14], norm: 0.163 },
+  bowl: { ratios: [1, 3, 5, 8], calm: [1, 0.22, 0.05, 0.015], active: [1, 0.55, 0.24, 0.09], norm: 0.181 },
 } as const;
 
-/** Pentatonic-ish just ratios for water drops (no two drops beat: they decay before overlapping much). */
-const DROP_RATIOS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3];
+/** Water drops fall on notes of the root's just major chord, so they are in tune with everything else. */
+const DROP_RATIOS = [1, 5 / 4, 3 / 2, 2, 5 / 2, 3, 4];
 
 class Rain implements Soundscape {
   readonly id = 'rain' as const;
@@ -357,11 +359,14 @@ export class DropVoice {
   private pings: Pings;
   private next: number;
   private sr: number;
-  private rootHz: number;
+  private tuning: Tuning;
+  private root: number;
   private decay: readonly [number, number];
-  constructor(sr: number, seed: number, rootHz: number, decay: readonly [number, number]) {
+  /** `root`: the drops' lowest note as a multiple of the tuning root. */
+  constructor(sr: number, seed: number, root: number, decay: readonly [number, number], tuning: Tuning = FIXED) {
     this.sr = sr;
-    this.rootHz = rootHz;
+    this.root = root;
+    this.tuning = tuning;
     this.decay = decay;
     this.rng = new Rng(seed);
     this.pings = new Pings(10, sr);
@@ -372,7 +377,7 @@ export class DropVoice {
     if (--this.next <= 0) {
       if (ratePerS > 0) {
         const r = DROP_RATIOS[Math.floor(this.rng.next() * DROP_RATIOS.length)];
-        const f = this.rootHz * r;
+        const f = this.tuning.rootHz * this.root * r;
         const roll = f > 700 ? Math.pow(700 / f, 0.5) : 1;
         this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.005, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
       }
@@ -389,11 +394,11 @@ class Cavern implements Soundscape {
   private brown = new Brown();
   private air = new OnePole();
   private drops: DropVoice;
-  constructor(sr: number, seed: number) {
+  constructor(sr: number, seed: number, tuning: Tuning) {
     this.rng = new Rng(seed);
     this.air.set(140, sr);
     const P = SCAPE_PARAMS.cavern;
-    this.drops = new DropVoice(sr, seed ^ 0x51ed, P.rootHz, P.decayS);
+    this.drops = new DropVoice(sr, seed ^ 0x51ed, P.root, P.decayS, tuning);
   }
   run(a: number): number {
     const P = SCAPE_PARAMS.cavern;
@@ -412,13 +417,17 @@ class Tonal implements Soundscape {
   private breath = new Svf();
   private pink = new Pink();
   readonly id: 'drone' | 'bowl';
-  constructor(id: 'drone' | 'bowl', sr: number, seed: number) {
+  private tuning: Tuning;
+  private sr: number;
+  constructor(id: 'drone' | 'bowl', sr: number, seed: number, tuning: Tuning) {
     this.id = id;
+    this.tuning = tuning;
+    this.sr = sr;
     const P = SCAPE_PARAMS[id];
     this.send = id === 'bowl' ? 0.35 : 0.2;
     this.rng = new Rng(seed);
     this.partials = new Partials(
-      P.ratios.map((r) => P.rootHz * r),
+      P.ratios.map((r) => tuning.rootHz * r),
       sr,
       0.08,
     );
@@ -430,7 +439,8 @@ class Tonal implements Soundscape {
     const P = SCAPE_PARAMS[this.id];
     if (this.c++ % CR === 0) {
       for (let j = 0; j < P.ratios.length; j++) {
-        const f = P.rootHz * P.ratios[j];
+        const f = this.tuning.rootHz * P.ratios[j];
+        this.partials.setFreq(j, f, this.sr);
         const roll = f > 700 ? Math.pow(700 / f, 1) : 1;
         this.partials.amps[j] = lerp(P.calm[j], P.active[j], a) * roll * (0.8 + 0.4 * this.drift[j].run(CR));
       }
@@ -455,7 +465,7 @@ const SCAPE_SEED: Record<SoundscapeId, number> = {
 };
 
 /** Create a soundscape renderer. Same id, sample rate and seed: same samples. */
-export function createSoundscape(id: SoundscapeId, sr: number, seed: number): Soundscape {
+export function createSoundscape(id: SoundscapeId, sr: number, seed: number, tuning: Tuning = FIXED): Soundscape {
   const s = (seed * 2654435761 + SCAPE_SEED[id]) >>> 0;
   switch (id) {
     case 'rain':
@@ -473,10 +483,10 @@ export function createSoundscape(id: SoundscapeId, sr: number, seed: number): So
     case 'forest':
       return new Forest(sr, s);
     case 'cavern':
-      return new Cavern(sr, s);
+      return new Cavern(sr, s, tuning);
     case 'drone':
     case 'bowl':
-      return new Tonal(id, sr, s);
+      return new Tonal(id, sr, s, tuning);
     default:
       return new Silence();
   }

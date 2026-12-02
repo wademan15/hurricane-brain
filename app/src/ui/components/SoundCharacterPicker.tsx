@@ -51,7 +51,7 @@ export function SoundCharacterPicker() {
       <Field label={`Space: ${Math.round(audio.space.amount * 100)}%`}>
         <input type="range" min={0} max={2} step={0.05} value={audio.space.amount} onChange={(e) => settings.updateAudio({ space: { amount: Number(e.target.value) } })} />
       </Field>
-      <Field label={`Rough to smooth: ${Math.round(audio.turbulence.amount * 100)}%`} hint="How much air a tone carries before the golden ratio smooths it.">
+      <Field label={`Air: ${Math.round(audio.turbulence.amount * 100)}%`} hint="Soft air around the notes, smoothed away as the golden ratio forms. At 0 the sound is pure notes.">
         <input type="range" min={0} max={2} step={0.05} value={audio.turbulence.amount} onChange={(e) => settings.updateAudio({ turbulence: { amount: Number(e.target.value) } })} />
       </Field>
     </div>

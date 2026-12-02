@@ -62,6 +62,30 @@ export type SoundscapeId = 'rain' | 'wind' | 'ocean' | 'stream' | 'campfire' | '
 export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'cavern', 'drone', 'bowl', 'silence'];
 
 /**
+ * State sounds: each measured state can play a sound of its own, chosen by the person.
+ *  alpha, theta:        that rhythm's power above background (confirmed rhythm only)
+ *  phi, octave, both:   the golden ratio cascade, the octave cascade, and both at once
+ * `default` keeps the engine's own voice for that state (the alpha chord for alpha, a deep
+ * octave for theta, the chord blooms for the cascades); `none` is silence; anything else is that
+ * soundscape, as loud as the state is strong. `invert` turns it round: the sound plays while the
+ * state is weak and goes quiet as it forms. Nothing plays without a measured value.
+ */
+export type StateKey = 'alpha' | 'theta' | 'phi' | 'octave' | 'both';
+export const STATE_KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
+export type StateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
+export const STATE_SOUND_IDS: readonly StateSoundId[] = ['default', 'none', 'rain', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'drone', 'bowl', 'wind', 'cavern'];
+export const STATE_SOUND_NAMES: Record<StateSoundId, string> = {
+  default: 'Cohereah', none: 'Silence', rain: 'Rain', wind: 'Wind', ocean: 'Ocean', stream: 'Stream', campfire: 'Campfire',
+  crickets: 'Crickets', forest: 'Forest', cavern: 'Cavern', drone: 'Drone', bowl: 'Singing bowl',
+};
+export interface StateSoundSetting {
+  sound: StateSoundId;
+  /** 0..1 of the sound's design level. */
+  level: number;
+  invert: boolean;
+}
+
+/**
  * Which measurement drives the soundscape (see README, "Feedback modes"):
  *  mind: mind index (louder and fuller when active; `mindInvert` rewards calm with richness instead)
  *  heart: heart rate relative to calibration, plus a beat-locked layer on measured beats
@@ -249,6 +273,26 @@ export interface AudioSettings {
   steadyTauS: number;
   /** One-pole smoothing between the measured alpha frequency and the bed's tuning (on log pitch), seconds (>= 1). */
   bedPitchTauS: number;
+  /**
+   * How the tones are tuned.
+   *  stack: one root follows the measured alpha rhythm (alpha x 16, slowly). Every tone stands on
+   *         the note of that root's just major chord nearest its measured frequency x 32, and
+   *         every state sound is made of whole harmonics of the root. Nothing can clash.
+   *  exact: each tone sounds at its measured frequency x 32 exactly.
+   */
+  tuning: 'stack' | 'exact';
+  /**
+   * stack tuning: the root follows the measured alpha rhythm for this many seconds of alpha in a session, then
+   * holds for the rest of the session (10..600). A chord that keeps sinking or rising is uneasy; after this the
+   * alpha tone moves between chord notes like every other tone.
+   */
+  rootSettleS: number;
+  /** stack tuning: a tone moving to another note dips to silence and back, each way over this, seconds (>= 0.3). */
+  noteFadeS: number;
+  /** The sound each measured state plays (see StateSoundSetting). */
+  stateSounds: Record<StateKey, StateSoundSetting>;
+  /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
+  stateSoundTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
   bedFadeS: number;
   /** Artifact thinning: bed level multiplier while the fast frame flags artifact, and its fade, seconds (>= 1). */
@@ -319,7 +363,7 @@ export interface AudioSettings {
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   character: DEFAULT_CHARACTER,
   space: { amount: 1 },
-  turbulence: { amount: 1 },
+  turbulence: { amount: 0 },
 
   pitchMultiplier: 32,
   pitchTauS: 0.8,
@@ -336,6 +380,11 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   warmthTauS: 2,
   steadyTauS: 8,
   bedPitchTauS: 4,
+  rootSettleS: 30,
+  stateSounds: { alpha: { sound: 'default', level: 1, invert: false }, theta: { sound: 'default', level: 1, invert: false }, phi: { sound: 'default', level: 1, invert: false }, octave: { sound: 'default', level: 1, invert: false }, both: { sound: 'default', level: 1, invert: false } },
+  stateSoundTauS: 3,
+  tuning: 'stack',
+  noteFadeS: 0.7,
   bedFadeS: 2,
   thinLevel: 0.35,
   thinFadeS: 1,
@@ -371,7 +420,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds'>> & {
+  stateSounds?: { [K in StateKey]?: Partial<StateSoundSetting> };
   space?: Partial<SpaceSettings>;
   turbulence?: Partial<TurbulenceSettings>;
   gains?: Partial<LayerGains>;
@@ -417,7 +467,12 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     warmthRangeDb: clamp(m.warmthRangeDb, 1, 30, d.warmthRangeDb),
     warmthTauS: clamp(m.warmthTauS, 1, 10, d.warmthTauS),
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
-    bedPitchTauS: clamp(m.bedPitchTauS, 1, 30, d.bedPitchTauS),
+    bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
+    stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
+    stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
+    tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,
+    noteFadeS: clamp(m.noteFadeS, 0.3, 5, d.noteFadeS),
+    rootSettleS: clamp(m.rootSettleS, 10, 600, d.rootSettleS),
     bedFadeS: clamp(m.bedFadeS, 1, 10, d.bedFadeS),
     thinLevel: clamp(m.thinLevel, 0, 1, d.thinLevel),
     thinFadeS: clamp(m.thinFadeS, 1, 10, d.thinFadeS),
@@ -545,4 +600,15 @@ export function headsetFeedbackToAudioPatch(h: Partial<HeadsetFeedbackSettings> 
   const m = mergeHeadsetFeedback(h);
   const { breath, ...feedback } = m;
   return { feedback, breathGuide: { pattern: breath.pattern, custom: breath.custom, voice: breath.voice } };
+}
+
+function mergeStateSounds(m: unknown, d: Record<StateKey, StateSoundSetting>): Record<StateKey, StateSoundSetting> {
+  const src = (m && typeof m === 'object' ? m : {}) as Partial<Record<StateKey, Partial<StateSoundSetting>>>;
+  const out = {} as Record<StateKey, StateSoundSetting>;
+  for (const k of STATE_KEYS) {
+    const v = src[k] ?? {};
+    const level = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.min(1, Math.max(0, v.level)) : d[k].level;
+    out[k] = { sound: STATE_SOUND_IDS.includes(v.sound as StateSoundId) ? (v.sound as StateSoundId) : d[k].sound, level, invert: v.invert === true };
+  }
+  return out;
 }

@@ -6,8 +6,9 @@
  *    raised-cosine fade of at least minReleaseS, so the cue starts and ends at exact zero;
  *  - fundamentals stay between 65 and 440 Hz and everything passes two low-pass stages capped at
  *    2.2 kHz, so there is nothing piercing;
- *  - the pitch follows a spoken-phrase contour (a gentle fall, a soft rise and fall, or a two-note
- *    "mm-hm"), the melody of a calm voice;
+ *  - the notes follow a spoken-phrase contour (a gentle step down, a soft rise and return, or a
+ *    two-note "mm-hm"), the melody of a calm voice. Every note is a note of the just major chord on
+ *    the cue root (4 : 5 : 6 in any octave) and is held still: no slides, no clashing intervals;
  *  - nothing is amplitude-modulated at a steady rate and no two partials are detuned against each
  *    other, so nothing pulses or beats;
  *  - the result is normalized to the person's volume under a hard ceiling.
@@ -22,9 +23,8 @@ interface Note {
   at: number;
   /** Body length, s (release follows). */
   len: number;
-  /** Pitch at start and end of the body, semitones from the cue pitch. */
-  st0: number;
-  st1: number;
+  /** Pitch, in steps up the chord from the cue's own note (root, third, fifth, root ...). */
+  step: number;
   /** Peak level of this note relative to the cue. */
   amp: number;
 }
@@ -33,29 +33,49 @@ interface Note {
 export function contourNotes(contour: CueContour, len: number): Note[] {
   switch (contour) {
     case 'settle':
-      // One tone falling a whole tone, like a relaxed out-breath "mmm".
-      return [{ at: 0, len, st0: 0, st1: -2, amp: 1 }];
+      // The note above, easing down onto the cue's own note: a relaxed out-breath "mmm".
+      return [{ at: 0, len: len * 0.45, step: 1, amp: 0.85 }, { at: len * 0.38, len: len * 0.62, step: 0, amp: 1 }];
     case 'lilt':
-      // Rises a little then settles below where it began: a warm, questioning "hmm".
-      return [{ at: 0, len: len * 0.45, st0: 0, st1: 2, amp: 1 }, { at: len * 0.4, len: len * 0.6, st0: 2, st1: -1, amp: 0.9 }];
+      // Up one note of the chord and home again: a warm "hmm".
+      return [{ at: 0, len: len * 0.36, step: 0, amp: 1 }, { at: len * 0.3, len: len * 0.36, step: 1, amp: 0.9 }, { at: len * 0.6, len: len * 0.4, step: 0, amp: 0.9 }];
     case 'call':
-      // Two soft notes, the second a minor third lower: "mm-hm", the sound of someone listening.
-      return [{ at: 0, len: len * 0.5, st0: 0, st1: 0.3, amp: 1 }, { at: len * 0.42, len: len * 0.58, st0: -3, st1: -3.3, amp: 0.85 }];
+      // Two soft notes, the second one note lower: "mm-hm", the sound of someone listening.
+      return [{ at: 0, len: len * 0.5, step: 1, amp: 1 }, { at: len * 0.42, len: len * 0.58, step: 0, amp: 0.85 }];
     case 'still':
     default:
-      return [{ at: 0, len, st0: 0, st1: 0, amp: 1 }];
+      return [{ at: 0, len, step: 0, amp: 1 }];
   }
 }
 
-/** Partials (ratio, level) of each voice. No detuned pairs, so nothing beats. */
+/** Notes of the just major chord, as ratios to its root: index 0 is the root, 1 the third, 2 the fifth, 3 the octave ... */
+export function chordNote(index: number): number {
+  const oct = Math.floor(index / 3);
+  return [1, 5 / 4, 3 / 2][index - 3 * oct] * 2 ** oct;
+}
+
+/** The chord note nearest a pitch offset in semitones. */
+export function chordIndex(pitchSt: number): number {
+  let best = 0;
+  let bd = Infinity;
+  for (let i = -6; i <= 6; i++) {
+    const d = Math.abs(Math.log2(chordNote(i)) - pitchSt / 12);
+    if (d < bd) {
+      bd = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** Partials (ratio, level) of each voice. No detuned pairs, so nothing beats. Bowl and chord also sound the next chord notes (see render). */
 const PARTIALS: Record<Exclude<CueVoice, 'breath'>, [number, number][]> = {
   hum: [[1, 1], [2, 0.42], [3, 0.2], [4, 0.1], [5, 0.05], [6, 0.025]],
   flute: [[1, 1], [2, 0.18], [3, 0.06]],
   strings: [[1, 1], [2, 0.5], [3, 0.33], [4, 0.25], [5, 0.2], [6, 0.16], [7, 0.12], [8, 0.1]],
-  // A singing bowl: its low hum, the warm fundamental, a harmonic body and the bowl's own bright modes.
-  bowl: [[0.5, 0.22], [1, 1], [2, 0.34], [2.76, 0.4], [4, 0.12], [5.4, 0.16]],
-  // A just major triad over the root with a soft octave beneath.
-  chord: [[0.5, 0.45], [1, 1], [5 / 4, 0.7], [3 / 2, 0.6], [2, 0.18]],
+  // A singing bowl: its low hum, the warm fundamental and its octaves; its shimmer is the next two chord notes, an octave up.
+  bowl: [[0.5, 0.22], [1, 1], [2, 0.34], [4, 0.1]],
+  // The note with a soft octave beneath and above; the next two chord notes complete the chord.
+  chord: [[0.5, 0.45], [1, 1], [2, 0.18]],
 };
 
 /** Raised-cosine rise and release around a body; exact zero at both ends. */
@@ -127,7 +147,14 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
   const release = Math.max(L.minReleaseS, s.lengthS * 0.6);
   const n = Math.round(cueDurationS(s) * sr);
   const out = new Float32Array(n);
-  const rootHz = Math.min(L.maxRootHz, Math.max(L.minRootHz, CUE_ROOT_HZ * 2 ** (s.pitchSt / 12)));
+  const base = chordIndex(s.pitchSt);
+  /** A chord note in Hz, brought into the allowed range by whole octaves (never detuned). */
+  const noteHz = (index: number): number => {
+    let f = CUE_ROOT_HZ * chordNote(index);
+    while (f > L.maxRootHz) f /= 2;
+    while (f < L.minRootHz) f *= 2;
+    return f;
+  };
   const notes = contourNotes(s.contour, s.lengthS);
   const rng = new Rng(opts.seed ?? 7);
   const lpHz = L.maxLowpassHz - (L.maxLowpassHz - L.minLowpassHz) * s.warmth;
@@ -143,31 +170,34 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
     const total = note.len + noteRelease;
     const len = Math.round(total * sr);
     if (s.voice === 'breath') {
-      // Soft air through a gentle band that follows the contour, over a quiet low tone.
+      // A soft round note with a hint of air through a gentle band around it.
       const pink = new Pink();
       const bp = new Svf();
       let ph = 0;
       for (let i = 0; i < len && start + i < n; i++) {
         const t = i / sr;
-        const u = Math.min(1, t / note.len);
-        const f = rootHz * 2 ** ((note.st0 + (note.st1 - note.st0) * (0.5 - 0.5 * Math.cos(Math.PI * u))) / 12);
-        bp.set(f * 3, 0.9, sr);
+        const f = noteHz(base + note.step);
+        if (i === 0) bp.set(f * 3, 0.9, sr);
         bp.run(pink.run(rng.white()));
         ph += (TWO_PI * f) / sr;
-        out[start + i] += (bp.bp * 2.2 + 0.35 * Math.sin(ph)) * env(t, rise, note.len, noteRelease) * note.amp;
+        // Mostly a soft round note; the air is only a hint of breath on it.
+        out[start + i] += (bp.bp * 0.3 + Math.sin(ph) + 0.2 * Math.sin(2 * ph)) * env(t, rise, note.len, noteRelease) * note.amp;
       }
       continue;
     }
-    const parts = PARTIALS[s.voice];
+    const f = noteHz(base + note.step);
+    // Bowl and chord add the next two notes of the chord (an octave up for the bowl's shimmer).
+    const up = s.voice === 'bowl' ? 2 : 1;
+    const parts: [number, number][] =
+      s.voice === 'bowl' || s.voice === 'chord'
+        ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 1)) / f, s.voice === 'bowl' ? 0.3 : 0.7], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 2)) / f, s.voice === 'bowl' ? 0.16 : 0.6]]
+        : PARTIALS[s.voice];
     const phases = parts.map(() => rng.next() * TWO_PI);
     const breathy = s.voice === 'flute' ? new Pink() : null;
     const breathBp = breathy ? new Svf() : null;
     // Bowl partials ring a little longer than the body; strings swell like a slow bow.
     for (let i = 0; i < len && start + i < n; i++) {
       const t = i / sr;
-      const u = Math.min(1, t / note.len);
-      const glide = note.st0 + (note.st1 - note.st0) * (0.5 - 0.5 * Math.cos(Math.PI * u));
-      const f = rootHz * 2 ** (glide / 12);
       let y = 0;
       for (let k = 0; k < parts.length; k++) {
         const pf = f * parts[k][0];
@@ -179,7 +209,7 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
         y += parts[k][1] * decay * Math.sin(phases[k]);
       }
       if (breathy && breathBp) {
-        breathBp.set(f * 2, 1.2, sr);
+        if (i === 0) breathBp.set(f * 2, 1.2, sr);
         breathBp.run(breathy.run(rng.white()));
         y += breathBp.bp * 0.5;
       }

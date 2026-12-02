@@ -512,7 +512,7 @@ Sound:
 
 | Sound element | Field |
 | --- | --- |
-| Tracking tone pitch | Fast frame instantaneous frequency × 32 |
+| Tracking tone pitch | Fast frame instantaneous frequency × 32, sounded on the nearest note of the just major chord whose root is the alpha track's frequency × 16 as measured over the first 30 s of alpha in the session (stack tuning, the default), or exactly (exact tuning) |
 | Tracking tone loudness | Fast frame height above background, with a loudness ceiling |
 | Tone present or absent | Track state and lock |
 | Warmth and steadiness of the alpha tone | Alpha power above background relative to the person's baseline, and how long it has held |

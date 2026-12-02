@@ -61,6 +61,8 @@ const emptyCascade = (target: 'phi' | 'octave'): Cascade => ({
 export interface SlowSpec {
   tracks?: TrackSpec[];
   alphaDb?: number | null;
+  /** Theta power above background at the same site (default 0). */
+  thetaDb?: number | null;
   phi?: { tracks: number[]; excess: number; active: boolean };
   octave?: { tracks: number[]; excess: number; active: boolean };
   /** Combined state; defaults to phi.active && octave.active, as the engine defines it. */
@@ -85,7 +87,7 @@ export function slowFrame(t: number, spec: SlowSpec): SlowFrame {
             bg_exponent: ok(1),
             bg_offset: ok(1),
             k: 4,
-            bands: { delta: band(0), theta: band(0), alpha: band(spec.alphaDb), beta: band(0), gamma: band(0) },
+            bands: { delta: band(0), theta: band(spec.thetaDb === undefined ? 0 : spec.thetaDb), alpha: band(spec.alphaDb), beta: band(0), gamma: band(0) },
           },
         ];
   const casc = (target: 'phi' | 'octave', c?: { tracks: number[]; excess: number; active: boolean }): Cascade =>
@@ -168,9 +170,9 @@ export interface Rendered {
 /**
  * The layer tests measure each layer dry, without turbulence and with quick followers (exact timing,
  * pitch and silence; the mechanics, not the default voicing). The space, the turbulence, the defaults
- * and the full mix: space.test.ts.
+ * and the full mix: space.test.ts. These mechanics are tested with exact tuning; stack.test.ts covers stack tuning.
  */
-export const DRY: AudioSettingsPatch = { space: { amount: 0 }, turbulence: { amount: 0 }, pitchTauS: 0.15, toneLoudnessTauS: 0.25, heartPitchHz: 58 };
+export const DRY: AudioSettingsPatch = { tuning: 'exact', space: { amount: 0 }, turbulence: { amount: 0 }, pitchTauS: 0.15, toneLoudnessTauS: 0.25, heartPitchHz: 58 };
 
 /**
  * Render `seconds` of a scripted session offline, exactly as live: binder + core, frames delivered

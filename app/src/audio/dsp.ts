@@ -313,6 +313,16 @@ export class Pings {
 }
 
 /** A bank of steady sine partials with smoothly settable amplitudes (exact frequency ratios: no beating). */
+/**
+ * The tuning every pitched sound in the app stands on: one root, the measured alpha rhythm x 16
+ * (160 Hz until one is measured). The synth core keeps `rootHz` current; soundscapes, feedback
+ * layers and rewards read it, so nothing pitched is ever out of tune with the tones.
+ */
+export interface Tuning {
+  rootHz: number;
+}
+export const DEFAULT_ROOT_HZ = 160;
+
 export class Partials {
   private ph: Float64Array;
   private inc: Float64Array;
@@ -325,6 +335,10 @@ export class Partials {
     this.amps = new Float64Array(freqs.length);
     this.cur = new Float64Array(freqs.length);
     this.k = tauCoef(smoothS, sr);
+  }
+  /** Retune partial j (phase continuous). */
+  setFreq(j: number, hz: number, sr: number): void {
+    this.inc[j] = hz / sr;
   }
   run(): number {
     let out = 0;

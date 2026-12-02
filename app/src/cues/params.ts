@@ -38,8 +38,13 @@ export const CUE_LIMITS = {
   targetRmsRel: 0.2,
 } as const;
 
-/** Root note of every voice before the pitch offset, Hz: A3, in the warm middle of a speaking voice, so its harmonics sit in the 400 to 1,200 Hz band where prosody lives and small phone speakers still carry it. */
-export const CUE_ROOT_HZ = 220;
+/**
+ * Root of every cue, Hz: the same root the session sound stands on for a 10 Hz alpha rhythm (audio/dsp.ts
+ * DEFAULT_ROOT_HZ). A cue's notes are always notes of the just major chord on this root, so a cue is in tune
+ * with itself and with the session sound. Its harmonics sit in the 400 to 1,200 Hz band where prosody lives
+ * and small phone speakers still carry it.
+ */
+export const CUE_ROOT_HZ = 160;
 
 /** Share of each cue sent into the app's shared room (audio/side-bus), on top of its own small room. */
 export const CUE_SPACE_SEND = 0.18;
