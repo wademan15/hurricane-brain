@@ -265,6 +265,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
     () => <HurricaneView source={view} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} showFieldNames={ap.technicalNames} />,
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
   );
+  // Test rigs with a software renderer set this so the picture under test is never swapped out.
+  const forceVortex = useMemo(() => { try { return localStorage.getItem('cohereah.vortex.force') === '1'; } catch { return false; } }, []);
   const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' ? 'data' : 'balanced';
   const picture = useMemo(
     () => (
@@ -277,9 +279,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         chance={settings.chanceDriver}
         motion={motion}
         fallback={hurricane}
+        fallbackWhenSlow={!forceVortex}
       />
     ),
-    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane],
+    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.
@@ -481,7 +484,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             layout={look.layout}
             trace={look.trace}
             light={look.light}
-            picture={<div className="inst-storm" key={ap.look}>{hurricane}</div>}
+            picture={<div className="inst-storm" key={ap.look}>{picture}</div>}
             tStart={s && !isReplay ? s.tStart : null}
             overlay={s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
             stop={stopButton}
