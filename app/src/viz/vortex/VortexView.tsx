@@ -19,6 +19,7 @@ import type { DepthFrame, SlowFrame } from '../../engine/frames.ts';
 import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
 import { isEmptyDrive, VORTEX_LOOKS, type DriveMember } from './drive.ts';
+import { paletteFromTokens, type VortexPalette } from './palette.ts';
 import { Vortex, type VortexInstance, type VortexTake } from './solver.js';
 import { setStoredTake, useStoredTake } from './take.ts';
 import { peaksOf, textsFor, type Texts } from './texts.ts';
@@ -203,6 +204,7 @@ export function VortexView({
       sim = null;
       canvas = null;
     };
+    let palette: VortexPalette = {};
     const size = () => {
       const rect = picture.getBoundingClientRect();
       cssW = rect.width;
@@ -218,6 +220,11 @@ export function VortexView({
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
+          // A resized canvas is cleared. Draw the same state again at once, so the picture never blinks.
+          if (sim) {
+            sim.radius = (Math.min(cssW, cssH) / 2) * VIZ_VORTEX.RADIUS_FRACTION * (w / Math.max(1, cssW));
+            sim.draw(live.view, [0, 0], palette);
+          }
         }
       }
       overlay.width = Math.max(1, Math.round(cssW * device));
@@ -263,6 +270,13 @@ export function VortexView({
 
     // --- overlay: rings and labels in Data, and the selected ring ---
     const ink = getComputedStyle(host);
+    // The look's colours for the picture itself, read again when the look changes.
+    palette = paletteFromTokens((name) => getComputedStyle(host).getPropertyValue(name));
+    const lookWatch = new MutationObserver(() => {
+      palette = paletteFromTokens((name) => getComputedStyle(host).getPropertyValue(name));
+      liveRef.current.dirty = true;
+    });
+    lookWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-mode', 'data-contrast'] });
     const colour = (name: string, fallbackValue: string) => ink.getPropertyValue(name).trim() || fallbackValue;
     const gold = colour('--hb-gold', '#e2b86b');
     const pale = colour('--hb-ink', '#c9d4e3');
@@ -419,7 +433,7 @@ export function VortexView({
         if (stepped || live.dirty) {
           const k = canvas ? canvas.width / Math.max(1, cssW) : 1;
           sim.radius = (Math.min(cssW, cssH) / 2) * VIZ_VORTEX.RADIUS_FRACTION * k;
-          sim.draw(live.view, [0, 0]);
+          sim.draw(live.view, [0, 0], palette);
         }
         drawOverlay();
         live.dirty = false;
@@ -474,6 +488,7 @@ export function VortexView({
       stop();
       document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();
+      lookWatch.disconnect();
       offFrames();
       offDepth?.();
       teardown();
