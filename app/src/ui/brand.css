@@ -537,9 +537,6 @@ details > summary:hover { color: var(--accent); }
 .inst-centre .inst-word { max-width: min(46%, 34vmin); }
 .inst-centre .w { font-size: clamp(1.4rem, 5.5vw, 2.3rem); }
 .inst-centre small { font-size: 0.75rem; }
-.inst-over { position: absolute; left: 40px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; pointer-events: none;
-  border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--glass-edge); }
-.inst-over .inst-nums b { font-size: 2rem; }
 
 .inst-word .w { display: block; font-family: var(--font-display); font-style: var(--display-style, normal); font-weight: var(--display-weight, 300); font-size: 2rem; line-height: 1; letter-spacing: var(--display-ls, 0); text-transform: var(--display-case, none); }
 .inst-word .w.phi { color: var(--gold); } .inst-word .w.oct { color: var(--octave); } .inst-word .w.both { color: var(--both); }
@@ -681,4 +678,29 @@ details > summary:hover { color: var(--accent); }
 @media (max-height: 800px) and (max-width: 899px) {
   .instrument[data-view='full'] .inst-low .heart-l { letter-spacing: 0.02em; text-transform: none; }
   .instrument[data-view='full'] .inst-low .heart-why { display: none; }
+}
+
+/* The spectrogram's readout sits in its own row under the plot, never on it (same rows as the other looks). */
+.instrument[data-layout='gram'][data-view='full'] { grid-template-areas: "top" "alerts" "spec" "state" "chains" "waves" "low" "bot";
+  grid-template-rows: auto auto minmax(200px, 40%) auto auto minmax(80px, 1fr) auto auto; }
+.instrument[data-layout='gram'][data-view='balanced'] { grid-template-areas: "top" "alerts" "spec" "state" "chains" "bot"; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+@media (min-width: 900px) {
+  .instrument[data-layout='gram'][data-view='full'] { grid-template-rows: auto auto minmax(200px, 33%) auto auto minmax(70px, 1fr) auto auto; }
+}
+/* Bands and heart keep their full height; the waves row gives way instead, so nothing slides under the buttons. */
+.instrument > .inst-low { min-height: auto; }
+/* Phones, Full data, at any height: a little less spectrum, the waves get room for four clean rows. */
+@media (max-width: 899px) {
+  .instrument[data-view='full'], .instrument[data-view='full'][data-layout='dial'], .instrument[data-view='full'][data-layout='gram'] {
+    grid-template-rows: auto auto minmax(140px, 28%) auto auto minmax(88px, 1fr) auto auto; gap: 6px; }
+  .instrument[data-view='full'] .inst-low { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .instrument[data-view='full'] .inst-low .deck-card { padding: 4px 8px; }
+  .instrument[data-view='full'] .inst-low .bands-canvas { height: 44px; }
+  .instrument[data-view='full'] .inst-low .heart-v { font-size: 1.05rem; }
+  .instrument[data-view='full'] .inst-chains .chain-line { margin-top: 0; }
+}
+@media (max-width: 899px) and (max-height: 800px) {
+  .instrument[data-view='full'], .instrument[data-view='full'][data-layout='dial'], .instrument[data-view='full'][data-layout='gram'] {
+    grid-template-rows: auto auto minmax(120px, 24%) auto auto minmax(64px, 1fr) auto auto; }
+  .instrument[data-view='full'] .inst-low .bands-canvas { height: 40px; }
 }

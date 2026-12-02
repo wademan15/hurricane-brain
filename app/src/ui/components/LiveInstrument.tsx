@@ -5,7 +5,7 @@
  *
  * - layout 'top': the spectrum across the top, the state and numerals under it;
  * - layout 'dial': the cascade dial, with the state in its centre;
- * - layout 'gram': a full-bleed spectrogram with the numerals over it.
+ * - layout 'gram': a full-bleed spectrogram with the numerals in the row under it, never on the plot.
  *
  * Calm shows the picture, one state word and the four sensor dots. Balanced adds the numerals and
  * the cascades. Full data adds the live waves, bands over time and heart. Golden ratio is always
@@ -208,20 +208,16 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           </div>
         ) : p.layout === 'dial' ? (
           <div className="inst-centre">{word}</div>
-        ) : p.layout === 'gram' ? (
-          <div className="inst-over">{word}<RatioNums sig={sig} /></div>
         ) : null}
         {p.overlay ? <div className="inst-overlay">{p.overlay}</div> : null}
       </section>
 
       {calm ? null : (
         <>
-          {p.layout === 'gram' ? null : (
-            <section className="inst-state">
-              {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
-              <RatioNums sig={sig} />
-            </section>
-          )}
+          <section className="inst-state">
+            {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
+            <RatioNums sig={sig} />
+          </section>
           <div className="inst-chains">
             <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
             <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />

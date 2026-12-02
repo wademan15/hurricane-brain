@@ -61,8 +61,11 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
       if (!nc || scope.head === 0 || sensors.length === 0) return;
       // The bottom strip holds the scale, so it never sits on a wave.
       const scaleH = 16;
-      const labelW = 44;
       const rowH = (h - scaleH) / nc;
+      // Short rows: the names step into two columns, so neighbours never overprint.
+      const stagger = rowH < 13;
+      const labelW = stagger ? 84 : 44;
+      const fontPx = stagger ? 10 : Math.max(10, Math.min(12, rowH - 2));
       const ink = css(c, '--accent', '#6FE0D2');
       const grid = css(c, '--glass-edge', 'rgba(255,255,255,0.08)');
       for (let ch = 0; ch < nc; ch++) {
@@ -72,14 +75,15 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         // The sensor's name and contact dot at the row's left, inside the row.
         const u = sensors.find((x) => x.name === scope.channels[ch])?.usable;
         ctx.fillStyle = u === undefined ? css(c, '--dim', '#999') : u ? css(c, '--ok', '#7FD6A2') : css(c, '--warn', '#E3B866');
+        const lx = stagger && ch % 2 ? 42 : 0;
         ctx.beginPath();
-        ctx.arc(4, mid, 3, 0, Math.PI * 2);
+        ctx.arc(lx + 4, mid, 3, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = css(c, '--dim', '#999');
-        ctx.font = `${Math.max(10, Math.min(12, rowH - 2))}px ${css(c, '--font-num', 'system-ui')}`;
+        ctx.font = `${fontPx}px ${css(c, '--font-num', 'system-ui')}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(scope.channels[ch] ?? '', 11, mid);
+        ctx.fillText(scope.channels[ch] ?? '', lx + 11, mid);
         ctx.strokeStyle = grid;
         ctx.lineWidth = 1;
         ctx.beginPath();

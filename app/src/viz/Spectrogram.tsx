@@ -167,11 +167,16 @@ export function Spectrogram({ source, site, axes = true, since = null }: Spectro
       ctx.textAlign = 'right';
       ctx.textBaseline = 'alphabetic';
       ctx.fillText('now', w - 2, h - 4);
-      // The oldest column shown, labelled with its real age (from the frames' own clock).
+      // The oldest column shown, labelled with its real age (from the frames' own clock),
+      // only where it clears the "now" label.
       if (cols.length > 1) {
         const age = cols[cols.length - 1].t - cols[0].t;
-        ctx.textAlign = 'left';
-        ctx.fillText(age >= 60 ? `${Math.floor(age / 60)} min ago` : `${Math.round(age)} s ago`, Math.max(padL + 2, x0), h - 4);
+        const txt = age >= 60 ? `${Math.floor(age / 60)} min ago` : `${Math.round(age)} s ago`;
+        const ax = Math.max(padL + 2, x0);
+        if (ax + ctx.measureText(txt).width + 12 <= w - 2 - ctx.measureText('now').width) {
+          ctx.textAlign = 'left';
+          ctx.fillText(txt, ax, h - 4);
+        }
       }
     };
     const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
