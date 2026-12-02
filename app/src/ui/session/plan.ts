@@ -39,6 +39,8 @@ export interface SessionSpec {
   sessionType?: SessionType | null;
   /** A headset session mode (Mind, Heart, Body, Breath, Focus, Timer): its length and breath pattern. */
   mode?: ModeSpec | null;
+  /** The first session after the first run: no calibration minute, a fixed length, and guided cues. */
+  firstRun?: boolean;
 }
 
 /** The headset session modes started from the Sessions screen. */
@@ -160,8 +162,9 @@ export function prepareProgramSession(req: ProgramRequest, ctx: PrepareContext):
   return { kind: 'program', programId: program.id, instantiate, runner };
 }
 
-export function freeSessionSpec(): SessionSpec {
-  return { kind: 'free', programId: null, instantiate: null, runner: null };
+export function freeSessionSpec(opts: { first?: boolean } = {}): SessionSpec {
+  const spec: SessionSpec = { kind: 'free', programId: null, instantiate: null, runner: null };
+  return opts.first ? { ...spec, firstRun: true } : spec;
 }
 
 export function newSessionId(now: Date, random: () => number, programId: string | null): string {

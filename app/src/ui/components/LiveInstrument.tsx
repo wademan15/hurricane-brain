@@ -73,6 +73,8 @@ export interface LiveInstrumentProps {
   trace: SpectrumTrace;
   /** The Calm picture for the 'top' layout (the storm). */
   picture: ReactNode;
+  /** Drawn over the picture at every density (the first session's cues and rings). */
+  overlay?: ReactNode;
 }
 
 interface StateNow { word: string; cls: string; sub: string | null }
@@ -193,6 +195,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         ) : p.layout === 'gram' ? (
           <div className="inst-over">{word}<RatioNums sig={sig} /></div>
         ) : null}
+        {p.overlay ? <div className="inst-overlay">{p.overlay}</div> : null}
       </section>
 
       {calm ? null : (

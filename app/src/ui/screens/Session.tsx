@@ -20,6 +20,8 @@ import { useAppearance, useController, useProfileInfo, useServices, useSettings 
 import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
+import { FirstSession } from '../components/FirstSession';
+import type { FirstCue } from '../state/firstCues';
 import { SessionResultsView } from '../components/ResultsView';
 import { LiveHeadset } from '../components/LiveHeadset';
 import { batteryLevel, useContactWatch } from '../state/fit';
@@ -188,7 +190,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const lostContact = useContactWatch(settings.fitCheck.contactLossS, !!s);
   const running = !!s || !!replay;
   const lostS = useLostFor(liveSig, !!s);
-  const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running);
+  // The first session's cues keep the screen bright until "Close your eyes.".
+  const [firstCue, setFirstCue] = useState<FirstCue | null>(null);
+  const guiding = !!s?.firstRun && !s.finished && firstCue !== 'eyes' && firstCue !== 'done';
+  const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running && !guiding);
 
   // The live screen is the only thing in the tab order, and it takes focus when it opens.
   useEffect(() => {
@@ -444,6 +449,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             layout={look.layout}
             trace={look.trace}
             picture={<div className="inst-storm" key={ap.look}>{hurricane}</div>}
+            overlay={s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
             stop={stopButton}
             soundOn={s && !isReplay ? st.soundOn : null}
             onSound={() => controller.setSoundOn(!st.soundOn)}
@@ -491,6 +497,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           {s?.tether ? <div className="tether">{s.tether}</div> : null}
           {s?.guidance}
         </div>
+        {s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
       </div>
 
       <div className="live-dock" inert={eyesClosed}>

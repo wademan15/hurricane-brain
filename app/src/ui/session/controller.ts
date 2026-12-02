@@ -30,7 +30,7 @@ import { StreamOut, type StreamStatus } from '../../stream';
 import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
-  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD,
+  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD, TRAINING_PARAMS,
   type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
 } from '../../training';
 import { CascadeLogger } from './cascadeLog';
@@ -149,6 +149,8 @@ export interface SessionView {
   /** Headset session mode and its planned length (null runs until stopped). */
   sessionMode?: SessionModeId | null;
   durationS?: number | null;
+  /** The first session after the first run (guided cues on the live screen). */
+  firstRun?: boolean;
   /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
   spoken?: boolean;
 }
@@ -675,10 +677,11 @@ export class SessionController {
     await this.beginSession(link, spec, sessionId, 'live');
   }
 
-  async startFree(): Promise<void> {
+  /** A free session. `first`: the hand-off from the first run (no calibration minute, fixed length, guided cues). */
+  async startFree(opts: { first?: boolean } = {}): Promise<void> {
     const link = this.requireLive();
     const now = this.now();
-    await this.beginSession(link, freeSessionSpec(), this.nextSessionId(now, null), 'live');
+    await this.beginSession(link, freeSessionSpec(opts), this.nextSessionId(now, null), 'live');
   }
 
   /**
@@ -759,6 +762,8 @@ export class SessionController {
     // The calibration minute and mind index config is fixed now and kept in the spec (so a replay is identical).
     if (!spec.mind) {
       spec = { ...spec, mind: mindConfigFor({ sessionType: sessionTypeOf(spec), calibration: mode === 'live' ? settings.calibration : null, mind: mode === 'live' ? settings.mind : null, profile: mode === 'live' ? this.deps.getProfile() : null }) };
+      // The first session goes straight to the person's own rhythms: no calibration minute.
+      if (spec.firstRun && spec.mind) spec = { ...spec, mind: { ...spec.mind, calibration: { ...spec.mind.calibration, on: false } } };
     }
     const sampler = new KeyRowSampler();
     sampler.start(t0);
@@ -780,6 +785,12 @@ export class SessionController {
     a.view.sessionMode = modeSpec?.mode ?? null;
     a.view.durationS = modeSpec?.durationS ?? null;
     a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : null;
+    if (spec.firstRun) {
+      a.view.firstRun = true;
+      a.view.durationS = TRAINING_PARAMS.firstSessionS;
+      a.endAtT = t0 + TRAINING_PARAMS.firstSessionS;
+      programName = 'First session';
+    }
     const hf = mergeHeadsetFeedback(settings.headsetFeedback);
     a.feedback = new FeedbackTracker({ kinds: eventKindsFor(sessionType, hf.mode), focusDrivesIndex: sessionType === 'focus' });
     if (programName === 'Free session' && modeSpec) programName = MODE_NAMES[modeSpec.mode];

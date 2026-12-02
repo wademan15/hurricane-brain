@@ -154,7 +154,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     setError(null);
     try {
       settings.update({ onboarded: true, photoNoticeSeen: true });
-      if (dive) await startNow({ kind: 'free' });
+      if (dive) await startNow({ kind: 'free', first: true });
       else {
         navigate('home');
         onDone();

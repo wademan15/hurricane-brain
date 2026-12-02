@@ -7,7 +7,7 @@
  * landings bloom differently: the golden ratio shimmer, or the octave voicing. A toy for the idea,
  * not a measurement.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export const PHI = (1 + Math.sqrt(5)) / 2;
 const MIN = 1.2;
@@ -40,8 +40,6 @@ export function GoldenTuner({ onHit, voice = null, info = false }: { onHit?: (h:
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const hit = hitOf(ratio);
-  const gold = near(ratio, PHI);
-  const violet = near(ratio, 2);
 
   useEffect(() => { onHit?.(hit); }, [hit]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -66,29 +64,12 @@ export function GoldenTuner({ onHit, voice = null, info = false }: { onHit?: (h:
     setRatio(MIN + f * (MAX - MIN));
   };
 
-  const inner = 54;
-  const outer = inner * ratio;
-  const scale = 118 / (inner * MAX);
-  const ringA = inner * scale;
-  const ringB = outer * scale;
   const pos = (ratio - MIN) / (MAX - MIN);
   const tick = (v: number) => `${((v - MIN) / (MAX - MIN)) * 100}%`;
-  const glowColor = gold >= violet ? `rgba(217,178,99,${0.15 + gold * 0.7})` : `rgba(160,150,240,${0.15 + violet * 0.7})`;
 
   return (
     <div className={`gt ${hit ? `gt-hit gt-${hit}` : ''}`} data-testid="golden-tuner" data-hit={hit ?? ''}>
-      <svg viewBox="-130 -130 260 260" className="gt-rings" aria-hidden="true" data-info={info ? 'rings' : undefined}>
-        <defs>
-          <radialGradient id="gt-bloom">
-            <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.55} />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle r={ringB + 12} fill="url(#gt-bloom)" />
-        <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.75" strokeWidth="2" />
-        <circle r={ringB} fill="none" stroke={glowColor} strokeWidth={2 + Math.max(gold, violet) * 4} />
-        <circle r="5" fill="#d9b263" />
-      </svg>
+      <TunerRings ratio={ratio} info={info} />
       <div className="gt-read" aria-live="polite">
         <span className="gt-num">{ratio.toFixed(3)}</span>
         <span className="gt-name">{hit === 'phi' ? 'Golden ratio' : hit === 'octave' ? 'Octave' : ' '}</span>
@@ -126,5 +107,36 @@ export function GoldenTuner({ onHit, voice = null, info = false }: { onHit?: (h:
         <span className="gt-thumb" style={{ left: `${pos * 100}%` }} aria-hidden="true" />
       </div>
     </div>
+  );
+}
+
+/**
+ * The two rings of the tuner: an inner ring and an outer ring at `ratio` times its size, blooming
+ * gold near the golden ratio and violet near the octave. With `ratio` null only the inner ring is
+ * drawn, still (nothing measured). Shared by the tuner and the first live session.
+ */
+export function TunerRings({ ratio, info = false }: { ratio: number | null; info?: boolean }) {
+  const r = ratio === null ? null : Math.max(1.05, Math.min(3, ratio));
+  const gold = r === null ? 0 : near(r, PHI);
+  const violet = r === null ? 0 : near(r, 2);
+  const inner = 54;
+  const scale = 118 / (inner * MAX);
+  const ringA = inner * scale;
+  const ringB = r === null ? null : Math.min(126, inner * r * scale);
+  const glowColor = gold >= violet ? `rgba(217,178,99,${0.15 + gold * 0.7})` : `rgba(160,150,240,${0.15 + violet * 0.7})`;
+  const gid = useId();
+  return (
+    <svg viewBox="-130 -130 260 260" className="gt-rings" aria-hidden="true" data-info={info ? 'rings' : undefined}>
+      <defs>
+        <radialGradient id={gid}>
+          <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.55} />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {ringB !== null ? <circle r={ringB + 12} fill={`url(#${gid})`} /> : null}
+      <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.75" strokeWidth="2" />
+      {ringB !== null ? <circle r={ringB} fill="none" stroke={glowColor} strokeWidth={2 + Math.max(gold, violet) * 4} /> : null}
+      <circle r="5" fill="#d9b263" />
+    </svg>
   );
 }

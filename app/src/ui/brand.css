@@ -632,3 +632,6 @@ details > summary:hover { color: var(--accent); }
   border-radius: var(--radius-xl, 28px);
 }
 :root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) .instrument[data-view='calm'] .inst-calm .w { text-shadow: none; }
+.inst-overlay { position: absolute; inset: 0; pointer-events: none; }
+.inst-overlay .first-guide { inset: 12px; }
+.inst-overlay .first-cue { color: var(--text); text-shadow: 0 0 18px var(--bg); }
