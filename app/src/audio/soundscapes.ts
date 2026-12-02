@@ -486,7 +486,8 @@ class Warmed implements Soundscape {
   constructor(inner: Soundscape, sr: number) {
     this.inner = inner;
     this.id = inner.id;
-    this.send = inner.send;
+    // Twice the room of the dry scene (up to 0.4): the scenes are mono, and the room is what gives them width.
+    this.send = Math.max(inner.send, Math.min(0.4, inner.send * 2));
     this.lo.set(SCAPE_WARMTH.lowCutHz, sr);
     this.lo2.set(SCAPE_WARMTH.lowCutHz, sr);
     this.lp.set(SCAPE_WARMTH.highCutHz, SCAPE_WARMTH.q, sr);

@@ -10,7 +10,7 @@ import { type AudioSettingsPatch, STATE_SOUND_IDS } from '../settings.ts';
 import { STACK, SynthCore, type SynthControl, type VoiceControl } from '../synth-core.ts';
 import { SOUND_CHARACTER_IDS, WARM, brightnessCap, characterOf, toneTable } from '../timbre.ts';
 import { SR, slice } from './helpers.ts';
-import { warmFailures, warmScore } from './warm-rules.ts';
+import { MOVE_LIMITS, fastestDrop, flutter, moveFailures, warmFailures, warmScore } from './warm-rules.ts';
 
 const off = { on: false, warmth: 0, artifact: false };
 const voice = (id: number, freqHz: number, extra: Partial<VoiceControl> = {}): VoiceControl => ({ id, on: true, freqHz, heightDb: 14, phi: 0, octave: 0, both: 0, ...extra });
@@ -78,28 +78,61 @@ describe('every sound keeps the sound rules', () => {
     it(`state: ${name}`, () => {
       const x = render(12, control);
       expect(warmFailures(slice(x, 6, 12))).toEqual([]);
+      // Held: no buzz, no waver, no sudden drop.
+      expect(moveFailures(slice(x, 6, 12))).toEqual([]);
+      expect(flutter(slice(x, 6, 12), MOVE_LIMITS.heldHz[0], MOVE_LIMITS.heldHz[1]).depth, 'waver').toBeLessThan(MOVE_LIMITS.flutter);
     });
   }
+
+  it('the whole chord in every sound character', () => {
+    for (const id of SOUND_CHARACTER_IDS) {
+      const x = render(10, STATES.everything, { character: id });
+      expect([...warmFailures(slice(x, 5, 10)), ...moveFailures(slice(x, 5, 10))], id).toEqual([]);
+    }
+  }, 240_000);
+
+  it('a tone that changes note and a session that ends never drop suddenly', () => {
+    // A beta rhythm steps from 14.5 Hz (the 480 Hz note) to 19.5 Hz (640 Hz) at 5 s; every measurement ends at 9 s.
+    const x = render(16, (t) => (t < 9 ? { voices: [voice(1, 10), voice(2, t < 5 ? 14.5 : 19.5)], bed: alphaBed, theta: 1 } : { voices: [], bed: off, theta: null }));
+    expect(fastestDrop(x)).toBeLessThan(MOVE_LIMITS.dropDbPer100ms.held);
+  }, 60_000);
+
+  it('the heartbeat is a soft pulse of the root and the breath guide is heard warm', () => {
+    let beat = 0.5;
+    const heart = render(9, () => ({ voices: [], bed: off }), {}, (core, t) => {
+      while (beat <= t && beat < 8) {
+        core.scheduleBeat(beat + 0.3);
+        beat += 60 / 62;
+      }
+    });
+    expect(warmFailures(heart), 'heartbeat').toEqual([]);
+    expect(fastestDrop(heart), 'heartbeat').toBeLessThan(MOVE_LIMITS.dropDbPer100ms.struck);
+    const air = render(14, () => ({ voices: [], bed: off }), { breathGuide: { enabled: true, bpm: 6, voice: 'air' } });
+    expect(warmFailures(slice(air, 2, 14), 'nature'), 'breath air').toEqual([]);
+    const tone = render(14, () => ({ voices: [], bed: off }), { breathGuide: { enabled: true, bpm: 6, voice: 'tone' } });
+    expect([...warmFailures(slice(tone, 2, 14)), ...moveFailures(slice(tone, 2, 14))], 'breath tone').toEqual([]);
+  }, 60_000);
 
   it('every sound character, on a low and a high rhythm', () => {
     for (const id of SOUND_CHARACTER_IDS) {
       const x = render(7, () => ({ voices: [voice(1, 10), voice(2, 15), voice(3, 40)], bed: off }), { character: id });
-      expect(warmFailures(slice(x, 3, 7)), id).toEqual([]);
+      expect([...warmFailures(slice(x, 3, 7)), ...moveFailures(slice(x, 3, 7))], id).toEqual([]);
     }
   }, 120_000);
 
   it('rewards and the recovery', () => {
     for (const sound of ['harp', 'swell', 'bowl'] as const) {
       const x = render(7, () => ({ voices: [], bed: off }), { feedback: { rewardSound: sound } }, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, rewards: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] }));
-      expect(warmFailures(x), sound).toEqual([]);
+      expect([...warmFailures(x), ...moveFailures(x, 'struck')], sound).toEqual([]);
     }
     const x = render(6, () => ({ voices: [], bed: off }), {}, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, recoveries: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] }));
-    expect(warmFailures(x), 'settle').toEqual([]);
+    expect([...warmFailures(x), ...moveFailures(x, 'struck')], 'settle').toEqual([]);
   });
 
   it('cues: every event as shipped and every voice', () => {
-    for (const id of CUE_EVENT_IDS) expect(warmFailures(renderCue(DEFAULT_CUE_SETTINGS.events[id], SR)), id).toEqual([]);
-    for (const v of CUE_VOICES) expect(warmFailures(renderCue({ ...DEFAULT_CUE_SETTINGS.events.reminder, voice: v }, SR)), v).toEqual([]);
+    const fails = (x: Float32Array) => [...warmFailures(x), ...moveFailures(x, 'struck')];
+    for (const id of CUE_EVENT_IDS) expect(fails(renderCue(DEFAULT_CUE_SETTINGS.events[id], SR)), id).toEqual([]);
+    for (const v of CUE_VOICES) expect(fails(renderCue({ ...DEFAULT_CUE_SETTINGS.events.reminder, voice: v }, SR)), v).toEqual([]);
   });
 
   it('sounds chosen for a state: nature sounds are heard warm, pitched ones keep the tonal rules', () => {

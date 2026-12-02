@@ -30,8 +30,12 @@ export const REWARD_PARAMS = {
   settle: { level: 0.045, riseS: 1, releaseS: 3, glideS: 3.5 },
 } as const;
 
-/** The single note each event kind stands on (bowl, settle), as a multiple of the root: all in its chord. */
-export const KIND_RATIO: Record<FeedbackEventKind, number> = { calm: 1, still: 3 / 4, heart: 5 / 4, breath: 3 / 2, focus: 2 };
+/**
+ * The single note each event kind stands on (bowl, settle), as a multiple of the root: all in its chord. Only the
+ * open notes (root, fifth, octave): a low third (5/4) or low fifth (3/4) sits 40 Hz from the root at 160 Hz, and
+ * two notes that close beat as a buzz against the session chord.
+ */
+export const KIND_RATIO: Record<FeedbackEventKind, number> = { calm: 1, still: 1, heart: 3 / 2, breath: 3 / 2, focus: 2 };
 /** The harp's rising phrase per event kind: three notes of the root's major sixth chord. */
 export const KIND_PHRASE: Record<FeedbackEventKind, readonly number[]> = {
   calm: [2, 5 / 2, 10 / 3],
@@ -40,11 +44,11 @@ export const KIND_PHRASE: Record<FeedbackEventKind, readonly number[]> = {
   breath: [3 / 2, 2, 3],
   focus: [5 / 2, 3, 10 / 3],
 };
-/** The swell's voicing per event kind: four notes of the root's just major chord. */
+/** The swell's voicing per event kind: four notes of the root's just major chord, open (no two closer than half the root). */
 export const KIND_CHORD: Record<FeedbackEventKind, readonly number[]> = {
   calm: [1, 3 / 2, 2, 5 / 2],
-  still: [3 / 4, 1, 3 / 2, 5 / 2],
-  heart: [1, 5 / 4, 3 / 2, 2],
+  still: [1, 2, 5 / 2, 3],
+  heart: [1, 3 / 2, 2, 3],
   breath: [1, 3 / 2, 5 / 2, 3],
   focus: [3 / 2, 2, 5 / 2, 3],
 };
@@ -145,11 +149,13 @@ class BowlHum implements Voice {
   }
 }
 
-/** The chord note above a chord note (as ratios to the root): root to third, third to fifth, fifth to octave. */
-function noteAbove(ratio: number): number {
-  const oct = 2 ** Math.floor(Math.log2(ratio) + 1e-9);
-  const deg = ratio / oct;
-  return oct * (deg < 1.1 ? 5 / 4 : deg < 1.4 ? 3 / 2 : 2);
+/**
+ * The chord note above a chord note (as ratios to the root) that stands at least half the root away from it, so the
+ * two never beat slower than 80 Hz at a 160 Hz root: root to fifth, fifth to octave, third to octave.
+ */
+export function noteAbove(ratio: number): number {
+  for (let oct = 0.5; oct <= 8; oct *= 2) for (const d of [1, 5 / 4, 3 / 2]) if (oct * d - ratio >= 0.5 - 1e-9) return oct * d;
+  return ratio * 2;
 }
 
 class Settle implements Voice {

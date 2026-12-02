@@ -287,7 +287,7 @@ export interface AudioSettings {
    * alpha tone moves between chord notes like every other tone.
    */
   rootSettleS: number;
-  /** stack tuning: a tone moving to another note dips to silence and back, each way over this, seconds (>= 0.3). */
+  /** stack tuning: a tone moving to another note crossfades at equal power over twice this, seconds (>= 0.3). */
   noteFadeS: number;
   /** The sound each measured state plays (see StateSoundSetting). */
   stateSounds: Record<StateKey, StateSoundSetting>;
@@ -367,7 +367,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 
   pitchMultiplier: 32,
   pitchTauS: 0.8,
-  toneFadeS: 1.5,
+  toneFadeS: 3,
   toneLoudnessTauS: 1,
   heightFloorDb: 0,
   heightFullDb: 15,
@@ -385,7 +385,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   stateSoundTauS: 3,
   tuning: 'stack',
   noteFadeS: 0.7,
-  bedFadeS: 2,
+  bedFadeS: 3,
   thinLevel: 0.35,
   thinFadeS: 1,
   bloomTauS: 3,
@@ -402,7 +402,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   heartFlaggedLevel: 0.5,
 
   breathGuide: { enabled: false, bpm: 6, pattern: 'rate', custom: { inS: 4, holdInS: 0, outS: 6, holdOutS: 0 }, voice: 'air' },
-  breathFadeS: 2,
+  breathFadeS: 2.5,
 
   feedback: DEFAULT_FEEDBACK_SETTINGS,
 

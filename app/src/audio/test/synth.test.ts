@@ -128,12 +128,13 @@ describe('null, gating and silence', () => {
   });
 
   it('on return the tone fades in at the new measured pitch, without a glide from the old one', () => {
-    const r = renderSession(session((t) => [{ id: 1, freq: t < 1 ? 10 : t < 4 ? null : 13, height: 15 }]), 7);
-    const onset = firstNonZero(slice(r.left, 3, 7));
+    // The gap is long enough for the tone and its slow presence follower to reach exact silence.
+    const r = renderSession(session((t) => [{ id: 1, freq: t < 1 ? 10 : t < 9 ? null : 13, height: 15 }]), 12);
+    const onset = firstNonZero(slice(r.left, 4.2, 12));
     expect(onset).toBeGreaterThan(0);
-    const start = 3 + onset / SR;
+    const start = 4.2 + onset / SR;
     expect(Math.abs(cents(zeroCrossFreq(slice(r.left, start, start + 0.3)), 13 * 32))).toBeLessThan(1);
-    expect(maxAbs(slice(r.left, start, start + 0.05))).toBeLessThan(0.01 * maxAbs(slice(r.left, 6, 7)) + 1e-9);
+    expect(maxAbs(slice(r.left, start, start + 0.05))).toBeLessThan(0.01 * maxAbs(slice(r.left, 10.5, 11.5)) + 1e-9);
   });
 
   it('all-null frames from the start: exact silence', () => {

@@ -113,13 +113,13 @@ others do): https://claude.ai/artifact/HfLJUaiGn9fGhSZ8XXGN7m
 
 | # | Rule | Where it is enforced |
 | --- | --- | --- |
-| 1 | One key: the major sixth chord on root = alpha peak x 16 (160 Hz for 10 Hz), found in the first 30 s of alpha, then held | `STACK.tones`, `rootSettleS`, `dsp.ts` `Tuning` |
+| 1 | One key: the major sixth chord on root = alpha peak x 16 (160 Hz for 10 Hz). The root is the median of the alpha readings in the first 30 s of alpha, then held. In silence it jumps to its value. While anything sounds the chord holds the key it started in until the root has settled; then an error under 6 cents is left alone, one under 50 cents is closed by a drift of at most 1.5 cents a second (too slow to hear as a slide), and a larger one by a single retune: everything fades out over 2.5 s, the root jumps in silence, everything fades back | `STACK.tones`, `rootSettleS`, `STACK.rootDriftCentsPerS`, `rootDeadbandCents`, `rootRetuneCents`, `rootRetuneFadeS`, `dsp.ts` `Tuning` |
 | 2 | Fundamentals 110 to 660 Hz; nothing sustained below 100 Hz (energy below 100 Hz at least 15 dB under the whole; 10 dB for nature sounds) | `STACK`, `CUE_LIMITS.minRootHz`, `minPartialHz`, `SCAPE_WARMTH.lowCutHz` |
 | 3 | Nothing bright: the strongest component above 2 kHz is at least 30 dB under the strongest partial, above 4 kHz at least 50 dB; spectral centroid 180 to 700 Hz | `WARM.capHz` 1,400 Hz (24 dB per octave above), `brightnessCap` |
 | 4 | Sharpness under 1.0 acum (after DIN 45692) | measured in `warmScore` |
 | 5 | Voice-like notes: harmonics 1 to 5, falling at least 9 dB per octave, a soft vowel formant (250 to 900 Hz, at most 6 dB). A character can be darker, never brighter | `WARM`, `harmonicLevel`, `partialGain` |
-| 6 | Roughness under 0.1; no two chord notes below 400 Hz closer than a fourth | `roughness.ts`, `STACK.tones` |
-| 7 | Sustained voices rise over 1.5 s or more; a change of note is a dip to silence and back; rewards rise over 150 ms or more (no strike) | `toneFadeS`, `bedFadeS`, `noteFadeS`, `REWARD_PARAMS` |
+| 6 | Roughness under 0.1; no two notes that can sound together below 400 Hz are closer than half the root (80 Hz at 160): a third voiced low (200 against 160 or 240 Hz) beats at 40 Hz and is heard as a buzz. The level of any sound may not be modulated more than 5% between 15 and 45 Hz, and a held sound not from 0.5 Hz up | `roughness.ts`, `STACK.tones`, `KIND_RATIO`, `KIND_CHORD`, cue `LADDER`, `flutter` in `test/warm-rules.ts` |
+| 7 | Sustained voices rise over 1.5 s or more; a change of note is a crossfade at equal power (never a drop to silence); rewards rise over 150 ms or more (no strike). A fall to silence is exponential, even to the ear: while within 35 dB of its loudest no sound falls faster than 3 dB per 100 ms (6 for rewards and cues) | `toneFadeS`, `bedFadeS`, `noteFadeS`, `FADE` in `dsp.ts`, `REWARD_PARAMS`, `fastestDrop` in `test/warm-rules.ts` |
 | 8 | No slides | notes are held; `stackNote` |
 | 9 | No noise inside a pitched voice. Nature sounds only as a chosen sound, and heard warm (rumble under 150 Hz and hiss above 1.5 kHz taken out; energy above 2 kHz at most 1%, above 4 kHz at most 0.03%) | `turbulence.amount` 0, `SCAPE_WARMTH`, `Warmed` |
 | 10 | Reward only: a sound arrives or grows when a state forms. Nothing sounds as a penalty | bindings |
@@ -151,10 +151,18 @@ strongest component above 2 kHz at -38 dB, sharpness 0.6 acum.
 
 Other declared numbers: `bedPitchTauS` 4 s, `rootSettleS` 30 s, `STACK.hysteresisOct` 0.06,
 `noteFadeS` 0.7 s, `STACK.levels`, `STACK.toneLevel`, `STACK.toneTilt`, `STACK.bothLiftDb`.
-The heartbeat is 3/8 of the root (60 Hz) falling 20%; the breath tone is the root with its fifth.
+The heartbeat is a soft pulse of the root itself (`STACK.heart`: harmonics 1 to 3, 150 ms rise, no fall in
+pitch); a low thump reads as threat. The breath tone is the root with its fifth; the breath air is low-passed
+at 1,300 Hz (`breathAirCutHz`).
 Rewards, drops, drone, bowl, the night notes and the heart layer are notes of the same chord
 (`KIND_RATIO`, `KIND_CHORD`, `KIND_PHRASE`, `DROP_RATIOS`, `SCAPE_PARAMS`, `FEEDBACK_PARAMS`).
-Cues (`src/cues`) are notes of the chord on 160 Hz, held still (`CUE_ROOT_HZ`, `chordNote`).
+Cues (`src/cues`) are notes of the open ladder root, fifth, octave, third above (160, 240, 320, 400 Hz), held
+still (`CUE_ROOT_HZ`, `LADDER`, `chordNote`).
+
+The twelve sound characters differ in register and colour, never in brightness: `sub` and `oct` double part of
+each tone on the chord note an octave below or above it (deep or tall), the harmonic balance and vowel of the
+character colour the state voices too (`stateTint`; the default character leaves them as designed), and each
+has its own room.
 Air is off by default (`turbulence.amount` 0).
 
 `settings.tuning = 'exact'` keeps the earlier behaviour (each tone at its measured frequency x 32, per-tone

@@ -14,7 +14,7 @@
  *  - the result is normalized to the person's volume under a hard ceiling.
  */
 
-import { OnePole, Pink, Rng, Svf, TWO_PI } from '../audio/dsp';
+import { FADE, OnePole, Pink, Rng, Svf, TWO_PI } from '../audio/dsp';
 import { CUE_LIMITS, CUE_ROOT_HZ } from './params';
 import { sanitizeCueSound, type CueContour, type CueSound, type CueVoice } from './settings';
 
@@ -47,18 +47,24 @@ export function contourNotes(contour: CueContour, len: number): Note[] {
   }
 }
 
-/** Notes of the just major chord, as ratios to its root: index 0 is the root, 1 the third, 2 the fifth, 3 the octave ... */
+/**
+ * The notes a cue may stand on, as ratios to the root: root, fifth, octave and the third above it (160, 240, 320,
+ * 400 Hz). An open ladder: neighbours stand half the root apart, so two overlapping notes never beat as a buzz
+ * (a third voiced low, 200 against 160 or 240 Hz, beats at 40 Hz).
+ */
+const LADDER = [1, 3 / 2, 2, 5 / 2] as const;
+
+/** A ladder note by index: 0 is the root. Indices past either end hold the end note. */
 export function chordNote(index: number): number {
-  const oct = Math.floor(index / 3);
-  return [1, 5 / 4, 3 / 2][index - 3 * oct] * 2 ** oct;
+  return LADDER[Math.max(0, Math.min(LADDER.length - 1, index))];
 }
 
-/** The chord note nearest a pitch offset in semitones. */
+/** The ladder note a cue starts from for a pitch offset in semitones: the nearest one that leaves a note above it. */
 export function chordIndex(pitchSt: number): number {
   let best = 0;
   let bd = Infinity;
-  for (let i = -6; i <= 6; i++) {
-    const d = Math.abs(Math.log2(chordNote(i)) - pitchSt / 12);
+  for (let i = 0; i < LADDER.length - 1; i++) {
+    const d = Math.abs(Math.log2(LADDER[i]) - pitchSt / 12);
     if (d < bd) {
       bd = d;
       best = i;
@@ -69,24 +75,28 @@ export function chordIndex(pitchSt: number): number {
 
 /** Partials (ratio, level) of each voice. No detuned pairs, so nothing beats. Bowl and chord also sound the next chord notes (see render). */
 const PARTIALS: Record<Exclude<CueVoice, 'breath'>, [number, number][]> = {
-  hum: [[1, 1], [2, 0.42], [3, 0.2], [4, 0.1], [5, 0.05], [6, 0.025]],
+  hum: [[1, 1], [2, 0.35], [3, 0.19], [4, 0.1], [5, 0.05]],
   flute: [[1, 1], [2, 0.18], [3, 0.06]],
-  strings: [[1, 1], [2, 0.5], [3, 0.33], [4, 0.25], [5, 0.2], [6, 0.16], [7, 0.12], [8, 0.1]],
+  // The fullest cue voice. Its upper harmonics stay soft: two overlapping notes a fifth apart put their 3rd and 4th
+  // harmonics 80 Hz from each other, which is rough when they are strong.
+  strings: [[1, 1], [2, 0.35], [3, 0.15], [4, 0.07], [5, 0.03]],
   // A singing bowl: its low hum, the warm fundamental and its octaves; its shimmer is the next two chord notes, an octave up.
   bowl: [[0.5, 0.22], [1, 1], [2, 0.34], [4, 0.1]],
   // The note with a soft octave beneath and above; the next two chord notes complete the chord.
   chord: [[0.5, 0.45], [1, 1], [2, 0.18]],
 };
 
-/** Raised-cosine rise and release around a body; exact zero at both ends. */
+/** Raised-cosine rise and an even (exponential) release around a body; exact zero at both ends. */
 function env(t: number, rise: number, body: number, release: number): number {
   if (t <= 0) return 0;
   if (t < rise) return 0.5 - 0.5 * Math.cos((Math.PI * t) / rise);
-  if (t < body) return 1;
-  const u = (t - body) / release;
+  // The release starts when the rise is over, even where the rise is longer than the body: never a step.
+  const hold = Math.max(body, rise);
+  if (t < hold) return 1;
+  const u = (t - hold) / release;
   if (u >= 1) return 0;
-  const c = 0.5 + 0.5 * Math.cos(Math.PI * u);
-  return c * c;
+  // An exponential fall (audio/dsp.ts FADE): even to the ear, and exactly zero at its end.
+  return (Math.exp(FADE.fallK * (1 - u)) - 1) / (Math.exp(FADE.fallK) - 1);
 }
 
 /** Small room: four combs into two allpasses (Schroeder), deterministic. Two with different lengths make a stereo space. */
@@ -165,9 +175,10 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
 
   for (const note of notes) {
     const start = Math.round(note.at * sr);
-    const rise = Math.min(s.onsetS, note.len * 0.9);
-    const noteRelease = note === notes[notes.length - 1] ? release : Math.max(L.minReleaseS * 0.8, note.len * 0.6);
-    const total = note.len + noteRelease;
+    // Strings swell like a slow bow.
+    const rise = Math.min(s.onsetS, note.len * 0.9) * (s.voice === 'strings' ? 1.3 : 1);
+    const noteRelease = note === notes[notes.length - 1] ? release : Math.max(L.minReleaseS, note.len * 0.6);
+    const total = Math.max(note.len, rise) + noteRelease;
     const len = Math.round(total * sr);
     if (s.voice === 'breath') {
       // A soft round note with a hint of air through a gentle band around it.
@@ -190,7 +201,7 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
     const up = 2;
     const parts: [number, number][] =
       s.voice === 'bowl' || s.voice === 'chord'
-        ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 1)) / f, s.voice === 'bowl' ? 0.3 : 0.4], [(up * CUE_ROOT_HZ * chordNote(base + note.step + 2)) / f, s.voice === 'bowl' ? 0.16 : 0.3]]
+        ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * LADDER[(base + note.step + 1) % LADDER.length]) / f, s.voice === 'bowl' ? 0.3 : 0.4], [(up * CUE_ROOT_HZ * LADDER[(base + note.step + 2) % LADDER.length]) / f, s.voice === 'bowl' ? 0.16 : 0.3]]
         : PARTIALS[s.voice];
     const phases = parts.map(() => rng.next() * TWO_PI);
     const breathy = s.voice === 'flute' ? new Pink() : null;
@@ -212,9 +223,9 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
       if (breathy && breathBp) {
         if (i === 0) breathBp.set(f * 2, 1.2, sr);
         breathBp.run(breathy.run(rng.white()));
-        y += breathBp.bp * 0.5;
+        y += breathBp.bp * 0.35;
       }
-      const e = s.voice === 'strings' ? env(t, rise * 1.3, note.len, noteRelease) : env(t, rise, note.len, noteRelease);
+      const e = env(t, rise, note.len, noteRelease);
       out[start + i] += y * e * note.amp;
     }
   }

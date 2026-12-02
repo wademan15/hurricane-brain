@@ -354,33 +354,61 @@ export class Partials {
 }
 
 /**
- * A fade that moves linearly in time over a declared full-scale duration, shaped by a raised
- * cosine so it starts and ends with zero slope and lands exactly on its target. Same law as the
- * fades in synth-core.ts. The duration may be changed while moving.
+ * Provisional constants of every fade (README "Fades").
+ *  fallK        a fall is exponential over most of its length: it covers 8.69 x fallK dB (43 dB at 5) before
+ *               it bends to land exactly on zero. Loudness is heard in dB, so this is an even fade to the ear;
+ *               a raised cosine fall drops the last 30 dB in a tenth of its length, which is heard as a cut.
+ * A fall this shape stays under 3 dB per 100 ms until it is 35 dB down when its duration is 2 s or more.
+ */
+export const FADE = { fallK: 5 } as const;
+const FALL_SPAN = Math.exp(FADE.fallK) - 1;
+
+/**
+ * A fade that moves linearly in time over a declared full-scale duration and lands exactly on its target.
+ * A rise is a raised cosine (zero slope at both ends). A fall is the same, or exponential when the fade is made
+ * `even` (see FADE). The duration may be
+ * changed while moving; a change of direction while moving continues from the level it has reached.
  */
 export class Fade {
+  /** Position 0..1 along the law now in use (rise or fall). Exactly 0 at silence and 1 at full level. */
   pos = 0;
   target = 0;
   step = 0;
   value = 0;
+  private level = 0;
+  private rising = true;
+  /**
+   * `even`: a fall to silence that is even to the ear (exponential, see FADE). Without it a fall is the raised
+   * cosine too, which is what a crossfade between two sounds needs (the two halves add up).
+   */
+  private readonly even: boolean;
+  constructor(even = false) {
+    this.even = even;
+  }
   setDuration(seconds: number, sr: number): void {
     this.step = 1 / (Math.max(1e-3, seconds) * sr);
   }
   setLevel(level: number): void {
     const l = clamp01(level);
-    this.target = l === 0 ? 0 : l === 1 ? 1 : Math.acos(1 - 2 * l) / Math.PI;
+    this.level = l;
+    const up = !this.even || (l > this.value ? true : l < this.value ? false : this.rising);
+    if (up !== this.rising) {
+      this.rising = up;
+      this.pos = valueToPos(this.value, up);
+    }
+    this.target = valueToPos(l, up);
   }
   /** Jump (only while silent or at construction). */
   reset(level: number): void {
-    this.setLevel(level);
-    this.pos = this.target;
-    this.value = posToValue(this.pos);
+    this.level = clamp01(level);
+    this.value = this.level;
+    this.pos = this.target = valueToPos(this.level, this.rising);
   }
   tick(): number {
     if (this.pos !== this.target) {
       if (this.pos < this.target) this.pos = Math.min(this.target, this.pos + this.step);
       else this.pos = Math.max(this.target, this.pos - this.step);
-      this.value = posToValue(this.pos);
+      this.value = this.pos === this.target ? this.level : posToValue(this.pos, this.rising);
     }
     return this.value;
   }
@@ -389,10 +417,11 @@ export class Fade {
   }
   /** The level it is heading to, 0..1. */
   get targetLevel(): number {
-    return posToValue(this.target);
+    return this.level;
   }
 }
-const posToValue = (pos: number): number => (pos === 0 ? 0 : pos === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * pos));
+const posToValue = (pos: number, rising: boolean): number => (pos <= 0 ? 0 : pos >= 1 ? 1 : rising ? 0.5 - 0.5 * Math.cos(Math.PI * pos) : (Math.exp(FADE.fallK * pos) - 1) / FALL_SPAN);
+const valueToPos = (v: number, rising: boolean): number => (v <= 0 ? 0 : v >= 1 ? 1 : rising ? Math.acos(1 - 2 * v) / Math.PI : Math.log(1 + v * FALL_SPAN) / FADE.fallK);
 
 /**
  * One-pole approach with a floor speed: moves by at least `floor` per sample toward the target

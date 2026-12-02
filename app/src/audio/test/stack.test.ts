@@ -12,6 +12,7 @@ import { STACK, stackNote } from '../synth-core.ts';
 import { chordIndex, chordNote, contourNotes } from '../../cues/synth.ts';
 import { CUE_CONTOURS } from '../../cues/settings.ts';
 import { SR, cents, fastFrame, renderSession, rms, slice, slowFrame, spectrum, type Script } from './helpers.ts';
+import { MOVE_LIMITS, fastestDrop } from './warm-rules.ts';
 
 const STACKED = { tuning: 'stack', space: { amount: 0 } } as const;
 /** A rich note: eight harmonics falling 6 dB per octave. */
@@ -108,6 +109,31 @@ describe('stack tuning', () => {
     expect(offStack(peaks(slice(r.left, 32, 35)), 160)).toEqual([]);
   });
 
+  it('an alpha reading that jumps about early cannot bend the chord: the key holds, then retunes once in silence', () => {
+    // A tracker finding its peak: 12.9 Hz, then 10 Hz, then the true 8.15 Hz from 4 s on. The root settles for 10 s.
+    const script: Script = (t) => {
+      const tracks = [{ id: 1, freq: t < 2 ? 12.9 : t < 4 ? 10 : 8.15, height: 15 }];
+      return [fastFrame(t, tracks), slowFrame(t, { tracks, alphaDb: 6 })];
+    };
+    const r = renderSession(script, 30, { ...STACKED, rootSettleS: 10 });
+    // While it settles the chord stays in the key it started in (12.9 Hz x 16), however the reading moves.
+    expect(offStack(peaks(slice(r.left, 6, 9)), 12.9 * 16)).toEqual([]);
+    // Settled: the median reading, 8.15 Hz x 16, reached through silence and held.
+    expect(Math.abs(cents(r.core.status().bed.rootHz, 8.15 * 16))).toBeLessThan(2);
+    expect(offStack(peaks(slice(r.left, 22, 27)), 8.15 * 16)).toEqual([]);
+    // In between there is one dip to silence, and no fall faster than the rule allows.
+    const rmsAt = (t: number) => {
+      const x = slice(r.left, t, t + 0.05);
+      let e = 0;
+      for (let i = 0; i < x.length; i++) e += x[i] * x[i];
+      return Math.sqrt(e / x.length);
+    };
+    let quiet = 0;
+    for (let t = 9; t < 20; t += 0.05) if (rmsAt(t) < 0.001 * rmsAt(7) && rmsAt(t - 0.05) >= 0.001 * rmsAt(7)) quiet++;
+    expect(quiet).toBe(1);
+    expect(fastestDrop(slice(r.left, 5, 28))).toBeLessThan(MOVE_LIMITS.dropDbPer100ms.held);
+  }, 60_000);
+
   it('a session with five rhythms and both cascades scores as smooth as a major chord', () => {
     const script = session(10, [6.1, 16.18, 20, 26.2], { phi: { tracks: [1, 3, 5], excess: 0.9, active: true }, octave: { tracks: [1, 4], excess: 0.8, active: true }, thetaDb: 5 });
     const r = renderSession(script, 20, STACKED);
@@ -119,7 +145,7 @@ describe('stack tuning', () => {
     expect(roughExact).toBeGreaterThan(rough * 2);
   }, 60_000);
 
-  it('moving to another note is a dip to silence and back, never a slide', () => {
+  it('moving to another note is a crossfade: never a slide, never a drop to silence', () => {
     // A lone beta rhythm steps from 14.5 Hz (464 Hz -> 480) to 19.5 Hz (624 Hz -> 640) at t = 6 s.
     const script: Script = (t) => {
       const tracks = [{ id: 1, freq: 10, height: 15 }, { id: 2, freq: t < 6 ? 14.5 : 19.5, height: 15 }];
@@ -133,6 +159,15 @@ describe('stack tuning', () => {
     for (let t = 5.5; t < 9; t += 0.25) {
       for (const p of peaks(slice(r.left, t, t + 0.7))) expect(p.hz < 500 || p.hz > 620 || p.amp < 0.02, `${t} s: ${p.hz.toFixed(0)} Hz`).toBe(true);
     }
+    // The level holds through the change: no 100 ms window falls more than 3 dB under the level before it.
+    const rmsAt = (t: number) => {
+      const x = slice(r.left, t, t + 0.1);
+      let e = 0;
+      for (let i = 0; i < x.length; i++) e += x[i] * x[i];
+      return Math.sqrt(e / x.length);
+    };
+    const before = rmsAt(5);
+    for (let t = 5.5; t < 10; t += 0.1) expect(20 * Math.log10(rmsAt(t) / before), `${t.toFixed(1)} s`).toBeGreaterThan(-3);
   });
 
   it('each state is a voice of the one chord, and together they are the whole chord', () => {

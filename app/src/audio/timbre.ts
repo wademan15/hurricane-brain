@@ -80,6 +80,13 @@ export interface SoundCharacter {
   tiltDb?: number;
   /** How much air (turbulence) a tone carries, as a multiple of the engine's. Default 1. */
   air?: number;
+  /**
+   * Register: how much of a tone is doubled on the chord note an octave below it (`sub`) and an octave above it
+   * (`oct`), as amplitudes of the tone, where the chord has that note. Sub makes a character deep, oct makes it
+   * tall; both stay notes of the one chord. Default 0.
+   */
+  sub?: number;
+  oct?: number;
   /** Loudness trims, dB, measured so every character's tone and bed play at the same loudness. Default 0. */
   trimDb?: number;
   bedDb?: number;
@@ -151,7 +158,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 6, 8], [0.05, 0.2, 0.25, 0.35, 0.3, 0.2], [0.5, 0.7, 0.5, 0.5, 0.4, 0.25], 48),
     space: space(0.7, 4.2, 3200, 0.11, 0.8),
     heart: [1, 0.4, 0.12, 0.2, 0.04, 0.06],
-    tiltDb: 0, air: 0.4, trimDb: 0.5, bedDb: -3.6,
+    tiltDb: 0, sub: 0, oct: 0.9, air: 0.4, trimDb: 0.5, bedDb: -3.6,
   },
   // Hollow and dry: odd harmonics only, a breathy bed of twelfths, a short dark room.
   cedar: {
@@ -161,7 +168,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 3, 5, 6, 9, 10], [0.08, 0.3, 0.25, 0.1, 0.12, 0.06], [0.9, 0.8, 0.45, 0.18, 0.2, 0.08], 18),
     space: space(0.3, 1.5, 2200, 0.08),
     heart: [1, 0.2, 0.45, 0.08, 0.18, 0.03],
-    tiltDb: -1, air: 0.9, trimDb: -0.6, bedDb: -1.3,
+    tiltDb: -1, sub: 0.25, oct: 0, air: 0.9, trimDb: -0.6, bedDb: -1.3,
   },
   // A far choir: a soft open vowel, a long room held narrow.
   halo: {
@@ -171,7 +178,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 6, 8], [0.08, 0.2, 0.3, 0.25, 0.3, 0.2], [0.6, 0.75, 0.7, 0.5, 0.45, 0.3], 10),
     space: space(0.8, 5.0, 3000, 0.12, 0.6),
     heart: [1, 0.5, 0.25, 0.12, 0.06, 0.03],
-    tiltDb: 0, air: 0.8, trimDb: 0.6, bedDb: -3.7,
+    tiltDb: 0, sub: 0, oct: 0.6, air: 0.8, trimDb: 0.6, bedDb: -3.7,
   },
   // A soft reed organ: full, even harmonics over a major chord.
   amber: {
@@ -181,7 +188,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([2, 2.5, 3, 4, 5, 6], [0.1, 0.12, 0.25, 0.25, 0.18, 0.15], [0.9, 0.6, 0.8, 0.55, 0.35, 0.25], 40),
     space: space(0.45, 3.2, 3400, 0.09),
     heart: [1, 0.6, 0.36, 0.22, 0.1, 0.06],
-    tiltDb: 0, air: 0.6, trimDb: 1.2, bedDb: -1.8,
+    tiltDb: 0, sub: 0.4, oct: 0.3, air: 0.6, trimDb: 1.2, bedDb: -1.8,
   },
   // Deep and slow: the one character that lives low, a broad surf of air in a long dark room.
   tide: {
@@ -191,7 +198,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([0.75, 1, 1.5, 2, 3, 4], [0.05, 0.2, 0.3, 0.2, 0.12, 0.06], [0.6, 1, 0.7, 0.4, 0.2, 0.1], 4),
     space: space(0.7, 5.5, 1500, 0.13),
     heart: [1, 0.62, 0.34, 0.14, 0.06, 0.02],
-    tiltDb: -3, air: 1.5, trimDb: 1.2, bedDb: -2.3,
+    tiltDb: -3, sub: 0.8, oct: 0, air: 1.5, trimDb: 1.2, bedDb: -2.3,
   },
   // A low flute: nearly pure, wrapped in a lot of breath.
   silk: {
@@ -201,7 +208,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1.5, 2, 3, 4, 6, 8], [0.1, 0.2, 0.3, 0.25, 0.2, 0.14], [0.8, 0.75, 0.65, 0.4, 0.25, 0.15], 2.5),
     space: space(0.55, 3.0, 3000, 0.1),
     heart: [1, 0.35, 0.14, 0.06, 0.03, 0.01],
-    tiltDb: 0, air: 1.5, trimDb: 0.9, bedDb: -3.6,
+    tiltDb: 0, sub: 0, oct: 0.3, air: 1.5, trimDb: 0.9, bedDb: -3.6,
   },
   // A singing bowl: the bed rings on a bowl's own overtones, long and still.
   bronze: {
@@ -211,7 +218,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 5, 6], [0.1, 0.05, 0.35, 0.25, 0.15, 0.08], [1, 0.3, 0.8, 0.5, 0.3, 0.15], 40),
     space: space(0.7, 6.0, 3000, 0.1, 0.85),
     heart: [1, 0.3, 0.4, 0.1, 0.15, 0.04],
-    tiltDb: 0, air: 0.5, trimDb: 0, bedDb: -1.6,
+    tiltDb: 0, sub: 0.3, oct: 0, air: 0.5, trimDb: 0, bedDb: -1.6,
   },
   // Wide and glowing: the richest voice the warm voicing allows, in a long wide room.
   aurora: {
@@ -221,7 +228,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 5, 6], [0.05, 0.15, 0.3, 0.22, 0.2, 0.1], [0.5, 0.6, 0.6, 0.4, 0.3, 0.15], 26),
     space: space(0.8, 5.4, 3200, 0.13, 0.65),
     heart: [1, 0.5, 0.3, 0.22, 0.14, 0.1],
-    tiltDb: 0, air: 1, trimDb: 0.7, bedDb: -2.3,
+    tiltDb: 0, sub: 0.3, oct: 0.6, air: 1, trimDb: 0.7, bedDb: -2.3,
   },
   // Low strings, near: a bowed, harmonic-rich voice, almost no room.
   ember: {
@@ -231,7 +238,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([1, 2, 3, 4, 5, 6], [0.05, 0.25, 0.3, 0.25, 0.18, 0.12], [0.6, 0.9, 0.8, 0.6, 0.4, 0.28], 24),
     space: space(0.2, 1.2, 2400, 0.08),
     heart: [1, 0.7, 0.45, 0.28, 0.14, 0.07],
-    tiltDb: 0, air: 0.5, trimDb: 0.6, bedDb: -4.4,
+    tiltDb: 0, sub: 0.5, oct: 0, air: 0.5, trimDb: 0.6, bedDb: -4.4,
   },
   // Almost nothing: a near-pure tone and two soft bands of air.
   moss: {
@@ -251,11 +258,24 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([0.5, 1, 2, 3, 4, 8], [0.02, 0.1, 0.35, 0.3, 0.25, 0.15], [0.25, 0.8, 0.8, 0.55, 0.4, 0.25], 34),
     space: space(0.85, 7.0, 3600, 0.14, 0.6),
     heart: [1, 0.6, 0.2, 0.3, 0.06, 0.1],
-    tiltDb: 0, air: 0.8, trimDb: 1.2, bedDb: 1.5,
+    tiltDb: 0, sub: 0.6, oct: 0.7, air: 0.8, trimDb: 1.2, bedDb: 1.5,
   },
 };
 
 export const DEFAULT_CHARACTER: SoundCharacterId = 'velvet';
+
+/**
+ * How a character colours a state voice (the hum, the choir, the strings, the flute): its own harmonic balance
+ * and vowel, relative to the default character, so the default leaves a state voice exactly as designed and
+ * every other character moves the whole chord toward its own colour. Never above 1 x the default's cap.
+ */
+export function stateTint(c: SoundCharacter, k: number, hz: number): number {
+  const cap = Math.pow(k, -WARM.slope);
+  const own = 0.35 + 0.65 * (harmonicLevel(c, k) / cap);
+  const d = CHARACTERS[DEFAULT_CHARACTER];
+  const v = (x: SoundCharacter) => vowel(hz, Math.min(WARM.formantHz[1], Math.max(WARM.formantHz[0], x.formantHz)), Math.min(WARM.formantMaxDb, x.formantDb), x.formantOct);
+  return (own * v(c)) / v(d);
+}
 
 export function characterOf(id: unknown): SoundCharacter {
   return typeof id === 'string' && id in CHARACTERS ? CHARACTERS[id as SoundCharacterId] : CHARACTERS[DEFAULT_CHARACTER];

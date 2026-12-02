@@ -159,3 +159,122 @@ export function warmFailures(x: Float32Array, kind: 'tonal' | 'nature' = 'tonal'
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Movement: flutter (rule 6) and sudden drops (rule 7)
+// ---------------------------------------------------------------------------------------------
+
+/** Limits on how the level may move (README "Sound rules", rules 6 and 7). */
+export const MOVE_LIMITS = {
+  /** Deepest allowed modulation of the level between `flutterHz`, as a fraction of the level: a buzz or beat. */
+  flutter: 0.05,
+  flutterHz: [15, 45],
+  /** A held sound may not waver slower than that either (from 0.5 Hz up). */
+  heldHz: [0.5, 45],
+  /** Fastest allowed fall of the level while it is within `dropFloorDb` of the clip's loudest, dB per 100 ms. */
+  dropDbPer100ms: { held: 3, struck: 6 },
+  dropFloorDb: -35,
+} as const;
+
+const ENV_SR = 1000;
+
+/**
+ * The level of a clip over time, at 1 kHz: the square of the signal low-passed four times at `cutHz`, then the
+ * square root. A true envelope, not short RMS windows. At 100 Hz the carrier's own cycles are gone and beats up
+ * to 45 Hz are kept (for flutter). At 20 Hz the 53 and 80 Hz difference tones of the chord's own intervals are
+ * gone too, so a fall is measured without their ripple (for sudden drops).
+ */
+export function envelope(x: Float32Array, cutHz = 100): Float32Array {
+  const a = 1 - Math.exp((-2 * Math.PI * cutHz) / SR);
+  const step = SR / ENV_SR;
+  const out = new Float32Array(Math.floor(x.length / step));
+  let y1 = 0;
+  let y2 = 0;
+  let y3 = 0;
+  let y4 = 0;
+  for (let i = 0; i < x.length; i++) {
+    y1 += (2 * x[i] * x[i] - y1) * a;
+    y2 += (y1 - y2) * a;
+    y3 += (y2 - y3) * a;
+    y4 += (y3 - y4) * a;
+    if (i % step === 0 && i / step < out.length) out[i / step] = Math.sqrt(Math.max(0, y4));
+  }
+  return out;
+}
+
+/**
+ * Deepest modulation of the level between loHz and hiHz, as a fraction of the mean level, and its frequency.
+ * Hann windows of 2 s over the parts of the clip within 20 dB of its loudest.
+ */
+export function flutter(x: Float32Array, loHz: number, hiHz: number): { depth: number; hz: number } {
+  const e = envelope(x);
+  const W = 2 * ENV_SR;
+  let peak = 0;
+  for (let i = 0; i < e.length; i++) peak = Math.max(peak, e[i]);
+  let best = { depth: 0, hz: 0 };
+  for (let s = 0; s + W <= e.length; s += W / 2) {
+    let mean = 0;
+    let min = Infinity;
+    for (let i = 0; i < W; i++) {
+      mean += e[s + i];
+      min = Math.min(min, e[s + i]);
+    }
+    mean /= W;
+    if (min < 0.1 * peak) continue;
+    // A direct transform at 0.5 Hz steps (the window is 2 s). The slow trend is taken out first (a line fit).
+    let sx = 0;
+    let sxx = 0;
+    let sxy = 0;
+    for (let i = 0; i < W; i++) {
+      const t = i - (W - 1) / 2;
+      sx += t;
+      sxx += t * t;
+      sxy += t * (e[s + i] - mean);
+    }
+    void sx;
+    const slope = sxy / sxx;
+    for (let f = Math.max(0.5, loHz); f <= hiHz; f += 0.5) {
+      let re = 0;
+      let im = 0;
+      let ws = 0;
+      for (let i = 0; i < W; i++) {
+        const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / W);
+        const v = (e[s + i] - mean - slope * (i - (W - 1) / 2)) * w;
+        const ph = (2 * Math.PI * f * i) / ENV_SR;
+        re += v * Math.cos(ph);
+        im -= v * Math.sin(ph);
+        ws += w;
+      }
+      // Undo what the 100 Hz smoothing took from a modulation at f.
+      const depth = ((2 * Math.hypot(re, im)) / ws / mean) * (1 + (f / 100) ** 2) ** 2;
+      if (depth > best.depth) best = { depth, hz: f };
+    }
+  }
+  return best;
+}
+
+/** Fastest fall of the level over any 100 ms, dB, while it starts within MOVE_LIMITS.dropFloorDb of the clip's loudest. */
+export function fastestDrop(x: Float32Array): number {
+  const e = envelope(x, 20);
+  let peak = 0;
+  for (let i = 0; i < e.length; i++) peak = Math.max(peak, e[i]);
+  const floor = peak * Math.pow(10, MOVE_LIMITS.dropFloorDb / 20);
+  const d = ENV_SR / 10;
+  let worst = 0;
+  for (let i = 0; i + d < e.length; i++) {
+    if (e[i] < floor) continue;
+    const drop = 20 * Math.log10(e[i] / Math.max(e[i + d], 1e-9));
+    if (drop > worst) worst = drop;
+  }
+  return worst;
+}
+
+/** The movement rules a clip breaks. `held`: a sustained sound (stricter); otherwise a struck or phrased one. */
+export function moveFailures(x: Float32Array, kind: 'held' | 'struck' = 'held'): string[] {
+  const out: string[] = [];
+  const fl = flutter(x, MOVE_LIMITS.flutterHz[0], MOVE_LIMITS.flutterHz[1]);
+  if (fl.depth > MOVE_LIMITS.flutter) out.push(`flutter ${(100 * fl.depth).toFixed(1)}% at ${fl.hz} Hz`);
+  const dr = fastestDrop(x);
+  if (dr > MOVE_LIMITS.dropDbPer100ms[kind]) out.push(`drop ${dr.toFixed(1)} dB per 100 ms`);
+  return out;
+}

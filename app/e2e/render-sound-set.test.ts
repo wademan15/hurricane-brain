@@ -59,14 +59,17 @@ it('renders the listening set', () => {
   fs.mkdirSync(outDir, { recursive: true });
   const write = (name: string, x: { left: Float32Array; right: Float32Array }) => fs.writeFileSync(new URL(`${name}.wav`, outDir), wav(x.left, x.right));
   const off = { on: false, warmth: 0, artifact: false };
+  // Clips run until the sound has faded by itself: nothing is cut off by the end of the file.
+  const STATE_S = 28;
+  const SCAPE_S = 34;
   const end = 13;
   const out = (t: number) => t < end;
 
   // Each state on its own: the state forms from 2 s to 9 s, holds, and the measurement ends at 13 s.
-  write('state-alpha', render(17, (t) => ({ voices: out(t) ? [voice(1, 10)] : [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off })));
-  write('state-theta', render(17, (t) => ({ voices: out(t) ? [voice(1, 6)] : [], bed: off, theta: out(t) ? ramp(t, 2, 9) : null })));
+  write('state-alpha', render(STATE_S, (t) => ({ voices: out(t) ? [voice(1, 10)] : [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off })));
+  write('state-theta', render(STATE_S, (t) => ({ voices: out(t) ? [voice(1, 6)] : [], bed: off, theta: out(t) ? ramp(t, 2, 9) : null })));
   const cascade = (key: 'phi' | 'octave' | 'both', freqs: number[]) =>
-    render(17, (t) => ({
+    render(STATE_S, (t) => ({
       voices: out(t) ? freqs.map((f, k) => voice(k + 1, f, { [key]: ramp(t, 2, 9), ...(key === 'both' ? { phi: ramp(t, 2, 9), octave: ramp(t, 2, 9) } : {}) })) : [],
       bed: out(t) ? { on: true, warmth: 0.4, artifact: false, freqHz: 10 } : off,
     }));
@@ -82,7 +85,7 @@ it('renders the listening set', () => {
   write(
     'all-at-once',
     render(
-      46,
+      52,
       (t) => ({
         voices: all.flatMap(([f, from], k) => (t >= from && t < endAll ? [voice(k + 1, f, { phi: k >= 1 && k <= 3 ? ramp(t, 13, 18) : 0, octave: k === 1 || k >= 4 ? ramp(t, 20, 25) : 0, both: k > 0 ? ramp(t, 27, 32) : 0 })] : [])),
         bed: t >= 7 && t < endAll ? { on: true, warmth: ramp(t, 7, 12), artifact: false, freqHz: 10 } : off,
@@ -96,7 +99,7 @@ it('renders the listening set', () => {
   // A nature sound chosen as the alpha state's sound (the choice is the same for every state).
   for (const id of STATE_SOUND_IDS) {
     if (id === 'default' || id === 'none') continue;
-    write(`scape-${id}`, render(17, (t) => ({ voices: [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off }), { stateSounds: { alpha: { sound: id } } }));
+    write(`scape-${id}`, render(SCAPE_S, (t) => ({ voices: [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off }), { stateSounds: { alpha: { sound: id } } }));
   }
 
   // One measured alpha and beta tone in each sound character.
@@ -109,6 +112,20 @@ it('renders the listening set', () => {
     write(`reward-${sound}`, render(sound === 'bowl' ? 15 : 9, () => ({ voices: [], bed: off }), { feedback: { rewardSound: sound } }, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, rewards: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] })));
   }
   write('reward-settle', render(6, () => ({ voices: [], bed: off }), {}, (core, t) => core.setFeedback({ ...SILENT_FEEDBACK, recoveries: t >= 0.2 && t < 0.2 + 128 / SR ? ['calm'] : [] })));
+
+  // The heartbeat (measured beats at 62 a minute) and the breath guide (air, and the tone), alone.
+  let beat = 0.5;
+  write('heartbeat', render(12, () => ({ voices: [], bed: off }), {}, (core, t) => {
+    while (beat <= t && beat < 9) {
+      core.scheduleBeat(beat + 0.3);
+      beat += 60 / 62;
+    }
+  }));
+  for (const v of ['air', 'tone'] as const) {
+    write(`breath-${v}`, render(24, () => ({ voices: [], bed: off }), { breathGuide: { enabled: true, bpm: 6, voice: v } }, (core, t) => {
+      if (t >= 20) core.setSettings({ breathGuide: { enabled: false } });
+    }));
+  }
 
   // Cues: the six events as shipped, and every voice on the same phrase.
   for (const id of CUE_EVENT_IDS) {
