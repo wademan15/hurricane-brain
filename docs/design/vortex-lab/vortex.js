@@ -105,6 +105,7 @@ struct Fld {
   float ring;   // octave ring profile 0..1
   float bead;   // arm crossing ring 0..1
   vec2 across;  // screen direction across the arm
+  float can;    // canopy aloft
 };
 
 float armProfile(float psi, float n, float sharp, out float slope) {
@@ -162,7 +163,8 @@ Fld field(float rho, float theta, vec2 rhat) {
   vec2 suv = vec2(theta / TAU, (rho - u_sim.x) / u_sim.y);
   vec4 dye = texture2D(u_dye, suv) * step(0.0, suv.y) * step(suv.y, 1.0);
   f.psi = psi0 + dev;
-  f.arm = sat(dye.r);
+  f.can = sat(dye.a);
+  f.arm = max(sat(dye.r), 0.75 * f.can);
   f.order = ss(0.02, 0.55, u_coh);
   float ragged = f.arm * 1.35 + (f.st - 0.5) * 0.35 + (f.fil - 0.5) * 0.22 + (f.fn - 0.5) * 0.30;
   float lam = ss(0.22, 0.95, ragged) * ss(0.02, 0.22, f.arm);
@@ -598,11 +600,12 @@ void main() {
   var PHI = (1 + Math.sqrt(5)) / 2;
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
-    B_C0: 1.175, EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.02, ALPHA_V: 2, VRW_GAIN: 1,
+    X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.02, ALPHA_V: 2, VRW_GAIN: 1,
     LAMBDA_0: 0.03, LAMBDA_SUB: 0.25, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
-    WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, JACOBI_PSI: 40,
+    UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.02, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
+    PENT_GAIN: 3, WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, JACOBI_PSI: 40,
   };
   var BAND_EDGES = [1, 4, 8, 13, 45];                 // delta, theta, alpha, beta+gamma
   var BAND_BETA = [0.8, 0.9, 1.0, 1.0];
@@ -656,6 +659,7 @@ void main() {
       ann.push({ lo: ms[0].rho - GAMMA * mean, hi: ms[0].rho, tanp: 2 * mean / Math.PI, chi: chi, Dlo: ms[0].D, Dhi: ms[0].D, kind: c.kind, innermost: true });
     });
     var bbar = new Float64Array(n), abar = new Float64Array(n), Ev = new Float64Array(n);
+    var pc = new Float32Array(n * 4), rimRho = new Float64Array(n), xeRow = new Float64Array(n), rimB = new Float64Array(n);
     for (var r = 0; r < n; r++) {
       var rho = (r + 0.5) * HCELL;
       var kappa = (F_IN / F_REF) * Math.exp(-rho / GAMMA);
@@ -687,6 +691,7 @@ void main() {
       var a = wsum > 0 ? -b * (tsum / wsum) * E * breath * swell : 0;
       if (wsum > 0) a += pulse;
       bbar[r] = b; abar[r] = a; Ev[r] = E;
+      rimRho[r] = rim ? rim.rho : -1; xeRow[r] = xe; rimB[r] = rim ? P.B0 * rim.D * swell : 0;
       pb[r * 4] = kappa;
       // Subsidence clears tracer inside the eye proper; at the wall itself the inflow converges and cloud piles up.
       pb[r * 4 + 1] = P.LAMBDA_0 + P.LAMBDA_SUB * (1 - E) * (1 - E) * (rim ? 1 : 0);
@@ -697,6 +702,39 @@ void main() {
       var G = (bp - 2 * bbar[r] + bm) / (HCELL * HCELL) - 2 * (bp - bm) / (2 * HCELL);
       pa[r * 4] = abar[r]; pa[r * 4 + 1] = bbar[r]; pa[r * 4 + 2] = Math.max(-40, Math.min(40, G)) * P.VRW_GAIN; pa[r * 4 + 3] = Ev[r];
     }
+    // Upper layer (spec 17.1): outflow aloft, turning against the lower layer with the lock q; vertical flux w.
+    var q = d.lock || 0, rowOf = function (rho) { return Math.max(0, Math.min(n - 1, Math.round(rho / HCELL - 0.5))); };
+    for (r = 0; r < n; r++) {
+      var rm = Math.max(0, r - 1), rp = Math.min(n - 1, r + 1);
+      var w = -(pb[rp * 4] * abar[rp] - pb[rm * 4] * abar[rm]) / ((rp - rm) * HCELL);
+      var bup = bbar[r];
+      if (rimRho[r] >= 0 && xeRow[r] > 0) {
+        var xx = Math.exp((r + 0.5) * HCELL - rimRho[r]);
+      }
+      // Reference model: the second torus turns against the first as a whole, by the lock, and also pulls inward.
+      bup = -P.UP_F * q * bbar[r];
+      pc[r * 4] = bup; pc[r * 4 + 1] = w; pc[r * 4 + 2] = rimRho[r];
+    }
+    // Octave cavities (spec 17.4) and five-fold eyewalls (17.5).
+    var oct = [], pent = [], chiPhi = 0;
+    d.chains.forEach(function (c) { if (c.kind === 'phi' && c.idx.length >= 2) chiPhi = Math.max(chiPhi, 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW)); });
+    d.chains.forEach(function (c) {
+      if (c.kind !== 'oct' || c.idx.length < 2) return;
+      var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
+      var ms = c.idx.map(function (i) { return mem[i]; }).sort(function (a, b) { return a.rho - b.rho; });
+      for (var j = 1; j < ms.length; j++) oct.push({ lo: ms[j - 1].rho, hi: ms[j].rho, inner: ms[j - 1].i, outer: ms[j].i, s: ms[j].h / (ms[j].h + P.H_HALF), h: ms[j].h, chi: chi });
+      // Two members a double octave apart turning against each other make a five-fold figure (4 + 1) on every
+      // ring from the inner member out to the outer one, between that ring's eyewall and its rim.
+      for (var a2 = 0; a2 + 2 < ms.length; a2++) {
+        var c2 = a2 + 2;
+        rings.forEach(function (m) {
+          if (m.rho > ms[a2].rho + 1e-6 && m.rho <= ms[c2].rho + 1e-6 && pent.length < 3) {
+            var xe2 = Math.sqrt(P.B0 * m.D / (P.B_C0 * H)), be = P.B0 * m.D;
+            pent.push({ rho: m.rho, lnxe: Math.log(Math.min(0.95, xe2)), amp: P.PENT_GAIN * chi * be * be, outer: ms[c2].i, inner: ms[a2].i });
+          }
+        });
+      }
+    });
     // Golden-chain sources: N members, N sources per ring, on the reference golden spiral.
     var src = [];
     d.chains.forEach(function (c) {
@@ -709,11 +747,48 @@ void main() {
       });
     });
     return {
-      pa: pa, pb: pb, src: src,
+      pa: pa, pb: pb, pc: pc, src: src, oct: oct, pent: pent, E: Ev, memF: mem.map(function (m) { return m.f; }),
       rings: rings.map(function (m) { return m.rho; }),
       skins: rings.map(function (m) { return SKIN_OF_BAND[bandOf(m.f)]; }),
       inner: rings.length > 1 ? (rings[rings.length - 1].rho - rings[0].rho) / (rings.length - 1) : GAMMA * Math.log(PHI),
     };
+  }
+
+  /**
+   * The standing-wave field of the octave chain (spec 17.4). The drive is the same all the way round, so the
+   * field is a function of radius only and is integrated here, one value per row. Leapfrog, sub-stepped.
+   * st: { eta, prev: Float64Array(SIM_H), phase: [] }. Writes the octave moisture source into prof.pb[.w].
+   */
+  function waveStep(st, prof, ds) {
+    var n = SIM_H, P = PRM, pb = prof.pb, k, r;
+    for (k = 0; k < prof.memF.length; k++) st.phase[k] = (st.phase[k] || 0) + (prof.memF[k] / F_REF) * P.B0 * ds;
+    st.phase.length = prof.memF.length;
+    var lo = n, hi = -1;
+    prof.oct.forEach(function (o) { lo = Math.min(lo, Math.floor(o.lo / HCELL) - 2); hi = Math.max(hi, Math.ceil(o.hi / HCELL) + 2); });
+    lo = Math.max(1, lo); hi = Math.min(n - 2, hi);
+    for (r = 0; r < n; r++) { pb[r * 4 + 3] = 0; if (r < lo || r > hi) { st.eta[r] = 0; st.prev[r] = 0; } }
+    if (hi < lo) return;
+    var kmax = pb[lo * 4], sub = Math.max(1, Math.ceil(ds * kmax * Math.max(P.C_WAVE / (0.35 * HCELL), Math.sqrt(P.K_PIN) / 0.7)));
+    var dt = ds / sub, drive = new Float64Array(n), pin = new Float64Array(n), gain = new Float64Array(n);
+    for (r = lo; r <= hi; r++) {
+      var rho = (r + 0.5) * HCELL, inside = false;
+      pin[r] = 1 - prof.E[r];
+      prof.oct.forEach(function (o) {
+        if (rho > o.lo && rho <= o.hi) { inside = true; drive[r] += o.s * o.chi * prof.E[r] * (Math.sin(4 * st.phase[o.outer]) + Math.sin(4 * st.phase[o.inner])); gain[r] = Math.max(gain[r], P.OCT_GAIN * (o.h / 12) * o.chi); }
+      });
+      if (!inside) pin[r] += 1;
+    }
+    for (var it = 0; it < sub; it++) {
+      var e = st.eta, o2 = st.prev;
+      for (r = lo; r <= hi; r++) {
+        var kp = pb[r * 4], g = kp * P.Z_WAVE * dt;
+        var up = prof.pc[(r + 1) * 4 + 2] === prof.pc[r * 4 + 2] ? e[r + 1] : e[r];     // free end at the rim
+        var acc = kp * kp * (P.C_WAVE * P.C_WAVE * (up - 2 * e[r] + e[r - 1]) / (HCELL * HCELL) - P.K_PIN * pin[r] * e[r] + drive[r]);
+        o2[r] = (2 * e[r] - (1 - g) * o2[r] + dt * dt * acc) / (1 + g);
+      }
+      st.eta = o2; st.prev = e;
+    }
+    for (r = lo; r <= hi; r++) { var u = st.eta[r] / P.ETA_REF; pb[r * 4 + 3] = gain[r] * pb[r * 4] * u * u; }
   }
 
   var SIM_HEAD = [
@@ -726,7 +801,8 @@ void main() {
     'uniform vec2 u_px;',
     'uniform float u_ds;',
     'uniform sampler2D u_pa;   // a_bar, b_bar, G, E',
-    'uniform sampler2D u_pb;   // kappa, lambda, alpha_tot',
+    'uniform sampler2D u_pb;   // kappa, lambda, alpha_tot, octave moisture source',
+    'uniform sampler2D u_pc;   // b of the upper layer, vertical flux w',
     'uniform sampler2D u_s;    // W prime, psi prime',
     'float ss(float a, float b, float x) { float u = clamp((x - a) / (b - a), 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }',
     'float wrapA(float a) { return a - TAU * floor((a + PI) / TAU); }',
@@ -749,6 +825,7 @@ uniform vec4 u_el;          // electrode angles
 uniform vec4 u_prho;        // paddle rho per band
 uniform vec4 u_pw;          // paddle width per band
 uniform float u_nu;
+uniform vec4 u_pent[3];     // rim rho, strength, phase, ln of the eye fraction
 float pick(vec4 v, float k) { return k < 0.5 ? v.x : (k < 1.5 ? v.y : (k < 2.5 ? v.z : v.w)); }
 void main() {
   vec4 pa = texture2D(u_pa, vec2(0.5, v_uv.y));
@@ -769,6 +846,10 @@ void main() {
     float dth = wrapA(theta - pick(u_el, e)) / 0.35;
     float dr = (rho - pick(u_prho, k)) / pick(u_pw, k);
     F += u_xi[i] * exp(-dth * dth - dr * dr);
+  }
+  for (int j = 0; j < 3; j++) {
+    float wn = clamp((rho - u_pent[j].x - u_pent[j].w) / max(-u_pent[j].w, 1e-3), 0.0, 1.0) * step(rho, u_pent[j].x);
+    F += u_pent[j].y * cos(5.0 * theta - u_pent[j].z) * wn;
   }
   W += kappa * u_ds * (-ap * pa.z + F);
   // Viscosity (explicit, small) and linear drag with the well profile (implicit).
@@ -797,6 +878,7 @@ void main() {
 uniform sampler2D u_dye;
 uniform float u_srcN;
 uniform vec4 u_src[8];      // rho, first angle, arms, strength
+uniform float u_lock;
 uniform float u_heat[16];   // unorganised amplitude per electrode per band, times gain and quality
 uniform vec4 u_el;
 uniform vec4 u_prho;
@@ -826,9 +908,24 @@ void main() {
     float dr = (rho - pick(u_prho, k)) / pick(u_pw, k);
     c.b += u_ds * kappa * u_heat[i] * exp(-dth * dth - dr * dr);
   }
-  c.rgb = min(c.rgb, vec3(2.0));
-  c.rgb *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
-  gl_FragColor = vec4(c.rgb, 1.0);
+  c.g += u_ds * pb.w;
+  // Second torus: the same sources, a quarter of their spacing round (the two tori stand in quadrature),
+  // in the layer that turns the other way, by the lock.
+  vec4 pc = texture2D(u_pc, vec2(0.5, v_uv.y));
+  vec2 backUp = v_uv - u_ds * kappa * vec2(pc.x, pa.x) / vec2(TAU, SPAN);
+  float m = texture2D(u_dye, backUp).a;
+  m /= 1.0 + kappa * u_ds * pb.y;
+  for (int j = 0; j < 8; j++) {
+    if (float(j) >= u_srcN) break;
+    vec4 sj = u_src[j];
+    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float seg = TAU / sj.z;
+    float dth = (mod(theta - sj.y - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
+    m += u_ds * sj.w * u_lock * exp(-dr * dr - dth * dth);
+  }
+  c = min(c, vec4(2.0));
+  c *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
+  gl_FragColor = vec4(c.rgb, max(m, 0.0) * step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5));
 }`;
 
   // ---------------------------------------------------------------------------
@@ -873,7 +970,7 @@ void main() {
       coh: coh, octv: p.oct, tanpRef: 2 * Math.log(R) / Math.PI,
       profile: { members: members, chains: chains, heat: p.heart == null ? null : 4 * p.heart, vagal: p.heart == null ? null : p.heart,
         breath: p.heart == null ? null : (2 * Math.PI * time / breathPeriod) % (2 * Math.PI), rsa: p.heart == null ? 0 : 12 * p.heart,
-        coupling: p.heart == null ? 0 : p.heart, lock: 0.8, beatAge: p.heart == null ? null : time % hrPeriod },
+        coupling: p.heart == null ? 0 : p.heart, lock: p.lock == null ? 0.8 : p.lock, beatAge: p.heart == null ? null : time % hrPeriod },
     };
   }
 
@@ -966,18 +1063,19 @@ void main() {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       return { t: t };
     }
-    var texPa = profileTex(), texPb = profileTex();
+    var texPa = profileTex(), texPb = profileTex(), texPc = profileTex();
+    var wave = { eta: new Float64Array(SIM_H), prev: new Float64Array(SIM_H), phase: [] };
     function upload(unit, tx, data) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, tx.t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, SIM_H, 0, gl.RGBA, gl.FLOAT, data);
     }
 
-    var cu = ['px', 'ds', 'pa', 'pb', 's'];
+    var cu = ['px', 'ds', 'pa', 'pb', 'pc', 's'];
     var P = {
-      adv: program(SIM_VERT, SIM_ADVECT, cu.concat(['xi', 'el', 'prho', 'pw', 'nu'])),
+      adv: program(SIM_VERT, SIM_ADVECT, cu.concat(['xi', 'el', 'prho', 'pw', 'nu', 'pent'])),
       jac: program(SIM_VERT, SIM_JACOBI, cu),
-      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw'])),
+      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw', 'lock'])),
     };
     var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'inner', 'span'];
     var outs = {};
@@ -994,6 +1092,7 @@ void main() {
       gl.uniform1f(pr.U.ds, ds);
       bind(4, texPa); gl.uniform1i(pr.U.pa, 4);
       bind(5, texPb); gl.uniform1i(pr.U.pb, 5);
+      bind(6, texPc); gl.uniform1i(pr.U.pc, 6);
       gl.uniform4fv(pr.U.el, ELECTRODE);
       gl.uniform4fv(pr.U.prho, PADDLE_RHO);
       gl.uniform4fv(pr.U.pw, PADDLE_W);
@@ -1007,16 +1106,22 @@ void main() {
       simType: simType === gl.FLOAT ? 'float' : 'half float',
       unit: function () { return (this.radius || Math.min(canvas.width, canvas.height) * 0.5) * 0.94; },
       profiles: function () { return prof; },
+      wave: function () { return wave; },
       /** Advance the fluid by one fixed step of session time under drive `d`. */
       step: function (d, ds) {
         last = d;
         prof = buildProfiles(d.profile);
-        upload(4, texPa, prof.pa); upload(5, texPb, prof.pb);
+        waveStep(wave, prof, ds);
+        upload(4, texPa, prof.pa); upload(5, texPb, prof.pb); upload(6, texPc, prof.pc);
         // 1 vorticity
         common(P.adv, ds);
         bind(2, st[0]); gl.uniform1i(P.adv.U.s, 2);
         gl.uniform1fv(P.adv.U.xi, d.xi);
         gl.uniform1f(P.adv.U.nu, PRM.NU_0);
+        var pv = new Float32Array(12);
+        prof.pent.forEach(function (e, i) { pv[i * 4] = e.rho; pv[i * 4 + 1] = e.amp; pv[i * 4 + 2] = wave.phase[e.outer] - wave.phase[e.inner]; pv[i * 4 + 3] = e.lnxe; });
+        for (var pi = prof.pent.length; pi < 3; pi++) pv[pi * 4] = -99;
+        gl.uniform4fv(P.adv.U.pent, pv);
         pass(st[1]); st.reverse();
         // 2 streamfunction
         common(P.jac, ds); gl.uniform1i(P.jac.U.s, 2);
@@ -1030,6 +1135,7 @@ void main() {
         gl.uniform1f(P.dye.U.srcN, ns);
         gl.uniform4fv(P.dye.U.src, sv);
         gl.uniform1fv(P.dye.U.heat, d.heat);
+        gl.uniform1f(P.dye.U.lock, d.profile.lock || 0);
         pass(dye[1]); dye.reverse();
         flow += ds * 0.5 * PRM.B0;
       },
@@ -1075,7 +1181,7 @@ void main() {
   }
 
   root.Vortex = {
-    TAKES: TAKES, create: create, sampleDrive: sampleDrive, buildProfiles: buildProfiles, rhoOf: rhoOf, PHI: PHI, PRM: PRM,
+    TAKES: TAKES, create: create, waveStep: waveStep, sampleDrive: sampleDrive, buildProfiles: buildProfiles, rhoOf: rhoOf, PHI: PHI, PRM: PRM,
     GAMMA: GAMMA, SIM: { W: SIM_W, H: SIM_H, SPAN: SPAN, STEP_HZ: PRM.STEP_HZ },
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -22,8 +22,8 @@ async function worker() {
     const s = shots[next++];
     const i = s.indexOf(':');
     const name = s.slice(0, i), query = s.slice(i + 1);
-    await page.goto(pathToFileURL(resolve(here, 'still.html')).href + '?' + query, { timeout: 600000 });
-    await page.waitForFunction(() => document.title === 'ok' || document.title === 'err', null, { timeout: 600000 });
+    await page.goto(pathToFileURL(resolve(here, 'still.html')).href + '?' + query, { timeout: 1500000 });
+    await page.waitForFunction(() => document.title === 'ok' || document.title === 'err', null, { timeout: 1500000 });
     await page.screenshot({ path: resolve(outDir, name + '.png') });
     console.log(name, await page.title());
   }

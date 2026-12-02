@@ -63,7 +63,7 @@
   .rows { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--s3); row-gap: var(--s1); align-items: center; }
   .rows label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
   .rows output { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 5.5ch; text-align: right; }
-  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; background: transparent; margin: 0; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; margin: 0; }
   input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--track); border-radius: 1px; }
   input[type=range]::-moz-range-track { height: 2px; background: var(--track); border-radius: 1px; }
   input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
@@ -100,6 +100,7 @@
     <label for="rungs">Locked peaks</label><input id="rungs" type="range" min="0" max="4" step="1" value="4"><output id="o-rungs"></output>
     <label for="phi">Golden ratio</label><input id="phi" class="gold" type="range" min="0" max="1" step="0.01" value="1"><output id="o-phi"></output>
     <label for="oct">Octave</label><input id="oct" type="range" min="0" max="1" step="0.01" value="0"><output id="o-oct"></output>
+    <label for="lock">Phase lock</label><input id="lock" type="range" min="0" max="1" step="0.01" value="0.8"><output id="o-lock"></output>
     <label for="heart">Heart</label><input id="heart" type="range" min="0" max="1" step="0.01" value="0"><output id="o-heart"></output>
     <label for="view">Scale</label><input id="view" type="range" min="5.5" max="14" step="0.01" value="11"><output id="o-view"></output>
   </div>
@@ -127,7 +128,7 @@
     return;
   }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var p = { rungs: 4, phi: 1, oct: 0, heart: null };
+  var p = { rungs: 4, phi: 1, oct: 0, heart: null, lock: 0.8 };
   var view = 11, time = 0, DT = 1 / 60;
   var VMIN = 5.5, VMAX = 14;
   var NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
@@ -172,12 +173,14 @@
   bindRange('rungs', function (x) { p.rungs = x; });
   bindRange('phi', function (x) { p.phi = x; });
   bindRange('oct', function (x) { p.oct = x; });
+  bindRange('lock', function (x) { p.lock = x; });
   bindRange('heart', function (x) { p.heart = x < 0.005 ? null : x; });
   bindRange('view', function (x) { view = x; });
   function labels() {
     $('o-rungs').textContent = p.rungs + ' of 4';
     $('o-phi').textContent = p.phi.toFixed(2);
     $('o-oct').textContent = p.oct.toFixed(2);
+    $('o-lock').textContent = p.lock.toFixed(2);
     $('o-heart').textContent = p.heart == null ? 'off' : p.heart.toFixed(2);
     $('o-view').textContent = levelName();
     var s = p.rungs === 0 ? 'Unorganised' : p.rungs < 2 ? 'One rhythm' : (p.phi > 0.5 && p.oct > 0.5) ? 'Both cascades' : p.phi > 0.5 ? 'Golden cascade' : p.oct > 0.5 ? 'Octave cascade' : 'Turbulent';
@@ -236,13 +239,20 @@
     ctx.textBaseline = 'middle';
     // Readouts under the wordmark: golden ratio alignment, octave alignment, chance (same procedure).
     var x0 = Math.max(20, 0), y0 = 64 + (parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0);
-    var rows = [['Golden ratio alignment', m.coh, '#e9c27a'], ['Octave alignment', p.rungs >= 2 ? p.oct : 0, '#eef1f6'], ['Chance level', p.rungs >= 2 ? 0.09 : 0, '#9aa5b8']];
+    // Each alignment is shown with its own chance level, computed by the same procedure.
+    var has = p.rungs >= 2;
+    var rows = [['Golden ratio alignment', has ? m.coh : null, has ? 0.09 : null, '#e9c27a'], ['Octave alignment', has ? p.oct : null, has ? 0.11 : null, '#eef1f6']];
+    ctx.fillStyle = 'rgba(5,7,13,0.66)'; ctx.beginPath(); ctx.roundRect(x0 - 10, y0 - 16, Math.min(W - 2 * x0 + 20, 352), 54, 12); ctx.fill();
     rows.forEach(function (r, i) {
       var y = y0 + i * 22;
-      ctx.fillStyle = 'rgba(154,165,184,0.9)'; ctx.fillText(r[0], x0, y);
-      ctx.fillStyle = 'rgba(238,241,246,0.14)'; ctx.fillRect(x0 + 168, y - 1, 90, 2);
-      ctx.fillStyle = r[2]; ctx.fillRect(x0 + 168, y - 1, 90 * r[1], 2);
-      ctx.fillText(p.rungs >= 2 ? r[1].toFixed(2) : 'none', x0 + 268, y);
+      ctx.fillStyle = '#c3cbd9'; ctx.fillText(r[0], x0, y);
+      ctx.fillStyle = 'rgba(238,241,246,0.22)'; ctx.fillRect(x0 + 152, y - 1, 70, 2);
+      if (r[1] !== null) {
+        ctx.fillStyle = r[3]; ctx.fillRect(x0 + 152, y - 1, 70 * r[1], 2);
+        ctx.fillStyle = '#c3cbd9'; ctx.fillRect(x0 + 152 + 70 * r[2], y - 5, 1, 9);
+      }
+      ctx.fillStyle = '#eef1f6'; ctx.fillText(r[1] === null ? 'none' : r[1].toFixed(2), x0 + 230, y);
+      if (r[2] !== null) { ctx.fillStyle = '#c3cbd9'; ctx.fillText('chance ' + r[2].toFixed(2), x0 + 264, y); }
     });
     if (density < 2 || take.view === 1 || take.view === 3) return;
     // Data: each locked peak is a ring at its own radius (radius stands for frequency).
@@ -280,7 +290,10 @@
     });
     if (p.rungs >= 2) {
       ctx.fillStyle = 'rgba(154,165,184,0.95)'; ctx.textAlign = 'right';
-      ctx.fillText('step ' + m.R.toFixed(3) + (Math.abs(m.R - Vortex.PHI) < 0.004 ? '  golden' : ''), sx + sw, sy - 8); ctx.textAlign = 'left';
+      ctx.textAlign = 'center'; ctx.fillStyle = '#e9c27a';
+      var gl2 = m.list.filter(function (x) { return x.phi; }).sort(function (a, b) { return a.f - b.f; });
+      for (var gi = 1; gi < gl2.length; gi++) ctx.fillText('\u00d7 ' + (gl2[gi].f / gl2[gi - 1].f).toFixed(2), (fx(gl2[gi].f) + fx(gl2[gi - 1].f)) / 2, sy - 8);
+      ctx.textAlign = 'left';
     }
   }
 

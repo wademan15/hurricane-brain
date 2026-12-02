@@ -488,7 +488,34 @@ Sound:
 | A third, distinct bloom when both hold at once | Combined state (`states.both`), and both excess alignments. It must be recognisably neither of the other two |
 | Thinning of the sound | Artifact flag, lost lock, or null |
 
-Hurricane, from the plan's table:
+Vortex, the live picture (2 December 2026). The picture is the fluid simulation of `vortex-physics.md`. Its full variable table is section 9 of that document; this is the part the app binds today, as implemented in `app/src/viz/vortex/drive.ts` (`driveFromFrame`) and stepped by `app/src/viz/vortex/timeline.ts`. One engine field per input. Every input moves to its new measured value on the declared ramp (`viz.ramp_s`); the fluid is stepped only across session time that slow frames have covered, each step using the latest slow frame at or before it, so with no frames nothing moves.
+
+| What you see | Field | On null |
+| --- | --- | --- |
+| A ring for each rhythm, and where it sits | `slow.tracks[j].freq_integrated`, for tracks that are `confirmed`, not a harmonic, with a height | No ring |
+| How strongly a ring turns, and how bright its moisture source is | `slow.tracks[j].height_db` | Not a member |
+| Which rings are joined by inflow (spiral arms), and how many arms | `slow.cascades.phi.tracks`. A cascade track that is not a member breaks the chain at that point | No inflow, no arms |
+| Strength of the arms and of the inflow | `slow.cascades.phi.excess_a` or `excess_b` (the chance setting, section 15) | No chain. At or below chance (excess 0) there is no chain either |
+| The pitch of each annulus | The measured ratio of its two members' integrated frequencies (the same quantity as `slow.pairs[].log_ratio`) | No inflow |
+| Octave rings and the standing wave between them | `slow.cascades.octave.tracks` and `excess_a` or `excess_b` | No chain |
+| Arms and rings together | Nothing of its own: both chains present in the same fluid. `states.both` selects only the words of the text alternative | |
+| Stirring of each electrode's sector at each level | `slow.spectra[e].bands[k].power` and `.above_bg_db` (the background's share of the band power), minus its own running mean (`vortex.stir_mean_tau`), for AF7, AF8, TP9, TP10. Beta and gamma share the innermost level | Paddle off at once, mean frozen |
+| Heat of unorganised activity | The same amplitude, not mean-removed | Off |
+| How hard a paddle acts | `slow.quality[e].usable` and `.clean_fraction` | Zero |
+| Paddles paused | `fast.artifact` | |
+| Heat under the storm (how far the inflow reaches) | `heart.coherence.score` | Reference ocean |
+| Drag on asymmetries | `heart.vagal.vagal_index` | Base drag |
+| Slow swell of the inflow | `heart.respiration.phase`, else `heart.breath_phase`; depth from `heart.rsa_bpm` | No swell |
+| Swell of the whole field | `heart.coupling[]` (`value`, `chance`, `p`, not `suspect_artifact`); and the coupling service's cardiac-phase locking of alpha (`CouplingReading.relations.cardiac`), by the same formula | Zero |
+| Pulse through the inflow | `heart.beats[]` not flagged: time since the latest beat | No pulse |
+| Lock between the two layers; the well | `depth.sync[].wpli`, mean over measured pairs | Zero |
+| Calm water, with the reason shown | No member; reason from channel quality, then spectra, then "no confirmed peak". Frames stopped: the picture stays as it was, veiled, with "No data" | |
+
+Shown beside the picture in Data, never driving it: `slow.cascades.phi.closeness` as golden ratio alignment, `slow.cascades.octave.closeness` as octave alignment, and each one's `chance.a.closeness` or `chance.b.closeness` as its chance level (rule 4); a ring and label at each member's integrated frequency.
+
+In `vortex-physics.md` section 9 and not bound yet, because the solver has no input for them: hemisphere match and balance (the `m = 1` forcing), `depth.lrtc` (memory of the moisture), `band_edges` and `iaf_hz` (the solver's level edges are fixed), fog from channel quality, and pausing the arm sources on `fast.artifact`. `ch2` is not an engine output.
+
+Hurricane, from the plan's table. This is the earlier procedural visualizer (`app/src/viz/hurricane.ts`), now shown only on a device that cannot run the fluid:
 
 | What you see | Field |
 | --- | --- |
@@ -706,6 +733,19 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Coupling: shortest clean stretch, bins, surrogates, edge, smallest shift, threshold | 6 s, 18, 50, 0.5 s, 1 s, z 3 | 9 |
 | Lagged synchrony segment, minimum segments | 1 s, 4 | 9 |
 | Spectrum view: closeness at which an unaligned pair touching a cascade is drawn as the step forming (display only) | 0.3 | 8.3 |
+| Vortex view: declared ramp of every drive input (`viz.ramp_s`) | 0.5 s of session time | 9.1 |
+| Vortex view: running mean of each paddle's unorganised amplitude (`vortex.stir_mean_tau`) | 30 s | 9.1 |
+| Vortex view: a heart frame, a depth frame, a coupling reading is not used when older than | 2.5 s, 2.5 s, 10 s against the slow frame | 9.1 |
+| Vortex view: frames stopped (picture veiled, "No data") after; opacity of the veiled picture | 1 s of wall time; 0.35 | 9.1 |
+| Vortex view: a jump in slow-frame time that restarts the fluid from rest | 2 s (or time running backwards) | 9.1 |
+| Vortex view: steps per drawn frame at most; wall time on stepping per drawn frame | 4; 10 ms | 9.1 |
+| Vortex view: how far the picture may run behind the newest frame before steps are dropped | 2 s of session time | 9.1 |
+| Vortex view: too slow for the device (fallback visualizer) when stepped frames stay further apart than | 100 ms for 5 s | 9.1 |
+| Vortex view: reduced motion, share of session time each step advances the fluid | 0.35 | 9.1 |
+| Vortex view: device pixel ratio cap, narrow (below 700 px) and wide | 1.5, 1.25, and the quality setting's own cap | 9.1 |
+| Vortex view: zoom limits and start (rho at the edge of the circle); wheel, key step | 5.5 to 14, start 11; 0.003 per px, 0.25 | 9.1 |
+| Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
+| Vortex view: a changed state is announced after holding | 2 s | 9.1 |
 
 ## 15. User settings and things to verify
 
