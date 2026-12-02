@@ -643,7 +643,13 @@ export interface ProgramSuggestion {
 export function recommendPrograms(profile: UserProfile): ProgramSuggestion[] {
   const out: ProgramSuggestion[] = [];
   const cal = profile.calibrations.at(-1);
-  if (!cal) return [{ programId: 'calibration', reason: 'Start with calibration so everything else is set to your own signals.' }];
+  // Quick Calm comes first until it has been done a few times: five minutes, heard at once.
+  const quick = profile.sessions.filter((x) => x.programId === 'quick_calm').length;
+  if (quick < 3) out.push({ programId: 'quick_calm', reason: quick ? 'Five minutes, eyes closed. Hear your calm arrive.' : 'Start here: five minutes, eyes closed, and you hear your calm the moment it arrives.' });
+  if (!cal) {
+    out.push({ programId: 'calibration', reason: 'Tune to your alpha (8 min): sets everything else to your own signals.' });
+    return out;
+  }
   if (profile.discoverySessions < 5) out.push({ programId: 'discovery_sampler', reason: `Discovery session ${profile.discoverySessions + 1} of about 5: learning which techniques move your brain.` });
   if (!profile.programs['stillness_soft_landing']) out.push({ programId: 'stillness_soft_landing', reason: 'Everyone\'s first program: quick to feel, and it cleans the signal for the rest.' });
   const alphaEst = profile.estimates.filter((e) => e.state === 'alpha_ec');

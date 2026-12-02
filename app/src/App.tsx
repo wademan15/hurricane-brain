@@ -28,6 +28,9 @@ import { Sentic } from './ui/screens/Sentic';
 import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useProfileInfo, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
+import { Signal } from './ui/screens/Signal';
+import { Coupling } from './ui/screens/Coupling';
+import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
 /** The first four (and More) are the phone's bottom bar; the rest open from More. */
@@ -37,7 +40,9 @@ const NAV: { to: string; label: string; icon: string }[] = [
   { to: 'progress', label: 'Progress', icon: 'progress' },
   { to: 'programs', label: 'Programs', icon: 'programs' },
   { to: 'heart', label: 'Heart', icon: 'heart' },
+  { to: 'coupling', label: 'Coupling', icon: 'coupling' },
   { to: 'depths', label: 'Depths', icon: 'depths' },
+  { to: 'signal', label: 'Signal', icon: 'signal' },
   { to: 'discover', label: 'Discover', icon: 'discover' },
   { to: 'sentic', label: 'Sentic', icon: 'sentic' },
   { to: 'signatures', label: 'Signatures', icon: 'anchor' },
@@ -49,7 +54,7 @@ const NAV: { to: string; label: string; icon: string }[] = [
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions',
+  sleep: 'Sleep', sessions: 'Sessions', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -164,6 +169,15 @@ export function App() {
       break;
     case 'depths':
       screen = <Depths navigate={navigate} />;
+      break;
+    case 'coupling':
+      screen = <Coupling navigate={navigate} />;
+      break;
+    case 'signal':
+      screen = <Signal />;
+      break;
+    case 'sounds':
+      screen = <NightSounds navigate={navigate} />;
       break;
     case 'discover':
       screen = <Discover navigate={navigate} />;

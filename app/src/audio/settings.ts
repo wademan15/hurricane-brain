@@ -69,8 +69,8 @@ export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean',
  *  combined: mind on the soundscape, heart and body on their own layers (breath too if `combinedBreath`)
  *  rhythm: the original rhythm tones, bed and blooms only
  */
-export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm';
-export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm'];
+export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm' | 'program';
+export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm', 'program'];
 export type RewardSound = 'birds' | 'swell' | 'bowl' | 'none';
 export type RecoverySound = 'settle' | 'none';
 /** full: everything for the mode. rewards_only: just the rewards ("just birds"). tracking_only: silent. rhythm_only: rhythm tones, bed, blooms. */

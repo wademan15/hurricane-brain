@@ -70,3 +70,21 @@ self.addEventListener('fetch', (event) => {
     }),
   );
 });
+
+/* Tapping a reminder opens (or focuses) the app, at the session it invites to when it names one. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const open = event.notification.data && typeof event.notification.data.open === 'string' ? event.notification.data.open : null;
+  const target = new URL(open ? `./#/${open.replace(/^#?\/?/, '')}` : './', self.location.href).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+          if (open && 'navigate' in c) c.navigate(target).catch(() => undefined);
+          return c.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});

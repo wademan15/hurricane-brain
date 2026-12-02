@@ -54,6 +54,14 @@ export interface FeedbackInputs {
   rewards?: FeedbackEvent[] | null;
   /** Recovery events (active back to calm, moving back to still). Same rules as rewards. */
   recoveries?: FeedbackEvent[] | null;
+  /**
+   * A training program's reward level 0..1 (the runner's smoothed reward.level), every frame. In
+   * 'program' mode it drives the soundscape: the reward thins and settles it, so the person hears
+   * their target directly. Null outside programs.
+   */
+  programReward?: number | null;
+  /** true while the program's gate holds the reward (artifact, motion, no data): the soundscape fades out. */
+  programGated?: boolean | null;
   /** Sleep state from the sleep module (package D). */
   sleep?: SleepFeedback | null;
 }
