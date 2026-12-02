@@ -89,8 +89,8 @@ export interface VortexInstance {
   profiles(): VortexProfiles | null;
   /** Advance the fluid by `ds` seconds of session time under `drive`. */
   step(drive: VortexDrive, ds: number): void;
-  /** Draw the current state. `viewRho` is the rho at the edge of the vortex circle. */
-  draw(viewRho: number, off?: [number, number]): void;
+  /** Draw the current state. `viewRho` is the rho at the edge of the vortex circle. `pal`: the look's colours, sRGB 0..1. */
+  draw(viewRho: number, off?: [number, number], pal?: { space?: number[]; sea?: number[]; accent?: number[]; gold?: number[]; paper?: number[]; ink?: number[] }): void;
   read(which: 'state' | 'dye'): Float32Array;
   /** Return the fluid to rest without rebuilding anything. */
   reset(): void;

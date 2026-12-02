@@ -236,7 +236,7 @@ export const VIZ_VORTEX = {
   /** Zoom: rho at the edge of the circle. Limits, start, and the steps of wheel, pinch and keys. */
   VIEW_MIN: 5.5,
   VIEW_MAX: 14,
-  VIEW_START: 11,
+  VIEW_START: 12.9,
   /**
    * Automatic framing (until the person zooms): the outermost confirmed ring sits this far inside
    * the edge of the circle, in rho, and the view moves toward that at most this fast, rho per
