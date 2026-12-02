@@ -292,7 +292,8 @@ textarea { resize: vertical; }
 :where(.live[data-view="simple"]) :is(button, .btn) { min-height: 48px; min-width: 48px; }
 .live[data-view="simple"] .simple-word { font-size: 2rem; font-family: var(--font-display); }
 /* Dim: a veil over the screen. Any touch, key or pointer move removes it. No fade, so no flicker. */
-.dim-veil { position: fixed; inset: 0; background: #000; opacity: 0.82; pointer-events: none; z-index: 40; }
+.dim-veil { position: fixed; inset: 0; background: var(--bg); opacity: 0.5; pointer-events: none; z-index: 40; animation: veil-in 600ms ease-out both; }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 0.5; } }
 @media (max-width: 520px) {
   .bar-row { grid-template-columns: minmax(0, 1fr) 4rem; }
   .bar-row .bar-label { grid-column: 1 / -1; }

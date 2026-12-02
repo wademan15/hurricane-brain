@@ -4,6 +4,8 @@ import { Badge, Button, Card, Icon, Note, Segmented } from '../components/kit';
 import { visual } from '../direction';
 import { BandStrip } from '../components/BandStrip';
 import { DataDeck } from '../components/DataDeck';
+import { SimScenePicker } from '../components/SimScene';
+import { InterruptedSession } from '../components/Interrupted';
 import { LiveOrb } from '../components/LiveOrb';
 import { MODE_ICON, MODE_TINT } from '../components/modeLook';
 import { useLiveSignal } from '../state/liveSignal';
@@ -90,7 +92,11 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
     : st.link?.kind === 'replay'
       ? HOME_COPY.replay
       : ready
-        ? HOME_COPY.ready
+        ? sig && sig.sensors.some((x) => x.usable)
+          ? HOME_COPY.ready
+          : sig
+            ? HOME_COPY.noContact
+            : HOME_COPY.waiting
         : waiting
           ? HOME_COPY.waiting
           : st.muse.state === 'requesting'
@@ -104,6 +110,8 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
     if (ready && !st.session && busy === null) void run('quick', () => begin({ kind: 'free' }));
     else if (st.bluetooth && !connected && !museBusy && busy === null) void run('muse', () => controller.connectMuse());
   };
+  // With data flowing and more than Calm chosen, the measurements take the orb's place, under the start button.
+  const showData = !!sig && ap.readouts !== 'minimal';
   const hour = new Date().getHours();
   const greet = hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -114,14 +122,12 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           {greet}, <strong>{info.name}</strong>
           <span className="sr-only"> (Training as {info.name})</span>
         </span>
-        <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
-          <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
-        </div>
-        {sig && ap.readouts !== 'minimal' ? (
-          <div className={`home-data ${ap.readouts === 'full' ? 'full' : ''}`}>
-            {ap.readouts === 'full' ? <DataDeck sig={sig} /> : <BandStrip bands={sig.bands} />}
+        {!st.session ? <InterruptedSession navigate={navigate} /> : null}
+        {showData ? null : (
+          <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
+            <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
           </div>
-        ) : null}
+        )}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>
         <div className="cta">
@@ -143,7 +149,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             {st.muse.name ?? 'Headset'}
             {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
           </span>
-          {st.strap.state === 'none' || st.strap.state === 'idle' ? (
+          {!settings.chestStrap && (st.strap.state === 'none' || st.strap.state === 'idle') ? null : st.strap.state === 'none' || st.strap.state === 'idle' ? (
             <Button size="small" variant="ghost" disabled={!st.bluetooth || strapBusy || busy !== null} onClick={() => run('strap', () => controller.connectStrap())} data-info="A Polar H10 chest strap adds exact heart rate and heart rate variability. Optional.">
               + Connect chest strap
             </Button>
@@ -157,7 +163,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           {connected && !st.session ? (
             <Button size="small" variant="ghost" onClick={() => run('disc', () => controller.disconnect())}>Disconnect</Button>
           ) : null}
-          {st.bluetooth && st.muse.state === 'none' && st.strap.state === 'none' ? (
+          {settings.chestStrap && st.bluetooth && st.muse.state === 'none' && st.strap.state === 'none' ? (
             <Button size="small" variant="ghost" onClick={() => run('heart', () => controller.connectStrap({ heartOnly: true }))} data-info="Train with the chest strap alone: heart rate, variability and breath, no headset.">
               Heart only
             </Button>
@@ -168,7 +174,13 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
             </Button>
           ) : null}
         </div>
-        {!st.bluetooth ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
+        <SimScenePicker />
+        {showData && sig ? (
+          <div className={`home-data ${ap.readouts === 'full' ? 'full' : ''}`}>
+            {ap.readouts === 'full' ? <DataDeck sig={sig} /> : <BandStrip bands={sig.bands} />}
+          </div>
+        ) : null}
+        {!st.bluetooth && controller.simScene === null ? <Note tone="warn">{BLUETOOTH_UNAVAILABLE}</Note> : null}
         {error && error.at !== 'replay' ? <Note tone="bad">{error.text}</Note> : null}
         {st.notice ? (
           <Note tone="warn">

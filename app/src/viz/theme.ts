@@ -27,7 +27,7 @@ export function themeFromCss(el: Element): VizTheme {
   const cs = getComputedStyle(el);
   const out = { ...VIZ_THEME };
   for (const k of Object.keys(VIZ_THEME_CSS) as (keyof VizTheme)[]) {
-    const c = parseCssColor(cs.getPropertyValue(VIZ_THEME_CSS[k]));
+    const c = resolveColor(cs.getPropertyValue(VIZ_THEME_CSS[k]));
     if (c) out[k] = c;
   }
   return out;
@@ -37,4 +37,35 @@ export function themeFromCss(el: Element): VizTheme {
 export function cssVar(el: Element, name: string, fallback: string): string {
   const v = getComputedStyle(el).getPropertyValue(name).trim();
   return v || fallback;
+}
+
+let probe: CanvasRenderingContext2D | null | undefined;
+/**
+ * Any CSS colour (hex, rgb(), oklch(), color-mix(), a named colour) as 0..1 RGB, resolved by the
+ * browser itself, so looks may write their tokens however they like. Null when it cannot be read.
+ */
+export function resolveColor(raw: string): [number, number, number] | null {
+  const direct = parseCssColor(raw);
+  if (direct || !raw.trim()) return direct;
+  if (probe === undefined) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      probe = c.getContext('2d', { willReadFrequently: true });
+    } catch {
+      probe = null;
+    }
+  }
+  if (!probe) return null;
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = '#000';
+  probe.fillStyle = raw.trim();
+  probe.fillRect(0, 0, 1, 1);
+  const d = probe.getImageData(0, 0, 1, 1).data;
+  return d[3] === 0 ? null : [d[0] / 255, d[1] / 255, d[2] / 255];
+}
+
+/** A CSS custom property on `el` as 0..1 RGB, with a fallback. */
+export function cssRgb(el: Element, name: string, fallback: [number, number, number]): [number, number, number] {
+  return resolveColor(getComputedStyle(el).getPropertyValue(name)) ?? fallback;
 }

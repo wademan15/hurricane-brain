@@ -78,7 +78,7 @@ export function AlignmentBars({ live, words }: { live: Live; words: boolean }) {
       <div data-testid="cell-oct"><Bar label="Octave alignment" kind="oct" c={oct} live={live} words={words} /></div>
       <p className="bar-legend small" data-testid="cell-chance">
         <span className="tick-sample a" aria-hidden="true" /> Chance, random peaks: golden {phi ? (words ? chanceWords(phi.chance.a.closeness) : fx(phi.chance.a.closeness)) : none}, octave {oct ? (words ? chanceWords(oct.chance.a.closeness) : fx(oct.chance.a.closeness)) : none}.{' '}
-        <span className="tick-sample b" aria-hidden="true" /> Your own usual pattern: {(phi?.chance.b.closeness.v ?? null) !== null ? 'shown as the dashed tick' : 'not measured (chance B needs about 2 to 3 minutes of data)'}.
+        <span className="tick-sample b" aria-hidden="true" /> Your own baseline: {(phi?.chance.b.closeness.v ?? null) !== null ? 'shown as the dashed tick' : 'not measured (chance B needs about 2 to 3 minutes of data)'}.
       </p>
     </div>
   );

@@ -116,7 +116,7 @@ describe('every null rendering path includes its reason', () => {
     f.cascades.phi.chance.b = { closeness: NULL('warming_up'), p: NULL('warming_up'), p_steps: NULL('warming_up') };
     const html = renderToStaticMarkup(<div><AlignmentTrio live={live(f)} /><AlignmentDetails live={live(f)} chanceDriver="a" /></div>);
     expect(bare(html)).toEqual([]);
-    expect(html).toMatch(/chance B needs about 2 to 3 minutes of data/);
+    expect(html).toMatch(/your own baseline is ready after about 2 to 3 minutes/);
     expect(html).toMatch(/beyond your own usual pattern \(B\)/);
   });
 

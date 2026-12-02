@@ -38,7 +38,7 @@ export function lockedReason(p: Program, profile: UserProfile | null, ageGroup: 
   return 'Not available yet.';
 }
 
-function ProgramCard({ p, profile, ageGroup }: { p: Program; profile: UserProfile | null; ageGroup: AgeGroup | null }) {
+function ProgramCard({ p, profile, ageGroup, strap }: { p: Program; profile: UserProfile | null; ageGroup: AgeGroup | null; strap: boolean }) {
   const locked = lockedReason(p, profile, ageGroup);
   return (
     <section className="card prog-card">
@@ -50,7 +50,7 @@ function ProgramCard({ p, profile, ageGroup }: { p: Program; profile: UserProfil
       <p className="dim" style={{ margin: '6px 0' }}>{p.summary}</p>
       <div className="tag-row">
         {p.requires.eeg ? <Badge>Headset</Badge> : null}
-        {p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : p.requires.heart === 'optional' ? <Badge>Chest strap optional</Badge> : null}
+        {strap && p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : null}
         {locked ? <Badge tone="warn">{locked}</Badge> : null}
       </div>
     </section>
@@ -60,17 +60,18 @@ function ProgramCard({ p, profile, ageGroup }: { p: Program; profile: UserProfil
 export function ProgramList(_props: { navigate: (to: string) => void }) {
   const profile = useProfile();
   const info = useProfileInfo();
+  const strap = useSettings().chestStrap;
   return (
     <div>
       <PageHeader title="Programs" sub="Practices that adapt to you as you go. The science behind each one is in Learn." />
       {GROUPS.map((g) => {
-        const items = PROGRAMS.filter((p) => g.families.includes(p.family));
+        const items = PROGRAMS.filter((p) => g.families.includes(p.family) && (strap || p.requires.heart !== 'required'));
         if (!items.length) return null;
         return (
           <div key={g.title}>
             <h2 data-info={g.blurb}>{g.title}</h2>
             {items.map((p) => (
-              <ProgramCard key={p.id} p={p} profile={profile} ageGroup={info.ageGroup} />
+              <ProgramCard key={p.id} p={p} profile={profile} ageGroup={info.ageGroup} strap={strap} />
             ))}
           </div>
         );
@@ -218,25 +219,17 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       <PageHeader title={program.name} sub={program.summary} />
       <div className="tag-row">
         {program.requires.eeg ? <Badge>Headset</Badge> : null}
-        {program.requires.heart !== 'none' ? <Badge>Chest strap {program.requires.heart}</Badge> : null}
+        {program.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : null}
         {plannedS !== null ? <Badge>About {fmtDuration(plannedS)}</Badge> : null}
       </div>
       {locked ? <Note tone="warn">{locked}</Note> : null}
 
       <Card>
-        <h2>What it is</h2>
+        <h2 data-info={['Before you start:', ...program.safetyNotes, ...program.contraindications, ...cautions].join(' ')}>What it is</h2>
         <p>{program.description}</p>
         <p className="small"><a href={`#/learn/programs/${program.id}`}>The science behind {program.name}</a></p>
       </Card>
 
-      <Card>
-        <h2>Cautions</h2>
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          {[...program.safetyNotes, ...program.contraindications, ...cautions].map((t) => (
-            <li key={t} style={{ marginBottom: 6 }}>{t}</li>
-          ))}
-        </ul>
-      </Card>
 
       <Card>
         <h2>Your choices</h2>

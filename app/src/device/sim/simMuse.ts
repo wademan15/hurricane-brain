@@ -3,9 +3,9 @@
  * without a headset. Its bytes go through the real Muse decoder and the real signal engine, so
  * everything on screen is measured from this signal exactly as from a real headset.
  *
- * The signal is deterministic (seeded) and follows a slow 120 s story: alpha alone, then golden
- * ratio partners join one by one (3.82, 6.18, 10, 16.18 Hz, with 26.18 Hz forming), an octave
- * chain (5, 10, 20 Hz) rises beside it, then it all settles again. Pink background noise per
+ * The signal is deterministic (seeded). Scenes: alpha only (the default: what most people show
+ * most of the time), a golden ratio cascade building (3.82, 6.18, 10, 16.18 Hz, 26.18 Hz forming),
+ * an octave cascade (5, 10, 20 Hz), or a 120 s story with both rising and fading. Pink background noise per
  * sensor, a pulse with breathing variation, and a still head.
  */
 import type { BluetoothLike } from '../ble';
@@ -52,8 +52,35 @@ const window_ = (t: number, a: number, b: number, e: number) => ramp(t, a, a + e
 interface Tone { f: number; uv: number; env: (s: number) => number }
 const PHI = (1 + Math.sqrt(5)) / 2;
 
+/** What the simulator plays. Alpha is what most people show most of the time: one alpha peak, no pair. */
+export type SimScene = 'alpha' | 'golden' | 'octave' | 'story';
+export const SIM_SCENES: { id: SimScene; label: string }[] = [
+  { id: 'alpha', label: 'Alpha only' },
+  { id: 'golden', label: 'Golden ratio cascade' },
+  { id: 'octave', label: 'Octave cascade' },
+  { id: 'story', label: 'Both, building and fading' },
+];
+
+function tonesFor(scene: SimScene): Tone[] {
+  const on = (from: number) => (s: number) => ramp(s, from, from + 8);
+  if (scene === 'alpha') return [{ f: 10, uv: SIM.alphaUv, env: () => 1 }];
+  if (scene === 'golden') return [
+    { f: 10, uv: SIM.alphaUv, env: () => 1 },
+    { f: 10 / PHI, uv: 10, env: on(4) },
+    { f: 10 * PHI, uv: 7, env: on(14) },
+    { f: 10 / PHI / PHI, uv: 12, env: on(24) },
+    { f: 10 * PHI * PHI, uv: 4.5, env: (s) => 0.75 * ramp(s, 40, 70) },
+  ];
+  if (scene === 'octave') return [
+    { f: 10, uv: SIM.alphaUv, env: () => 1 },
+    { f: 5, uv: 9, env: on(4) },
+    { f: 20, uv: 6, env: on(14) },
+  ];
+  return story();
+}
+
 /** The story, one cycle of SIM.cycleS seconds. */
-function tones(): Tone[] {
+function story(): Tone[] {
   const C = SIM.cycleS;
   return [
     { f: 10, uv: SIM.alphaUv, env: () => 1 },
@@ -70,10 +97,14 @@ function tones(): Tone[] {
 
 export interface SimMuse {
   bluetooth: BluetoothLike;
+  scene: SimScene;
+  setScene(scene: SimScene): void;
   stop(): void;
 }
 
-export function createSimMuse(): SimMuse {
+export function createSimMuse(initial: SimScene = 'alpha'): SimMuse {
+  let scene = initial;
+  let sceneT0 = 0;
   let streaming = false;
   let timer: ReturnType<typeof setInterval> | null = null;
   const codes = [1, 3, 4, 5, 6, 7, 9, 10, 11, 0x0f, 0x10, 0x11];
@@ -136,19 +167,23 @@ export function createSimMuse(): SimMuse {
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const gauss = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return (s - 3) * 1.41; };
   const pink = [0, 0, 0, 0];
-  const story = tones();
-  const phase = story.map(() => [0, 0, 0, 0]);
+  let tones = tonesFor(scene);
+  let phase = tones.map(() => [0, 0, 0, 0]);
   let t = 0;
   // Sensor weights: temporal sensors (TP9, TP10) carry slow rhythms more, frontal ones less.
   const W = [1, 0.75, 0.75, 1];
   const sampleUv = (ch: number, tt: number) => {
     pink[ch] = 0.97 * pink[ch] + gauss() * 3;
-    const s = tt % SIM.cycleS;
+    const s = scene === 'story' ? tt % SIM.cycleS : tt - sceneT0;
     let v = pink[ch] + 1.6 * gauss();
-    story.forEach((tone, k) => {
+    tones.forEach((tone, k) => {
       // A slow, small frequency wander, as real rhythms have.
       const f = tone.f * (1 + 0.004 * Math.sin((2 * Math.PI * tt) / (37 + 11 * k)));
-      phase[k][ch] += (2 * Math.PI * f) / 256;
+      // Each rhythm also drifts in phase on its own (the same drift at every sensor), so two
+      // rhythms an octave apart are independent rhythms, not one wave and its harmonic.
+      const n = Math.round(tt * 256);
+      const u = (x: number) => { const r = Math.sin(x) * 43758.5453; return r - Math.floor(r); };
+      phase[k][ch] += (2 * Math.PI * f) / 256 + SIM.phaseDrift * (u(n * 12.9898 + k * 78.233) + u(n * 39.3468 + k * 11.135) - 1);
       v += W[ch] * tone.uv * tone.env(s) * Math.sin(phase[k][ch] + ch * 0.6);
     });
     return v;
@@ -240,6 +275,13 @@ export function createSimMuse(): SimMuse {
   } as unknown as BluetoothLike;
   return {
     bluetooth,
+    get scene() { return scene; },
+    setScene(next: SimScene) {
+      scene = next;
+      sceneT0 = t;
+      tones = tonesFor(next);
+      phase = tones.map(() => [0, 0, 0, 0]);
+    },
     stop() {
       if (timer) clearInterval(timer);
       timer = null;

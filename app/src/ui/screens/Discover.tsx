@@ -7,7 +7,7 @@ import { Badge, Button, Card, Field, Note, PageHeader } from '../components/kit'
 import { IntervalBar } from '../components/IntervalBar';
 import { StartButton } from '../components/StartButton';
 import { fmtDateTime, numberLine } from '../measured';
-import { useProfile, useServices } from '../state/app';
+import { useProfile, useServices, useSettings } from '../state/app';
 
 const LABEL_TEXT: Record<StrategyLabel, { text: string; tone: 'ok' | 'accent' | 'default' | 'warn' }> = {
   strong: { text: 'Strong', tone: 'ok' },
@@ -133,6 +133,7 @@ function QuestionnaireCard({ profile }: { profile: UserProfile }) {
 
 export function Discover({ navigate }: { navigate: (to: string) => void }) {
   const profile = useProfile();
+  const cfg = useSettings();
   if (!profile) return <Card><p>Set up your profile in onboarding first.</p></Card>;
   const cal = profile.calibrations.at(-1);
   const plan = planDiscoverySession(profile);
@@ -199,7 +200,7 @@ export function Discover({ navigate }: { navigate: (to: string) => void }) {
         ) : null}
       </Card>
 
-      <Card>
+      {cfg.chestStrap ? <Card>
         <h2>Resonance breathing rate</h2>
         {res ? (
           <>
@@ -225,7 +226,7 @@ export function Discover({ navigate }: { navigate: (to: string) => void }) {
           <p className="dim">Not found yet. With a chest strap, you breathe with a pacer at five slow rates and the app finds where your heart rhythm swings most.</p>
         )}
         <StartButton req={{ programId: 'hrv_resonance_finding' }} navigate={navigate} variant="default">{res ? 'Find it again' : 'Find your breathing rate'}</StartButton>
-      </Card>
+      </Card> : null}
 
       <Card>
         <h2>Recommended programs</h2>
