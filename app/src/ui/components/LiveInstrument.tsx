@@ -17,7 +17,7 @@
  * and contact. Nothing is drawn over the picture.
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, type SpectrumTrace } from '../../viz';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -246,6 +246,10 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
             <SimScenePicker />
+            <div className="inst-more-looks">
+              <div className="deck-h">Vortex look</div>
+              <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
+            </div>
             {p.more}
           </div>
         </>

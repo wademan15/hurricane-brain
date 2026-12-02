@@ -841,3 +841,4 @@ input.mix-level:disabled { opacity: 0.4; }
 /* phone: Sound and More open as whole pages, not over the picture */
 .inst-phone .inst-more, .inst-phone ~ .mix-sheet, .inst-phone .mix-sheet { position: fixed; inset: 0; max-height: none; height: 100dvh; border-radius: 0; z-index: 60; overflow: auto; background: var(--bg); }
 @media (max-width: 400px) { .inst-phone .inst-name { display: none; } .inst-phone .inst-title .title small { font-size: 0.95rem; color: var(--text); } }
+.inst-more-looks { margin: 4px 0 14px; display: grid; gap: 8px; }
