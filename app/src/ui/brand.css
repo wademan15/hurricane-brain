@@ -830,7 +830,6 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-page-under { flex: none; display: grid; gap: 8px; }
 .inst-page-bands .bands-key { display: none; }
 .inst-page-under > *, .inst-page-under .inst-chains { grid-area: auto; }
-.inst-page-read .inst-word small { white-space: nowrap; }
 /* phone header: contact dots and density beside the timer, on every page */
 .inst-phone .inst-top { flex-wrap: nowrap; gap: 8px; }
 .inst-phone .inst-top .inst-dots { gap: 5px; flex: none; }
@@ -842,3 +841,8 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-phone .inst-more, .inst-phone ~ .mix-sheet, .inst-phone .mix-sheet { position: fixed; inset: 0; max-height: none; height: 100dvh; border-radius: 0; z-index: 60; overflow: auto; background: var(--bg); }
 @media (max-width: 400px) { .inst-phone .inst-name { display: none; } .inst-phone .inst-title .title small { font-size: 0.95rem; color: var(--text); } }
 .inst-more-looks { margin: 4px 0 14px; display: grid; gap: 8px; }
+/* phone top bar: the clock never clips; density shows as its bars only, the name gives way first */
+.inst-phone .inst-top .density-toggle span { display: none; }
+.inst-phone .inst-top .density-toggle { padding-left: 10px; padding-right: 10px; min-width: 44px; }
+.inst-phone .inst-title .title small { white-space: nowrap; overflow: visible; }
+.inst-phone .inst-title { min-width: 3.5em; }

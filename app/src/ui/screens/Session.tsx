@@ -12,7 +12,7 @@ import { AlignmentBars, CascadeChips, OneLine, StepStones, WordsTrio } from '../
 import { plainSentence } from '../stateStatus';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { HemisphereTable, PairTable } from '../components/LiveDetails';
-import { LiveInstrument, useLostFor } from '../components/LiveInstrument';
+import { LiveInstrument, useLostFor, usePhone } from '../components/LiveInstrument';
 import { lookOf } from '../looks';
 import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
@@ -267,7 +267,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   );
   // Test rigs with a software renderer set this so the picture under test is never swapped out.
   const forceVortex = useMemo(() => { try { return localStorage.getItem('cohereah.vortex.force') === '1'; } catch { return false; } }, []);
-  const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' ? 'data' : 'balanced';
+  // On a phone the vortex has a page to itself: no frequency labels on the picture (they are on the other pages).
+  const phone = usePhone();
+  const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' && !phone ? 'data' : 'balanced';
   const picture = useMemo(
     () => (
       <VortexView
