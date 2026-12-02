@@ -198,7 +198,7 @@ export const CHARACTERS: Record<SoundCharacterId, SoundCharacter> = {
     bed: bed([0.75, 1, 1.5, 2, 3, 4], [0.05, 0.2, 0.3, 0.2, 0.12, 0.06], [0.6, 1, 0.7, 0.4, 0.2, 0.1], 4),
     space: space(0.7, 5.5, 1500, 0.13),
     heart: [1, 0.62, 0.34, 0.14, 0.06, 0.02],
-    tiltDb: -3, sub: 0.8, oct: 0, air: 1.5, trimDb: 1.2, bedDb: -2.3,
+    tiltDb: -3, sub: 0.8, oct: 0, air: 1.5, trimDb: -0.8, bedDb: -2.3,
   },
   // A low flute: nearly pure, wrapped in a lot of breath.
   silk: {

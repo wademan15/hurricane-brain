@@ -304,7 +304,7 @@ class Crickets implements Soundscape {
         // One smooth chirp: a raised-cosine window 110 to 200 ms long, no inner pulse train.
         // A still note of the root's own harmonic series: in tune with everything else, never bent.
         const f = P.notes[j] * this.tuning.rootHz;
-        this.chirps.trigger(f, this.rng.range(0.12, 0.25) * lerp(0.6, 1, a), 0.06, this.rng.range(0.16, 0.28), 'hann', 1, 0.08);
+        this.chirps.trigger(f, this.rng.range(0.12, 0.25) * lerp(0.6, 1, a), 0.15, this.rng.range(0.5, 0.9), 'hann', 1, 0.08);
         this.next[j] = this.rng.interval(lerp(P.chirpsPerS[0], P.chirpsPerS[1], a), this.sr);
       }
     }
@@ -383,7 +383,7 @@ export class DropVoice {
         const r = DROP_RATIOS[Math.floor(this.rng.next() * DROP_RATIOS.length)];
         const f = this.tuning.rootHz * this.root * r;
         const roll = f > 700 ? Math.pow(700 / f, 0.5) : 1;
-        this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.02, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
+        this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.12, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
       }
       this.next = this.rng.interval(Math.max(0.02, ratePerS), this.sr);
     }
