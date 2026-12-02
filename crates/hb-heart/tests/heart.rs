@@ -353,7 +353,9 @@ fn ppg_beats_within_15_ms() {
     let nb: usize = f2.iter().map(|f| f.beats.len()).sum();
     println!("noise-only channel: {nb} beats, final source {:?}", f2.last().unwrap().source);
     assert_eq!(nb, 0);
-    assert!(f2.iter().all(|f| f.source == HeartSource::None && f.hr_bpm.why == Reason::NoData));
+    // Optical data is arriving, so the null says why: warming up, then a weak pulse.
+    assert!(f2.iter().all(|f| f.source == HeartSource::None && matches!(f.hr_bpm.why, Reason::WarmingUp | Reason::Weak)), "{:?}", f2.iter().map(|f| (f.t, f.hr_bpm.why)).collect::<Vec<_>>());
+    assert_eq!(f2.last().unwrap().hr_bpm.why, Reason::Weak, "{:?}", f2.iter().map(|f| (f.t, f.hr_bpm.why)).collect::<Vec<_>>());
 }
 
 #[test]

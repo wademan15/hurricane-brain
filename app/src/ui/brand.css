@@ -448,6 +448,7 @@ details > summary:hover { color: var(--accent); }
 .heart-cell { display: grid; justify-items: center; gap: 2px; padding: 6px 0; }
 .heart-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 300; }
 .heart-l { font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
+.heart-why { display: block; font-size: 0.68rem; color: var(--dim); }
 .deck-spec-plot .hb-spectrum-plot { min-height: 0; }
 
 /* the Full data deck outside the live screen draws with the look's own tokens */

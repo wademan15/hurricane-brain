@@ -7,6 +7,20 @@
 //! that is at least `ppg_margin_s` old, so the zero-phase filter has data on both sides of it.
 //! Peaks must pass an adaptive threshold (a fraction of the recent pulse amplitude) and a
 //! refractory period; peak times are refined to sub-sample precision with a parabola.
+//!
+//! Polarity. Reflected light falls as blood volume rises, so on some sensors the raw counts dip
+//! with each pulse. The systolic upstroke is faster than the diastolic fall, so the slope of the
+//! filtered signal is skewed towards the upstroke: a channel whose slope skewness is below
+//! `-ppg_polarity_min_skew` is turned over before scoring and detection, so the detector always
+//! times the systolic peak and never the foot or the dicrotic notch. A stretch with a motion gate
+//! in it leaves the polarity as it was.
+//!
+//! Sample times. The device layer stamps each packet with the session time of its first sample
+//! from the stream's own sample clock, whose rate it trims slowly against EEG (up to a few percent
+//! from nominal, `StreamClock` in the app). So a packet is contiguous with the previous one when it
+//! starts where that packet ended (within two nominal samples), not where the nominal rate counted
+//! from the first packet would put it; and a sample's time is interpolated between the stamps of
+//! the packets around it, so pulse times follow the device layer's clock exactly.
 
 use crate::dsp::{filtfilt_bandpass, median};
 use crate::params::HeartParams;
@@ -29,8 +43,10 @@ pub struct Pulse {
 #[derive(Debug, Clone, Default)]
 pub struct PpgDetector {
     n_ch: usize,
-    anchor_t: f64,
     started: bool,
+    /// (sample index since the segment start, session time) of each packet's first sample, oldest
+    /// first; pruned with the buffers, keeping one stamp at or before `buf_start`.
+    stamps: VecDeque<(u64, f64)>,
     /// Samples received since the anchor.
     n_total: u64,
     /// Ring buffers, one per channel; buf[c][0] is sample index `buf_start`.
@@ -41,6 +57,10 @@ pub struct PpgDetector {
     active_ch: Option<usize>,
     /// Latest quality per channel (None before the first full analysis).
     pub quality: Vec<Option<f64>>,
+    /// Per channel: true when the channel is read upside down (see the module notes).
+    inverted: Vec<bool>,
+    /// Polarity of the active channel when it was last used.
+    active_inverted: bool,
     pending: Option<Candidate>,
     last_pulse_t: Option<f64>,
     last_pulse_segment: u64,
@@ -65,8 +85,9 @@ impl PpgDetector {
 
     fn reset(&mut self, t_first: f64, n_ch: usize) {
         self.n_ch = n_ch;
-        self.anchor_t = t_first;
         self.started = true;
+        self.stamps.clear();
+        self.stamps.push_back((0, t_first));
         self.n_total = 0;
         self.buf = vec![VecDeque::new(); n_ch];
         self.buf_start = 0;
@@ -74,6 +95,7 @@ impl PpgDetector {
         self.region_done = 0;
         self.active_ch = None;
         self.quality = vec![None; n_ch];
+        self.inverted = vec![false; n_ch];
         self.pending = None;
         self.recent_amps.clear();
         self.segment += 1;
@@ -82,9 +104,20 @@ impl PpgDetector {
     /// Time of the newest sample, if any.
     pub fn newest_t(&self, fs: f64) -> Option<f64> {
         if self.started && self.n_total > 0 {
-            Some(self.anchor_t + (self.n_total - 1) as f64 / fs)
+            Some(self.time_of(fs, (self.n_total - 1) as f64))
         } else {
             None
+        }
+    }
+
+    /// Session time of (fractional) sample index `idx` of the current segment: linear between the
+    /// stamps of the packets around it, at the nominal rate past the newest stamp.
+    fn time_of(&self, fs: f64, idx: f64) -> f64 {
+        let k = self.stamps.partition_point(|&(i, _)| (i as f64) <= idx);
+        let (i0, t0) = self.stamps[k.saturating_sub(1)];
+        match self.stamps.get(k) {
+            Some(&(i1, t1)) if k > 0 && i1 > i0 => t0 + (idx - i0 as f64) * (t1 - t0) / (i1 - i0) as f64,
+            _ => t0 + (idx - i0 as f64) / fs,
         }
     }
 
@@ -95,10 +128,14 @@ impl PpgDetector {
             return Vec::new();
         }
         let n_new = data.len() / n_ch;
-        let expected = self.anchor_t + self.n_total as f64 / fs;
-        if !self.started || n_ch != self.n_ch || (t_first - expected).abs() > 2.0 / fs {
+        // Contiguous when this packet starts where the previous one ended (at the nominal rate
+        // over that one packet; the device clock's trimmed rate differs by far less than this).
+        let expected = self.newest_t(fs).map(|t| t + 1.0 / fs);
+        if !self.started || n_ch != self.n_ch || expected.is_none_or(|e| (t_first - e).abs() > 2.0 / fs) {
             // First packet, a change of layout, or a gap: start a new segment.
             self.reset(t_first, n_ch);
+        } else {
+            self.stamps.push_back((self.n_total, t_first));
         }
         for i in 0..n_new {
             for c in 0..n_ch {
@@ -127,6 +164,9 @@ impl PpgDetector {
             }
             self.buf_start += 1;
         }
+        while self.stamps.len() > 1 && self.stamps[1].0 <= self.buf_start {
+            self.stamps.pop_front();
+        }
         std::mem::take(&mut self.out)
     }
 
@@ -149,11 +189,23 @@ impl PpgDetector {
                 filtered.push(None);
                 continue;
             }
-            let y = filtfilt_bandpass(&x, fs, p.ppg_band_lo_hz, p.ppg_band_hi_hz, fs as usize);
+            let mut y = filtfilt_bandpass(&x, fs, p.ppg_band_lo_hz, p.ppg_band_hi_hz, fs as usize);
             // Quality over the newest ppg_quality_window_s of the window, excluding the margin
             // (short, so that a changing heart rate does not smear the autocorrelation).
             let qe = n.saturating_sub((p.ppg_margin_s * fs * 0.5) as usize);
             let qs = qe.saturating_sub((p.ppg_quality_window_s * fs) as usize);
+            // Polarity is read only from a stretch with no motion gate in it: movement is not a pulse.
+            let (qa, qb) = (self.time_of(fs, (ws as usize + qs) as f64), self.time_of(fs, (ws as usize + qe) as f64));
+            let moved = self.gates.iter().any(|&(a, b)| a <= qb && b >= qa);
+            let sk = if moved { 0.0 } else { slope_skewness(&y[qs..qe]) };
+            if sk < -p.ppg_polarity_min_skew {
+                self.inverted[c] = true;
+            } else if sk > p.ppg_polarity_min_skew {
+                self.inverted[c] = false;
+            }
+            if self.inverted[c] {
+                y.iter_mut().for_each(|v| *v = -*v);
+            }
             self.quality[c] = Some(pulse_quality(&y[qs..qe], fs, p.ppg_refractory_s, p.ppg_max_period_s, p.ppg_regularity_tol));
             filtered.push(Some(y));
         }
@@ -178,7 +230,13 @@ impl PpgDetector {
                 chosen = None;
             }
         }
-        if chosen != prev {
+        let turned = chosen.is_some_and(|c| prev == Some(c) && self.inverted[c] != self.active_inverted);
+        if chosen != prev || turned {
+            // A new channel, or the same one turned over: the fiducial changes, so the next
+            // pulse does not continue the previous one.
+            if turned {
+                self.segment += 1;
+            }
             self.pending = None;
             self.recent_amps.clear();
             if chosen.is_none() {
@@ -187,6 +245,9 @@ impl PpgDetector {
             }
         }
         self.active_ch = chosen;
+        if let Some(c) = chosen {
+            self.active_inverted = self.inverted[c];
+        }
 
         // Region to search: [region_start, e - margin), never closer than margin to either end.
         let region_end = e.saturating_sub(margin);
@@ -203,7 +264,7 @@ impl PpgDetector {
         let refr = p.ppg_refractory_s;
 
         // Forget a stale amplitude memory.
-        let region_end_t = self.anchor_t + region_end as f64 / fs;
+        let region_end_t = self.time_of(fs, region_end as f64);
         if let Some(lt) = self.last_pulse_t {
             if region_end_t - lt > p.ppg_amp_reset_s {
                 self.recent_amps.clear();
@@ -226,7 +287,7 @@ impl PpgDetector {
                 continue;
             }
             if !self.gates.is_empty() {
-                let ta = self.anchor_t + abs as f64 / fs;
+                let ta = self.time_of(fs, abs as f64);
                 if self.gates.iter().any(|&(a, b)| ta >= a && ta <= b) {
                     if !self.in_gate {
                         // Entering a gated stretch: a peak already pending before it stands; the
@@ -253,7 +314,7 @@ impl PpgDetector {
             let den = y0 - 2.0 * y1 + y2;
             let d = if den != 0.0 { (0.5 * (y0 - y2) / den).clamp(-0.5, 0.5) } else { 0.0 };
             let amp = y1 - 0.25 * (y0 - y2) * d;
-            let cand = Candidate { t: self.anchor_t + (abs as f64 + d) / fs, amp };
+            let cand = Candidate { t: self.time_of(fs, abs as f64 + d), amp };
             match self.pending.take() {
                 None => self.pending = Some(cand),
                 Some(pd) => {
@@ -329,6 +390,28 @@ fn regularity(y: &[f64], fs: f64, min_period: f64, tol: f64) -> f64 {
     let med = median(&iv);
     let good = iv.windows(2).filter(|w| (w[1] - w[0]).abs() < tol * med).count();
     good as f64 / (iv.len() - 1) as f64
+}
+
+/// Skewness of the first difference: positive when rises are faster than falls.
+fn slope_skewness(y: &[f64]) -> f64 {
+    if y.len() < 3 {
+        return 0.0;
+    }
+    let d: Vec<f64> = y.windows(2).map(|w| w[1] - w[0]).collect();
+    let m = d.iter().sum::<f64>() / d.len() as f64;
+    let (mut m2, mut m3) = (0.0, 0.0);
+    for v in &d {
+        let e = v - m;
+        m2 += e * e;
+        m3 += e * e * e;
+    }
+    m2 /= d.len() as f64;
+    m3 /= d.len() as f64;
+    if m2 > 0.0 {
+        m3 / m2.powf(1.5)
+    } else {
+        0.0
+    }
 }
 
 fn autocorr_peak(y: &[f64], fs: f64, min_period: f64, max_period: f64) -> f64 {
