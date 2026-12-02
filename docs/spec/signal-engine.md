@@ -746,6 +746,9 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: zoom limits and start (rho at the edge of the circle); wheel, key step | 5.5 to 14, start 11; 0.003 per px, 0.25 | 9.1 |
 | Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
+| Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
+| Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
+| Storm picture, medium quality: highest device pixel ratio drawn (display only, VIZ_QUALITY) | 2 | 8.3 |
 
 ## 15. User settings and things to verify
 

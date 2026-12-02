@@ -190,9 +190,10 @@ describe('results and mind layout', () => {
     sessionType: 'free', completed: true, durationS: 120, mind: null, heart: null, body: null, breath: null, alignment: null, reflection: null,
     totals: { minutes: 2, recoveries: 0, rewards: 0, pctCalm: null, pctStill: null, harmony: null, pctHarmonyHigh: null },
   };
-  it('says "not measured" for every missing part, never 0%', () => {
+  it('leaves every unmeasured part off the screen, never 0%', () => {
     const html = renderToStaticMarkup(<SessionResultsView results={base} />);
-    expect(html).toContain('not measured in this session');
+    expect(html).not.toContain('not measured in this session');
+    expect(html).not.toContain('Calm, neutral and active');
     expect(html).not.toMatch(/>0%</);
   });
   it('shows zones, timeline and heart history', () => {

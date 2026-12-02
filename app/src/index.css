@@ -150,6 +150,24 @@ details[open] > summary::before { transform: rotate(45deg); }
 .live-top .title small { display: block; font-weight: 400; color: var(--live-dim); }
 .live-guide { position: absolute; left: 12px; right: 12px; bottom: 10px; text-align: center; font-size: 1.15rem; line-height: 1.4; text-shadow: 0 1px 6px var(--live-bg); pointer-events: none; }
 .live-guide .tether { color: var(--gold); }
+/* First session: three cues and the person's own cascades as nested rings (FirstSession.tsx, CascadeRings.tsx). */
+.first-guide { position: absolute; inset: 64px 12px 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; pointer-events: none; text-align: center; }
+.first-cue { margin: 0; font-weight: 300; font-size: clamp(1.6rem, 6vw, 2.4rem); letter-spacing: 0.04em; color: #f6f1e6; text-shadow: 0 0 18px rgba(0, 0, 0, 0.8); }
+.cr { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.cr-svg { width: min(220px, 52vw); height: auto; overflow: visible; filter: drop-shadow(0 0 10px rgba(0, 0, 0, 0.6)); }
+.cr-svg circle { fill: none; }
+.cr-svg .cr-core { fill: #d9b263; }
+.cr-peak { stroke: rgba(246, 241, 230, 0.28); stroke-width: 1; }
+.cr-phi { stroke: #e7c47c; stroke-width: 2; }
+.cr-oct { stroke: #b4a8f4; stroke-width: 2; stroke-dasharray: 5 4; }
+.cr-phi.cr-lock { stroke: #f3d58f; stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(217, 178, 99, 0.9)); }
+.cr-oct.cr-lock { stroke: #cfc6ff; stroke-width: 3.5; stroke-dasharray: none; filter: drop-shadow(0 0 6px rgba(169, 156, 240, 0.9)); }
+.cr-read { margin: 0; display: grid; gap: 2px; font-size: 0.85rem; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(0, 0, 0, 0.9); }
+.cr-row { display: flex; gap: 8px; justify-content: center; color: rgba(246, 241, 230, 0.7); }
+.cr-row dt { letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.72rem; align-self: center; }
+.cr-row dd { margin: 0; }
+.cr-row-phi dt { color: #e7c47c; } .cr-row-oct dt { color: #b4a8f4; }
+.cr-row.on { color: #f6f1e6; }
 .live-dock { flex: none; background: var(--live-dock-bg); border-top: 1px solid var(--live-border); max-height: 55vh; overflow-y: auto; padding: 0 12px env(safe-area-inset-bottom); }
 .live-strip { position: sticky; top: 0; z-index: 3; background: var(--live-dock-bg); padding: 10px 0 8px; display: grid; gap: 6px; border-bottom: 1px solid var(--live-border); margin-bottom: 8px; }
 .live-strip .chip { justify-self: start; }
@@ -274,7 +292,8 @@ textarea { resize: vertical; }
 :where(.live[data-view="simple"]) :is(button, .btn) { min-height: 48px; min-width: 48px; }
 .live[data-view="simple"] .simple-word { font-size: 2rem; font-family: var(--font-display); }
 /* Dim: a veil over the screen. Any touch, key or pointer move removes it. No fade, so no flicker. */
-.dim-veil { position: fixed; inset: 0; background: #000; opacity: 0.82; pointer-events: none; z-index: 40; }
+.dim-veil { position: fixed; inset: 0; background: var(--bg); opacity: 0.5; pointer-events: none; z-index: 40; animation: veil-in 600ms ease-out both; }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 0.5; } }
 @media (max-width: 520px) {
   .bar-row { grid-template-columns: minmax(0, 1fr) 4rem; }
   .bar-row .bar-label { grid-column: 1 / -1; }

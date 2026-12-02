@@ -12,13 +12,16 @@ import { AlignmentBars, CascadeChips, OneLine, StepStones, WordsTrio } from '../
 import { plainSentence } from '../stateStatus';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { HemisphereTable, PairTable } from '../components/LiveDetails';
-import { DataDeck } from '../components/DataDeck';
+import { LiveInstrument, useLostFor } from '../components/LiveInstrument';
+import { lookOf } from '../looks';
 import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
 import { useAppearance, useController, useCoupling, useProfileInfo, useServices, useSettings } from '../state/app';
 import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
+import { FirstSession } from '../components/FirstSession';
+import type { FirstCue } from '../state/firstCues';
 import { SessionResultsView } from '../components/ResultsView';
 import { LiveHeadset } from '../components/LiveHeadset';
 import { batteryLevel, useContactWatch } from '../state/fit';
@@ -136,13 +139,13 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
       <PageHeader title="Session finished" />
       <Card>
         <p className="dim" data-testid="finished-summary">
-          {f.programName} · {f.completed ? 'completed' : 'ended early'} · {fmtDuration(f.elapsedS)}
+          {f.programName} · {fmtDuration(f.elapsedS)}
           {f.stored ? ' · saved on this device' : ''}
         </p>
-        {f.record ? <BlockTable record={f.record} /> : <p className="dim">A free session has no blocks. Its per-second measures and cascade events are in History.</p>}
+        {f.record ? <BlockTable record={f.record} /> : null}
         {st.notice ? <Note tone="warn">{st.notice}</Note> : null}
       </Card>
-      {f.results ? <SessionResultsView results={f.results} onReflect={f.stored ? (v) => void controller.submitReflection(v) : undefined} /> : null}
+      {f.results ? <SessionResultsView results={f.results} rows={f.keyRows} onReflect={f.stored ? (v) => void controller.submitReflection(v) : undefined} /> : null}
       {f.stored && f.journalOpen ? (
         <Card>
           <JournalForm nowIso={() => new Date().toISOString()} onSave={(j) => void controller.submitJournal(j)} onSkip={() => void controller.submitJournal(null)} />
@@ -187,7 +190,11 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   useWakeLock(!!s && settings.keepScreenOn);
   const lostContact = useContactWatch(settings.fitCheck.contactLossS, !!s);
   const running = !!s || !!replay;
-  const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running);
+  const lostS = useLostFor(liveSig, !!s);
+  // The first session's cues keep the screen bright until "Close your eyes.".
+  const [firstCue, setFirstCue] = useState<FirstCue | null>(null);
+  const guiding = !!s?.firstRun && !s.finished && firstCue !== 'eyes' && firstCue !== 'done';
+  const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running && !guiding);
 
   // The live screen is the only thing in the tab order, and it takes focus when it opens.
   useEffect(() => {
@@ -282,6 +289,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const simple = simpleViewOn(ap, info.ageGroup);
   const plain = plainSentence(live, sig.level);
   const layout = layoutOf(ap.theme);
+  const instrument = !simple;
+  const look = lookOf(ap.look);
   const exitReplay = () => {
     void controller.closeReplay();
     navigate('home');
@@ -339,7 +348,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const numbers = (
     <>
-      {ap.readouts === 'full' ? <DataDeck sig={liveSig} site={site} /> : null}
       {panel === 'spectrum' ? (
         <div>
           <div className="row" style={{ marginBottom: 6 }}>
@@ -449,6 +457,45 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div className="live" data-testid="live-session" data-state={replayDone ? 'finished' : 'running'} data-view={simple ? 'simple' : 'standard'} data-layout={layout} data-readouts={ap.readouts} data-pal={sessionPalette(ap.session, mode)}>
+      {instrument ? (
+        <div inert={eyesClosed}>
+          <LiveInstrument
+            sig={liveSig}
+            name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
+            time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}`}
+            titleRef={titleRef}
+            view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
+            layout={look.layout}
+            trace={look.trace}
+            light={look.light}
+            picture={<div className="inst-storm" key={ap.look}>{hurricane}</div>}
+            tStart={s && !isReplay ? s.tStart : null}
+            overlay={s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
+            stop={stopButton}
+            soundOn={s && !isReplay ? st.soundOn : null}
+            onSound={() => controller.setSoundOn(!st.soundOn)}
+            onEyesClosed={() => setEyesClosed(true)}
+            tuning={s?.mind?.phase === 'calibrating' && s.mind.calibration.plannedS ? Math.min(1, s.mind.calibration.elapsedS / s.mind.calibration.plannedS) : null}
+            lostS={isReplay ? 0 : lostS}
+            onReconnect={() => { void controller.connectMuse().catch(() => {}); }}
+            onEnd={() => setConfirmStop(true)}
+            urgent={
+              <>
+                {s?.ratingRequest && !isReplay ? <div className="inst-urgent"><RatingSheet keys={s.ratingRequest.keys} onDone={(r) => controller.rate(r)} /></div> : null}
+                {replayDone ? <div className="inst-urgent">{notes}</div> : null}
+              </>
+            }
+            more={
+              <div className="stack">
+                {replayDone ? null : notes}
+                {actions}
+                {s?.tether || s?.guidance ? <p className="live-sub">{s?.tether} {s?.guidance}</p> : null}
+              </div>
+            }
+          />
+        </div>
+      ) : (
+      <>
       <div className="live-stage" inert={eyesClosed}>
         {picture}
         <div className="live-top">
@@ -471,6 +518,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           {s?.tether ? <div className="tether">{s.tether}</div> : null}
           {s?.guidance}
         </div>
+        {s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
       </div>
 
       <div className="live-dock" inert={eyesClosed}>
@@ -505,8 +553,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         )}
         {!simple ? actions : null}
       </div>
+      </>
+      )}
 
-      {dimmed && !eyesClosed ? <div className="dim-veil" data-testid="dim-veil" aria-hidden="true" /> : null}
+      {dimmed && !eyesClosed && !instrument ? <div className="dim-veil" data-testid="dim-veil" aria-hidden="true" /> : null}
 
       {eyesClosed ? (
         <button

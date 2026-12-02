@@ -80,7 +80,7 @@ function ChanceLines({ c, live, target, words }: { c: Cascade | null; live: Live
       <div className="chance-row">
         <span className="chance-target">{target}</span>
         <span className="chance-a words" title="Random peaks (chance A)">{chanceWords(a)}</span>
-        {b.v !== null ? <span className="chance-b words" title="Your own usual pattern (chance B)"> / {chanceWords(b)}</span> : null}
+        {b.v !== null ? <span className="chance-b words" title="Your own baseline"> / {chanceWords(b)}</span> : null}
       </div>
     );
   }
@@ -88,7 +88,7 @@ function ChanceLines({ c, live, target, words }: { c: Cascade | null; live: Live
     <div className="chance-row">
       <span className="chance-target">{target}</span>
       <span className="chance-a" title="Random peaks (chance A)"><Fixed m={a} /></span>
-      {b.v !== null ? <span className="chance-b" title="Your own usual pattern (chance B)"> / <Fixed m={b} /></span> : null}
+      {b.v !== null ? <span className="chance-b" title="Your own baseline"> / <Fixed m={b} /></span> : null}
     </div>
   );
 }

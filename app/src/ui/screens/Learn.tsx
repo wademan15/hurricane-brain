@@ -12,7 +12,7 @@ import {
   GOLDEN_RATIO_SCIENCE, NO_ENTRAINMENT, SIGNATURES_SCIENCE, STORE_DESCRIPTION, WELLBEING_POINTS, WELLNESS,
 } from '../../learn/content';
 import {
-  CHILD_HELPER_NOTE, FIT_STEPS, GENERAL_SAFETY, GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, SMALL_HEAD_TIPS, techniqueCautions,
+  FIT_STEPS, GENERAL_SAFETY, GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, SMALL_HEAD_TIPS, techniqueCautions,
 } from '../copy';
 import { Badge, Note, PageHeader } from '../components/kit';
 import { APP_VERSION } from '../session/controller';
@@ -73,7 +73,6 @@ export function Learn({ path }: { path: string[] }) {
         <ol>{FIT_STEPS.map((s) => <li key={s.title} style={{ marginBottom: 8 }}><strong>{s.title}.</strong> {s.text}</li>)}</ol>
         <h3>Smaller heads</h3>
         <ul>{SMALL_HEAD_TIPS.map((t) => <li key={t}>{t}</li>)}</ul>
-        <p className="dim">{CHILD_HELPER_NOTE}</p>
         <h3>Sound</h3>
         <ul>{HEADPHONES.map((t) => <li key={t}>{t}</li>)}</ul>
         <h3>The screen</h3>

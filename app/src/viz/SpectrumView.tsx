@@ -1,8 +1,8 @@
 /**
  * Live spectrum for one site: measured spectrum with the fitted background, the flattened
  * spectrum (spectrum / background), confirmed peaks with frequency and uncertainty, band edges,
- * marker lines where a golden ratio or octave partner of each confirmed peak would sit, and a
- * labelled bridge between the peaks of each measured cascade (bold while that state is active).
+ * and the measured cascades: ×1.62 arcs and a ×2 rail between measured pairs only (bold while
+ * that state is active, the step still forming dashed).
  *
  * Redraws only when a slow frame arrives (or the size changes). Nothing animates.
  * The frequency axis is logarithmic, so equal ratios are equal distances: a golden ratio
@@ -30,7 +30,17 @@ export interface SpectrumViewProps {
   summary?: 'hidden' | 'visible';
   /** 'short' labels peaks with the frequency only and leaves the cascade header to the page (the uncertainty stays in the summary table). */
   labels?: 'full' | 'short';
+  /**
+   * How the flattened spectrum is drawn, so each look carries the data its own way. Every style
+   * draws the same measured bins: a line, a filled area, bars, dots, a curtain (bars fading down)
+   * or a ridge (the last few measured frames stacked, newest in front). Display only.
+   */
+  trace?: SpectrumTrace;
 }
+
+export type SpectrumTrace = 'line' | 'area' | 'ridge' | 'bars' | 'dots' | 'curtain';
+/** Frames kept for the ridge style (display only; each row is a frame that was measured). */
+const RIDGE_FRAMES = 6;
 
 const PHI = (1 + Math.sqrt(5)) / 2;
 /** Closeness at which an unaligned pair touching a chain is drawn as the step forming (display only). */
@@ -73,19 +83,21 @@ function readColors(el: Element): SpecColors {
 
 const now = (): number => performance.now() / 1000;
 
-export function SpectrumView({ source, site, className, style, summary = 'hidden', labels = 'full' }: SpectrumViewProps) {
+export function SpectrumView({ source, site, className, style, summary = 'hidden', labels = 'full', trace = 'line' }: SpectrumViewProps) {
   const summaryId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [frame, setFrame] = useState<SlowFrame | null>(null);
   const [stale, setStale] = useState(false);
   const [size, setSize] = useState({ w: 0, h: 0, dpr: 1 });
+  const ridge = useRef<SlowFrame[]>([]);
 
   useEffect(() => {
     const store = new FrameStore(VIZ_SMOOTHING.PULSE_MIN_INTERVAL_S, now);
     const unsub = source.subscribe((f) => {
       if (f.kind !== 'slow') return;
       store.push(f);
+      ridge.current = [f, ...ridge.current].slice(0, RIDGE_FRAMES);
       setFrame(f);
       setStale(false);
     });
@@ -105,7 +117,7 @@ export function SpectrumView({ source, site, className, style, summary = 'hidden
     if (!plot) return;
     const ro = new ResizeObserver(() => {
       const r = plot.getBoundingClientRect();
-      setSize({ w: r.width, h: r.height, dpr: Math.min(window.devicePixelRatio || 1, 2) });
+      setSize({ w: r.width, h: r.height, dpr: Math.min(window.devicePixelRatio || 1, 3) });
     });
     ro.observe(plot);
     return () => ro.disconnect();
@@ -119,8 +131,8 @@ export function SpectrumView({ source, site, className, style, summary = 'hidden
     const ctx = c.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
-    drawSpectrum(ctx, readColors(c), size.w, size.h, stale ? null : frame, site, frame === null ? 'no_data' : 'stale', labels);
-  }, [frame, stale, site, size, labels]);
+    drawSpectrum(ctx, readColors(c), size.w, size.h, stale ? null : frame, site, frame === null ? 'no_data' : 'stale', labels, trace, ridge.current);
+  }, [frame, stale, site, size, labels, trace]);
 
   const spec = frame?.spectra.find((s) => s.site === site);
   const label =
@@ -207,6 +219,8 @@ function drawSpectrum(
   site: string,
   missingWhy: VizReason,
   labels: 'full' | 'short' = 'full',
+  trace: SpectrumTrace = 'line',
+  history: SlowFrame[] = [],
 ): void {
   ctx.fillStyle = COL.bg;
   ctx.fillRect(0, 0, w, h);
@@ -218,7 +232,7 @@ function drawSpectrum(
   if (!frame || !spec || spec.why !== 'ok' || spec.psd.length === 0) {
     ctx.fillStyle = COL.axis;
     ctx.textAlign = 'center';
-    ctx.fillText(`Spectrum at ${site}: not measured`, w / 2, h / 2 - 10);
+    ctx.fillText(why === 'no_data' || why === 'stale' ? 'Waiting for the headset' : 'No spectrum yet', w / 2, h / 2 - 10);
     ctx.fillText(reasonText(why === 'ok' ? 'not_available' : why), w / 2, h / 2 + 10);
     return;
   }
@@ -229,7 +243,7 @@ function drawSpectrum(
   const padB = 26;
   const gap = 18;
   const plotW = Math.max(10, w - padL - padR);
-  const topH = Math.max(20, (h - padT - padB - gap) * 0.5);
+  const topH = Math.max(20, (h - padT - padB - gap) * (labels === 'short' ? 0.3 : 0.5));
   const botH = Math.max(20, h - padT - padB - gap - topH);
   const topY = padT;
   const botY = padT + topH + gap;
@@ -263,7 +277,10 @@ function drawSpectrum(
   const psdDb = idx.map(([, i]) => db(Math.max(spec.psd[i], 1e-12)));
   const exp = spec.bg_exponent.v;
   const off = spec.bg_offset.v;
-  const bgDb = exp !== null && off !== null ? idx.map(([f]) => 10 * (off - exp * Math.log10(f))) : null;
+  // The background actually divided out: psd / flat, bin by bin (so the drawn curve is the one the peaks are measured against).
+  const bgDb = spec.flat.length === spec.psd.length
+    ? idx.map(([, i]) => db(Math.max(spec.psd[i], 1e-12) / Math.max(spec.flat[i] ?? 1, 1e-6)))
+    : exp !== null && off !== null ? idx.map(([f]) => 10 * (off - exp * Math.log10(f))) : null;
   const all = bgDb ? psdDb.concat(bgDb) : psdDb;
   const yMin = Math.floor(Math.min(...all) / 5) * 5;
   const yMax = Math.ceil(Math.max(...all) / 5) * 5;
@@ -276,10 +293,9 @@ function drawSpectrum(
     ctx.setLineDash([]);
     ctx.fillStyle = COL.axis;
     ctx.textAlign = 'left';
-    ctx.fillText(
-      `spectrum, and fitted background (dashed) 1/f^${fmtNumber(exp!, spec.bg_exponent.se, '')}`,
-      padL + 6, topY + topH - 8,
-    );
+    if (labels === 'full' && exp !== null) {
+      ctx.fillText(`spectrum, and fitted background (dashed) 1/f^${fmtNumber(exp, spec.bg_exponent.se, '')}`, padL + 6, topY + topH - 8);
+    }
   } else {
     ctx.fillStyle = COL.axis;
     ctx.textAlign = 'left';
@@ -299,27 +315,21 @@ function drawSpectrum(
   ctx.lineTo(padL + plotW, YB(0));
   ctx.stroke();
 
-  // Partner markers: where a golden ratio or octave partner of each confirmed peak would sit.
-  for (const t of confirmed) {
-    const f = t.freq.v!;
-    for (const [pf, col, dash] of [
-      [f * PHI, COL.phi, [3, 3]], [f / PHI, COL.phi, [3, 3]],
-      [f * 2, COL.octave, [1, 3]], [f / 2, COL.octave, [1, 3]],
-    ] as [number, string, number[]][]) {
-      if (pf < F_MIN || pf > F_MAX) continue;
-      ctx.strokeStyle = col;
-      ctx.globalAlpha = 0.55;
-      ctx.setLineDash(dash);
-      ctx.beginPath();
-      ctx.moveTo(X(pf), botY);
-      ctx.lineTo(X(pf), botY + botH);
-      ctx.stroke();
-      ctx.setLineDash([]);
+  if (trace === 'ridge') {
+    // Older measured frames behind, each lifted a little and fainter; the newest is the front line.
+    const lift = Math.min(10, botH / 10);
+    history.slice(1).reverse().forEach((old) => {
+      const k0 = history.indexOf(old);
+      const os = old.spectra.find((x) => x.site === site);
+      if (!os || os.why !== 'ok' || os.flat.length !== spec.flat.length) return;
+      ctx.globalAlpha = 0.5 * (1 - k0 / RIDGE_FRAMES);
+      const pts = idx.map(([f, i]) => [X(f), YB(db(Math.max(os.flat[i] ?? 1, 1e-6))) - k0 * lift] as [number, number]);
+      area(ctx, pts, YB(fMin) - k0 * lift, COL.bg, null);
+      line(ctx, pts, COL.flat, 1);
       ctx.globalAlpha = 1;
-    }
+    });
   }
-
-  line(ctx, idx.map(([f], k) => [X(f), YB(flatDb[k])]), COL.flat, 1.4);
+  drawTrace(ctx, idx.map(([f], k) => [X(f), YB(flatDb[k])]), YB(Math.max(fMin, 0)), botY + botH, trace, COL);
 
   // Confirmed peaks: marker, uncertainty bar (±1 standard error), label.
   ctx.textAlign = 'center';
@@ -342,10 +352,12 @@ function drawSpectrum(
   // Legend.
   ctx.textAlign = 'left';
   const ly = botY + 9;
-  ctx.fillStyle = COL.phi;
-  ctx.fillText('golden ratio partner', padL + 6, ly);
-  ctx.fillStyle = COL.octave;
-  ctx.fillText('octave partner', padL + 136, ly);
+  if (labels === 'full') {
+    ctx.fillStyle = COL.phi;
+    ctx.fillText('×1.62 golden ratio', padL + 6, ly);
+    ctx.fillStyle = COL.octave;
+    ctx.fillText('×2 octave', padL + 126, ly);
+  }
   ctx.fillStyle = COL.axis;
   if (labels === 'full') ctx.fillText('flattened: spectrum ÷ background', padL + 236, ly);
 }
@@ -408,7 +420,7 @@ function drawCascades(
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.textAlign = 'center';
-      ctx.fillText(label, (xa + xb) / 2, Math.max(botY + 6, ly));
+      if (withHeader) ctx.fillText(label, (xa + xb) / 2, Math.max(botY + 6, ly));
       ctx.globalAlpha = 1;
       ctx.lineWidth = 1;
     };
@@ -454,7 +466,7 @@ function drawCascades(
       col,
       text: cas.steps > 0
         ? `${kind === 'phi' ? 'golden ratio' : 'octave'} ${cas.steps} step${cas.steps === 1 ? '' : 's'} · ${members.length} peaks · ${active ? 'locked ' : ''}${fmtHold(cas.held_s)}${ch !== null ? ` · chance ${ch.toFixed(2)}` : ''}`
-        : `${kind === 'phi' ? 'golden ratio' : 'octave'}: no aligned pair${ch !== null ? ` · chance ${ch.toFixed(2)}` : ''}`,
+        : `${kind === 'phi' ? 'golden ratio' : 'octave'}: no cascade yet${ch !== null ? ` · chance ${ch.toFixed(2)}` : ''}`,
     });
   }
   if (!withHeader) return;
@@ -506,8 +518,72 @@ function drawPeak(
   let ly = y - 14;
   while (placed.some((p) => Math.abs(p - x) < (labels === 'short' ? 34 : 70)) && ly > 30) ly -= 14;
   placed.push(x);
-  ctx.fillText(labels === 'short' ? f.toFixed(2) : `${fmtNumber(f, se, 'Hz')}${here ? '' : ` (${t.site})`}`, x, ly);
+  ctx.fillText(labels === 'short' ? f.toFixed(1) : `${fmtNumber(f, se, 'Hz')}${here ? '' : ` (${t.site})`}`, x, ly);
   ctx.globalAlpha = 1;
+}
+
+/** The flattened spectrum in the look's own style. `zeroY` is the background line, `floorY` the plot floor. */
+function drawTrace(ctx: CanvasRenderingContext2D, pts: [number, number][], zeroY: number, floorY: number, trace: SpectrumTrace, COL: SpecColors): void {
+  if (pts.length === 0) return;
+  const step = pts.length > 1 ? Math.abs(pts[1][0] - pts[0][0]) : 4;
+  if (trace === 'area' || trace === 'ridge') {
+    area(ctx, pts, floorY, COL.bg, COL.flat);
+    line(ctx, pts, COL.flat, trace === 'ridge' ? 1.6 : 1.8);
+  } else if (trace === 'bars' || trace === 'curtain') {
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      const wBin = Math.max(1, Math.abs((pts[i + 1]?.[0] ?? x + step) - x) * (trace === 'bars' ? 0.62 : 0.9));
+      const top = Math.min(y, zeroY);
+      const hgt = Math.max(1, (trace === 'curtain' ? floorY : zeroY) - top);
+      if (trace === 'curtain') {
+        const g = ctx.createLinearGradient(0, top, 0, floorY);
+        g.addColorStop(0, COL.flat);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.globalAlpha = 0.85;
+      } else {
+        ctx.fillStyle = COL.flat;
+        ctx.globalAlpha = y <= zeroY ? 0.9 : 0.35;
+      }
+      ctx.fillRect(x - wBin / 2, top, wBin, hgt);
+      ctx.globalAlpha = 1;
+    }
+    if (trace === 'curtain') line(ctx, pts, COL.flat, 1);
+  } else if (trace === 'dots') {
+    ctx.fillStyle = COL.flat;
+    for (const [x, y] of pts) {
+      ctx.globalAlpha = y <= zeroY ? 1 : 0.45;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(1.2, Math.min(2.2, step * 0.35)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else {
+    line(ctx, pts, COL.flat, 1.4);
+  }
+}
+
+/** Fill under a curve down to `floorY`, the measured colour fading to the background. */
+function area(ctx: CanvasRenderingContext2D, pts: [number, number][], floorY: number, bg: string, col: string | null): void {
+  if (pts.length === 0) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], floorY);
+  for (const [x, y] of pts) ctx.lineTo(x, y);
+  ctx.lineTo(pts[pts.length - 1][0], floorY);
+  ctx.closePath();
+  if (col) {
+    const top = Math.min(...pts.map((p) => p[1]));
+    const g = ctx.createLinearGradient(0, top, 0, floorY);
+    g.addColorStop(0, col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.globalAlpha *= 0.45;
+    ctx.fill();
+    ctx.globalAlpha /= 0.45;
+  } else {
+    ctx.fillStyle = bg;
+    ctx.fill();
+  }
 }
 
 function line(ctx: CanvasRenderingContext2D, pts: [number, number][], col: string, width: number): void {

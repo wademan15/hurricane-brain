@@ -71,3 +71,18 @@ export {
 export { type Soundscape, createSoundscape, SCAPE_PARAMS } from './soundscapes.ts';
 export { RewardBank, REWARD_PARAMS } from './rewards.ts';
 export { SynthCore, type SynthControl, type SynthStatus, type VoiceControl, type VoiceStatus, type BedControl } from './synth-core.ts';
+export {
+  type SoundCharacter,
+  type SoundCharacterId,
+  CHARACTERS,
+  DEFAULT_CHARACTER,
+  PHI,
+  RichNote,
+  SOUND_CHARACTER_IDS,
+  characterOf,
+  periodicWaveTables,
+} from './timbre.ts';
+export { Space, SPACE_PARAMS, renderInSpace, spaceImpulse } from './space.ts';
+export { PHONE_SPEAKER_HZ, levelSwing, loudnessLufs, phoneSpeaker } from './loudness.ts';
+export { renderCharacterDemo } from './demo.ts';
+export { playCharacterDemo, setWebCharacter, stopCharacterDemo, voiceOscillator, webCharacter } from './web-voice.ts';

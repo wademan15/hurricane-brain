@@ -74,7 +74,7 @@ export function showFixed(m: Measured | null | undefined, dp = 2): Shown {
 }
 
 /** Chance B needs a long history of each peak; until then it is null with 'warming_up' (spec 8.5). */
-export const CHANCE_B_WAIT = 'chance B needs about 2 to 3 minutes of data';
+export const CHANCE_B_WAIT = 'your own baseline is ready after about 2 to 3 minutes';
 
 /** Reason for a null that belongs to chance B: the plain waiting time rather than a generic "warming up". */
 export function reasonB(m: Measured | null | undefined): string {

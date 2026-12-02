@@ -7,6 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
+import { SoundCharacterPicker } from '../components/SoundCharacterPicker';
 import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
@@ -24,7 +25,7 @@ interface Slider {
 }
 
 const SMOOTHING: Slider[] = [
-  { key: 'pitchTauS', label: 'Pitch smoothing', min: 0.02, max: 1, step: 0.01, unit: 's', help: 'The tone glides to a new pitch with this time constant.' },
+  { key: 'pitchTauS', label: 'Pitch smoothing', min: 0.02, max: 4, step: 0.01, unit: 's', help: 'The tone glides to a new pitch with this time constant.' },
   { key: 'toneLoudnessTauS', label: 'Tone loudness smoothing', min: 0.05, max: 2, step: 0.05, unit: 's' },
   { key: 'toneFadeS', label: 'Tone fade in and out', min: 1, max: 10, step: 0.5, unit: 's', help: 'How long a tone takes to fade when its peak is lost or found.' },
   { key: 'warmthTauS', label: 'Warmth smoothing', min: 1, max: 10, step: 0.5, unit: 's' },
@@ -38,7 +39,6 @@ const LEVELS: Slider[] = [
   { key: 'masterDb', label: 'Master volume', min: -60, max: 6, step: 1, unit: 'dB' },
   { key: 'ceilingDb', label: 'Loudest the sound can ever get', min: -40, max: -1, step: 1, unit: 'dBFS', help: 'A hard ceiling. Nothing exceeds it.' },
   { key: 'rolloffStartHz', label: 'Gentle roll-off starts at', min: 200, max: 2000, step: 50, unit: 'Hz' },
-  { key: 'toneHarmonic2', label: 'Second harmonic (helps small speakers)', min: 0, max: 0.3, step: 0.01, unit: '' },
   { key: 'maxVoices', label: 'Most tones at once', min: 1, max: 8, step: 1, unit: '' },
   { key: 'heartLatencyS', label: 'Heartbeat delay', min: 0, max: 2, step: 0.05, unit: 's', help: 'A beat is played this long after it is detected. Raise it if beats are being dropped.' },
 ];
@@ -280,6 +280,11 @@ function SettingsBody() {
       </Card>
 
       <Card>
+        <h2>Sound character</h2>
+        <SoundCharacterPicker />
+      </Card>
+
+      <Card>
         <h2>Soundscapes and feedback</h2>
         <HeadsetSoundSettings />
       </Card>
@@ -351,6 +356,10 @@ function SettingsBody() {
         <label className="check">
           <input type="checkbox" checked={cfg.keepScreenOn} onChange={(e) => settings.update({ keepScreenOn: e.target.checked })} />
           <span>Keep the screen on during a session</span>
+        </label>
+        <label className="check" data-info="Adds Polar H10 chest strap support: exact heart rate and variability, and the programs that need the strap.">
+          <input type="checkbox" checked={cfg.chestStrap} onChange={(e) => settings.update({ chestStrap: e.target.checked })} />
+          <span>Chest strap (beta)</span>
         </label>
       </Card>
 

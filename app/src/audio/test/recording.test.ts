@@ -16,6 +16,8 @@ import type { Frame } from '../../engine/frames.ts';
 import { FrameBinder } from '../bindings.ts';
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch } from '../settings.ts';
 import { SynthCore } from '../synth-core.ts';
+import { levelSwing } from '../loudness.ts';
+import { SOUND_CHARACTER_IDS } from '../timbre.ts';
 import { centroid, spectrum } from './helpers.ts';
 
 const SR = 48000;
@@ -139,6 +141,18 @@ describe.skipIf(!available)('blooms on the both_phi_octave_12db recording', () =
     // content (several voices whose measured pitch wanders) adds some on top.
     expect(worst).toBeLessThan(0.2);
   });
+
+  it('in the space, in every sound character, the bloom envelope still never jumps (under 20% per 250 ms)', () => {
+    // The space is on by default here. A room turns a wandering pitch into level changes; this one
+    // is dense, late and quiet enough that the bloom layer stays under the same limit as dry.
+    const worst: string[] = [];
+    for (const id of SOUND_CHARACTER_IDS) {
+      const sw = levelSwing(render(frames, seconds, { ...bloomOnly, character: id }).left, SR);
+      worst.push(`${id} ${(sw.worst * 100).toFixed(1)}%`);
+      expect(sw.worst, id).toBeLessThan(0.2);
+    }
+    console.log(`bloom layer in the space, worst 250 ms change: ${worst.join(', ')}`);
+  }, 240_000);
 
   it('the combined bloom is audibly distinct from the golden ratio and octave blooms', () => {
     const only = (b: 'phi' | 'octave' | 'both') =>

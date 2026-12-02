@@ -76,7 +76,6 @@ export const PHOTOSENSITIVITY = [
 ];
 
 export const AGE_GROUPS: { value: 'child' | 'teen' | 'adult'; label: string; text: string }[] = [
-  { value: 'child', label: 'Child', text: 'Shorter, simpler sessions with a grown-up helping, a simple live view, and a rhythm check first that tunes the bands to the child.' },
   { value: 'teen', label: 'Teen', text: 'Younger person, using the app on their own or with help.' },
   { value: 'adult', label: 'Adult', text: 'Fully grown.' },
 ];
@@ -122,7 +121,7 @@ export const SMALL_HEAD_TIPS = [
   'A smaller head: wear the band a little lower at the back so the ear sensors sit on the bone behind the ears, and fold the band arms in so it feels snug without pressure.',
   'A thin headband or a hair tie around the back of the band can take up slack. Do not squeeze: it should feel like a comfortable hat.',
   'If the two ear sensors cannot all reach the skin, that is fine: the app tells you which sensors are good, and shows only what it can measure.',
-  'Let the child get settled first. Quiet, sitting or lying down, a few slow breaths. Movement is the biggest source of noise.',
+  'Settle first. Quiet, sitting or lying down, a few slow breaths. Movement is the biggest source of noise.',
 ];
 
 /** Plain words for the live screen, and the glossary that keeps the precise terms. */
@@ -302,6 +301,7 @@ export const HOME_COPY = {
   connecting: 'Ear sensors snug behind the ears, forehead band flat on skin',
   waiting: 'Listening for your first rhythms',
   ready: 'Your signal is live',
+  noContact: 'Settle the headset: no sensor is touching skin yet',
   replay: 'A replay is open',
   noBluetooth: 'Open in Chrome on Android or Windows to connect',
 };

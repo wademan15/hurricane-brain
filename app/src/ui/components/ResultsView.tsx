@@ -4,6 +4,8 @@
  * "how refreshed" reflection. Pure layout over a SessionResults record. Every part that was not
  * measured says so; nothing is shown as zero in its place.
  */
+import type { KeyRow } from '../../storage';
+import { AlignmentChart, hasAlignmentRows } from './AlignmentChart';
 import { useState, type ReactNode } from 'react';
 import type { SessionResults } from '../../results';
 import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
@@ -80,40 +82,46 @@ export function ReflectionSlider({ initial, onSave }: { initial: number | null; 
 /** Which section a session type leads with. */
 const LEAD: Partial<Record<SessionResults['sessionType'], 'mind' | 'heart' | 'body' | 'breath' | 'focus'>> = { mind: 'mind', heart: 'heart', body: 'body', breath: 'breath', focus: 'focus', sleep: 'body' };
 
-export function SessionResultsView({ results: r, onReflect }: { results: SessionResults; onReflect?: (v: number | null) => void }) {
+function mean(rows: KeyRow[] | null, col: string): number | null {
+  if (!rows) return null;
+  let sum = 0;
+  let n = 0;
+  for (const r of rows) { const v = r.cells[col]?.v; if (v != null && Number.isFinite(v)) { sum += v; n++; } }
+  return n ? sum / n : null;
+}
+function chanceOf(rows: KeyRow[] | null, col: 'phi_chance_a' | 'oct_chance_a'): ReactNode {
+  const a = mean(rows, col);
+  return a === null ? null : <small className="gem-ch">chance {a.toFixed(2)}</small>;
+}
+
+export function SessionResultsView({ results: r, onReflect, rows = null }: { results: SessionResults; onReflect?: (v: number | null) => void; rows?: KeyRow[] | null }) {
   const m = r.mind;
   const cal = m?.calibration ?? null;
   const lead = LEAD[r.sessionType] ?? 'mind';
   const order = (['mind', 'heart', 'body', 'breath', 'focus'] as const).slice().sort((a, b) => (a === lead ? -1 : b === lead ? 1 : 0));
   const sections: Record<(typeof order)[number], ReactNode> = {
-    mind: <MindCard key="mind" r={r} cal={cal} />,
-    heart: <HeartCard key="heart" r={r} />,
-    body: <BodyCard key="body" r={r} />,
-    breath: r.breath || r.sessionType === 'breath' ? <BreathCard key="breath" r={r} /> : null,
-    focus: r.focus || r.sessionType === 'focus' ? <FocusCard key="focus" r={r} /> : null,
+    // A section shows only when something in it was measured; the rest stays off the screen.
+    mind: m && m.measuredS > 0 ? <MindCard key="mind" r={r} cal={cal} /> : null,
+    heart: r.heart ? <HeartCard key="heart" r={r} /> : null,
+    body: r.body ? <BodyCard key="body" r={r} /> : null,
+    breath: r.breath ? <BreathCard key="breath" r={r} /> : null,
+    focus: r.focus ? <FocusCard key="focus" r={r} /> : null,
   };
   return (
     <div className="stack" data-testid="session-results" data-lead={lead}>
       <section className="reward-hero" aria-labelledby="reward-title">
         <span className="eyebrow gold">{r.completed ? 'Session complete' : 'Session saved'}</span>
         <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
-        <div className="reward-ring" data-info="Time in the session.">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle className="track" cx="60" cy="60" r="52" />
-            <circle className="fill" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${r.completed ? 100 : 60} 100`} />
-          </svg>
-          <span className="t">{fmtDuration(r.durationS)}</span>
-        </div>
+        {hasAlignmentRows(rows) ? <AlignmentChart rows={rows} /> : null}
         <dl className="reward-gems">
-          <div className="gem" data-info="Moments the soundscape rewarded you for holding the state."><dt>Rewards</dt><dd>{r.totals.rewards}</dd></div>
-          <div className="gem" data-info="Times you came back to calm or stillness after drifting."><dt>Recoveries</dt><dd>{r.totals.recoveries}</dd></div>
           {r.alignment ? (
             <>
-              <div className="gem phi" data-info="Time in golden ratio alignment."><dt>Golden ratio</dt><dd>{fmtDuration(r.alignment.phiS)}</dd></div>
-              <div className="gem oct" data-info="Time in octave alignment."><dt>Octave</dt><dd>{fmtDuration(r.alignment.octaveS)}</dd></div>
+              <div className="gem phi" data-info="Time golden ratio alignment held above the chance level. Under it, the average closeness random peaks reached, measured the same way as yours."><dt>Golden ratio</dt><dd>{fmtDuration(r.alignment.phiS)}{chanceOf(rows, 'phi_chance_a')}</dd></div>
+              <div className="gem oct" data-info="Time octave alignment held above the chance level. Under it, the average closeness random peaks reached, measured the same way as yours."><dt>Octave</dt><dd>{fmtDuration(r.alignment.octaveS)}{chanceOf(rows, 'oct_chance_a')}</dd></div>
               {r.alignment.bothS > 0 ? <div className="gem both" data-info="Time with both alignments at once."><dt>Both</dt><dd>{fmtDuration(r.alignment.bothS)}</dd></div> : null}
             </>
           ) : null}
+          <div className="gem" data-info="How long the session ran."><dt>Length</dt><dd>{fmtDuration(r.durationS)}</dd></div>
         </dl>
       </section>
       {order.map((k) => sections[k])}
@@ -136,7 +144,6 @@ export function SessionResultsView({ results: r, onReflect }: { results: Session
             <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
             <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
           </dl>
-          <p className="small dim">Each state is held only when it beats the chance level; the cascade events in History show the chance levels.</p>
         </Card>
       ) : null}
       {onReflect ? (
@@ -152,7 +159,7 @@ function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResul
   const m = r.mind;
   return (
       <Card>
-        <h3>{MIND_COPY.heading}</h3>
+        <h3 data-info={MIND_COPY.what}>{MIND_COPY.heading}</h3>
         {m && m.measuredS > 0 ? (
           <>
             <ZoneBar label={MIND_ZONE_WORDS.calm} pct={m.pctCalm} />
@@ -170,7 +177,6 @@ function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResul
           <p className="dim">Calm, neutral and active were {RESULTS_COPY.notMeasured}.</p>
         )}
         {cal ? <p className="small">{calibrationLines({ result: cal }).join(' ')}</p> : null}
-        <p className="small dim">{MIND_COPY.what}</p>
       </Card>
   );
 }
@@ -179,7 +185,7 @@ function HeartCard({ r }: { r: SessionResults }) {
   const z = r.heart?.zones ?? null;
   return (
       <Card>
-        <h3>Heart</h3>
+        <h3 data-info={RESULTS_COPY.heartWhat}>Heart</h3>
         {r.heart ? (
           <dl className="kv">
             <dt>Average</dt><dd>{bpm(r.heart.avgBpm)}</dd>
@@ -196,7 +202,6 @@ function HeartCard({ r }: { r: SessionResults }) {
             ) : null}
           </dl>
         ) : <p className="dim">Heart rate was {RESULTS_COPY.notMeasured}.</p>}
-        <p className="small dim">{RESULTS_COPY.heartWhat}</p>
       </Card>
   );
 }
@@ -205,7 +210,7 @@ function BodyCard({ r }: { r: SessionResults }) {
   const z = r.body?.zones ?? null;
   return (
       <Card>
-        <h3>Body</h3>
+        <h3 data-info={RESULTS_COPY.stillWhat}>Body</h3>
         {r.body ? (
           <dl className="kv">
             <dt>Still</dt><dd>{pctText(r.body.pctStill)}</dd>
@@ -218,7 +223,6 @@ function BodyCard({ r }: { r: SessionResults }) {
             ) : null}
           </dl>
         ) : <p className="dim">Stillness was {RESULTS_COPY.notMeasured}.</p>}
-        <p className="small dim">{RESULTS_COPY.stillWhat}</p>
       </Card>
   );
 }
@@ -226,7 +230,7 @@ function BodyCard({ r }: { r: SessionResults }) {
 function BreathCard({ r }: { r: SessionResults }) {
   return (
         <Card>
-          <h3>Breath harmony</h3>
+          <h3 data-info={RESULTS_COPY.harmonyWhat}>Breath harmony</h3>
           {r.breath ? (
             <>
               <ZoneBar label="High (90% and up)" pct={r.breath.pctHigh} />
@@ -235,7 +239,6 @@ function BreathCard({ r }: { r: SessionResults }) {
               <dl className="kv"><dt>Average harmony</dt><dd>{r.breath.mean !== null ? `${Math.round(r.breath.mean * 100)}%` : RESULTS_COPY.notMeasured}</dd></dl>
             </>
           ) : <p className="dim">Breath harmony was {RESULTS_COPY.notMeasured}.</p>}
-          <p className="small dim">{RESULTS_COPY.harmonyWhat}</p>
         </Card>
   );
 }

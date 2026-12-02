@@ -13,7 +13,7 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
-import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
+import { createSimMuse, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -30,13 +30,14 @@ import { StreamOut, type StreamStatus } from '../../stream';
 import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
-  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD,
+  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD, TRAINING_PARAMS,
   type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
 } from '../../training';
 import { CascadeLogger } from './cascadeLog';
 import { CHILD_ENGINE_PARAMS } from './child';
 import { CHILD_RSA_BAND } from '../../heart-training/params';
 import { FrameHub } from './hub';
+import type { KeyRow } from '../../storage';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
@@ -148,6 +149,8 @@ export interface SessionView {
   /** Headset session mode and its planned length (null runs until stopped). */
   sessionMode?: SessionModeId | null;
   durationS?: number | null;
+  /** The first session after the first run (guided cues on the live screen). */
+  firstRun?: boolean;
   /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
   spoken?: boolean;
 }
@@ -164,6 +167,8 @@ export interface FinishedView {
   journalOpen: boolean;
   journal: Journal | null;
   elapsedS: number;
+  /** Per-second rows (for the alignment chart on the results). */
+  keyRows: KeyRow[];
   /** The session's results record (saved for live sessions; computed but not saved for replays). */
   results?: SessionResults | null;
 }
@@ -413,7 +418,16 @@ export class SessionController {
     return this.sim !== null;
   }
 
-  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
+  /** The simulator's scene, or null when the headset is real. */
+  get simScene(): SimScene | null {
+    return this.sim?.scene ?? null;
+  }
+  setSimScene(scene: SimScene): void {
+    this.sim?.setScene(scene);
+    this.set({});
+  }
+
+  async connectMuse(opts: { simulate?: boolean | SimScene } = {}): Promise<void> {
     // A source left idle by a cancelled chooser is not live: a new tap must open the chooser again.
     if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed' && s.state !== 'idle')) return;
     const link = this.ensureLiveLink(false);
@@ -421,7 +435,7 @@ export class SessionController {
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
-      this.sim = createSimMuse();
+      this.sim = createSimMuse(typeof opts.simulate === 'string' ? opts.simulate : 'alpha');
     }
     const dev = opts.simulate
       ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
@@ -663,10 +677,11 @@ export class SessionController {
     await this.beginSession(link, spec, sessionId, 'live');
   }
 
-  async startFree(): Promise<void> {
+  /** A free session. `first`: the hand-off from the first run (no calibration minute, fixed length, guided cues). */
+  async startFree(opts: { first?: boolean } = {}): Promise<void> {
     const link = this.requireLive();
     const now = this.now();
-    await this.beginSession(link, freeSessionSpec(), this.nextSessionId(now, null), 'live');
+    await this.beginSession(link, freeSessionSpec(opts), this.nextSessionId(now, null), 'live');
   }
 
   /**
@@ -747,6 +762,8 @@ export class SessionController {
     // The calibration minute and mind index config is fixed now and kept in the spec (so a replay is identical).
     if (!spec.mind) {
       spec = { ...spec, mind: mindConfigFor({ sessionType: sessionTypeOf(spec), calibration: mode === 'live' ? settings.calibration : null, mind: mode === 'live' ? settings.mind : null, profile: mode === 'live' ? this.deps.getProfile() : null }) };
+      // The first session goes straight to the person's own rhythms: no calibration minute.
+      if (spec.firstRun && spec.mind) spec = { ...spec, mind: { ...spec.mind, calibration: { ...spec.mind.calibration, on: false } } };
     }
     const sampler = new KeyRowSampler();
     sampler.start(t0);
@@ -768,6 +785,12 @@ export class SessionController {
     a.view.sessionMode = modeSpec?.mode ?? null;
     a.view.durationS = modeSpec?.durationS ?? null;
     a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : null;
+    if (spec.firstRun) {
+      a.view.firstRun = true;
+      a.view.durationS = TRAINING_PARAMS.firstSessionS;
+      a.endAtT = t0 + TRAINING_PARAMS.firstSessionS;
+      programName = 'First session';
+    }
     const hf = mergeHeadsetFeedback(settings.headsetFeedback);
     a.feedback = new FeedbackTracker({ kinds: eventKindsFor(sessionType, hf.mode), focusDrivesIndex: sessionType === 'focus' });
     if (programName === 'Free session' && modeSpec) programName = MODE_NAMES[modeSpec.mode];
@@ -790,7 +813,10 @@ export class SessionController {
         document.addEventListener('visibilitychange', onHide);
         const onLeave = () => { if (this.active === a) void this.saveRecordingSnapshot(link, true); };
         window.addEventListener('pagehide', onLeave);
-        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); };
+        // A reload or a closed tab ends a running session: ask first (the browser shows its own prompt).
+        const onBefore = (e: BeforeUnloadEvent) => { if (this.active === a) { void this.saveRecordingSnapshot(link, true); e.preventDefault(); e.returnValue = ''; } };
+        window.addEventListener('beforeunload', onBefore);
+        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); window.removeEventListener('beforeunload', onBefore); };
       }
     }
     this.audioActive = mode === 'live' ? settings.soundOn : this.audioActive;
@@ -1171,7 +1197,7 @@ export class SessionController {
       session: null,
       finished: {
         sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results,
+        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results, keyRows: a.sampler.rows,
       },
     });
   }
