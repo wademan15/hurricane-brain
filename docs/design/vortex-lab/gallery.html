@@ -1,0 +1,1604 @@
+<title>Cohereah Vortex</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: the live simulation fills the screen; one glass panel of controls sits in the bottom third. */
+  :root {
+    color-scheme: dark;
+    --ground: #05070d;
+    --ink: #eef1f6;
+    --ink-dim: #9aa5b8;
+    --gold: #e9c27a;
+    --panel: rgba(10, 14, 24, 0.62);
+    --line: rgba(233, 194, 122, 0.22);
+    --track: rgba(238, 241, 246, 0.16);
+    --display: 'Raleway', 'Helvetica Neue', Arial, sans-serif;
+    --text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  }
+  html, body { height: 100%; }
+  body { background: var(--ground); color: var(--ink); font-family: var(--text); font-size: 15px; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #over { pointer-events: none; }
+  .top {
+    background: linear-gradient(rgba(5,7,13,0.78), rgba(5,7,13,0)); padding-bottom: 96px;
+    position: fixed; left: 0; right: 0; top: 0; z-index: 2;
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--s4));
+    padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+    display: flex; justify-content: space-between; align-items: baseline; pointer-events: none;
+  }
+  .mark { font-family: var(--display); font-weight: 300; letter-spacing: 0.3em; font-size: 15px; }
+  .mark b { font-weight: 300; color: var(--gold); }
+  .state { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-dim); text-align: right; }
+  .panel {
+    position: fixed; z-index: 2; left: 50%; transform: translateX(-50%); bottom: 0;
+    width: min(100%, 560px); box-sizing: border-box;
+    padding-block: var(--s3) calc(env(safe-area-inset-bottom, 0px) + var(--s3));
+    padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+    background: var(--panel); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+    border-top: 1px solid var(--line); border-radius: 20px 20px 0 0;
+    display: flex; flex-direction: column; gap: var(--s2);
+    transition: transform 420ms cubic-bezier(.2,.8,.2,1);
+  }
+  .panel.down { transform: translateX(-50%) translateY(calc(100% - 64px - env(safe-area-inset-bottom, 0px))); }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 48px; }
+  .name { font-family: var(--display); font-weight: 300; font-size: 24px; letter-spacing: 0.02em; line-height: 1.1; }
+  .line { color: var(--ink-dim); font-size: 13px; line-height: 1.4; margin: -8px 0 0; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .icon { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; flex: none; background: rgba(238,241,246,0.06); transition: background 120ms; }
+  .icon:active { background: rgba(238,241,246,0.18); }
+  .icon svg { width: 20px; height: 20px; stroke: var(--ink); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 300ms; }
+  .panel.down .icon.fold svg { transform: rotate(180deg); }
+  .takes { display: flex; gap: var(--s2); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -4px; padding: 4px; }
+  .takes::-webkit-scrollbar { display: none; }
+  .takes button {
+    scroll-snap-align: start; flex: none; min-height: 48px; padding: 0 var(--s4); border-radius: 24px; white-space: nowrap;
+    font-size: 13px; color: var(--ink-dim); background: rgba(238,241,246,0.06); transition: background 120ms, color 120ms;
+  }
+  .takes button:active { background: rgba(238,241,246,0.18); }
+  .takes button[aria-pressed="true"] { color: #1a1408; background: var(--gold); font-weight: 600; }
+  .takes .num { font-variant-numeric: tabular-nums; opacity: 0.7; margin-right: 6px; }
+  .rows { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--s3); row-gap: var(--s1); align-items: center; }
+  .rows label { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-dim); }
+  .rows output { font-variant-numeric: tabular-nums; font-size: 13px; min-width: 5.5ch; text-align: right; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; margin: 0; }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--track); border-radius: 1px; }
+  input[type=range]::-moz-range-track { height: 2px; background: var(--track); border-radius: 1px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -10px; border-radius: 50%; background: var(--ink); box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--ink); }
+  input.gold::-webkit-slider-thumb { background: var(--gold); }
+  input.gold::-moz-range-thumb { background: var(--gold); }
+  .seg { display: flex; background: rgba(238,241,246,0.06); border-radius: 24px; padding: 4px; }
+  .seg button { flex: 1; min-height: 40px; border-radius: 20px; font-size: 13px; color: var(--ink-dim); }
+  .seg button[aria-pressed="true"] { background: rgba(238,241,246,0.16); color: var(--ink); }
+  .err { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-dim); z-index: 3; }
+  @media (min-width: 900px) {
+    .panel { left: auto; right: 24px; bottom: 24px; transform: none; width: 400px; border-radius: 20px; border: 1px solid var(--line); }
+    .panel.down { transform: translateY(calc(100% - 72px)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel, .icon svg { transition: none; } }
+</style>
+
+<div id="stage">
+  <canvas id="gl" role="img" aria-label="Live vortex simulation"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+</div>
+<div class="top">
+  <div class="mark">CO<b>HERE</b>AH</div>
+  <div class="state" id="state"></div>
+</div>
+<section class="panel" id="panel" aria-label="Looks and sample signal">
+  <div class="head">
+    <div class="name" id="name"></div>
+    <button class="icon fold" id="fold" aria-label="Hide or show controls"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+  <p class="line" id="line"></p>
+  <div class="takes" id="takes"></div>
+  <div class="rows">
+    <label for="rungs">Locked peaks</label><input id="rungs" type="range" min="0" max="4" step="1" value="4"><output id="o-rungs"></output>
+    <label for="phi">Golden ratio</label><input id="phi" class="gold" type="range" min="0" max="1" step="0.01" value="1"><output id="o-phi"></output>
+    <label for="oct">Octave</label><input id="oct" type="range" min="0" max="1" step="0.01" value="0"><output id="o-oct"></output>
+    <label for="noise">Unorganised</label><input id="noise" type="range" min="0" max="1" step="0.01" value="0.5"><output id="o-noise"></output>
+    <label for="lock">Phase lock</label><input id="lock" type="range" min="0" max="1" step="0.01" value="0.8"><output id="o-lock"></output>
+    <label for="heart">Heart</label><input id="heart" type="range" min="0" max="1" step="0.01" value="0"><output id="o-heart"></output>
+    <label for="view">Scale</label><input id="view" type="range" min="5.5" max="14" step="0.01" value="11"><output id="o-view"></output>
+  </div>
+  <div class="seg" role="group" aria-label="How much data to show">
+    <button data-d="0" aria-pressed="false">Calm</button>
+    <button data-d="1" aria-pressed="true">Balanced</button>
+    <button data-d="2" aria-pressed="false">Data</button>
+  </div>
+</section>
+
+<script>
+/*
+ * Vortex lab: the nested, scale-invariant vortex family.
+ *
+ * One field, drawn in log-polar space (rho = ln r, theta). A zoom is a shift in rho, so the same
+ * mathematics draws every scale. Four nested levels, fastest rhythm innermost:
+ *   level 0  atom       (beta / gamma member)
+ *   level 1  whirlpool  (alpha member)
+ *   level 2  hurricane  (theta member)
+ *   level 3  galaxy     (delta member)
+ * The eye of each vortex holds the next one. Radius stands for frequency: r = (f0 / f) ^ GAMMA,
+ * so when neighbouring members sit a golden ratio apart every level is the same size step
+ * (phi ^ GAMMA) and one unbroken golden spiral threads all of them.
+ *
+ * Nothing here has a clock. Motion comes only from `rot` and `flow`, which the caller advances
+ * from a measured frequency. Same inputs, same picture.
+ */
+(function (root) {
+  'use strict';
+
+  var TAKES = [
+    { id: 1, key: 'powers', name: 'Powers of Phi', style: 0, view: 0, line: 'Dive from galaxy to atom. Each eye holds the next world.' },
+    { id: 2, key: 'mandala', name: 'Mandala', style: 0, view: 1, line: 'All four scales at once, ring inside ring.' },
+    { id: 3, key: 'orbit', name: 'Orbit', style: 0, view: 2, line: 'Seen from above and to the side, like a craft passing over.' },
+    { id: 4, key: 'funnel', name: 'Funnel', style: 0, view: 3, line: 'The vortex from the side. Atom at the tip, galaxy at the rim.' },
+    { id: 5, key: 'thread', name: 'Gold Thread', style: 1, view: 0, line: 'Engraved gold line. Noise is wood grain, a cascade is guilloche.' },
+    { id: 6, key: 'dust', name: 'Dust', style: 2, view: 0, line: 'Only points of light. They gather into arms when the cascade is real.' },
+    { id: 7, key: 'sumi', name: 'Sumi', style: 3, view: 0, line: 'Ink on paper. One brush stroke per locked peak.' },
+    { id: 8, key: 'plasma', name: 'Plasma', style: 4, view: 0, line: 'Soft colour, one hue per band, no hard edge anywhere.' },
+    { id: 9, key: 'orbital', name: 'Orbital', style: 5, view: 0, line: 'Every scale drawn as an electron cloud, coloured by phase.' },
+    { id: 10, key: 'relief', name: 'Porcelain', style: 6, view: 0, line: 'Carved white relief. Gold fills the grooves as it locks.' },
+    { id: 11, key: 'moonwater', name: 'Moonwater', style: 7, view: 0, line: 'Night water at every scale. Calm is a flat sea.' },
+    { id: 12, key: 'infrared', name: 'Infrared', style: 8, view: 0, line: 'Storm-satellite heat map. Structure reads as temperature.' },
+    { id: 99, key: 'debug', name: 'Raw tracers', style: 9, view: 4, line: 'debug' },
+  ];
+
+  var VERT = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+
+  function frag(style, view) {
+    return [
+      '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+      'precision highp float;',
+      '#else',
+      'precision mediump float;',
+      '#endif',
+      '#define STYLE ' + style,
+      '#define VIEW ' + view,
+      FRAG_BODY,
+    ].join('\n');
+  }
+
+  var FRAG_BODY = `
+#define TAU 6.28318530718
+#define PI 3.14159265359
+#define LN2 0.6931472
+
+uniform vec2 u_res;
+uniform float u_unit;      // pixels per storm unit
+uniform vec2 u_off;        // centre offset from the middle of the canvas, pixels
+uniform sampler2D u_noise; // RGBA: periodic smooth noise with 8, 16, 32, 64 cells
+uniform sampler2D u_hash;  // white noise, nearest
+uniform float u_view;      // which level sits in the middle of the screen, 0..3
+uniform float u_rot;       // rotation phase, radians (from the measured dominant frequency)
+uniform vec2 u_flow;       // two flow phases 0..1, half a cycle apart
+uniform float u_n;         // arms = locked golden ratio members
+uniform float u_b;         // winding, cot(pitch)
+uniform float u_coh;       // golden ratio alignment beyond chance 0..1
+uniform float u_oct;       // octave alignment beyond chance 0..1
+uniform float u_both;      // combined state 0..1
+uniform float u_pres;      // any confirmed peak 0..1
+uniform float u_ring[8];   // rho of each confirmed member's ring, inside to outside
+uniform float u_skin[8];   // skin of the annulus inside each ring: 0 atom, 1 whirlpool, 2 hurricane, 3 galaxy
+uniform float u_ringN;
+uniform float u_inner;     // width of the annulus inside the innermost ring
+uniform vec2 u_span;       // innermost and outermost rho worth showing
+uniform sampler2D u_dye;   // simulation tracers: r arms, g rings, b unorganised
+uniform vec2 u_sim;        // rho0, span of the simulation grid
+
+float sat(float x) { return clamp(x, 0.0, 1.0); }
+// Smooth step that is also defined when the edges are given high-to-low.
+float ss(float a, float b, float x) { float u = clamp((x - a) / (b - a), 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }
+vec4 nz(vec2 uv) { return texture2D(u_noise, uv); }
+vec4 hs(vec2 c) { return texture2D(u_hash, (c + 0.5) / 256.0); }
+float fbm4(vec4 n) { return dot(n, vec4(0.42, 0.28, 0.18, 0.12)); }
+float pick(vec4 v, float k) {
+  return k < 0.5 ? v.x : (k < 1.5 ? v.y : (k < 2.5 ? v.z : v.w));
+}
+
+struct Fld {
+  float k;      // level 0..3 (may be -1 inside the nucleus, 4 outside)
+  float t;      // 0 at the level's eye wall, 1 at its rim
+  float rho;    // log radius, 0 at the galaxy rim
+  float psi;    // angle along which arms are constant
+  float amp;
+  float arm;    // 0..1 arm profile
+  float slope;  // d arm / d psi, signed
+  float dens;   // structure density 0..1 (arms when coherent, blotches when not)
+  float st;     // streak noise along the arms
+  float fn2;    // finer isotropic noise (rigid)
+  float fil;    // fine filaments along the arms
+  float blot;   // coarse isotropic turbulence
+  float order;  // 0 turbulence .. 1 arms
+  float turb;   // unorganised structure 0..1
+  float rin;    // rho of the innermost edge
+  float fn;     // fine noise
+  float ring;   // octave ring profile 0..1
+  float bead;   // arm crossing ring 0..1
+  vec2 across;  // screen direction across the arm
+  float can;    // canopy aloft
+  float lam;    // arm structure alone
+  float rim;    // thin line at each confirmed rhythm's own radius
+};
+
+float armProfile(float psi, float n, float sharp, out float slope) {
+  float c = cos(n * psi);
+  float a = 0.5 + 0.5 * c;
+  float v = pow(a, sharp);
+  slope = -sin(n * psi) * sharp * pow(a + 0.001, sharp - 1.0) * 0.5;
+  return v;
+}
+
+// Smooth (cubic B-spline) read of the tracers, so a grid cell never shows as a facet.
+vec4 dyeSmooth(vec2 uv) {
+  vec2 res = vec2(256.0, 768.0);
+  vec2 st = uv * res - 0.5;
+  vec2 i = floor(st), fr = st - i;
+  vec2 w0 = (1.0 - fr) * (1.0 - fr) * (1.0 - fr) / 6.0;
+  vec2 w1 = (4.0 - 6.0 * fr * fr + 3.0 * fr * fr * fr) / 6.0;
+  vec2 w3 = fr * fr * fr / 6.0;
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 g0 = w0 + w1, g1 = w2 + w3;
+  vec2 h0 = (i - 0.5 + w1 / g0) / res, h1 = (i + 1.5 + w3 / g1) / res;
+  return (texture2D(u_dye, vec2(h0.x, h0.y)) * g0.x + texture2D(u_dye, vec2(h1.x, h0.y)) * g1.x) * g0.y
+       + (texture2D(u_dye, vec2(h0.x, h1.y)) * g0.x + texture2D(u_dye, vec2(h1.x, h1.y)) * g1.x) * g1.y;
+}
+
+Fld field(float rho, float theta, vec2 rhat) {
+  Fld f;
+  // Which member's annulus is this? k is its skin, t runs 0 at the next ring in to 1 at its own ring.
+  f.k = 4.0; f.t = 0.0; f.rim = 0.0;
+  float prev = u_ring[0] - u_inner;
+  float found = 0.0;
+  if (rho < prev) { f.k = -1.0; found = 1.0; }
+  for (int i = 0; i < 8; i++) {
+    if (float(i) < u_ringN && found < 0.5) {
+      if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; }
+      prev = u_ring[i];
+      f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
+    }
+  }
+  f.rin = u_ring[0] - u_inner;
+  f.rho = rho;
+  f.amp = step(0.0, f.k) * step(f.k, 3.5);
+
+  float dev = 0.0;
+
+  float th = theta;
+  float psi0 = th - u_b * rho;
+
+  // Differential flow inside each level, as two blended phases so it never winds up.
+  float om = 1.0;
+  float w1 = 1.0 - abs(2.0 * u_flow.x - 1.0);
+  float o1 = om * (u_flow.x - 0.5) * 0.9 / TAU;
+  float o2 = om * (u_flow.y - 0.5) * 0.9 / TAU;
+  vec2 q = vec2(psi0 / TAU, rho / TAU);
+  // Coarse streaks along the arms, then fine filaments.
+  vec4 n = mix(nz(vec2(q.x + o2 + 0.37, q.y * 0.45 + 0.61)), nz(vec2(q.x + o1, q.y * 0.45 + 0.13)), w1);
+  vec4 n2 = mix(nz(vec2((q.x + o2) * 3.0 + 0.11, q.y * 1.9 + 0.43)), nz(vec2((q.x + o1) * 3.0 + 0.71, q.y * 1.9 + 0.29)), w1);
+  // Isotropic turbulence in plain log-polar space (no arm bias), coarse and fine.
+  vec2 qt = vec2(th / TAU, rho / TAU);
+  vec4 tn = mix(nz(qt + vec2(o2 + 0.5, 0.77)), nz(qt + vec2(o1, 0.21)), w1);
+  vec4 tf = mix(nz((qt + vec2(o2, 0.0)) * 4.0 + 0.19), nz((qt + vec2(o1, 0.0)) * 4.0 + 0.83), w1);
+
+  f.st = sat((fbm4(n) - 0.5) * 1.5 + 0.5);
+  f.fil = sat((dot(n2, vec4(0.34, 0.30, 0.22, 0.14)) - 0.5) * 2.0 + 0.5);
+  f.fn = sat((dot(tf, vec4(0.20, 0.30, 0.28, 0.22)) - 0.5) * 2.4 + 0.5);
+  f.fn2 = sat((dot(nz(qt * 11.0 + 0.57), vec4(0.3, 0.3, 0.25, 0.15)) - 0.5) * 2.4 + 0.5);
+  float blot = sat((fbm4(tn) - 0.5) * 1.5 + 0.5);
+  f.blot = blot;
+
+  // The simulated tracers. Everything structural comes from here.
+  vec2 suv = vec2(theta / TAU, (rho - u_sim.x) / u_sim.y);
+  vec4 dye = dyeSmooth(suv) * step(0.0, suv.y) * step(suv.y, 1.0);
+  f.psi = psi0 + dev;
+  f.can = sat(dye.a);
+  f.arm = max(sat(dye.r), 0.75 * f.can);
+  f.order = ss(0.04, 0.45, f.arm);        // from the tracer, not from the alignment number
+  float ragged = f.arm * 1.35 + (f.st - 0.5) * 0.35 + (f.fil - 0.5) * 0.22 + (f.fn - 0.5) * 0.30;
+  float lam = ss(0.22, 0.95, ragged) * ss(0.02, 0.22, f.arm);
+  float tur = sat(dye.b);
+  float turb = ss(0.10, 0.65, tur * 1.3 + (blot - 0.5) * 0.4 + (f.fn - 0.5) * 0.25) * ss(0.01, 0.14, tur);
+  f.turb = turb;
+  f.dens = max(lam, turb * 0.8);
+  f.lam = lam;
+  f.ring = ss(0.12, 1.10, dye.g) * (0.45 + 0.75 * f.fn + 0.45 * (f.blot - 0.5));
+  f.bead = ss(0.45, 0.9, f.arm) * ss(0.30, 0.8, dye.g) * u_both;
+  // Relief from the screen-space gradient of the structure.
+  vec2 gr = vec2(dFdx(f.dens), dFdy(f.dens)) * 9.0;
+  f.slope = length(gr);
+  f.across = gr / max(f.slope, 1e-4);
+  return f;
+}
+// ---------------------------------------------------------------------------
+// Views: screen point -> (rho, theta)
+// ---------------------------------------------------------------------------
+const vec3 LIGHT = vec3(-0.45, 0.62, 0.64);
+
+float starLayer(vec2 q, float m, float dens) {
+  vec2 g = q * m;
+  vec2 c = floor(g);
+  vec2 fr = fract(g);
+  vec4 h = hs(vec2(mod(c.x, m), mod(c.y, 256.0)));
+  vec2 d = fr - (0.2 + 0.6 * h.xy);
+  float on = step(1.0 - dens, h.z);
+  return on * exp(-dot(d, d) * mix(60.0, 260.0, h.w)) * (0.35 + 0.65 * h.w);
+}
+
+vec3 tone(vec3 c) {
+  c = max(c, 0.0);
+  c = c / (1.0 + c * 0.55);
+  return pow(c, vec3(0.4545));
+}
+
+// ---------------------------------------------------------------------------
+// Style 0: four real materials, nested.
+// ---------------------------------------------------------------------------
+#if STYLE == 0
+vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
+  float lit = dot(f.across, LIGHT.xy);
+  float relief = f.slope * lit;
+  vec3 col;
+  float a = f.amp * u_pres;
+  float t = f.t;
+  vec3 space = vec3(0.0012, 0.0016, 0.0045);
+  // One arm is never the twin of the next.
+  float vary = 0.80 + 0.20 * cos(f.psi + 1.0) * f.order;
+  if (f.k > 3.5) {
+    float s = starLayer(vec2(theta / TAU, f.rho / TAU), 128.0, 0.07);
+    col = space + vec3(0.75, 0.82, 1.0) * s * 0.35;
+  } else if (f.k > 2.5) {
+    // Galaxy: exponential disc, star clouds along the arms, dust on their inner edge, warm bulge.
+    float env = ss(1.02, 0.97, t) * ss(0.03, 0.22, t);
+    float d = ss(0.06, 0.70, f.arm + (f.st - 0.5) * 0.16 + (f.fil - 0.5) * 0.08) * env * a * vary;
+    float haze = f.turb * env * a;
+    float grain = 0.70 + 1.0 * f.fil * f.fn + 0.25 * f.fn2;
+    float glow = ss(0.03, 0.60, f.arm) * env * a;
+    vec2 q = vec2(theta / TAU, f.rho / TAU);
+    float s = starLayer(q, 256.0, 0.05 + 0.60 * d) * 0.8 + starLayer(q + 0.37, 128.0, 0.04 + 0.45 * d)
+            + starLayer(q + 0.61, 64.0, 0.02 + 0.25 * d * d) * 1.5;
+    col = space;
+    col += vec3(0.085, 0.090, 0.105) * haze * (0.55 + 0.9 * f.blot);
+    col += vec3(0.085, 0.058, 0.036) * glow;
+    col += vec3(0.16, 0.24, 0.55) * d * (1.0 - d) * grain * 0.25;
+    col += vec3(0.55, 0.66, 0.95) * d * d * grain * 0.15;
+    col += vec3(1.0, 0.60, 0.17) * (d * 0.55 + d * d * 2.00) * f.order;
+    float knot = starLayer(q + 0.83, 64.0, 0.30 * d * d) + starLayer(q + 0.47, 128.0, 0.22 * d * d);
+    col += vec3(1.0, 0.22, 0.40) * knot * 1.6;
+    float dust = ss(0.52, 0.78, f.fil) * (0.4 + 0.6 * f.st) * d;
+    col *= 1.0 - 0.55 * dust;
+    col += vec3(0.92, 0.95, 1.0) * s * (0.25 + 2.0 * d);
+    float bulge = exp(-t * 7.0) * ss(0.0, 0.05, t);
+    col += vec3(1.0, 0.70, 0.36) * bulge * 1.7 * a * f.arm * (0.75 + 0.5 * f.fn);
+    col += vec3(1.0, 0.80, 0.50) * f.ring * env * 1.2 * a;
+  } else if (f.k > 1.5) {
+    // Hurricane on a planet: central dense overcast with a sharp eye, rain bands, open ocean.
+    vec3 ocean = vec3(0.0030, 0.015, 0.050) * (0.7 + 0.7 * f.fn);
+    float puff = (f.fn - 0.5) * 0.40 + (f.fn2 - 0.5) * 0.25 + (f.blot - 0.5) * 0.30 + (f.fil - 0.5) * 0.30;
+    float nn = max(u_n, 1.0);
+    float cover = f.dens * a;
+    float cdo = ss(0.55, 1.0, f.arm);
+    float c = ss(0.30, 0.62, cover + puff * 0.8);
+    float groove = (f.fil - 0.5) * 0.30;
+    float tops = 0.60 + 0.9 * relief + groove + 0.55 * (f.fn - 0.5) + 0.75 * (f.fn2 - 0.5) + 0.25 * (f.fil - 0.5) + 0.16 * cdo;
+    float armShare = f.arm / max(f.arm + f.turb, 1e-3);
+    vec3 lit0 = mix(vec3(0.17, 0.21, 0.28), mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.86, 0.58), 0.45 * f.order), armShare);
+    vec3 cloud = mix(vec3(0.10, 0.16, 0.30), lit0, sat(mix(0.55, tops, armShare)));
+    cloud = mix(cloud, vec3(0.30, 0.40, 0.56), ss(0.62, 0.30, cover + puff * 0.8) * 0.6);
+    col = mix(ocean * (1.0 - 0.55 * sat(cover * 1.3)), cloud, c);
+    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - c * 0.6);
+    float limb = ss(0.955, 0.99, t);
+    col = mix(col, vec3(0.04, 0.20, 0.60), limb * 0.6);
+    col *= 1.0 - ss(0.985, 0.998, t);
+    col += vec3(0.16, 0.45, 1.0) * exp(-pow((t - 0.994) / 0.006, 2.0)) * 0.55;
+    col += space;
+  } else if (f.k > 0.5) {
+    // Whirlpool in the eye's open water: fine ripple lines, glints, foam, a dark throat.
+    float env = ss(1.0, 0.97, t) * ss(0.0, 0.12, t);
+    vec3 water = mix(vec3(0.0030, 0.015, 0.050), vec3(0.0, 0.050, 0.070), a * ss(1.0, 0.35, t));
+    float nn = max(u_n, 1.0);
+    float rip = sin(f.psi * nn * 6.0 + f.st * 10.0) * f.arm + (f.fil - 0.5) * 2.0 * f.turb;
+    float rip2 = sin(f.psi * nn * 17.0 + f.fil * 14.0) * f.arm;
+    float h = f.dens * vary * env * a;
+    float sl = (relief * 0.9 + (rip * 0.42 + rip2 * 0.20) * lit) * env * a;
+    float spec = pow(sat(0.50 + sl), 16.0);
+    col = water * (0.75 + 0.6 * f.fn);
+    col += vec3(0.0, 0.11, 0.14) * h * (0.7 + 0.5 * rip);
+    col *= 1.0 + 0.5 * sl;
+    col += vec3(0.78, 0.94, 1.0) * spec * 1.5 * env;
+    float foam = ss(0.50, 0.95, h * (0.20 + 1.5 * f.fil * (0.5 + f.fn))) * ss(0.75, 0.12, t);
+    col = mix(col, vec3(0.84, 0.95, 0.97), foam * 0.9);
+    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.8 * a;
+    // The throat.
+    col *= mix(1.0, ss(0.0, 0.30, t), 0.97 * a);
+  } else {
+    // Atom: a stippled probability cloud in shells, around a small warm nucleus.
+    float rr = exp(f.rho - f.rin);              // 1 at the atom's inner edge, 0 at the centre
+    float inside = step(-0.5, f.k);
+    float tt = inside * t;
+    float nodes = 2.0;
+    float radial = pow(abs(sin(PI * tt * nodes)), 1.2) * mix(1.0, 0.55, tt);
+    float sgn = sin(PI * tt * nodes) >= 0.0 ? 0.0 : PI;
+    float nn = max(floor(u_n + 0.5), 1.0);
+    float lob = 0.5 + 0.5 * cos(nn * (f.psi + u_b * 0.72 * f.rho) + sgn);
+    float lobes = 0.30 + 0.70 * f.arm;
+    float p = radial * lobes * a * inside;
+    vec4 h1 = hs(gl_FragCoord.xy);
+    vec4 h2 = hs(floor(gl_FragCoord.xy * 0.5) + 37.0);
+    float dots = step(1.0 - p * 0.50, h1.x) * 0.9 + step(1.0 - p * p * 0.30, h2.y) * 0.7;
+    vec3 c1 = vec3(0.40, 0.20, 1.0), c2 = vec3(0.16, 0.78, 1.0);
+    vec3 cc = mix(c1, c2, sgn > 1.0 ? 1.0 : 0.0);
+    cc = mix(vec3(0.5, 0.6, 1.0), cc, f.order);
+    col = vec3(0.0, 0.002, 0.006);
+    col += cc * p * 0.50 + cc * dots * 0.8 + vec3(0.9, 0.95, 1.0) * p * p * 0.6;
+    col += vec3(1.0, 0.82, 0.5) * f.ring * radial * 0.9 * a;
+    float na = u_pres * step(0.5, u_ringN);
+    col += vec3(1.0, 0.66, 0.30) * (exp(-pow(rr / 0.30, 2.0)) * 3.5 + exp(-rr * 2.2) * 0.35) * na;
+    col += vec3(1.0, 0.95, 0.85) * exp(-pow(rr / 0.10, 2.0)) * 4.0 * na;
+  }
+  col += vec3(1.0, 0.80, 0.42) * f.bead * 2.6 * a;
+  // Every confirmed rhythm shows as a fine ring at its own radius, cascade or not.
+  col += vec3(0.50, 0.62, 0.95) * f.rim * 0.22 * u_pres;
+  // Calm water when nothing is confirmed.
+  vec3 calm = vec3(0.0030, 0.012, 0.034) * (0.8 + 0.5 * nz(vec2(theta / TAU, f.rho / TAU * 0.6)).g);
+  return mix(calm, col, ss(0.0, 1.0, u_pres));
+}
+#endif
+
+// ---------------------------------------------------------------------------
+// Styles 1..8: one material at every scale.
+// ---------------------------------------------------------------------------
+vec3 bandHue(float k) {
+  if (k < 0.5) return vec3(1.0, 0.78, 0.36);
+  if (k < 1.5) return vec3(0.16, 0.86, 0.80);
+  if (k < 2.5) return vec3(0.66, 0.36, 1.0);
+  return vec3(0.22, 0.34, 1.0);
+}
+
+vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
+  float a = f.amp * u_pres;
+  float t = f.t;
+  float env = ss(0.0, 0.04, t) * ss(1.0, 0.985, t);
+  float lit = dot(f.across, LIGHT.xy);
+  vec3 col = vec3(0.0);
+  float inside = step(-0.5, f.k) * step(f.k, 3.5);
+#if STYLE == 1
+  // Gold Thread: fine engraved lines of constant psi. Line count doubles each level inward.
+  vec3 ink = vec3(0.020, 0.022, 0.034);
+  float lines = 24.0;
+  float u = f.psi / TAU * lines * max(u_n, 1.0);
+  float w = fwidth(u) * 1.2 + 0.02;
+  float ln = 1.0 - ss(0.0, w + 0.10, abs(fract(u) - 0.5) * 2.0 - 0.0);
+  ln = ss(0.0, 1.0, 1.0 - abs(fract(u) - 0.5) * 2.0 / (0.16 + w));
+  float weight = f.dens * a;
+  vec3 gold = mix(vec3(0.55, 0.50, 0.44), vec3(1.0, 0.80, 0.42), ss(0.0, 0.7, u_coh));
+  col = ink + gold * sat(ln) * weight * (0.35 + 0.9 * env);
+  float rw = fwidth(f.rho / LN2) * 1.5;
+  col += vec3(1.0, 0.90, 0.70) * f.ring * a * 0.9;
+  col += vec3(1.0, 0.92, 0.75) * exp(-pow((t - 0.02) / 0.02, 2.0)) * a * 0.5 * inside;
+  col = mix(ink, col, inside * 0.999 + 0.001);
+  col += vec3(1.0, 0.86, 0.55) * f.bead * 2.5 * a;
+  vec3 calm = ink;
+#elif STYLE == 2
+  // Dust: points only.
+  vec3 sky = vec3(0.012, 0.012, 0.020);
+  vec2 q = vec2(theta / TAU, f.rho / TAU);
+  float d = f.dens * env * a;
+  float base = 0.05 * a * inside;
+  float s = starLayer(q, 256.0, base + 0.75 * d) * 0.8
+          + starLayer(q + 0.31, 128.0, base + 0.60 * d)
+          + starLayer(q + 0.57, 64.0, 0.02 * a + 0.35 * d * d) * 1.6;
+  vec3 tint = mix(vec3(0.80, 0.86, 1.0), vec3(1.0, 0.84, 0.55), ss(0.3, 0.9, u_coh) * f.arm);
+  col = sky + tint * s * 1.7 + tint * d * d * 0.10;
+  col += vec3(1.0, 0.86, 0.6) * f.ring * a * 0.35 * (0.5 + s * 3.0);
+  col += vec3(1.0, 0.86, 0.55) * f.bead * 2.5 * a;
+  vec3 calm = sky;
+#elif STYLE == 3
+  // Sumi: ink on warm paper.
+  vec4 g = nz(gl_FragCoord.xy / 190.0);
+  vec3 paper = vec3(0.945, 0.925, 0.885) * (0.965 + 0.05 * g.a + 0.03 * g.b);
+  float d = f.dens * env * a;
+  float edge = d * (0.55 + 0.9 * f.st) + 0.10 * (f.fn - 0.5);
+  float wash = ss(0.18, 0.85, edge);
+  float core = ss(0.48, 0.70, edge);
+  float dry = ss(0.35, 0.55, nz(vec2(f.psi / TAU * 8.0, f.rho / TAU * 0.6)).a);
+  vec3 inkc = vec3(0.070, 0.075, 0.095);
+  col = mix(paper, mix(paper, inkc, 0.42), wash * 0.9);
+  col = mix(col, inkc, core * mix(0.55, 0.96, dry));
+  float enso = f.ring * a * (0.5 + 0.5 * dry);
+  col = mix(col, inkc, sat(enso) * 0.8);
+  col = mix(col, vec3(0.76, 0.52, 0.16), sat(f.bead * 3.0 * a));
+  col = mix(paper, col, inside);
+  vec3 calm = paper;
+#elif STYLE == 4
+  // Plasma: soft colour, one hue per band.
+  vec3 night = vec3(0.016, 0.014, 0.034);
+  float soft = max(f.arm, 0.55 * f.turb);
+  float tb = ss(0.80, 1.0, t);
+  vec3 hue = mix(bandHue(clamp(f.k, 0.0, 3.0)), bandHue(clamp(f.k + 1.0, 0.0, 3.0)), tb * 0.5);
+  float a2 = a;
+  float glow = soft * a2 * inside;
+  col = night + hue * glow * (0.55 + 0.5 * sin(PI * t)) + hue * hue * glow * glow * 0.6;
+  col += vec3(1.0, 0.90, 0.75) * f.ring * a * 0.35;
+  col += vec3(1.0, 0.9, 0.7) * f.bead * 1.6 * a;
+  vec3 calm = night;
+#elif STYLE == 5
+  // Orbital: stippled electron cloud, coloured by the sign of the wave.
+  vec3 black = vec3(0.010, 0.010, 0.018);
+  float nn = max(floor(u_n + 0.5), 1.0);
+  float wave = cos(nn * 0.5 * f.psi + 0.0);
+  float ord = f.order;
+  float ang = max(f.arm, 0.5 * f.turb);
+  wave = f.arm - 1.5 * f.can + 1e-3;     // sign: which torus the tracer belongs to
+  float rad = pow(sin(PI * t), 1.2) * (0.55 + 0.45 * cos(TAU * t * 1.0 + PI));
+  rad = pow(sin(PI * t), 1.1);
+  float p = ang * rad * a * inside;
+  vec4 h = hs(floor(gl_FragCoord.xy / 1.0));
+  vec4 h2 = hs(floor(gl_FragCoord.xy / 2.0) + 91.0);
+  float dots = step(1.0 - p * 0.62, h.x) + step(1.0 - p * p * 0.45, h2.y) * 0.8;
+  vec3 pos = vec3(0.30, 0.82, 1.0), neg = vec3(1.0, 0.42, 0.62);
+  vec3 ph = mix(mix(vec3(0.72, 0.76, 0.9), pos, ord), mix(vec3(0.72, 0.76, 0.9), neg, ord), step(wave, 0.0));
+  col = black + ph * dots * 0.9 + ph * p * p * 0.35;
+  col += vec3(1.0, 0.88, 0.6) * f.ring * a * 0.5;
+  col += vec3(1.0, 0.88, 0.6) * f.bead * 2.0 * a;
+  vec3 calm = black;
+#elif STYLE == 6
+  // Porcelain: carved relief under one light, gold in the grooves.
+  float d = f.dens * env * a;
+  float hgt = d + f.ring * a * 0.8;
+  float sl = f.slope * env * a * lit * 1.5 + (f.st - 0.5) * 0.10 * a;
+  float ringSl = 0.0;
+  float sh = 0.80 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
+  vec3 clay = vec3(0.940, 0.925, 0.900);
+  col = clay * sat(sh) + vec3(0.02, 0.03, 0.05) * (1.0 - sat(sh));
+  float groove = ss(0.30, 0.04, f.arm) * env * a * ss(0.35, 0.9, u_coh);
+  vec3 gilt = vec3(0.80, 0.60, 0.24) * (0.75 + 0.6 * f.st + 0.5 * pow(sat(0.5 + lit * 0.5), 6.0));
+  col = mix(col, gilt, groove * 0.92);
+  col = mix(col, vec3(0.95, 0.78, 0.36), sat(f.bead * 3.0 * a));
+  float lip = exp(-pow((t - 0.015) / 0.02, 2.0)) * a * inside;
+  col *= 1.0 - 0.25 * lip;
+  col = mix(clay * 0.80, col, inside * 0.9 + 0.1);
+  vec3 calm = clay * 0.80;
+#elif STYLE == 7
+  // Moonwater: a night sea at every scale.
+  float d = f.dens * env * a;
+  float sl = f.slope * env * a * 1.4 + (f.fn - 0.5) * 0.5 * (0.25 + a * 0.4);
+  vec2 nrm = f.across * sl;
+  vec3 N = normalize(vec3(-nrm * 0.9, 1.0));
+  vec3 H = normalize(LIGHT + vec3(0.0, 0.0, 1.0));
+  float spec = pow(sat(dot(N, H)), 90.0);
+  float sheen = pow(sat(dot(N, H)), 9.0);
+  float fres = pow(1.0 - sat(N.z), 2.0);
+  vec3 deep = mix(vec3(0.004, 0.016, 0.030), vec3(0.012, 0.050, 0.085), ss(0.0, 0.5, t));
+  col = deep + vec3(0.02, 0.15, 0.19) * d * 0.8;
+  col += vec3(0.30, 0.42, 0.60) * fres * 1.5 + vec3(0.36, 0.46, 0.62) * sheen * 0.35;
+  vec3 glint = mix(vec3(0.92, 0.96, 1.0), vec3(1.0, 0.86, 0.58), ss(0.3, 0.9, u_coh));
+  col += glint * spec * 1.6;
+  float foam = ss(0.80, 1.0, d * (0.6 + 0.7 * f.st));
+  col = mix(col, vec3(0.86, 0.93, 0.96), foam * 0.7);
+  col *= mix(1.0, ss(0.0, 0.14, t) * 0.8 + 0.2, a);
+  col += vec3(1.0, 0.86, 0.55) * f.bead * 2.4 * a;
+  col = mix(deep * 0.9, col, inside * 0.9 + 0.1);
+  N = normalize(vec3((f.fn - 0.5) * 0.2 * rhat, 1.0));
+  vec3 calm = vec3(0.008, 0.034, 0.060) + vec3(0.36, 0.46, 0.62) * pow(sat(dot(N, H)), 9.0) * 0.3;
+#elif STYLE == 9
+  col = texture2D(u_dye, vec2(theta / TAU, (f.rho - u_sim.x) / u_sim.y)).rgb;
+  vec3 calm = vec3(0.0);
+#else
+  // Infrared: enhanced satellite palette, stepped.
+  float d = f.dens * env * a + f.ring * a * 0.6;
+  d = sat(d * (0.7 + 0.5 * f.st) + exp(-pow((t - 0.10) / 0.06, 2.0)) * a * 0.5 * (0.4 + 0.6 * u_coh));
+  float q = floor(d * 9.0 + 0.5 * f.fn) / 9.0;
+  q = mix(d, q, 0.75);
+  vec3 c0 = vec3(0.020, 0.020, 0.050), c1 = vec3(0.16, 0.08, 0.42), c2 = vec3(0.74, 0.12, 0.44);
+  vec3 c3 = vec3(1.0, 0.52, 0.16), c4 = vec3(1.0, 0.95, 0.80);
+  col = mix(c0, c1, ss(0.0, 0.25, q));
+  col = mix(col, c2, ss(0.25, 0.5, q));
+  col = mix(col, c3, ss(0.5, 0.75, q));
+  col = mix(col, c4, ss(0.75, 1.0, q));
+  col = mix(c0, col, inside);
+  col += vec3(1.0, 1.0, 0.9) * f.bead * 2.0 * a;
+  vec3 calm = c0;
+#endif
+  return mix(calm, col, u_pres);
+}
+
+void main() {
+  vec2 p = (gl_FragCoord.xy - 0.5 * u_res - u_off) / u_unit;
+  float rho, theta;
+  vec2 rhat;
+  float fade = 1.0;
+  vec3 over = vec3(0.0);
+  float back = 0.0;
+#if VIEW == 0
+  float r = length(p);
+  rhat = p / max(r, 1e-5);
+  theta = atan(p.y, p.x);
+  rho = log(max(r, 1e-5)) + u_view;
+#elif VIEW == 1
+  // Mandala: every level gets the same width on screen.
+  float r = length(p);
+  rhat = p / max(r, 1e-5);
+  theta = atan(p.y, p.x);
+  rho = mix(u_span.x, u_span.y, pow(r / 1.02, 0.85));
+#elif VIEW == 2
+  // Orbit: the plane seen from 58 degrees, with perspective.
+  float py = p.y + 0.10;
+  float w = 1.0 - py * 0.42;
+  vec2 g = vec2(p.x / w, py / (0.56 * w)) * 0.92;
+  fade = ss(0.02, 0.25, w);
+  float r = length(g);
+  rhat = g / max(r, 1e-5);
+  theta = atan(g.y, g.x);
+  rho = log(max(r, 1e-5)) + u_view;
+#elif VIEW == 4
+  vec2 uvd = gl_FragCoord.xy / u_res;
+  theta = uvd.x * TAU; rho = u_sim.x + uvd.y * u_sim.y; rhat = vec2(1.0, 0.0);
+#else
+  // Funnel: side view. Height is log radius, width is the radius itself.
+  float y = (p.y + 1.55) / 3.1;            // 0 bottom .. 1 top (portrait); clamps on wide screens
+  rho = mix(u_span.x, u_span.y + 0.2, y);
+  float wdt = 0.10 + 0.86 * exp((rho - u_span.y - 0.2) * 0.36);
+  float x = p.x / wdt;
+  float ins = step(abs(x), 1.0);
+  float ax = clamp(x, -1.0, 1.0);
+  float th = asin(ax);
+  theta = th + PI * 0.5;
+  rhat = vec2(cos(theta), sin(theta));
+  fade = ins;
+  back = sqrt(max(0.0, 1.0 - ax * ax));
+#endif
+  float pix = 1.0 / u_unit;
+  Fld f = field(rho, theta, rhat);
+#if STYLE == 0
+  vec3 col = shadeNest(f, rhat, theta, pix);
+#else
+  vec3 col = shadeStyle(f, rhat, theta, pix);
+#endif
+#if VIEW == 2
+  vec3 sp = vec3(0.008, 0.010, 0.022);
+  col = mix(sp, col, fade);
+#elif VIEW == 3
+  // Far wall of the funnel, seen through the near wall; rim light at the edges.
+  Fld fb = field(rho, PI * 1.5 - (theta - PI * 0.5) , vec2(-rhat.x, rhat.y));
+  vec3 colB = shadeNest(fb, vec2(-rhat.x, rhat.y), PI * 1.5 - (theta - PI * 0.5), pix);
+  vec3 sp = vec3(0.008, 0.010, 0.022);
+  float lum = dot(col, vec3(0.3, 0.5, 0.2));
+  vec3 tube = col * (0.35 + 0.65 * back) + colB * 0.35 * (1.0 - sat(lum * 1.5));
+  tube += vec3(0.5, 0.7, 1.0) * pow(1.0 - back, 3.0) * 0.10 * u_pres;
+  col = mix(sp, tube, fade);
+#endif
+  col = tone(col);
+  col += (hs(gl_FragCoord.xy).x - 0.5) / 255.0;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+  // ---------------------------------------------------------------------------
+  // Deterministic textures
+  // ---------------------------------------------------------------------------
+  function rng(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s + 0x6d2b79f5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function noiseTexture() {
+    var S = 256, data = new Uint8Array(S * S * 4);
+    var cells = [8, 16, 32, 64];
+    for (var ch = 0; ch < 4; ch++) {
+      var n = cells[ch], r = rng(1618 + ch * 7919), grid = new Float32Array(n * n);
+      for (var i = 0; i < n * n; i++) grid[i] = r();
+      var step = S / n;
+      for (var y = 0; y < S; y++) {
+        var gy = y / step, y0 = Math.floor(gy), fy = gy - y0;
+        fy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+        var ya = (y0 % n) * n, yb = ((y0 + 1) % n) * n;
+        for (var x = 0; x < S; x++) {
+          var gx = x / step, x0 = Math.floor(gx), fx = gx - x0;
+          fx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+          var xa = x0 % n, xb = (x0 + 1) % n;
+          var v = (grid[ya + xa] * (1 - fx) + grid[ya + xb] * fx) * (1 - fy) + (grid[yb + xa] * (1 - fx) + grid[yb + xb] * fx) * fy;
+          data[(y * S + x) * 4 + ch] = Math.round(v * 255);
+        }
+      }
+    }
+    return data;
+  }
+
+  function hashTexture() {
+    var S = 256, data = new Uint8Array(S * S * 4), r = rng(2718);
+    for (var i = 0; i < data.length; i++) data[i] = Math.floor(r() * 256);
+    return data;
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // The fluid simulation (docs/spec/vortex-physics.md, sections 1 to 8, 14 and 17.2)
+  //
+  // Domain: the log-polar cylinder (theta, rho = ln r) on one absolute axis, radius standing for
+  // frequency: rho(f) = GAMMA ln(F_IN / f). Each ring runs on its own rhythm's clock,
+  // kappa(rho) = f(rho) / F_REF.
+  //   mean flow     spiral sink per cascade step, built on the CPU from the drive (a_bar, b_bar)
+  //   simulated     perturbation vorticity W' = r^2 omega' and streamfunction psi'
+  //   tracers       r golden-chain moisture, g octave-chain moisture, b heat of unorganised activity
+  // No clock of its own and no random input: `step(drive)` is the only thing that moves it.
+  // Not yet here (spec section 18): limiter advection, the upper layer, the well's energy return,
+  // the standing-wave field, the pentagon forcing, the CPU reference.
+  // ---------------------------------------------------------------------------
+  var GAMMA = 4, F_IN = 90, F_REF = 10;
+  var SIM_W = 256, SIM_H = 768;
+  var HCELL = 2 * Math.PI / SIM_W;
+  var SPAN = SIM_H * HCELL;
+  var PHI = (1 + Math.sqrt(5)) / 2;
+  var PRM = {
+    B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
+    X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.15, ALPHA_V: 2, VRW_GAIN: 1,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
+    STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
+    BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
+    UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
+    PENT_GAIN: 0.2, WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, MG_LEVELS: 6, MG_CYCLES: 2, MG_SMOOTH: 2, MG_COARSE: 24,
+  };
+  var BAND_EDGES = [1, 4, 8, 13, 45];                 // delta, theta, alpha, beta+gamma
+  var BAND_BETA = [0.8, 0.9, 1.0, 1.0];
+  var ELECTRODE = [36, -36, 108, -108].map(function (d) { return d * Math.PI / 180; }); // AF7 AF8 TP9 TP10
+  function rhoOf(f) { return GAMMA * Math.log(F_IN / f); }
+  function bandOf(f) { for (var i = 0; i < 4; i++) if (f < BAND_EDGES[i + 1]) return i; return 3; }
+  var SKIN_OF_BAND = [3, 2, 1, 0];                    // delta galaxy, theta hurricane, alpha whirlpool, beta atom
+  var PADDLE_RHO = [], PADDLE_W = [];
+  for (var bi = 0; bi < 4; bi++) {
+    PADDLE_RHO.push(rhoOf(Math.sqrt(BAND_EDGES[bi] * BAND_EDGES[bi + 1])));
+    PADDLE_W.push(0.25 * (rhoOf(BAND_EDGES[bi]) - rhoOf(BAND_EDGES[bi + 1])));
+  }
+
+  /**
+   * Build the mean-flow profiles from a drive (spec sections 3, 4, 7, 17.2).
+   * drive: { members: [{ f, h }], chains: [{ kind: 'phi'|'oct', idx: [member indices, low f first], excess }],
+   *          heat (coherence score or null), vagal (0..1 or null), breath (phase or null), rsa, coupling, lock q,
+   *          beatAge (s since last beat or null) }
+   * Returns Float32Arrays pa = (a_bar, b_bar, G, E), pb = (kappa, lambda, alpha_tot, 0) per row, and ring data.
+   */
+  function buildProfiles(d) {
+    var n = SIM_H, P = PRM;
+    var pa = new Float32Array(n * 4), pb = new Float32Array(n * 4);
+    var mem = d.members.map(function (m, i) {
+      var exc = 0;
+      d.chains.forEach(function (c) { if (c.idx.indexOf(i) >= 0) exc = Math.max(exc, c.excess); });
+      var s = m.h / (m.h + P.H_HALF);
+      return { f: m.f, h: m.h, rho: rhoOf(m.f), D: s * (1 + P.K_EXC * exc), i: i };
+    });
+    var rings = mem.slice().sort(function (a, b) { return a.rho - b.rho; });   // inside (fast) to outside (slow)
+    var H = 1 + P.HEAT_GAIN * (d.heat == null ? 0 : d.heat / (d.heat + P.SCORE_HALF));
+    var alphaHat = P.ALPHA_0 * (1 + P.ALPHA_V * (d.vagal == null ? 0 : d.vagal));
+    var breath = d.breath == null ? 1 : 1 + P.BREATH_Q * (d.rsa / (d.rsa + P.RSA_HALF)) * Math.cos(d.breath);
+    var swell = d.breath == null ? 1 : 1 + P.BREATH_ALL * (d.coupling || 0) * Math.cos(d.breath);
+    H *= swell;
+    var pulse = 0;
+    if (d.beatAge != null && d.beatAge >= 0 && d.beatAge <= P.PULSE_LEN) pulse = P.PULSE_A * P.B0 * Math.sin(2 * Math.PI * d.beatAge / P.PULSE_LEN);
+    // Chain annuli: [rho_in, rho_out] with the step's own pitch.
+    var ann = [];
+    d.chains.forEach(function (c) {
+      var ms = c.idx.map(function (i) { return mem[i]; }).sort(function (a, b) { return a.rho - b.rho; });
+      if (ms.length < 2) return;
+      var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
+      var sum = 0;
+      for (var j = 1; j < ms.length; j++) {
+        var x = (ms[j].rho - ms[j - 1].rho) / GAMMA;                 // ln of the measured ratio of this step
+        sum += x;
+        ann.push({ lo: ms[j - 1].rho, hi: ms[j].rho, tanp: 2 * x / Math.PI, chi: chi, Dlo: ms[j - 1].D, Dhi: ms[j].D, kind: c.kind });
+      }
+      var mean = sum / (ms.length - 1);
+      ann.push({ lo: ms[0].rho - GAMMA * mean, hi: ms[0].rho, tanp: 2 * mean / Math.PI, chi: chi, Dlo: ms[0].D, Dhi: ms[0].D, kind: c.kind, innermost: true });
+    });
+    var bbar = new Float64Array(n), abar = new Float64Array(n), Ev = new Float64Array(n);
+    var pc = new Float32Array(n * 4), rimRho = new Float64Array(n), xeRow = new Float64Array(n), rimB = new Float64Array(n);
+    for (var r = 0; r < n; r++) {
+      var rho = (r + 0.5) * HCELL;
+      var kappa = (F_IN / F_REF) * Math.exp(-rho / GAMMA);
+      // Strength: linear between chain members, Gaussian skirt elsewhere; the largest applies.
+      var D = 0, k;
+      for (k = 0; k < ann.length; k++) {
+        var A = ann[k];
+        if (rho >= A.lo && rho <= A.hi) D = Math.max(D, A.Dlo + (A.Dhi - A.Dlo) * (rho - A.lo) / (A.hi - A.lo));
+      }
+      for (k = 0; k < mem.length; k++) { var dz = (rho - mem[k].rho) / P.RING_W; D = Math.max(D, mem[k].D * Math.exp(-dz * dz)); }
+      // Rim: the nearest member ring at or outside rho.
+      var rim = null;
+      for (k = 0; k < rings.length; k++) if (rings[k].rho >= rho) { rim = rings[k]; break; }
+      var x = rim ? Math.exp(rho - rim.rho) : 1;
+      var fHere = F_IN * Math.exp(-rho / GAMMA);
+      var beta = BAND_BETA[bandOf(Math.max(1, Math.min(44.9, fHere)))];
+      var b = P.B0 * D * Math.pow(x, 1 - beta) * swell;
+      var E = 1, xe = 0;
+      if (rim) { xe = Math.sqrt(P.B0 * rim.D / (P.B_C0 * H)); E = 1 / (1 + Math.pow(xe / x, 8)); }
+      // Inflow: only inside chain annuli, pitch from the step's own measured ratio, weighted by chi.
+      var wsum = 0, tsum = 0, well = 0;
+      for (k = 0; k < ann.length; k++) {
+        var B = ann[k];
+        if (rho > B.lo && rho <= B.hi) {
+          var w = D * B.chi + 1e-9; wsum += w; tsum += w * B.tanp * B.chi;
+          if (B.kind === 'phi' && rim && x <= xe) { var u = x / xe; well = Math.max(well, B.chi * (1 - u * u * Math.exp(2 * (1 - u)))); }
+        }
+      }
+      var a = wsum > 0 ? -b * (tsum / wsum) * E * breath * swell : 0;
+      if (wsum > 0) a += pulse;
+      bbar[r] = b; abar[r] = a; Ev[r] = E;
+      rimRho[r] = rim ? rim.rho : -1; xeRow[r] = xe; rimB[r] = rim ? P.B0 * rim.D * swell : 0;
+      pb[r * 4] = kappa;
+      // Subsidence clears tracer inside the eye proper; at the wall itself the inflow converges and cloud piles up.
+      pb[r * 4 + 1] = P.LAMBDA_0 + P.LAMBDA_SUB * (1 - E) * (1 - E) * (rim ? 1 : 0);
+      pb[r * 4 + 2] = alphaHat + P.WELL_GAIN * (d.lock || 0) * well;
+    }
+    for (r = 0; r < n; r++) {
+      var bm = bbar[Math.max(0, r - 1)], bp = bbar[Math.min(n - 1, r + 1)];
+      var G = (bp - 2 * bbar[r] + bm) / (HCELL * HCELL) - (bp - bm) / (2 * HCELL) / GAMMA;
+      pa[r * 4] = abar[r]; pa[r * 4 + 1] = bbar[r]; pa[r * 4 + 2] = Math.max(-40, Math.min(40, G)) * P.VRW_GAIN; pa[r * 4 + 3] = Ev[r];
+    }
+    // Upper layer (spec 17.1): outflow aloft, turning against the lower layer with the lock q; vertical flux w.
+    var q = d.lock || 0, rowOf = function (rho) { return Math.max(0, Math.min(n - 1, Math.round(rho / HCELL - 0.5))); };
+    for (r = 0; r < n; r++) {
+      var rm = Math.max(0, r - 1), rp = Math.min(n - 1, r + 1);
+      var w = -(pb[rp * 4] * abar[rp] - pb[rm * 4] * abar[rm]) / ((rp - rm) * HCELL);
+      var bup = bbar[r];
+      if (rimRho[r] >= 0 && xeRow[r] > 0) {
+        var xx = Math.exp((r + 0.5) * HCELL - rimRho[r]);
+      }
+      // Reference model: the second torus turns against the first as a whole, by the lock, and also pulls inward.
+      bup = -P.UP_F * q * bbar[r];
+      pc[r * 4] = bup; pc[r * 4 + 1] = w; pc[r * 4 + 2] = rimRho[r];
+    }
+    // Octave cavities (spec 17.4) and five-fold eyewalls (17.5).
+    var oct = [], pent = [], chiPhi = 0;
+    d.chains.forEach(function (c) { if (c.kind === 'phi' && c.idx.length >= 2) chiPhi = Math.max(chiPhi, 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW)); });
+    d.chains.forEach(function (c) {
+      if (c.kind !== 'oct' || c.idx.length < 2) return;
+      var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
+      var ms = c.idx.map(function (i) { return mem[i]; }).sort(function (a, b) { return a.rho - b.rho; });
+      for (var j = 1; j < ms.length; j++) oct.push({ lo: ms[j - 1].rho, hi: ms[j].rho, inner: ms[j - 1].i, outer: ms[j].i, s: ms[j].h / (ms[j].h + P.H_HALF), h: ms[j].h, chi: chi });
+      // Two members a double octave apart turning against each other make a five-fold figure (4 + 1) on every
+      // ring from the inner member out to the outer one, between that ring's eyewall and its rim.
+      for (var a2 = 0; a2 + 2 < ms.length; a2++) {
+        var c2 = a2 + 2;
+        rings.forEach(function (m) {
+          if (m.rho > ms[a2].rho + 1e-6 && m.rho <= ms[c2].rho + 1e-6 && pent.length < 3) {
+            var xe2 = Math.sqrt(P.B0 * m.D / (P.B_C0 * H)), be = P.B0 * m.D;
+            pent.push({ rho: m.rho, lnxe: Math.log(Math.min(0.95, xe2)), amp: P.PENT_GAIN * chi * be * be, outer: ms[c2].i, inner: ms[a2].i });
+          }
+        });
+      }
+    });
+    // Golden-chain sources: N members, N sources per ring, on the reference golden spiral.
+    var src = [];
+    d.chains.forEach(function (c) {
+      if (c.kind !== 'phi' || c.idx.length < 2) return;
+      var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
+      var N = c.idx.length, tanPhi = 2 * Math.log(PHI) / Math.PI;
+      c.idx.forEach(function (i) {
+        var m = mem[i];
+        src.push({ rho: m.rho - 2 * P.SRC_W, ang: P.THETA_0 - m.rho / tanPhi, n: N, str: P.SRC_GAIN * (F_IN / F_REF) * Math.exp(-m.rho / GAMMA) * m.h * chi });
+      });
+    });
+    return {
+      pa: pa, pb: pb, pc: pc, src: src, oct: oct, pent: pent, E: Ev, memF: mem.map(function (m) { return m.f; }), memId: d.members.map(function (m, i) { return m.id == null ? 'i' + i : 'k' + m.id; }),
+      rings: rings.map(function (m) { return m.rho; }),
+      skins: rings.map(function (m) { return SKIN_OF_BAND[bandOf(m.f)]; }),
+      inner: rings.length > 1 ? (rings[rings.length - 1].rho - rings[0].rho) / (rings.length - 1) : GAMMA * Math.log(PHI),
+    };
+  }
+
+  /**
+   * The standing-wave field of the octave chain (spec 17.4). The drive is the same all the way round, so the
+   * field is a function of radius only and is integrated here, one value per row. Leapfrog, sub-stepped.
+   * st: { eta, prev: Float64Array(SIM_H), phase: [] }. Writes the octave moisture source into prof.pb[.w].
+   */
+  function waveStep(st, prof, ds) {
+    var n = SIM_H, P = PRM, pb = prof.pb, k, r;
+    // Phases follow each rhythm by its identity, so they do not swap when another rhythm appears or ends.
+    var byId = st.byId || {}, next = {};
+    for (k = 0; k < prof.memF.length; k++) { var id = prof.memId ? prof.memId[k] : 'i' + k; next[id] = (byId[id] || 0) + (prof.memF[k] / F_REF) * P.B0 * ds; st.phase[k] = next[id]; }
+    st.byId = next; st.phase.length = prof.memF.length;
+    var lo = n, hi = -1;
+    prof.oct.forEach(function (o) { lo = Math.min(lo, Math.floor(o.lo / HCELL) - 2); hi = Math.max(hi, Math.ceil(o.hi / HCELL) + 2); });
+    lo = Math.max(1, lo); hi = Math.min(n - 2, hi);
+    for (r = 0; r < n; r++) { pb[r * 4 + 3] = 0; if (r < lo || r > hi) { st.eta[r] = 0; st.prev[r] = 0; } }
+    if (hi < lo) return;
+    var kmax = pb[lo * 4], sub = Math.max(1, Math.ceil(ds * kmax * Math.max(P.C_WAVE / (0.35 * HCELL), Math.sqrt(P.K_PIN) / 0.7)));
+    var dt = ds / sub, drive = new Float64Array(n), pin = new Float64Array(n), gain = new Float64Array(n);
+    for (r = lo; r <= hi; r++) {
+      var rho = (r + 0.5) * HCELL, inside = false;
+      pin[r] = 1 - prof.E[r];
+      prof.oct.forEach(function (o) {
+        if (rho > o.lo && rho <= o.hi) { inside = true; drive[r] += o.s * o.chi * prof.E[r] * (Math.sin(4 * st.phase[o.outer]) + Math.sin(4 * st.phase[o.inner])); gain[r] = Math.max(gain[r], P.OCT_GAIN * (o.h / 12) * o.chi); }
+      });
+      if (!inside) pin[r] += 1;
+    }
+    for (var it = 0; it < sub; it++) {
+      var e = st.eta, o2 = st.prev;
+      for (r = lo; r <= hi; r++) {
+        var kp = pb[r * 4], g = kp * P.Z_WAVE * dt;
+        var up = prof.pc[(r + 1) * 4 + 2] === prof.pc[r * 4 + 2] ? e[r + 1] : e[r];     // free end at the rim
+        var acc = kp * kp * (P.C_WAVE * P.C_WAVE * (up - 2 * e[r] + e[r - 1]) / (HCELL * HCELL) - P.K_PIN * pin[r] * e[r] + drive[r]);
+        o2[r] = (2 * e[r] - (1 - g) * o2[r] + dt * dt * acc) / (1 + g);
+      }
+      st.eta = o2; st.prev = e;
+    }
+    for (r = lo; r <= hi; r++) { var u = st.eta[r] / P.ETA_REF; pb[r * 4 + 3] = gain[r] * pb[r * 4] * u * u; }
+  }
+
+  var SIM_HEAD = [
+    'precision highp float;',
+    '#define TAU 6.28318530718',
+    '#define PI 3.14159265359',
+    '#define SPAN ' + SPAN.toFixed(6),
+    '#define H ' + HCELL.toFixed(8),
+    'varying vec2 v_uv;',
+    'uniform vec2 u_px;',
+    'uniform float u_ds;',
+    'uniform sampler2D u_pa;   // a_bar, b_bar, G, E',
+    'uniform sampler2D u_pb;   // kappa, lambda, alpha_tot, octave moisture source',
+    'uniform sampler2D u_pc;   // b of the upper layer, vertical flux w',
+    'uniform sampler2D u_s;    // W prime, psi prime',
+    'float ss(float a, float b, float x) { float u = clamp((x - a) / (b - a), 0.0, 1.0); return u * u * (3.0 - 2.0 * u); }',
+    'float wrapA(float a) { return a - TAU * floor((a + PI) / TAU); }',
+    '// Total velocity on the cylinder in session time: (d theta / ds, d rho / ds).',
+    'vec2 velocity(vec4 pa, float kappa, float extra) {',
+    '  float pl = texture2D(u_s, v_uv - vec2(u_px.x, 0.0)).g, pr = texture2D(u_s, v_uv + vec2(u_px.x, 0.0)).g;',
+    '  float pd = texture2D(u_s, v_uv - vec2(0.0, u_px.y)).g, pu = texture2D(u_s, v_uv + vec2(0.0, u_px.y)).g;',
+    '  float ap = (pr - pl) / (2.0 * H);      // a prime =  d psi / d theta',
+    '  float bp = -(pu - pd) / (2.0 * H);     // b prime = -d psi / d rho',
+    '  return kappa * vec2(pa.y + bp, pa.x + ap + extra);',
+    '}',
+  ].join('\n');
+
+  var SIM_VERT = 'attribute vec2 a;varying vec2 v_uv;void main(){v_uv=a*0.5+0.5;gl_Position=vec4(a,0.,1.);}';
+
+  // Vorticity step: advection with the r^2 weight, the vortex-Rossby term, stirring, drag and the well.
+  var SIM_ADVECT = SIM_HEAD + `
+uniform float u_xi[16];     // signed slow stirring per electrode per band, already times gain and quality
+uniform vec4 u_el;          // electrode angles
+uniform vec4 u_prho;        // paddle rho per band
+uniform vec4 u_pw;          // paddle width per band
+uniform float u_nu;
+uniform vec4 u_pent[3];     // rim rho, strength, phase, ln of the eye fraction
+float pick(vec4 v, float k) { return k < 0.5 ? v.x : (k < 1.5 ? v.y : (k < 2.5 ? v.z : v.w)); }
+void main() {
+  vec4 pa = texture2D(u_pa, vec2(0.5, v_uv.y));
+  vec4 pb = texture2D(u_pb, vec2(0.5, v_uv.y));
+  float kappa = pb.x;
+  float rho = v_uv.y * SPAN, theta = v_uv.x * TAU;
+  vec2 vel = velocity(pa, kappa, 0.0);
+  vec2 back = v_uv - u_ds * vel / vec2(TAU, SPAN);
+  vec4 sd = texture2D(u_s, back);
+  // Each ring runs on the clock kappa(rho), which is the flow of an ideal fluid on a surface whose area
+  // element is 1/kappa. There W = omega / kappa, vorticity carried along a path keeps omega, so W changes
+  // by kappa(start)/kappa(end) = exp(d rho / GAMMA). With this weight the advection conserves energy.
+  float W = sd.r * exp(u_ds * vel.y / ${GAMMA.toFixed(1)});
+  float pl = texture2D(u_s, v_uv - vec2(u_px.x, 0.0)).g, pr = texture2D(u_s, v_uv + vec2(u_px.x, 0.0)).g;
+  float ap = (pr - pl) / (2.0 * H);
+  float F = 0.0;
+  for (int i = 0; i < 16; i++) {
+    float k = floor(float(i) / 4.0);
+    float e = float(i) - 4.0 * k;
+    float dth = wrapA(theta - pick(u_el, e)) / 0.35;
+    float dr = (rho - pick(u_prho, k)) / pick(u_pw, k);
+    F += u_xi[i] * exp(-dth * dth - dr * dr);
+  }
+  for (int j = 0; j < 3; j++) {
+    float wn = clamp((rho - u_pent[j].x - u_pent[j].w) / max(-u_pent[j].w, 1e-3), 0.0, 1.0) * step(rho, u_pent[j].x);
+    F += u_pent[j].y * cos(5.0 * theta - u_pent[j].z) * wn;
+  }
+  W += kappa * u_ds * (-ap * pa.z + F);
+  // Viscosity (explicit, small) and linear drag with the well profile (implicit).
+  vec4 c = texture2D(u_s, v_uv);
+  float nb = texture2D(u_s, v_uv - vec2(u_px.x, 0.0)).r + texture2D(u_s, v_uv + vec2(u_px.x, 0.0)).r
+           + texture2D(u_s, v_uv - vec2(0.0, u_px.y)).r + texture2D(u_s, v_uv + vec2(0.0, u_px.y)).r;
+  float cd = kappa * u_ds * u_nu / (H * H);
+  W = (W + cd * nb) / (1.0 + 4.0 * cd);      // point-implicit, stable at any clock rate
+  W /= 1.0 + kappa * u_ds * pb.z;
+  W *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
+  gl_FragColor = vec4(W, c.g, 0.0, 1.0);
+}`;
+
+  // Poisson: Delta psi = -W, one Jacobi sweep. psi = 0 at both ends.
+  var SIM_JACOBI = SIM_HEAD + `
+void main() {
+  vec4 c = texture2D(u_s, v_uv);
+  float l = texture2D(u_s, v_uv - vec2(u_px.x, 0.0)).g, r = texture2D(u_s, v_uv + vec2(u_px.x, 0.0)).g;
+  float b = texture2D(u_s, v_uv - vec2(0.0, u_px.y)).g, t = texture2D(u_s, v_uv + vec2(0.0, u_px.y)).g;
+  float psi = (l + r + b + t + H * H * c.r) * 0.25;
+  psi *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
+  gl_FragColor = vec4(c.r, psi, 0.0, 1.0);
+}`;
+
+  // Multigrid for the Poisson problem. Every level holds (right-hand side, psi). u_h2 is that level's h squared.
+  var MG_HEAD = 'precision highp float;\nvarying vec2 v_uv;\nuniform sampler2D u_t;\nuniform vec2 u_px;\nuniform float u_h2;\n' +
+    'float edge() { return step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5); }\n';
+  var MG_SMOOTH = MG_HEAD + `
+void main() {
+  vec4 c = texture2D(u_t, v_uv);
+  float nb = texture2D(u_t, v_uv - vec2(u_px.x, 0.0)).g + texture2D(u_t, v_uv + vec2(u_px.x, 0.0)).g
+           + texture2D(u_t, v_uv - vec2(0.0, u_px.y)).g + texture2D(u_t, v_uv + vec2(0.0, u_px.y)).g;
+  float psi = mix(c.g, (nb + u_h2 * c.r) * 0.25, 0.8);
+  gl_FragColor = vec4(c.r, psi * edge(), 0.0, 1.0);
+}`;
+  // Residual of the finer level (u_t, cell u_pf, h squared u_hf2), averaged onto this level; psi starts at zero.
+  var MG_RESTRICT = MG_HEAD + `
+uniform vec2 u_pf;
+uniform float u_hf2;
+float res(vec2 p) {
+  vec4 c = texture2D(u_t, p);
+  float nb = texture2D(u_t, p - vec2(u_pf.x, 0.0)).g + texture2D(u_t, p + vec2(u_pf.x, 0.0)).g
+           + texture2D(u_t, p - vec2(0.0, u_pf.y)).g + texture2D(u_t, p + vec2(0.0, u_pf.y)).g;
+  return c.r + (nb - 4.0 * c.g) / u_hf2;
+}
+void main() {
+  vec2 o = 0.5 * u_pf;
+  float r = 0.25 * (res(v_uv + vec2(-o.x, -o.y)) + res(v_uv + vec2(o.x, -o.y)) + res(v_uv + vec2(-o.x, o.y)) + res(v_uv + o));
+  gl_FragColor = vec4(r * edge(), 0.0, 0.0, 1.0);
+}`;
+  // Add the coarser level's correction (u_c, interpolated) to this level's psi.
+  var MG_PROLONG = MG_HEAD + `
+uniform sampler2D u_c;
+void main() {
+  vec4 c = texture2D(u_t, v_uv);
+  gl_FragColor = vec4(c.r, (c.g + texture2D(u_c, v_uv).g) * edge(), 0.0, 1.0);
+}`;
+
+  var SIM_DYE = SIM_HEAD + `
+uniform sampler2D u_dye;
+uniform float u_srcN;
+uniform vec4 u_src[8];      // rho, first angle, arms, strength
+uniform float u_lock;
+uniform float u_heat[16];   // unorganised amplitude per electrode per band, times gain and quality
+uniform vec4 u_el;
+uniform vec4 u_prho;
+uniform vec4 u_pw;
+float pick(vec4 v, float k) { return k < 0.5 ? v.x : (k < 1.5 ? v.y : (k < 2.5 ? v.z : v.w)); }
+void main() {
+  vec4 pa = texture2D(u_pa, vec2(0.5, v_uv.y));
+  vec4 pb = texture2D(u_pb, vec2(0.5, v_uv.y));
+  float kappa = pb.x;
+  float rho = v_uv.y * SPAN, theta = v_uv.x * TAU;
+  vec2 vel = velocity(pa, kappa, 0.0);
+  vec2 back = v_uv - u_ds * vel / vec2(TAU, SPAN);
+  vec4 c = texture2D(u_dye, back);
+  c.rgb /= 1.0 + kappa * u_ds * vec3(pb.y, pb.y, pb.y * 3.0);
+  for (int j = 0; j < 8; j++) {
+    if (float(j) >= u_srcN) break;
+    vec4 sj = u_src[j];
+    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float seg = TAU / sj.z;
+    float dth = (mod(theta - sj.y + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
+    c.r += u_ds * sj.w * exp(-dr * dr - dth * dth);
+  }
+  for (int i = 0; i < 16; i++) {
+    float k = floor(float(i) / 4.0);
+    float e = float(i) - 4.0 * k;
+    float dth = wrapA(theta - pick(u_el, e)) / 0.35;
+    float dr = (rho - pick(u_prho, k)) / pick(u_pw, k);
+    c.b += u_ds * kappa * u_heat[i] * exp(-dth * dth - dr * dr);
+  }
+  c.g += u_ds * pb.w;
+  // Second torus: the same sources, a quarter of their spacing round (the two tori stand in quadrature),
+  // in the layer that turns the other way, by the lock.
+  vec4 pc = texture2D(u_pc, vec2(0.5, v_uv.y));
+  vec2 backUp = v_uv - u_ds * kappa * vec2(pc.x, pa.x) / vec2(TAU, SPAN);
+  float m = texture2D(u_dye, backUp).a;
+  m /= 1.0 + kappa * u_ds * pb.y;
+  for (int j = 0; j < 8; j++) {
+    if (float(j) >= u_srcN) break;
+    vec4 sj = u_src[j];
+    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float seg = TAU / sj.z;
+    float dth = (mod(theta - sj.y - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
+    m += u_ds * sj.w * u_lock * exp(-dr * dr - dth * dth);
+  }
+  c = min(c, vec4(2.0));
+  c *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
+  gl_FragColor = vec4(c.rgb, max(m, 0.0) * step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5));
+}`;
+
+  // ---------------------------------------------------------------------------
+  // Sample drive for the gallery: the same structure the app will build from engine frames.
+  // ---------------------------------------------------------------------------
+  /**
+   *   rungs  locked members of the golden chain, 0..4     phi  its alignment beyond chance, 0..1
+   *   oct    alignment beyond chance of a 5, 10, 20 Hz octave chain, 0..1
+   *   heart  heart coherence, 0..1, or null when not measured
+   *   time   session seconds (drives only the slow sample fluctuation of the unorganised amplitude)
+   */
+  function sampleDrive(p, time) {
+    var rungs = Math.max(0, Math.min(4, Math.round(p.rungs)));
+    var coh = rungs >= 2 ? p.phi : 0;
+    var R = PHI * (1 + 0.16 * (1 - coh));                 // the sample step drifts off golden as alignment falls
+    var order = [10, 10 / R, 10 * R, 10 / (R * R)];        // alpha first, then theta, beta, delta
+    var members = [], phiIdx = [];
+    for (var i = 0; i < rungs; i++) { members.push({ f: order[i], h: 15 - 2 * i }); phiIdx.push(i); }
+    var chains = [];
+    if (rungs >= 2) chains.push({ kind: 'phi', idx: phiIdx, excess: coh });
+    if (p.oct > 0.01 && rungs >= 1) {
+      var o = [0];
+      members.push({ f: 5.0, h: 13 }); o.push(members.length - 1);
+      members.push({ f: 20.0, h: 13 }); o.push(members.length - 1);
+      chains.push({ kind: 'oct', idx: o, excess: p.oct });
+    }
+    // Unorganised amplitude per electrode per band (uV): larger when less of the power is in locked peaks.
+    var xi = [], heat = [];
+    for (var j = 0; j < 16; j++) {
+      var ph = j * 1.7 + 0.3;
+      var fl = Math.sin(time * (0.21 + 0.031 * j) + ph) + 0.7 * Math.sin(time * (0.47 + 0.017 * j) + 2.1 * ph) + 0.5 * Math.sin(time * (0.83 - 0.011 * j) + 3.3 * ph);
+      var A = 12 * (p.noise == null ? 0.5 : p.noise);     // uV, its own input: nothing ties it to alignment
+      xi.push(PRM.STIR_GAIN * A * 0.35 * fl);
+      heat.push(PRM.HEAT_SRC * A);
+    }
+    var hrPeriod = 1.0, breathPeriod = 10;
+    return {
+      members: members, chains: chains, xi: xi, heat: heat,
+      heart: p.heart,
+      coh: coh, octv: p.oct, tanpRef: 2 * Math.log(R) / Math.PI,
+      profile: { members: members, chains: chains, heat: p.heart == null ? null : 4 * p.heart, vagal: p.heart == null ? null : p.heart,
+        breath: p.heart == null ? null : (2 * Math.PI * time / breathPeriod) % (2 * Math.PI), rsa: p.heart == null ? 0 : 12 * p.heart,
+        coupling: p.heart == null ? 0 : p.heart, lock: p.lock == null ? 0.8 : p.lock, beatAge: p.heart == null ? null : time % hrPeriod },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // GL
+  // ---------------------------------------------------------------------------
+  function create(canvas, take) {
+    var gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('WebGL is not available');
+    gl.getExtension('OES_standard_derivatives');
+    var hf = gl.getExtension('OES_texture_half_float');
+    var hfl = gl.getExtension('OES_texture_half_float_linear');
+    gl.getExtension('EXT_color_buffer_half_float');
+    var ft = gl.getExtension('OES_texture_float');
+    var ftl = gl.getExtension('OES_texture_float_linear');
+    gl.getExtension('WEBGL_color_buffer_float');
+    if (!ft) throw new Error('This device cannot use float textures');
+
+    function sh(type, src) {
+      var o = gl.createShader(type);
+      gl.shaderSource(o, src);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+      return o;
+    }
+    function program(vs, fs, names) {
+      var p = gl.createProgram();
+      gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+      gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+      gl.bindAttribLocation(p, 0, 'a');
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      var U = {};
+      names.forEach(function (k) { U[k] = gl.getUniformLocation(p, 'u_' + k); });
+      return { p: p, U: U };
+    }
+    var buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    function tex8(unit, data, filter) {
+      var t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      return t;
+    }
+    // Material grain for the skins only. The solver reads neither.
+    tex8(0, noiseTexture(), gl.LINEAR);
+    tex8(1, hashTexture(), gl.NEAREST);
+
+    var simType = null;
+    function target(type, w, h) {
+      w = w || SIM_W; h = h || SIM_H;
+      var t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, type, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      var ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.clearColor(0, 0, 0, 0);   // every channel is a field that starts at rest
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      return ok ? { t: t, fb: fb, w: w, h: h } : null;
+    }
+    // The solver samples its fields with linear filtering, so the type must support it.
+    var types = [];
+    if (ftl) types.push(gl.FLOAT);
+    if (hf && hfl) types.push(hf.HALF_FLOAT_OES);
+    for (var ti = 0; ti < types.length && simType === null; ti++) if (target(types[ti])) simType = types[ti];
+    if (simType === null) throw new Error('This device cannot run the simulation (no filterable float render target)');
+    var st = [target(simType), target(simType)], dye = [target(simType), target(simType)];
+    // Multigrid levels below the full grid: each a pair of (right-hand side, psi) targets.
+    var mg = [st];
+    for (var ml = 1; ml < PRM.MG_LEVELS; ml++) mg.push([target(simType, SIM_W >> ml, SIM_H >> ml), target(simType, SIM_W >> ml, SIM_H >> ml)]);
+    function profileTex() {
+      var t = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return { t: t };
+    }
+    var texPa = profileTex(), texPb = profileTex(), texPc = profileTex();
+    var wave = { eta: new Float64Array(SIM_H), prev: new Float64Array(SIM_H), phase: [] };
+    function upload(unit, tx, data) {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, tx.t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, SIM_H, 0, gl.RGBA, gl.FLOAT, data);
+    }
+
+    var cu = ['px', 'ds', 'pa', 'pb', 'pc', 's'];
+    var P = {
+      adv: program(SIM_VERT, SIM_ADVECT, cu.concat(['xi', 'el', 'prho', 'pw', 'nu', 'pent'])),
+      smooth: program(SIM_VERT, MG_SMOOTH, ['t', 'px', 'h2']),
+      restrict: program(SIM_VERT, MG_RESTRICT, ['t', 'px', 'h2', 'pf', 'hf2']),
+      prolong: program(SIM_VERT, MG_PROLONG, ['t', 'px', 'h2', 'c']),
+      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw', 'lock'])),
+    };
+    var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'inner', 'span'];
+    var outs = {};
+    function outFor(tk) {
+      if (!outs[tk.id]) outs[tk.id] = program(VERT, '#extension GL_OES_standard_derivatives : enable\n' + frag(tk.style, tk.view), OUT_U);
+      return outs[tk.id];
+    }
+    P.out = outFor(take);
+
+    function bind(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.t); }
+    function common(pr, ds) {
+      gl.useProgram(pr.p);
+      gl.uniform2f(pr.U.px, 1 / SIM_W, 1 / SIM_H);
+      gl.uniform1f(pr.U.ds, ds);
+      bind(4, texPa); gl.uniform1i(pr.U.pa, 4);
+      bind(5, texPb); gl.uniform1i(pr.U.pb, 5);
+      bind(6, texPc); gl.uniform1i(pr.U.pc, 6);
+      gl.uniform4fv(pr.U.el, ELECTRODE);
+      gl.uniform4fv(pr.U.prho, PADDLE_RHO);
+      gl.uniform4fv(pr.U.pw, PADDLE_W);
+    }
+    function pass(to) { gl.bindFramebuffer(gl.FRAMEBUFFER, to.fb); gl.viewport(0, 0, to.w, to.h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    function mgUse(pr, l) {
+      var lv = mg[l];
+      gl.useProgram(pr.p);
+      gl.uniform2f(pr.U.px, 1 / lv[0].w, 1 / lv[0].h);
+      gl.uniform1f(pr.U.h2, HCELL * HCELL * (1 << l) * (1 << l));
+      gl.uniform1i(pr.U.t, 2);
+    }
+    function mgSmooth(l, n) { mgUse(P.smooth, l); var lv = mg[l]; for (var i = 0; i < n; i++) { bind(2, lv[0]); pass(lv[1]); lv.reverse(); } }
+    function vcycle(l) {
+      if (l === mg.length - 1) { mgSmooth(l, PRM.MG_COARSE); return; }
+      mgSmooth(l, PRM.MG_SMOOTH);
+      mgUse(P.restrict, l + 1);
+      gl.uniform2f(P.restrict.U.pf, 1 / mg[l][0].w, 1 / mg[l][0].h);
+      gl.uniform1f(P.restrict.U.hf2, HCELL * HCELL * (1 << l) * (1 << l));
+      bind(2, mg[l][0]); pass(mg[l + 1][0]);
+      vcycle(l + 1);
+      mgUse(P.prolong, l);
+      bind(2, mg[l][0]); bind(7, mg[l + 1][0]); gl.uniform1i(P.prolong.U.c, 7);
+      pass(mg[l][1]); mg[l].reverse();
+      mgSmooth(l, PRM.MG_SMOOTH);
+    }
+    var flow = 0, last = null, prof = null;
+
+    return {
+      take: take,
+      setTake: function (tk) { this.take = tk; P.out = outFor(tk); },
+      simType: simType === gl.FLOAT ? 'float' : 'half float',
+      unit: function () { return (this.radius || Math.min(canvas.width, canvas.height) * 0.5) * 0.94; },
+      profiles: function () { return prof; },
+      wave: function () { return wave; },
+      /** Return the fluid to rest without rebuilding anything. */
+      reset: function () {
+        [st[0], st[1], dye[0], dye[1]].forEach(function (t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
+        wave.eta.fill(0); wave.prev.fill(0); wave.phase = []; wave.byId = {}; flow = 0; last = null; prof = null;
+      },
+      /** Advance the fluid by one fixed step of session time under drive `d`. */
+      step: function (d, ds) {
+        last = d;
+        prof = buildProfiles(d.profile);
+        waveStep(wave, prof, ds);
+        upload(4, texPa, prof.pa); upload(5, texPb, prof.pb); upload(6, texPc, prof.pc);
+        // 1 vorticity
+        common(P.adv, ds);
+        bind(2, st[0]); gl.uniform1i(P.adv.U.s, 2);
+        gl.uniform1fv(P.adv.U.xi, d.xi);
+        gl.uniform1f(P.adv.U.nu, PRM.NU_0);
+        var pv = new Float32Array(12);
+        prof.pent.forEach(function (e, i) { pv[i * 4] = e.rho; pv[i * 4 + 1] = e.amp; pv[i * 4 + 2] = wave.phase[e.outer] - wave.phase[e.inner]; pv[i * 4 + 3] = e.lnxe; });
+        for (var pi = prof.pent.length; pi < 3; pi++) pv[pi * 4] = -99;
+        gl.uniform4fv(P.adv.U.pent, pv);
+        pass(st[1]); st.reverse();
+        // 2 streamfunction
+        for (var cyc = 0; cyc < PRM.MG_CYCLES; cyc++) vcycle(0);
+        // 3 tracers
+        common(P.dye, ds);
+        bind(2, st[0]); gl.uniform1i(P.dye.U.s, 2);
+        bind(3, dye[0]); gl.uniform1i(P.dye.U.dye, 3);
+        var sv = new Float32Array(32), ns = Math.min(8, prof.src.length);
+        for (var j = 0; j < ns; j++) { sv[j * 4] = prof.src[j].rho; sv[j * 4 + 1] = prof.src[j].ang; sv[j * 4 + 2] = prof.src[j].n; sv[j * 4 + 3] = prof.src[j].str; }
+        gl.uniform1f(P.dye.U.srcN, ns);
+        gl.uniform4fv(P.dye.U.src, sv);
+        gl.uniform1fv(P.dye.U.heat, d.heat);
+        gl.uniform1f(P.dye.U.lock, d.profile.lock || 0);
+        pass(dye[1]); dye.reverse();
+      },
+      /** Draw the current state. `view` is the rho that sits at the edge of the vortex circle. */
+      draw: function (view, off) {
+        var d = last, U = P.out.U;
+        gl.useProgram(P.out.p);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform2f(U.res, canvas.width, canvas.height);
+        gl.uniform1f(U.unit, this.unit());
+        gl.uniform2f(U.off, off ? off[0] : 0, off ? off[1] : 0);
+        gl.uniform1i(U.noise, 0); gl.uniform1i(U.hash, 1);
+        bind(2, dye[0]); gl.uniform1i(U.dye, 2);
+        gl.uniform2f(U.sim, 0, SPAN);
+        gl.uniform1f(U.view, view);
+        gl.uniform1f(U.rot, 0);
+        gl.uniform2f(U.flow, flow - Math.floor(flow), flow + 0.5 - Math.floor(flow + 0.5));
+        var rg = new Float32Array(8), sk = new Float32Array(8), nr = prof ? Math.min(8, prof.rings.length) : 0;
+        for (var i = 0; i < 8; i++) { rg[i] = i < nr ? prof.rings[i] : 99; sk[i] = i < nr ? prof.skins[i] : 0; }
+        gl.uniform1fv(U.ring, rg); gl.uniform1fv(U.skin, sk);
+        gl.uniform1f(U.ringN, nr);
+        gl.uniform1f(U.inner, prof ? prof.inner : 1.92);
+        gl.uniform2f(U.span, nr ? rg[0] - (prof.inner) : 6, nr ? rg[nr - 1] + 0.1 : 13);
+        gl.uniform1f(U.n, d ? d.members.length : 0);
+        gl.uniform1f(U.b, d && d.tanpRef > 0 ? 1 / d.tanpRef : 3.27);
+        gl.uniform1f(U.coh, d ? d.coh : 0);
+        gl.uniform1f(U.oct, d ? d.octv : 0);
+        gl.uniform1f(U.both, d ? Math.min(d.coh, d.octv) : 0);
+        gl.uniform1f(U.pres, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      },
+      /** Read a field back for tests: 'state' (W, psi) or 'dye' (r, g, b). Float32Array, SIM_W x SIM_H x 4. */
+      read: function (which) {
+        var t = which === 'dye' ? dye[0] : st[0];
+        var out = new Float32Array(SIM_W * SIM_H * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
+        gl.readPixels(0, 0, SIM_W, SIM_H, gl.RGBA, gl.FLOAT, out);
+        return out;
+      },
+      destroy: function () { var e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); },
+    };
+  }
+
+  root.Vortex = {
+    TAKES: TAKES, create: create, waveStep: waveStep, sampleDrive: sampleDrive, buildProfiles: buildProfiles, rhoOf: rhoOf, PHI: PHI, PRM: PRM,
+    GAMMA: GAMMA, SIM: { W: SIM_W, H: SIM_H, SPAN: SPAN, STEP_HZ: PRM.STEP_HZ },
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var glc = $('gl'), over = $('over'), ctx = over.getContext('2d');
+  var TAKES = Vortex.TAKES.filter(function (t) { return t.id <= 12; });
+  var store = { get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }, set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  var take = TAKES[Math.max(0, Math.min(11, parseInt(store.get('vx-take', '1'), 10) - 1))] || TAKES[0];
+  var density = 1;
+  var v;
+  try { v = Vortex.create(glc, take); } catch (e) {
+    document.body.insertAdjacentHTML('beforeend', '<div class="err">This browser cannot run the simulation. Open it in Chrome.</div>');
+    return;
+  }
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var p = { rungs: 4, phi: 1, oct: 0, heart: null, lock: 0.8, noise: 0.5 };
+  var view = 11, time = 0, DT = 1 / 60;
+  var VMIN = 5.5, VMAX = 14;
+  var NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
+  function bandName(f) { return f < 4 ? 'delta' : f < 8 ? 'theta' : f < 13 ? 'alpha' : f < 30 ? 'beta' : 'gamma'; }
+  // The level whose ring is the first one at or outside the edge of view.
+  function levelName() {
+    var pr = v.profiles(); if (!pr || !pr.rings.length) return 'Still water';
+    for (var i = 0; i < pr.rings.length; i++) if (pr.rings[i] >= view - 0.6) return NAMES[pr.skins[i]];
+    return 'Deep space';
+  }
+
+  function size() {
+    var dpr = Math.min(window.devicePixelRatio || 1, innerWidth < 700 ? 1.5 : 1.25);
+    var w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+    if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+    var odpr = window.devicePixelRatio || 1;
+    over.width = Math.round(innerWidth * odpr); over.height = Math.round(innerHeight * odpr);
+    ctx.setTransform(odpr, 0, 0, odpr, 0, 0);
+  }
+  addEventListener('resize', size); size();
+
+  // Take picker
+  var takesEl = $('takes');
+  TAKES.forEach(function (t) {
+    var b = document.createElement('button');
+    b.innerHTML = '<span class="num">' + t.id + '</span>' + t.name;
+    b.setAttribute('aria-pressed', String(t === take));
+    b.addEventListener('click', function () { setTake(t); });
+    takesEl.appendChild(b);
+    t.el = b;
+  });
+  function setTake(t) {
+    take = t; v.setTake(t); store.set('vx-take', String(t.id));
+    TAKES.forEach(function (x) { x.el.setAttribute('aria-pressed', String(x === t)); });
+    $('name').textContent = t.name; $('line').textContent = t.line;
+    $('view').disabled = t.view === 1 || t.view === 3;
+  }
+  setTake(take);
+  take.el.scrollIntoView({ inline: 'center', block: 'nearest' });
+
+  function bindRange(id, fn) { var el = $(id); el.addEventListener('input', function () { fn(parseFloat(el.value)); labels(); }); }
+  bindRange('rungs', function (x) { p.rungs = x; });
+  bindRange('phi', function (x) { p.phi = x; });
+  bindRange('oct', function (x) { p.oct = x; });
+  bindRange('noise', function (x) { p.noise = x; });
+  bindRange('lock', function (x) { p.lock = x; });
+  bindRange('heart', function (x) { p.heart = x < 0.005 ? null : x; });
+  bindRange('view', function (x) { view = x; });
+  function labels() {
+    $('o-rungs').textContent = p.rungs + ' of 4';
+    $('o-phi').textContent = p.phi.toFixed(2);
+    $('o-oct').textContent = p.oct.toFixed(2);
+    $('o-noise').textContent = p.noise.toFixed(2);
+    $('o-lock').textContent = p.lock.toFixed(2);
+    $('o-heart').textContent = p.heart == null ? 'off' : p.heart.toFixed(2);
+    $('o-view').textContent = levelName();
+    var s = p.rungs === 0 ? 'Unorganised' : p.rungs < 2 ? 'One rhythm' : (p.phi > 0.5 && p.oct > 0.5) ? 'Both cascades' : p.phi > 0.5 ? 'Golden cascade' : p.oct > 0.5 ? 'Octave cascade' : 'Turbulent';
+    $('state').textContent = s;
+  }
+  labels();
+  $('fold').addEventListener('click', function () { $('panel').classList.toggle('down'); });
+  Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) {
+    b.addEventListener('click', function () {
+      density = parseInt(b.dataset.d, 10);
+      Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    });
+  });
+
+  // Pinch or wheel moves through the scales.
+  var pinch = null;
+  glc.addEventListener('wheel', function (e) { e.preventDefault(); setView(view + e.deltaY * 0.003); }, { passive: false });
+  var pts = {};
+  glc.addEventListener('pointerdown', function (e) { pts[e.pointerId] = e; glc.setPointerCapture(e.pointerId); });
+  glc.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return;
+    pts[e.pointerId] = e;
+    var ids = Object.keys(pts);
+    if (ids.length === 2) {
+      var a = pts[ids[0]], b = pts[ids[1]], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) setView(view - Math.log(d / pinch));
+      pinch = d;
+    }
+  });
+  function up(e) { delete pts[e.pointerId]; pinch = null; }
+  glc.addEventListener('pointerup', up); glc.addEventListener('pointercancel', up);
+  function setView(x) { view = Math.max(VMIN, Math.min(VMAX, x)); $('view').value = view; labels(); }
+
+  // Sample spectrum values that follow the same drive the fluid gets.
+  function members() {
+    var d = Vortex.sampleDrive(p, time);
+    var phiSet = {}; d.chains.forEach(function (c) { if (c.kind === 'phi') c.idx.forEach(function (i) { phiSet[i] = 1; }); });
+    return { list: d.members.map(function (m, i) { return { f: m.f, rho: Vortex.rhoOf(m.f), phi: !!phiSet[i] }; }), R: Math.exp(d.tanpRef * Math.PI / 2), coh: d.coh };
+  }
+
+  // The vortex is centred in the space the panel leaves free.
+  function centre() {
+    var W = innerWidth, H = innerHeight;
+    if (W >= 900) return { x: (W - 424) / 2, y: H / 2, r: Math.min(W - 424, H) / 2 };
+    var top = Math.min(H, $('panel').getBoundingClientRect().top);
+    var free = Math.max(top, H * 0.45);
+    return { x: W / 2, y: free / 2 + 16, r: Math.min(W, free) / 2 };
+  }
+  function drawOver() {
+    var W = innerWidth, H = innerHeight;
+    ctx.clearRect(0, 0, W, H);
+    if (density === 0) return;
+    var m = members();
+    var panelTop = $('panel').getBoundingClientRect().top;
+    ctx.font = '500 12px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    // Readouts under the wordmark: golden ratio alignment, octave alignment, chance (same procedure).
+    var x0 = Math.max(20, 0), y0 = 64 + (parseFloat(getComputedStyle(document.documentElement).paddingTop) || 0);
+    // Each alignment is shown with its own chance level, computed by the same procedure.
+    var has = p.rungs >= 2;
+    var rows = [['Golden ratio alignment', has ? m.coh : null, has ? 0.09 : null, '#e9c27a'], ['Octave alignment', has ? p.oct : null, has ? 0.11 : null, '#eef1f6']];
+    ctx.fillStyle = 'rgba(5,7,13,0.66)'; ctx.beginPath(); ctx.roundRect(x0 - 10, y0 - 16, Math.min(W - 2 * x0 + 20, 352), 54, 12); ctx.fill();
+    rows.forEach(function (r, i) {
+      var y = y0 + i * 22;
+      ctx.fillStyle = '#c3cbd9'; ctx.fillText(r[0], x0, y);
+      ctx.fillStyle = 'rgba(238,241,246,0.22)'; ctx.fillRect(x0 + 152, y - 1, 70, 2);
+      if (r[1] !== null) {
+        ctx.fillStyle = r[3]; ctx.fillRect(x0 + 152, y - 1, 70 * r[1], 2);
+        ctx.fillStyle = '#c3cbd9'; ctx.fillRect(x0 + 152 + 70 * r[2], y - 5, 1, 9);
+      }
+      ctx.fillStyle = '#eef1f6'; ctx.fillText(r[1] === null ? 'none' : r[1].toFixed(2), x0 + 230, y);
+      if (r[2] !== null) { ctx.fillStyle = '#c3cbd9'; ctx.fillText('chance ' + r[2].toFixed(2), x0 + 264, y); }
+    });
+    if (density < 2 || take.view === 1 || take.view === 3) return;
+    // Data: each locked peak is a ring at its own radius (radius stands for frequency).
+    var c = centre(); var unit = c.r * 0.94, cx = c.x, cy = c.y;
+    m.list.forEach(function (mm) {
+      var r = unit * Math.exp(mm.rho - view);
+      if (r < 14 || r > Math.max(W, H)) return;
+      ctx.strokeStyle = mm.phi ? 'rgba(233,194,122,0.55)' : 'rgba(238,241,246,0.45)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]);
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      var ang = -Math.PI * 0.30, lx = cx + r * Math.cos(ang), ly = cy + r * Math.sin(ang);
+      if (ly > 140 && ly < (W >= 900 ? H : panelTop) - 84 && lx < W - 20) {
+        var txt = mm.f.toFixed(1) + ' Hz ' + bandName(mm.f);
+        var tw = ctx.measureText(txt).width;
+        ctx.fillStyle = 'rgba(5,7,13,0.72)'; ctx.beginPath(); ctx.roundRect(Math.min(lx + 6, W - tw - 30), ly - 11, tw + 16, 22, 11); ctx.fill();
+        ctx.fillStyle = mm.phi ? '#e9c27a' : '#eef1f6'; ctx.fillText(txt, Math.min(lx + 14, W - tw - 22), ly);
+        ctx.beginPath(); ctx.arc(lx, ly, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+    // Spectrum strip above the panel: sample background and the confirmed peaks.
+    var sh = 56, sy = Math.min(panelTop, H) - sh - 12, sx = 20, sw = Math.min(W - 40, 520);
+    if (W >= 900) { sy = H - sh - 28; sw = Math.min(W - 424 - 40, 520); }
+    var fx = function (f) { return sx + sw * Math.log(f / 1.5) / Math.log(45 / 1.5); };
+    ctx.beginPath();
+    for (var i = 0; i <= 120; i++) {
+      var f = 1.5 * Math.pow(45 / 1.5, i / 120), a = 0.55 * Math.pow(f, -0.55);
+      for (var j = 0; j < m.list.length; j++) { var d = Math.log(f / m.list[j].f) / 0.055; a += 0.5 * Math.exp(-d * d); }
+      var y = sy + sh - Math.min(1, a) * sh;
+      if (i === 0) ctx.moveTo(fx(f), y); else ctx.lineTo(fx(f), y);
+    }
+    ctx.strokeStyle = 'rgba(238,241,246,0.85)'; ctx.lineWidth = 1.25; ctx.stroke();
+    ctx.lineTo(sx + sw, sy + sh); ctx.lineTo(sx, sy + sh); ctx.closePath(); ctx.fillStyle = 'rgba(238,241,246,0.07)'; ctx.fill();
+    m.list.forEach(function (mm) {
+      ctx.fillStyle = mm.phi ? '#e9c27a' : '#eef1f6'; ctx.beginPath(); ctx.arc(fx(mm.f), sy + 4, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(154,165,184,0.95)'; ctx.textAlign = 'center'; ctx.fillText(mm.f.toFixed(1), fx(mm.f), sy + sh + 10); ctx.textAlign = 'left';
+    });
+    if (p.rungs >= 2) {
+      ctx.fillStyle = 'rgba(154,165,184,0.95)'; ctx.textAlign = 'right';
+      ctx.textAlign = 'center'; ctx.fillStyle = '#e9c27a';
+      var gl2 = m.list.filter(function (x) { return x.phi; }).sort(function (a, b) { return a.f - b.f; });
+      for (var gi = 1; gi < gl2.length; gi++) ctx.fillText('\u00d7 ' + (gl2[gi].f / gl2[gi - 1].f).toFixed(2), (fx(gl2[gi].f) + fx(gl2[gi - 1].f)) / 2, sy - 8);
+      ctx.textAlign = 'left';
+    }
+  }
+
+  // Bring the fluid to a developed state before the first frame.
+  for (var i = 0; i < 480; i++) { v.step(Vortex.sampleDrive(p, time), 1 / 32); time += 1 / 32; }
+  labels();
+
+  var lastT = null, acc = 0, frameN = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { lastT = null; return; }
+    if (lastT === null) lastT = t;
+    acc += Math.min(0.1, (t - lastT) / 1000); lastT = t;
+    var n = 0;
+    while (acc >= DT && n < 3) { v.step(Vortex.sampleDrive(p, time), reduce ? DT * 0.35 : DT); time += reduce ? DT * 0.35 : DT; acc -= DT; n++; }
+    if (acc > DT * 3) acc = 0;
+    var c = centre(), k = glc.width / innerWidth;
+    v.radius = c.r * k;
+    v.draw(view, [(c.x - innerWidth / 2) * k, (innerHeight / 2 - c.y) * k]);
+    if ((frameN++ & 31) === 0) $('o-view').textContent = levelName();
+    drawOver();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>

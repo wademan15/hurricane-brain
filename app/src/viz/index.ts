@@ -1,5 +1,8 @@
 /** Public API of the visualizer. */
 export { HurricaneView, type HurricaneViewProps } from './HurricaneView.tsx';
+export { VortexView, type VortexViewProps, type VortexDensity, type DepthSource } from './vortex/VortexView.tsx';
+export { VORTEX_LOOKS, driveFromFrame, advanceStir, rampDrive, emptyDrive, EMPTY_STIR, type DriveContext, type StirState } from './vortex/drive.ts';
+export { VortexTimeline } from './vortex/timeline.ts';
 export { SpectrumView, type SpectrumViewProps, type SpectrumTrace } from './SpectrumView.tsx';
 export type { FrameSource } from './frameStore.ts';
 export {

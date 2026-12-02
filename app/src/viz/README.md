@@ -1,7 +1,89 @@
 # Visualizer (`app/src/viz`)
 
-The hurricane and the live spectrum. Everything drawn here comes from engine frames
+The live picture and the live spectrum. Everything drawn here comes from engine frames
 (`app/src/engine/frames.ts`) and nothing else. Nothing moves unless a measurement moved.
+
+The live picture is the **vortex** (`vortex/`): the fluid simulation of
+`docs/spec/vortex-physics.md`, driven by engine frames. See "Vortex" below. The earlier procedural
+**hurricane** (the rest of this folder, and most of this document) is kept as the fallback for a
+device that cannot run the simulation; nothing else mounts it.
+
+## Vortex (`vortex/`)
+
+| File | What it is |
+| --- | --- |
+| `vortex/solver.js` | The solver and its twelve looks. **Generated**: a copy of `docs/design/vortex-lab/vortex.js` written by `pnpm sync-vortex` (`app/scripts/sync-vortex.mjs`). Never edit it; edit the lab file and run the script |
+| `vortex/solver.d.ts` | Its types, hand-written. Change with the lab file's API |
+| `vortex/drive.ts` | `driveFromFrame(frame, heart?, coupling?, ctx?)`: one slow frame to one drive, pure. `advanceStir` (the running mean of the stirring, passed in and out), `rampDrive` (the declared ramp) |
+| `vortex/timeline.ts` | `VortexTimeline`: the only clock. Turns the stream of frames into fixed steps of session time. Reads no wall clock |
+| `vortex/texts.ts` | `textsFor`: every word the view shows (calm reason, text alternative, alignment readout with each target's own chance level). Pure |
+| `vortex/VortexView.tsx` | React component: canvas, stepping and drawing, looks, zoom, density overlay, tap, fallback, context loss |
+| `vortex/vortex.css` | Its styles (tokens from `viz.css`) |
+| `test/vortexDrive.test.ts` | Unit tests of the binding and the clock |
+| `test/vortex-harness.*`, `test/vortex-check.mjs` | Test-only page and headless check of the real simulation |
+
+```tsx
+<VortexView
+  source={hub}                 // slow, fast and heart frames
+  depth={hub}                  // depth frames, for the layer lock (optional)
+  coupling={couplingReading}   // CouplingReading from the coupling service (optional)
+  density="calm" | "balanced" | "data"
+  chance="a" | "b"  motion="auto" | "full" | "reduced"  quality="low" | "medium" | "high"
+  take={1..12} onTakeChange={...}   // omit both: the choice is kept on this device
+  fallback={<HurricaneView ... />}  // shown when the device cannot run the simulation, or not smoothly
+/>
+```
+
+How time works:
+
+- Session time comes only from slow-frame times. Step `n` covers `[n/64, (n+1)/64)` seconds and
+  uses the latest slow frame at or before it, so the picture runs one to two slow frames (250 to
+  500 ms) behind the newest. That is interpolation between frames; nothing is extrapolated.
+- Every drive input moves to its new value on the declared ramp (`VIZ_VORTEX.RAMP_S`, a straight
+  line restarted at each frame).
+- The sixteen steps a slow frame brings are spread evenly over the following frame interval of wall
+  time (about one step per drawn frame), so the motion is steady and not four jolts a second. The
+  pacing decides only when a measured step is drawn; it never adds one.
+- No frame, no step, no redraw. When frames stop the picture stays exactly as it was; after
+  `SLOW_STALE_S` it is veiled and says "No data".
+- A jump in frame time over `GAP_RESET_S`, time running backwards, or a return from a hidden tab
+  that long, starts the fluid again from rest: unmeasured time is not simulated.
+- The fluid is not warmed up before the first frame. It develops as measurements arrive.
+- A fluid at rest under a drive that forces nothing is not stepped at all.
+- If the device falls more than `BACKLOG_MAX_S` behind (or a replay runs faster than the fluid can
+  be stepped) the oldest steps are dropped and counted (`VortexTimeline.dropped`). This is the one
+  place the picture departs from "same session, same picture": at 1x on a device that keeps up,
+  nothing is dropped. If frames that step the fluid stay more than `SLOW_FRAME_MS` apart for
+  `SLOW_FALLBACK_S`, the fallback takes over.
+
+What the frame fields drive is the table in `docs/spec/signal-engine.md` section 9.1 ("Vortex").
+
+Density: Calm is the picture. Balanced is the same (the session dock carries the readings). Data
+adds a dashed ring and a frequency label on each confirmed rhythm (gold when it is in the golden
+ratio chain), and golden ratio alignment beside octave alignment, each with its chance level by the
+same procedure. Tap a ring in any density to read its frequency and height. Rings are drawn only in
+the plan-view looks; the mandala, orbit and funnel looks list the frequencies instead.
+
+Accessibility: the picture is a `role="img"` named with one sentence of structure ("Vortex: 4
+confirmed rhythms; golden ratio chain of 4; octave: none."), the same sentence goes to a polite
+live region once it has held 2 s, the confirmed rhythms are a list for screen readers, and zoom is
+a real slider labelled "Scale" that names the level at the edge of view (Atom, Whirlpool, Hurricane,
+Galaxy). It is not shown in Calm. Until the person zooms, the view frames itself on the outermost
+confirmed ring, moving only as steps are taken. Calm water always carries its reason; with no usable
+channel the text is the signal line's own, "Signal not usable (poor sensor contact)".
+
+Checks:
+
+```
+pnpm vitest run src/viz/test/vortexDrive.test.ts     # the binding and the clock
+node src/viz/test/vortex-check.mjs                   # the real simulation, headless
+```
+
+The headless check draws with software graphics, where one step takes about a third of a second.
+It checks stillness, the fake test, the readouts, the fallback and that all twelve looks compile.
+It does not measure frame rate; that needs a real GPU.
+
+## Hurricane (the fallback)
 
 ## Files
 
