@@ -784,3 +784,42 @@ input.mix-level:disabled { opacity: 0.4; }
 /* phones, outside Calm: the vortex's own tools row stays off the instrument stage (pinch and scroll still zoom) */
 @media (max-width: 899px) { .instrument:not([data-view='calm']) .inst-storm .hb-vortex-tools { display: none; } }
 .inst-storm .hb-hurricane { min-height: 0; }
+
+/* ---- phone: the live screen is pages you swipe between; the picture first, large, with nothing on it ---- */
+.instrument.inst-phone { display: flex; flex-direction: column; gap: 8px; grid-template-areas: none; grid-template-rows: none; padding-left: 0; padding-right: 0; }
+.inst-phone > .inst-top, .inst-phone > .inst-alerts, .inst-phone > .inst-pages, .inst-phone > .inst-bot { flex: none; padding: 0 12px; }
+.inst-phone > .inst-alerts:empty { display: none; }
+.inst-pager { flex: 1 1 auto; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.inst-pager::-webkit-scrollbar { display: none; }
+.inst-page { flex: 0 0 100%; box-sizing: border-box; min-width: 0; min-height: 0; padding: 0 12px; display: flex; flex-direction: column; gap: 10px; scroll-snap-align: start; scroll-snap-stop: always; }
+.inst-page-pic { position: relative; flex: 1 1 auto; min-height: 0; border-radius: var(--radius-lg, 20px); overflow: hidden; }
+.inst-page-pic > *, .inst-page-pic .inst-storm > * { position: absolute; inset: 0; }
+.inst-page-own { background: var(--hb-bg); border: 1px solid var(--glass-edge); }
+.instrument[data-layout='dial'] .inst-page-own { background: transparent; border-color: transparent; }
+.inst-page-read { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.inst-page-read .inst-word .w { font-size: 2.2rem; }
+.inst-page-cue { flex: none; position: relative; min-height: 2.6em; }
+.inst-page-cue .first-guide { position: static; inset: auto; }
+.inst-page-cue .first-cue { text-shadow: none; margin: 0; text-align: center; }
+.inst-page .inst-chains .chain-line { margin-top: 0; }
+/* the picture is the whole page: its own tools and chips stay off it, a horizontal swipe turns the page and a pinch still zooms */
+.inst-pager .hb-vortex-tools, .inst-pager .hb-vortex-align { display: none; }
+.inst-pager .hb-vortex-picture { touch-action: pan-x; }
+.inst-pager .hb-hurricane { min-height: 0; }
+.inst-pager .hb-parts { display: none; }
+/* data pages: each view gets the height it needs to be read */
+.inst-page-data { gap: 10px; }
+.inst-page-data .inst-waves { flex: 1 1 auto; min-height: 0; display: grid; }
+.inst-page-bands { flex: 1 1 auto; min-height: 0; display: grid; }
+.inst-page-bands .deck-bands { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.inst-page-bands .bands-canvas { height: 100%; min-height: 90px; }
+.inst-page-data .deck-heart { flex: none; grid-template-columns: 1fr 1fr; padding: 18px 12px; }
+.inst-page-data .heart-v { font-size: 2.6rem; }
+.inst-contact { flex: none; display: grid; gap: 10px; justify-items: center; padding: 14px 12px; }
+.inst-contact .inst-dots li { width: 16px; height: 16px; }
+.inst-contact .inst-dots { gap: 28px; }
+.inst-contact-names { margin: 0; font-size: 0.8rem; color: var(--dim); font-family: var(--font-num); letter-spacing: 0.04em; white-space: pre; }
+/* page names: tap or swipe */
+.inst-pages { display: flex; justify-content: center; gap: 4px; }
+.inst-pages button { font: inherit; font-size: 0.8rem; min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-pill, 999px); background: transparent; color: var(--dim); cursor: pointer; letter-spacing: 0.02em; }
+.inst-pages button[aria-current='page'] { background: var(--glass-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--glass-edge); }

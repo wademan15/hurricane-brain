@@ -11,8 +11,12 @@
  * the cascades. Full data adds the live waves, bands over time and heart. Golden ratio is always
  * shown beside octave, each with its own chance level (rule 3). Everything is drawn from engine
  * frames; a value not measured shows a dash.
+ *
+ * On a phone the screen is a set of pages you swipe between, instead of everything stacked: the
+ * picture alone and large first, then the look's own cascade view, then waves and bands, then heart
+ * and contact. Nothing is drawn over the picture.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
@@ -130,6 +134,19 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
   );
 }
 
+const PHONE_Q = '(max-width: 899px)';
+const phoneSub = (cb: () => void) => {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const m = window.matchMedia(PHONE_Q);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_Q).matches;
+/** True on a phone-width screen: the live screen becomes swipeable pages. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(phoneSub, phoneNow, () => false);
+}
+
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -153,6 +170,9 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const showVortex = stage === 'vortex';
   const ownName = p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : calm ? 'Dial' : 'Spectrum';
   const full = p.view === 'full';
+  const phone = usePhone();
+  const [page, setPage] = useState(0);
+  const pagerRef = useRef<HTMLDivElement>(null);
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
   useEffect(() => {
     if (!moreOpen) return;
@@ -176,13 +196,144 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
       : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
 
-  const stageInfo = showVortex
-    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
-    : p.layout === 'dial'
+  const stageInfoOwn = p.layout === 'dial'
     ? 'The cascade dial: your spectrum around the ring, low frequencies at the lower left. Each white point is a confirmed peak. Gold chords join peaks in golden ratio, violet chords join octaves; bold means that alignment is locked now.'
     : p.layout === 'gram'
       ? 'The spectrogram: frequency up the side, time across, brighter where a rhythm stands above your background. Gold and violet lines are the golden ratio and octave cascade peaks; a line that holds is a cascade that holds.'
       : 'Your brainwave spectrum. Each white dot is a peak confirmed against your background. Gold arcs marked ×1.62 join peaks in golden ratio, the violet rail marked ×2 joins octave pairs. Bold means that alignment is locked now; a dashed step is still forming.';
+  const stageInfo = showVortex
+    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
+    : stageInfoOwn;
+
+  const ownView = p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
+    : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
+    : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
+  const pages = [
+    { id: 'vortex', name: 'Vortex' },
+    { id: 'cascade', name: p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : 'Spectrum' },
+    { id: 'waves', name: 'Waves' },
+    { id: 'body', name: 'Bands' },
+  ];
+  const bottomBar = (
+    <footer className="inst-bot">
+      {p.soundOn !== null ? (
+        <button type="button" className={`btn small inst-sound${p.soundOn ? '' : ' off'}`} aria-expanded={mixOpen} aria-haspopup="dialog" onClick={() => setMixOpen(!mixOpen)} data-info="Opens the sound mixer: choose the training sound, what happens when you reach your target, and the sound of each cascade. Changes play at once.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2.2" /><circle cx="12" cy="9" r="2.2" /><circle cx="18" cy="15" r="2.2" /></svg>
+          {p.soundOn ? 'Sound' : 'Sound off'}
+        </button>
+      ) : null}
+      <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
+      <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
+    </footer>
+  );
+  const sheets = (
+    <>
+      {mixOpen ? (
+        <SoundMixer
+          soundOn={p.soundOn}
+          onSound={p.onSound}
+          onClose={() => setMixOpen(false)}
+          sessionType={session?.sessionType ?? null}
+          sessionName={session?.programName ?? null}
+          holding={(st.cls as HoldingState) ?? ''}
+        />
+      ) : null}
+      {moreOpen ? (
+        <>
+          <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+          <div className="inst-more" role="dialog" aria-label="More">
+            <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <SimScenePicker />
+            {p.more}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+
+  if (phone) {
+    const go = (i: number) => {
+      const el = pagerRef.current;
+      if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+    };
+    return (
+      <div className="instrument inst-phone" data-view={p.view} data-layout={p.layout} data-page={pages[page]?.id}>
+        <header className="inst-top">
+          {p.stop}
+          <div className="inst-title">
+            <h1 className="title" tabIndex={-1} ref={p.titleRef}>
+              <span className="inst-name">{p.name}</span>
+              <small>{p.time}</small>
+            </h1>
+            {p.tuning !== null ? (
+              <div className="tuning" role="progressbar" aria-label="Tuning to you" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.tuning * 100)} data-info="Tuning: the first minute sets today's own reference for calm and active. Training feedback starts when the line is full.">
+                <i style={{ width: `${p.tuning * 100}%` }} />
+              </div>
+            ) : null}
+          </div>
+          <InfoToggle />
+        </header>
+
+        <div className="inst-alerts">
+          {p.lostS >= LOST_AFTER_S ? (
+            <div className="inst-lost" role="status">
+              <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
+              <button type="button" className="btn small" onClick={p.onReconnect}>Reconnect</button>
+              <button type="button" className="btn small" onClick={p.onEnd}>End</button>
+            </div>
+          ) : null}
+          {p.urgent}
+        </div>
+
+        <div className="inst-pager" ref={pagerRef} onScroll={(e) => {
+          const el = e.currentTarget;
+          const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+          if (i !== page) setPage(i);
+        }}>
+          <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
+            <div className="inst-page-pic">{p.picture}</div>
+            <div className="inst-page-read">
+              {word}
+              <RatioNums sig={sig} />
+            </div>
+            {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+          </section>
+          <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
+            <div className="inst-page-pic inst-page-own">{ownView}</div>
+            <div className="inst-page-read">
+              {p.layout === 'dial' ? <div className="inst-dial-sub"><span className="inst-dial-word">{word}</span><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
+              <RatioNums sig={sig} />
+            </div>
+            <div className="inst-chains">
+              <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
+              <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+            </div>
+          </section>
+          <section className="inst-page inst-page-data" aria-label="Waves">
+            <div className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></div>
+          </section>
+          <section className="inst-page inst-page-data" aria-label="Bands, heart and contact">
+            <div className="inst-page-bands"><BandHistory since={p.tStart} /></div>
+            <HeartRow />
+            <div className="deck-card inst-contact">
+              <div className="deck-h">Sensor contact</div>
+              <Dots sig={sig} />
+              <p className="inst-contact-names">{(sig?.sensors.length ? sig.sensors.map((x) => x.name) : ['TP9', 'AF7', 'AF8', 'TP10']).join('  ·  ')}</p>
+            </div>
+          </section>
+        </div>
+
+        <nav className="inst-pages" aria-label="Pages">
+          {pages.map((pg, i) => (
+            <button key={pg.id} type="button" aria-current={i === page ? 'page' : undefined} onClick={() => go(i)}>{pg.name}</button>
+          ))}
+        </nav>
+
+        {bottomBar}
+        {sheets}
+      </div>
+    );
+  }
 
   return (
     <div className="instrument" data-view={p.view} data-layout={p.layout}>
