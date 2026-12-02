@@ -38,10 +38,6 @@ export const BREATH_PATTERNS: BreathPattern[] = [
     summary: 'Four in, four hold, four out, four hold. Includes holds: off unless you allow holds in Settings.' },
   { id: 'four_seven_eight', name: '4-7-8', inS: 4, holdInS: 7, outS: 8, holdOutS: 0, evidence: 'C', kids: false,
     summary: 'Four in, seven hold, eight out. Includes a long hold: off unless you allow holds in Settings.' },
-  { id: 'kids_balloon', name: 'Balloon breath', inS: 3, holdInS: 0, outS: 4, holdOutS: 0, evidence: 'B', kids: true,
-    summary: 'Fill your tummy like a balloon, then let the air out slowly.' },
-  { id: 'kids_dragon', name: 'Sleepy dragon', inS: 3, holdInS: 0, outS: 5, holdOutS: 0, evidence: 'B', kids: true,
-    summary: 'Breathe in, then breathe out a long, slow, warm dragon breath.' },
 ];
 
 export const hasHold = (p: BreathPattern) => p.holdInS > 0 || p.holdOutS > 0;

@@ -134,7 +134,7 @@ export function SleepHome({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Sleep" sub="Your night, read from the headband: stages, heart, stillness and position, with smart fade and smart wake-up." />
+      <PageHeader title="Sleep" sub="Your night, read from the headband: stages, heart, stillness and position, with smart fade and smart wake-up." actions={<Button size="small" variant="ghost" onClick={() => navigate('sounds')}>Night sounds</Button>} />
       {error ? <Note tone="bad">{error}</Note> : null}
       {sl.error ? <Note tone="bad">{sl.error}</Note> : null}
       <Card>

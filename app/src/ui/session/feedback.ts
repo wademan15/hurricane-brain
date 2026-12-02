@@ -207,6 +207,10 @@ export class FeedbackTracker {
 export function modeAudioPatch(sessionType: SessionType, mode: ModeSpec | null): AudioSettingsPatch {
   switch (sessionType) {
     case 'mind': return { feedback: { mode: 'mind', mindInvert: false } };
+    // A training program: its own reward drives the sound, so each program is heard as itself. The
+    // soundscape glides with the shortest declared activity time constant (1 s, the settings floor),
+    // so the reward is heard within about a second while the change stays a glide, never a step.
+    case 'program': return { feedback: { mode: 'program', activityTauS: 1 } };
     case 'heart': return { feedback: { mode: 'heart' } };
     case 'body': return { feedback: { mode: 'body' } };
     case 'breath': {

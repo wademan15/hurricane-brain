@@ -8,7 +8,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { NOT_OFFERED, PROGRAMS, STRATEGIES, type Evidence } from '../../training';
 import {
-  BREATH_GUIDE_NOTE, CHILD_CALIBRATION_NOTE, FRONTAL_BALANCE_NOTE, LOCKING_NOTE, EVIDENCE_GRADES_INTRO, EVIDENCE_GRADE_TEXT, EXPERIMENTAL_NOTE, EXTRA_TOPICS,
+  BREATH_GUIDE_NOTE, FRONTAL_BALANCE_NOTE, LOCKING_NOTE, EVIDENCE_GRADES_INTRO, EVIDENCE_GRADE_TEXT, EXPERIMENTAL_NOTE, EXTRA_TOPICS,
   GOLDEN_RATIO_SCIENCE, NO_ENTRAINMENT, SIGNATURES_SCIENCE, STORE_DESCRIPTION, WELLBEING_POINTS, WELLNESS,
 } from '../../learn/content';
 import {
@@ -112,8 +112,6 @@ export function Learn({ path }: { path: string[] }) {
         <h3>Left-right balance and locking</h3>
         <p>{LOCKING_NOTE}</p>
         <p>{FRONTAL_BALANCE_NOTE}</p>
-        <h3>Children</h3>
-        <p>{CHILD_CALIBRATION_NOTE}</p>
       </Topic>
 
       {EXTRA_TOPICS.map((t) => (

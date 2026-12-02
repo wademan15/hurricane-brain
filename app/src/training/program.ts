@@ -23,11 +23,9 @@ export type Num = number | { var: string };
 
 export type ProgramFamily =
   | 'stillness' | 'alpha' | 'theta' | 'alpha_theta' | 'sleep_onset' | 'alignment' | 'hemisphere'
-  | 'asymmetry' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
+  | 'asymmetry' | 'delta' | 'beta' | 'gamma' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
   /** Measured checks with no feedback (readiness, vagal brake, interoception). */
-  | 'assessment'
-  /** Child-first play. */
-  | 'kids';
+  | 'assessment';
 
 export interface Evidence {
   grade: EvidenceGrade;
@@ -97,6 +95,10 @@ export interface GatingSpec {
   maxEmgRiseDb: Num | null;
   /** Heart programs: reward is withheld while heart variability fields are null (they are then). */
   heart: boolean;
+  /** Withhold reward unless the headset's movement sensors say the head is still (heart.body.still). */
+  stillness?: boolean;
+  /** Withhold reward while any channel shows a blink or eye movement in the slow window. */
+  eyeArtifact?: boolean;
 }
 
 export type SoundElement =
@@ -242,8 +244,13 @@ const ID_RE = /^[a-z][a-z0-9_]*$/;
 const MEDICAL_RE = /\b(cures?|curing|heals?|healing|diagnos\w*|treat|treats|treating|treatment|therap\w*|disorders?|patients?|clinically proven)\b/i;
 /** Rhythmic entrainment is excluded (rule 6). */
 const ENTRAIN_RE = /\b(binaural|monaural|isochronic|entrain\w*)\b/i;
-/** Targets that cannot be trained honestly on a Muse (research R2.2): gamma, waking delta, SMR. */
-const FORBIDDEN_TARGET_RE = /(bands\.(gamma|delta)\.|track\[(gamma|delta)\]|smr)/i;
+/**
+ * Bands that are easily imitated at Muse sensors (research R2.2) and the gates a target on them
+ * must carry, so only brain signal is rewarded: delta needs the stillness and eye gates, gamma
+ * (30 Hz and up) needs the muscle gate.
+ */
+const DELTA_TARGET_RE = /(bands\.delta\.|track\[delta\]|\.range\(([0-3](\.\d+)?),)/i;
+const GAMMA_TARGET_RE = /(bands\.gamma\.|track\[gamma\]|\.range\((3\d|[4-9]\d)(\.\d+)?,)/i;
 
 function isGroup(b: BlockItem): b is BlockGroup {
   return (b as BlockGroup).repeat !== undefined;
@@ -342,7 +349,8 @@ export function validateProgram(p: Program): ValidationIssue[] {
         try {
           for (const path of pathExpansions(t.field, p.variables)) {
             compileField(path);
-            if (FORBIDDEN_TARGET_RE.test(path)) err(at, `'${path}' cannot be trained on this headset (gamma, waking delta and SMR are not offered)`);
+            if (DELTA_TARGET_RE.test(path) && !(p.gating.stillness && p.gating.eyeArtifact)) err(at, `'${path}' needs the stillness and eye gates (gating.stillness, gating.eyeArtifact)`);
+            if (GAMMA_TARGET_RE.test(path) && p.gating.maxEmgRiseDb === null) err(at, `'${path}' needs the muscle gate (gating.maxEmgRiseDb)`);
           }
         } catch (e) {
           err(at, (e as Error).message);
@@ -506,7 +514,7 @@ export interface SessionPlan {
   targets: PlanTarget[];
   combine: 'all' | 'mean' | 'any';
   rewardTauS: number;
-  gating: { channels: string[]; channelRule: 'all' | 'any'; minCleanFraction: number; fastArtifact: boolean; maxEmgRiseDb: number | null; heart: boolean };
+  gating: { channels: string[]; channelRule: 'all' | 'any'; minCleanFraction: number; fastArtifact: boolean; maxEmgRiseDb: number | null; heart: boolean; stillness: boolean; eyeArtifact: boolean };
   blocks: PlannedBlock[];
   /** All fields that get block statistics: targets plus observe. */
   statFields: string[];
@@ -671,6 +679,8 @@ export function instantiateProgram(p: Program, opts: InstantiateOptions = {}): S
       fastArtifact: p.gating.fastArtifact,
       maxEmgRiseDb: p.gating.maxEmgRiseDb === null ? null : num(p.gating.maxEmgRiseDb),
       heart: p.gating.heart,
+      stillness: p.gating.stillness ?? false,
+      eyeArtifact: p.gating.eyeArtifact ?? false,
     },
     blocks,
     statFields,

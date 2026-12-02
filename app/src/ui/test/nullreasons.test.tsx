@@ -95,7 +95,7 @@ describe('every null rendering path includes its reason', () => {
     expect(bare(none)).toEqual([]);
     expect(bare(failing)).toEqual([]);
     expect(failing).toMatch(/not usable/);
-    expect(failing).toMatch(/Smaller heads and children/);
+    expect(failing).toMatch(/Smaller heads/);
   });
 
   it('stored sessions: a chart with no values, a block with no statistics, an empty event log', () => {
