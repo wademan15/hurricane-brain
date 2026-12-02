@@ -4,7 +4,7 @@
  * kind (with the wall time it arrived) so a screen that mounts mid-session can show it at once.
  * It never produces, smooths or fills in a frame.
  */
-import type { DepthFrame, FastFrame, Frame, HeartFrame, SlowFrame } from '../../engine/frames';
+import type { DepthFrame, FastFrame, Frame, HeartFrame, SlowFrame, WaveFrame } from '../../engine/frames';
 import type { FrameSource } from '../../viz';
 
 export interface LatestFrames {
@@ -21,6 +21,8 @@ export class FrameHub implements FrameSource {
   private readonly clock: () => number;
   private readonly depthListeners = new Set<(f: DepthFrame) => void>();
   private latestDepthFrame: { frame: DepthFrame; at: number } | null = null;
+  private readonly waveListeners = new Set<(f: WaveFrame) => void>();
+  private latestWaveFrame: { frame: WaveFrame; at: number } | null = null;
 
   constructor(clock: () => number = () => performance.now() / 1000) {
     this.clock = clock;
@@ -76,9 +78,33 @@ export class FrameHub implements FrameSource {
     }
   }
 
+  /** Wave frames (the display trace, 8 a second, spec section 9) travel on their own channel too. */
+  subscribeWave(listener: (f: WaveFrame) => void): () => void {
+    this.waveListeners.add(listener);
+    return () => {
+      this.waveListeners.delete(listener);
+    };
+  }
+
+  latestWave(): { frame: WaveFrame; at: number } | null {
+    return this.latestWaveFrame;
+  }
+
+  emitWave(f: WaveFrame): void {
+    this.latestWaveFrame = { frame: f, at: this.clock() };
+    for (const fn of [...this.waveListeners]) {
+      try {
+        fn(f);
+      } catch (e) {
+        console.error('wave listener failed', e);
+      }
+    }
+  }
+
   /** Forget everything (a new link session). Listeners stay. */
   reset(): void {
     this.latestFrames = { slow: null, slowAt: null, fast: null, heart: null, heartAt: null };
     this.latestDepthFrame = null;
+    this.latestWaveFrame = null;
   }
 }

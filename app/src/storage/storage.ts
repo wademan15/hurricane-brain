@@ -6,7 +6,7 @@ import { parseProfile, type UserProfile } from '../training';
 import { IdbBackend, type KvBackend } from './backend';
 import { sessionSummaryCsv } from './csv';
 import { normalizeResults, type Reflection, type SessionResults } from '../results';
-import { DEFAULT_APP_SETTINGS, migrateSettings, type Appearance, type AppSettings, type Journal, type RecordingMeta, type StoredSession } from './types';
+import { DEFAULT_APP_SETTINGS, migrateSettings, type Appearance, type AppSettings, type Journal, type RecordingMeta, type RunningCheckpoint, type StoredSession } from './types';
 
 /** Sessions saved before profiles, events and journals existed get safe defaults. */
 function normalizeSession(s: StoredSession): StoredSession {
@@ -14,6 +14,18 @@ function normalizeSession(s: StoredSession): StoredSession {
 }
 
 const SETTINGS_KEY = 'app';
+/** Running-session checkpoints live in the settings store under this prefix, one per session id. */
+const RUNNING_PREFIX = 'running:';
+
+/** The session to keep from an interrupted run: ended at its last checkpoint, not completed. */
+export function sessionFromCheckpoint(c: RunningCheckpoint, recordingId: string | null): StoredSession {
+  return {
+    id: c.id, kind: c.kind, startedAt: c.startedAt, endedAt: c.savedAt, programId: c.programId, programName: c.programName,
+    state: null, recordingId, tStart: c.tStart, tEnd: c.tStart + c.elapsedS, record: null, keyRows: c.keyRows,
+    settings: c.settings, completed: false, profileId: c.profileId, cascadeEvents: c.cascadeEvents, journal: null, notes: [],
+    interrupted: true,
+  };
+}
 
 export interface StorageUsage {
   recordings: number;
@@ -149,6 +161,51 @@ export class Storage {
       if (!others.length) await this.deleteRecording(s.recordingId);
     }
   }
+  // ---- running-session checkpoints (an interrupted session survives a reload) ----------------
+  async saveRunning(c: RunningCheckpoint): Promise<void> {
+    await this.kv.put('settings', RUNNING_PREFIX + c.id, c);
+  }
+  async clearRunning(id: string): Promise<void> {
+    await this.kv.delete('settings', RUNNING_PREFIX + id);
+  }
+  /** Checkpoints left behind, newest first. Pass a profile id for one person's only. */
+  async listRunning(profileId?: string): Promise<RunningCheckpoint[]> {
+    const keys = (await this.kv.keys('settings')).filter((k) => k.startsWith(RUNNING_PREFIX));
+    const out: RunningCheckpoint[] = [];
+    for (const k of keys) {
+      const c = await this.kv.get<RunningCheckpoint>('settings', k);
+      if (c && c.version === 1 && (profileId === undefined || c.profileId === profileId)) out.push(c);
+    }
+    return out.sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  }
+  /** The recording that holds a session, by the session refs in the recording metadata. */
+  private async recordingOf(sessionId: string): Promise<RecordingMeta | null> {
+    const metas = await this.kv.getAll<RecordingMeta>('recordingMeta');
+    return metas.find((m) => m.sessions.some((s) => s.sessionId === sessionId)) ?? null;
+  }
+  /** Keep an interrupted session: saved as a session marked interrupted, and the checkpoint removed. */
+  async keepInterrupted(id: string): Promise<StoredSession | null> {
+    const c = await this.kv.get<RunningCheckpoint>('settings', RUNNING_PREFIX + id);
+    if (!c) return null;
+    const rec = await this.recordingOf(id);
+    const s = sessionFromCheckpoint(c, rec?.id ?? null);
+    await this.saveSession(s);
+    await this.clearRunning(id);
+    return s;
+  }
+  /**
+   * Discard an interrupted session. Its recording goes too when it holds no other session and no
+   * saved session refers to it.
+   */
+  async discardInterrupted(id: string): Promise<void> {
+    const rec = await this.recordingOf(id);
+    await this.clearRunning(id);
+    if (rec && rec.sessions.every((s) => s.sessionId === id)) {
+      const users = (await this.listSessions()).filter((x) => x.recordingId === rec.id);
+      if (!users.length) await this.deleteRecording(rec.id);
+    }
+  }
+
   // ---- session results (app/src/results; a stable record the progress module reads) ----------
   async saveResults(r: SessionResults): Promise<void> {
     await this.kv.put('results', r.sessionId, r);

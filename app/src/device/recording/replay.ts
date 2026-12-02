@@ -10,6 +10,7 @@
  */
 import { SessionClock } from '../clock';
 import { Emitter } from '../emitter';
+import { LEGACY_SETTLE_SAMPLES } from '../muse/constants';
 import { MusePipeline } from '../muse/pipeline';
 import { ChestStrapPipeline } from '../polar/pipeline';
 import type { ConnectionState, DeviceEventName, DeviceSource, Listener } from '../types';
@@ -23,7 +24,7 @@ export interface ReplayOptions {
   /** Injectable clock and timer, for tests. */
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
-  /** Override the Muse pipeline's settle length (normally taken from the header). */
+  /** Override the Muse pipeline's settle length (normally taken from the header; 512 when the header has none). */
   settleSamples?: number;
 }
 
@@ -61,7 +62,8 @@ export class ReplaySource implements DeviceSource {
     const clock = new SessionClock({ eegRateHz: this.recording.header.clock.eegRateHz });
     const muse = new MusePipeline(out, {
       clock,
-      settleSamples: this.opts.settleSamples ?? this.recording.header.clock.settleSamples,
+      // A header without a settle length predates it being stored: those sessions used 512.
+      settleSamples: this.opts.settleSamples ?? this.recording.header.clock.settleSamples ?? LEGACY_SETTLE_SAMPLES,
     });
     const strap = new ChestStrapPipeline(out, clock);
 

@@ -8,7 +8,8 @@ import { createEngineClient } from '../../engine';
 import { createStorage, heartTrainingSettings, type Appearance, type AppSettings, type Storage } from '../../storage';
 import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
-import { SessionController } from '../session/controller';
+import { APP_VERSION, SessionController } from '../session/controller';
+import { SessionCheckpointer } from '../session/checkpoint';
 import { withHistory } from '../../results';
 import { CouplingService } from '../../coupling';
 import { setSideBusLevels } from '../../audio/side-bus';
@@ -83,6 +84,15 @@ export async function createServices(storage: Storage = createStorage()): Promis
     last = now;
   });
   controller.applyStreamSettings();
+  // A running live session is written every few seconds, so a reload does not lose it.
+  new SessionCheckpointer({
+    source: controller,
+    store: storage,
+    getSettings: settings.get,
+    getProfileId: () => profile.get()?.userId ?? 'local',
+    getAgeGroup: () => profile.info(profile.get()?.userId)?.ageGroup ?? null,
+    appVersion: APP_VERSION,
+  });
   const view = controller.hub;
   progress = new ProgressService(storage, () => profile.get()?.userId ?? null, controller.hub, () => heartTrainingSettings(settings.get()).coherenceLevel);
   void progress.load();

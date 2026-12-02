@@ -11,7 +11,7 @@
  * Keep-alive: 'k' every 10 s (muse-lsl record.py does this for Classic; the Athena firmware has
  * a keep_alive command 'k' per muse-rs; whether either needs it is unverified, it is harmless).
  */
-import { BleSource, describeError, type BleSourceOptions } from '../ble';
+import { BleSource, describeError, errorText, type BleSourceOptions } from '../ble';
 import type { DeviceInput, LinkConfig } from '../types';
 import { DeviceSlot } from '../types';
 import {
@@ -39,7 +39,7 @@ export interface MuseDeviceOptions extends BleSourceOptions {
   keepAliveMs?: number;
   /** Command reply timeout, ms. Default 2000 (muse-rs). */
   replyTimeoutMs?: number;
-  /** Passed to the pipeline; stored in the recording header by the app. */
+  /** Passed to the pipeline (default MUSE_SETTLE_SAMPLES); stored in the recording header by the app. */
   settleSamples?: number;
 }
 
@@ -121,9 +121,10 @@ export class MuseDevice extends BleSource {
       if (missing.length) throw new Error(`Muse EEG characteristics missing: ${missing.map(museUuid).join(', ')}`);
       const ppgChars = wantPpg ? CLASSIC_PPG_CHARS : [];
       const preset = wantPpg ? CLASSIC_PRESET_PPG : wantAux ? CLASSIC_PRESET_AUX : CLASSIC_PRESET_EEG;
-      const others = [MuseChar.TELEMETRY, MuseChar.ACCEL, MuseChar.GYRO].filter((c) => byCode.has(c));
+      const motionChars = [MuseChar.ACCEL, MuseChar.GYRO].filter((c) => byCode.has(c));
+      const others = [MuseChar.TELEMETRY, ...motionChars].filter((c) => byCode.has(c));
       data = [...eegChars, ...ppgChars, ...others].map((c) => byCode.get(c)!);
-      config = { name: this.deviceName, protocol: 'classic', preset, eegChars, ppgChars };
+      config = { name: this.deviceName, protocol: 'classic', preset, eegChars, ppgChars, motionChars };
     }
     this.linkConnected(config);
     await this.subscribe(control, false);
@@ -162,8 +163,19 @@ export class MuseDevice extends BleSource {
     await this.send('h');
   }
 
-  /** Write a command without waiting for its reply. Writes are serialized. */
-  send(cmd: string): Promise<void> {
+  /** Write a command without waiting for its reply. Writes are serialized. Logged as 'not awaited'. */
+  async send(cmd: string): Promise<void> {
+    const t0 = this.now();
+    try {
+      await this.write(cmd);
+    } catch (err) {
+      this.em.emit('command', { slot: this.slot, cmd, rc: null, outcome: 'write failed', ms: this.now() - t0, error: errorText(err) });
+      throw err;
+    }
+    this.em.emit('command', { slot: this.slot, cmd, rc: null, outcome: 'not awaited', ms: this.now() - t0 });
+  }
+
+  private write(cmd: string): Promise<void> {
     const control = this.control;
     if (!control) return Promise.reject(new Error('not connected'));
     const bytes = encodeCommand(cmd);
@@ -181,11 +193,13 @@ export class MuseDevice extends BleSource {
     let resolve!: (rc: number | null) => void;
     const reply = new Promise<number | null>((r) => (resolve = r));
     this.replyWaiters.push(resolve);
+    const t0 = this.now();
     try {
-      await this.send(cmd);
+      await this.write(cmd);
     } catch (err) {
       const i = this.replyWaiters.indexOf(resolve);
       if (i >= 0) this.replyWaiters.splice(i, 1);
+      this.em.emit('command', { slot: this.slot, cmd, rc: null, outcome: 'write failed', ms: this.now() - t0, error: errorText(err) });
       throw err;
     }
     let timer: unknown = null;
@@ -198,6 +212,7 @@ export class MuseDevice extends BleSource {
     });
     const rc = await Promise.race([reply, timeout]);
     this.timers.clearTimeout(timer);
+    this.em.emit('command', { slot: this.slot, cmd, rc, outcome: rc === null ? 'no reply' : 'rc', ms: this.now() - t0 });
     if (rc !== 0) this.em.emit('error', { slot: this.slot, message: `command ${cmd}: ${rc === null ? 'no reply' : `rc ${rc}`}` });
     return rc;
   }

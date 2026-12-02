@@ -36,6 +36,9 @@ pub struct FastReading {
     pub phase: Measured,
     pub locked: bool,
     pub delay_s: f64,
+    /// 1 - exp(-(amp / background RMS amplitude)^2): one minus the probability that the
+    /// background alone gives an envelope this large (its envelope is Rayleigh).
+    pub confidence: Measured,
 }
 
 /// Fast-path parameters, taken from `Params`.
@@ -199,7 +202,7 @@ impl Tracker for DemodTracker {
             // Settling after creation is warm-up; settling after gated input is the artifact's tail.
             let why = if gated || self.seen_gated { Reason::Artifact } else { Reason::WarmingUp };
             let n = Measured::null(why);
-            return FastReading { freq: n, amp_uv: n, height_db: n, phase: n, locked: self.locked, delay_s: delay };
+            return FastReading { freq: n, amp_uv: n, height_db: n, phase: n, locked: self.locked, delay_s: delay, confidence: n };
         }
         // Baseband phase is relative to the oscillator, so the analytic phase is arg(z) + psi
         // (psi has already advanced one sample past the last input).
@@ -209,11 +212,17 @@ impl Tracker for DemodTracker {
         let bg_amp = self.bg_amp();
         let height = if bg_amp > 0.0 && amp > 0.0 { Measured::ok(m::db(amp * amp / (bg_amp * bg_amp))) } else { Measured::null(Reason::Weak) };
         let amp_m = Measured::ok(amp);
+        let confidence = if bg_amp > 0.0 {
+            let k = amp / bg_amp;
+            Measured::ok(-m::expm1(-k * k))
+        } else {
+            Measured::null(Reason::Weak)
+        };
         // Without a background level there is no floor to pass: that is weak, not strong.
         let weak = !(bg_amp > 0.0 && amp > fp.amp_floor * bg_amp) || acc.norm_sqr() == 0.0;
         if weak {
             let n = Measured::null(Reason::Weak);
-            return FastReading { freq: n, amp_uv: amp_m, height_db: height, phase: n, locked: self.locked, delay_s: delay };
+            return FastReading { freq: n, amp_uv: amp_m, height_db: height, phase: n, locked: self.locked, delay_s: delay, confidence };
         }
         let f = self.target.centre_hz + acc.arg() * fp.rate / m::TAU;
         let half = self.target.width_hz / 2.0;
@@ -254,15 +263,44 @@ impl Tracker for DemodTracker {
         }
         if !in_range || !self.locked {
             let n = Measured::null(Reason::LostLock);
-            return FastReading { freq: n, amp_uv: amp_m, height_db: height, phase: n, locked: self.locked, delay_s: delay };
+            return FastReading { freq: n, amp_uv: amp_m, height_db: height, phase: n, locked: self.locked, delay_s: delay, confidence };
         }
-        FastReading { freq: Measured::ok(f), amp_uv: amp_m, height_db: height, phase: Measured::ok(phase), locked: true, delay_s: delay }
+        FastReading { freq: Measured::ok(f), amp_uv: amp_m, height_db: height, phase: Measured::ok(phase), locked: true, delay_s: delay, confidence }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nothing there: white background only. The confidence is a stated probability, so its
+    /// distribution on background alone is known: at or above c in a fraction 1 - c of frames.
+    #[test]
+    fn confidence_is_calibrated_on_background() {
+        use crate::prng::Rng;
+        let fp = FastParams { rate: 256.0, block: 8, delay_limit_s: 0.3, lost_lock_s: 1.0, relock_s: 0.25, lock_se: 3.0, amp_floor: 1.73 };
+        let sd = 5.0;
+        // One-sided density of white noise of variance sd^2: 2 sd^2 / rate.
+        let tgt = TrackTarget { centre_hz: 10.0, se_hz: 0.05, width_hz: 1.0, bg_psd: 2.0 * sd * sd / 256.0, cond_delay_s: 0.0 };
+        let mut t = DemodTracker::new(fp, &tgt);
+        let mut rng = Rng::new(3);
+        let mut c: Vec<f64> = Vec::new();
+        for n in 0..(256 * 1200) {
+            t.push(sd * rng.normal(), false);
+            if (n + 1) % 8 == 0 {
+                let r = t.read();
+                if let Some(v) = r.confidence.v {
+                    assert!((0.0..=1.0).contains(&v));
+                    c.push(v);
+                }
+            }
+        }
+        let frac = |x: f64| c.iter().filter(|v| **v >= x).count() as f64 / c.len() as f64;
+        println!("background alone, {} frames: confidence >= 0.5 in {:.3}, >= 0.9 in {:.3}, >= 0.95 in {:.3}", c.len(), frac(0.5), frac(0.9), frac(0.95));
+        assert!((frac(0.5) - 0.5).abs() < 0.05, "{}", frac(0.5));
+        assert!((frac(0.9) - 0.1).abs() < 0.03, "{}", frac(0.9));
+        assert!((frac(0.95) - 0.05).abs() < 0.02, "{}", frac(0.95));
+    }
     #[test]
     fn follows_a_sine() {
         let fp = FastParams { rate: 256.0, block: 8, delay_limit_s: 0.3, lost_lock_s: 1.0, relock_s: 0.25, lock_se: 3.0, amp_floor: 1.0 };

@@ -32,6 +32,7 @@ pub mod depth;
 pub mod dsp;
 pub mod engine;
 pub mod fast;
+pub mod harmonic;
 pub mod m;
 pub mod params;
 pub mod prng;

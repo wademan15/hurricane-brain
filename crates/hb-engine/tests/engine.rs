@@ -488,7 +488,11 @@ fn hemisphere_and_front_back_comparisons() {
     println!("hemispheres {:?}\nfront_back {:?}", last.hemispheres, last.front_back);
     let h = last.hemispheres.first().expect("hemisphere comparison");
     assert!(h.freq_diff.v.unwrap().abs() < 0.3);
-    assert!(h.locking_excess.v.unwrap() > 0.5);
+    // Team review, December 2026: locking excess and match are retired (null); lagged locking
+    // is tested in tests/teamreview.rs. A source shared at zero lag is not counted by it.
+    assert_eq!(h.locking_excess.why, Reason::NotAvailable);
+    assert_eq!(h.match_.why, Reason::NotAvailable);
+    assert!(h.wpli.v.is_some() && h.wpli_chance.v.is_some());
     assert!(h.balance.v.unwrap().abs() < 0.3);
     assert!(!last.front_back.is_empty());
 }
@@ -565,4 +569,16 @@ fn selfcheck_digest_is_stable() {
     println!("selfcheck digest(7, 45) = {a:#018x}");
     assert_eq!(a, b);
     assert_ne!(a, hb_engine::selfcheck::digest(8, 45));
+}
+
+/// Spec 2.6 and 11: the digests are pinned, and are the ones the wasm32 build gives
+/// (`examples/wasm_probe.rs`, run under Node: see NOTES "Digests"). Any change to numeric output
+/// changes them; regenerate both natively and in wasm, compare, and update these together.
+#[test]
+fn selfcheck_digests_are_pinned_and_match_wasm() {
+    let d45 = hb_engine::selfcheck::digest(7, 45);
+    let d150 = hb_engine::selfcheck::digest(7, 150);
+    println!("native digest(7, 45) = {d45:#018x}, digest(7, 150) = {d150:#018x}");
+    assert_eq!(d45, 0xd1df_b76c_8435_ae9d, "digest(7, 45) changed: regenerate natively and in wasm");
+    assert_eq!(d150, 0x360b_66d5_d292_d1d7, "digest(7, 150) changed: regenerate natively and in wasm");
 }

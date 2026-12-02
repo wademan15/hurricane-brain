@@ -119,6 +119,10 @@ pub struct HeartFrame {
     pub beats: Vec<Beat>,
     pub hr_bpm: Measured,
     pub rmssd_ms: Measured,
+    /// Seconds of clean intervals now inside the variability window (0 to `hrv_window_s`), so
+    /// the first minute can be drawn as a measured window filling. 0 without a heart source.
+    #[serde(default)]
+    pub hrv_clean_s: f64,
     pub sdnn_ms: Measured,
     pub lf_power: Measured,
     pub hf_power: Measured,

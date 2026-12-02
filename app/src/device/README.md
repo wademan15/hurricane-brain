@@ -42,7 +42,55 @@ const replay = new ReplaySource(file, { speed: 'fast' }); // or speed: 1 for rea
 
 `DeviceSource` (`types.ts`) is the one interface for `MuseDevice`, `PolarH10` and `ReplaySource`.
 Events: `status`, `streams`, `eeg`, `ppg`, `motion`, `rr`, `heartRate`, `battery`, `gap`, `info`,
-`error`, and `input` (every raw notification, for the recorder).
+`error`, `command` (live Muse: each control command with its rc, "no reply", "not awaited" or
+"write failed", and the time it took), and `input` (every raw notification, for the recorder).
+Classic telemetry also emits an `info` event `{ source: 'telemetry', fuel_gauge_mv, temperature_raw }`.
+
+## Connecting
+
+- `start()` opens Chrome's list (needs a tap). A list closed without a choice leaves the source
+  `idle` with the text "Headset not in the list? ..."; an adapter that is off gives "Bluetooth is
+  off. Turn it on and try again." (`describeError`, `CHOOSER_CANCELLED_TEXT`, `BLUETOOTH_OFF_TEXT`).
+- The first connect is tried up to 3 times in all, 1 s apart, on a NetworkError or a GATT failure
+  (`FIRST_CONNECT_RETRIES`, `FIRST_CONNECT_RETRY_MS`; spec section 14). Each failed try is an
+  `error` event. Automatic reconnect with backoff starts only after a connection has streamed.
+- `bluetoothAdapterAvailable()` wraps `navigator.bluetooth.getAvailability()`: false = off or
+  missing, null = the browser cannot say.
+- `rememberedDevices('Muse')` wraps `navigator.bluetooth.getDevices()`; pass one as
+  `MuseDevice({ device })` to skip the list (still from a tap).
+
+## Headset log and link info
+
+`HeadsetLog` (`headsetLog.ts`) is attached by the app to every live source. It keeps a ring of
+the last 500 `error`, `status`, `info` and `gap` events (wall time, one readable line, the event),
+the last 200 commands, the notification count per characteristic, the version and status
+replies, the latest battery and telemetry, and the time from the tap to the first EEG sample. It
+writes a NOTE record `{ type: 'headset', event: 'command' | 'status' | 'error', ... }` into the
+connection's recording for every command, status change and device error. Replay ignores these
+notes.
+
+The app (`SessionController`, `app/src/ui/session/controller.ts`) exposes it read-only:
+
+```ts
+controller.linkInfo(): LinkInfo          // snapshot, cheap
+controller.subscribeLinkInfo(fn): () => void   // fn on every change; input counts at most 2x a second
+controller.headsetLog                     // entries(), commands(), notifications(), version
+controller.headsetLogFiles({ userAgent, platform }) // { baseName, hbraw, json } for "Save headset log"
+controller.getState().bluetoothOff        // getAvailability() said false
+controller.getState().rememberedMuse      // name offered as "Reconnect <name>"
+controller.connectMuse({ remembered: true })  // that headset without the list; falls back to the list
+```
+
+`LinkInfo`: `name`, `state`, `detail`, `protocol`, `battery` (percent or null), `firmware` and
+`hardware` (from the `v1`/`v4` reply, or null), `versionReply`, `statusReply`, `notifications`
+(`{ 'muse:0x0003': n, ... }`), `timeToFirstSampleMs`, `stats` (`MusePipeline.stats`),
+`secondaryRates`, `streams`, `telemetry`, `bluetoothOff`. Every value was received or counted;
+null means not received yet.
+
+"Save headset log" (Settings > Headset, or a long press on the first-run info button) downloads
+`headset-log-<time>.hbraw` (the raw recording of the current connection from its connect, or of
+the last closed one, whether or not a session ran) and `headset-log-<time>.json` (the above, plus
+the event ring, the commands, user agent and platform).
 
 ## Timing
 
@@ -70,7 +118,8 @@ checked on the owner's machines.
 
 - **Web Bluetooth needs a user gesture** for the chooser (`start()` from a click or tap) and a
   secure page (https or localhost). Reconnecting after a drop needs no gesture while the page is
-  open. After a page reload the user must choose the device again.
+  open. After a page reload Home offers "Reconnect Muse-XXXX" when `getDevices()` returns the
+  headset (still a tap); otherwise the user chooses it again in the list.
 - **Browsers:** Chrome or Edge on Windows, macOS, Linux, Android, ChromeOS. Not Firefox. Not
   Safari, and nothing on iPhone or iPad (no Web Bluetooth in any iOS browser).
 - **Android:** Bluetooth must be on; older Android versions (before 12) also need Location on and

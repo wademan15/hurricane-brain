@@ -14,6 +14,8 @@ import { PRIVACY_SENTENCE, SAFETY_QUESTIONS } from '../copy';
 import { WELLNESS } from '../../learn/content';
 import { GoldenField, fieldEnergy, type FieldPointer } from '../components/GoldenField';
 import { GoldenTuner, type TunerHit } from '../components/GoldenTuner';
+import { HeadsetLogDialog, useLongPress } from '../components/HeadsetLog';
+import { BLUETOOTH_OFF_TEXT } from '../../device';
 import { Headband, type PadState } from '../components/Headband';
 import { RawTraces, TRACE_LABEL } from '../components/RawTraces';
 import { TRAINING_PARAMS } from '../../training';
@@ -75,6 +77,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [infoText, setInfoText] = useState<string | null>(null);
   const [foundPhi, setFoundPhi] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  // A long press on the info button opens the headset log (for sending back a failed first contact).
+  const [logOpen, setLogOpen] = useState(false);
+  const infoPress = useLongPress(() => setLogOpen(true));
   const tunerVoice = useMemo(() => ({
     start: () => controller.getAudio().start({ fadeS: 0.8 }),
     tuner: (c: { ratio: number; phi: number; octave: number } | null) => controller.getAudio().tuner(c),
@@ -257,7 +262,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                     ? hint
                     : connecting
                       ? 'Pick your Muse in the list.'
-                      : 'Close the Muse app. Hold the Muse button until the lights move.'}
+                      : st.bluetoothOff
+                        ? BLUETOOTH_OFF_TEXT
+                        : 'Close the Muse app. Hold the Muse button until the lights move.'}
               </p>
               <p className="ob-small" aria-live="polite">
                 {streaming
@@ -297,6 +304,11 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                 </p>
               ) : null}
               {st.bluetooth ? (
+                <button type="button" className="ob-link" disabled={busy} data-testid="ob-tune-in" onClick={() => { settings.update({ onboarded: true, photoNoticeSeen: true }); navigate('first-contact'); }}>
+                  Tune in step by step
+                </button>
+              ) : null}
+              {st.bluetooth ? (
                 <button type="button" className="ob-link" disabled={busy} onClick={() => void finish(false)}>
                   Explore
                 </button>
@@ -313,7 +325,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         className="ob-i"
         aria-label={infoMode ? 'Leave info mode' : 'Info mode: tap anything to learn what it is'}
         aria-pressed={infoMode}
+        {...infoPress.handlers}
         onClick={() => {
+          if (infoPress.consumeClick()) return;
           setInfoMode(!infoMode);
           setInfoText(null);
         }}
@@ -330,6 +344,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
           )}
         </div>
       ) : null}
+
+      {logOpen ? <HeadsetLogDialog onClose={() => setLogOpen(false)} /> : null}
 
       {sheet ? (
         <div className="ob-sheet" role="dialog" aria-modal="true" aria-label="Privacy and care">

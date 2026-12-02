@@ -4,7 +4,7 @@
  */
 import type { HeartFrame, Measured } from '../../engine/frames';
 import type { SessionType } from '../../mind';
-import { HARMONY_WORDS, HEADSET_LIVE, POSITION_WORDS } from '../copy';
+import { HARMONY_WORDS, HEADSET_LIVE, POSITION_WORDS, STILLNESS_WORDS } from '../copy';
 
 export interface HeadsetReadout {
   key: 'stillness' | 'heart' | 'breath' | 'harmony' | 'position' | 'focus' | 'oxygen';
@@ -24,8 +24,10 @@ export function headsetReadouts(h: HeartFrame | null, sessionType: SessionType |
   if (!h) return [];
   const out: HeadsetReadout[] = [];
   if (h.body) {
+    // The percent and the word come from the same measured score: the word is the engine's zone,
+    // which is that stillness score with hysteresis. No word without a percent.
     const s = mv(h.body.stillness);
-    out.push({ key: 'stillness', label: HEADSET_LIVE.stillness, value: s === null ? null : `${Math.round(s * 100)}%`, sub: h.body.still ? HEADSET_LIVE.still : HEADSET_LIVE.moving });
+    out.push({ key: 'stillness', label: HEADSET_LIVE.stillness, value: s === null ? null : `${Math.round(s * 100)}%`, sub: s === null || !h.body.zone ? null : STILLNESS_WORDS[h.body.zone] });
   }
   if (h.source !== 'none' || sessionType === 'heart') {
     const hr = mv(h.hr_bpm);

@@ -7,7 +7,7 @@
 import type { ChannelQuality, SlowFrame } from '../../engine/frames';
 import { CHANNEL_HELP, FIT_COPY, FIX_BY_ARTIFACT, FIX_BY_REASON, GENERAL_FIT_TIPS, SMALL_HEAD_TIPS } from '../copy';
 import { numberLine, reasonPlain } from '../measured';
-import { muscleOk, type FitHold, type PulseView } from '../state/fit';
+import { AUX_NOT_IN_FIT, isFitChannel, muscleOk, type FitHold, type PulseView } from '../state/fit';
 import { Badge, Card, Num } from './kit';
 import { visual, type HeadDiagramProps } from '../direction';
 
@@ -132,6 +132,19 @@ export function FitCoach({
         {slow?.quality.map((q) => {
           const fixes = fixesFor(q, maxEmgDb);
           const relaxed = muscleOk(q, maxEmgDb);
+          if (!isFitChannel(q.name) && slow.quality.some((c) => isFitChannel(c.name))) {
+            return (
+              <div className="fit-ch" key={q.name} data-aux="true">
+                <span className={`dot ${q.usable ? 'ok' : 'bad'}`} aria-hidden="true" />
+                <div style={{ flex: 1 }}>
+                  <div className="row split">
+                    <strong>{q.name}</strong>
+                    <Badge>{AUX_NOT_IN_FIT}</Badge>
+                  </div>
+                </div>
+              </div>
+            );
+          }
           return (
             <div className="fit-ch" key={q.name}>
               <span className={`dot ${q.usable ? 'ok' : 'bad'}`} aria-hidden="true" />
