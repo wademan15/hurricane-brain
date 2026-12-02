@@ -1,45 +1,48 @@
 /**
- * A session cut off by a reload or a closed tab: its recording was saved while it ran, but the
- * session itself never ended. Offer to play it back through the engine so its results can be seen.
+ * A session the page closed on (reload, tab stopped). One quiet card: what happened, and keep it
+ * or let it go. Shown on Home and at the top of History.
  */
 import { useState } from 'react';
-import { useAsync, useServices } from '../state/app';
-import { fmtDateTime, fmtDuration } from '../measured';
-import { Button } from './kit';
+import { interruptedLine } from '../measured';
+import { useAsync, useController, useProfile, useServices } from '../state/app';
+import { Button, Card } from './kit';
 
-const SEEN = 'cohereah.interrupted.seen';
-const seen = (): string[] => { try { return JSON.parse(localStorage.getItem(SEEN) ?? '[]') as string[]; } catch { return []; } };
-const markSeen = (id: string) => { try { localStorage.setItem(SEEN, JSON.stringify([...seen(), id].slice(-50))); } catch { /* private mode: shown again next time */ } };
-
-export function InterruptedSession({ navigate }: { navigate: (to: string) => void }) {
-  const { storage, controller } = useServices();
-  const [hidden, setHidden] = useState(false);
-  const q = useAsync(async () => {
-    const [recs, sessions] = await Promise.all([storage.listRecordings(), storage.listSessions()]);
-    const saved = new Set(sessions.map((s) => s.id));
-    for (const r of recs.slice().sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))) {
-      const cut = r.sessions.find((s) => s.tEnd === null && !saved.has(s.sessionId) && !seen().includes(s.sessionId));
-      if (cut) return { rec: r, sess: cut };
+/** The interrupted sessions of the active person, or nothing. `onChange` runs after save or discard. */
+export function InterruptedSessions({ onChange, tight }: { onChange?: () => void; tight?: boolean }) {
+  const { storage } = useServices();
+  const st = useController();
+  const profile = useProfile();
+  const q = useAsync(() => storage.listRunning(profile?.userId), [profile?.userId, st.session?.id, st.finished?.sessionId]);
+  const [busy, setBusy] = useState<string | null>(null);
+  // The session running now (or just finished) has a checkpoint too; it is not interrupted.
+  const list = (q.data ?? []).filter((c) => c.id !== st.session?.id && c.id !== st.finished?.sessionId);
+  if (!list.length) return null;
+  const act = async (id: string, fn: () => Promise<unknown>) => {
+    setBusy(id);
+    try {
+      await fn();
+    } finally {
+      setBusy(null);
+      q.reload();
+      onChange?.();
     }
-    return null;
-  }, []);
-  const hit = q.data;
-  if (!hit || hidden) return null;
-  const len = hit.rec.durationS !== null ? Math.max(0, hit.rec.durationS - hit.sess.tStart) : null;
+  };
   return (
-    <div className="card interrupted" role="status">
-      <strong>{hit.sess.programName} was cut off</strong>
-      <span className="dim small"> · {fmtDateTime(hit.rec.createdAt)}{len !== null ? ` · ${fmtDuration(len)} recorded` : ''}</span>
-      <div className="row" style={{ marginTop: 8, gap: 8 }}>
-        <Button size="small" variant="primary" onClick={async () => {
-          markSeen(hit.sess.sessionId);
-          const bytes = await storage.getRecordingBytes(hit.rec.id);
-          if (!bytes) return;
-          await controller.startReplay(bytes, { label: hit.sess.programName, sessionId: hit.sess.sessionId, speed: 'fast' });
-          navigate('session');
-        }}>See what was recorded</Button>
-        <Button size="small" variant="ghost" onClick={() => { markSeen(hit.sess.sessionId); setHidden(true); }}>Dismiss</Button>
-      </div>
-    </div>
+    <>
+      {list.map((c) => (
+        <Card key={c.id} tight={tight} className="interrupted">
+          <div className="row split" data-testid="interrupted-session">
+            <div style={{ minWidth: 0 }}>
+              <strong>{interruptedLine(c)}</strong>
+              <div className="small dim">{c.programName}</div>
+            </div>
+            <div className="row">
+              <Button size="small" disabled={busy !== null} onClick={() => act(c.id, () => storage.keepInterrupted(c.id))}>Save it</Button>
+              <Button size="small" variant="ghost" disabled={busy !== null} onClick={() => act(c.id, () => storage.discardInterrupted(c.id))}>Discard</Button>
+            </div>
+          </div>
+        </Card>
+      ))}
+    </>
   );
 }

@@ -9,7 +9,7 @@ import type { Frame } from '../../engine/frames.ts';
 import { PHONE_SPEAKER_HZ, levelSwing, loudnessLufs, phoneSpeaker } from '../loudness.ts';
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch } from '../settings.ts';
 import { Space, renderInSpace, spaceImpulse } from '../space.ts';
-import { CHARACTERS, PHI, RichNote, SOUND_CHARACTER_IDS, characterNorm, interference, laminarTable, partialGain, toneTable } from '../timbre.ts';
+import { CHARACTERS, RichNote, SOUND_CHARACTER_IDS, characterNorm, interference, laminarTable, partialGain, toneTable } from '../timbre.ts';
 import { SR, type TrackSpec, centroid, fastFrame, heartFrame, maxAbs, renderSession, rms, slice, slowFrame, spectrum } from './helpers.ts';
 import { BLOOM_PARTIALS, BLOOM_SETS } from '../synth-core.ts';
 

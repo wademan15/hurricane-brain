@@ -68,11 +68,13 @@ export function buildCells(slow: SlowFrame | null, heart: HeartFrame | null, rew
   const oct = slow?.cascades.octave;
   c.phi_closeness = cell(phi?.closeness);
   c.phi_chance_a = cell(phi?.chance.a.closeness);
+  c.phi_chance_line = cell(phi?.chance.a.ref_closeness, phi ? 'not_available' : 'no_data');
   c.phi_excess_a = cell(phi?.excess_a);
   c.phi_excess_b = cell(phi?.excess_b);
   c.phi_steps = phi ? { v: phi.steps, why: 'ok' } : { v: null, why: 'no_data' };
   c.oct_closeness = cell(oct?.closeness);
   c.oct_chance_a = cell(oct?.chance.a.closeness);
+  c.oct_chance_line = cell(oct?.chance.a.ref_closeness, oct ? 'not_available' : 'no_data');
   c.oct_excess_a = cell(oct?.excess_a);
   c.oct_excess_b = cell(oct?.excess_b);
   c.oct_steps = oct ? { v: oct.steps, why: 'ok' } : { v: null, why: 'no_data' };

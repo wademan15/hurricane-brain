@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyzeVagalBrake, availablePatterns, binomTail, bpmOf, BREATH_PATTERNS, chancePerPair, conditionsMet, exhaleReading, getPattern, hasHold,
-  heartbeatEvoked, HeartLog, initialBrainHeart, levelReached, PHI, ratioMap, readiness, readingFromSamples, scoreInteroception, stepBrainHeart,
+  heartbeatEvoked, HeartLog, initialBrainHeart, levelReached, PHI, ratioMap, readiness, rhythmsFrom, readingFromSamples, scoreInteroception, stepBrainHeart,
   suggestLevel, timeAtLevel, trialOrder, type HeartSample, type MorningReading,
 } from './index';
 import type { HeartFrame, Measured } from '../engine/frames';
@@ -128,6 +128,12 @@ describe('frontier', () => {
     expect(r.octaveChance).toBeLessThan(r.phiChance);
     expect(binomTail(0, 3, 0.1)).toBe(1);
     expect(binomTail(3, 3, 0.1)).toBeCloseTo(0.001, 6);
+  });
+  it('ratio map leaves brain-only pairs to the engine and keeps heart-brain pairs', () => {
+    const rs = rhythmsFrom({ hrBpm: 60, breathBpm: null, resonanceHz: null, eegPeaks: [{ id: 'theta1', hz: 6.18 }, { id: 'alpha2', hz: 10 }] });
+    const r = ratioMap(rs);
+    expect(r.pairs.some((p) => p.a.startsWith('eeg_') && p.b.startsWith('eeg_'))).toBe(false);
+    expect(r.pairs.map((p) => `${p.a}:${p.b}`).sort()).toEqual(['heart:eeg_alpha2', 'heart:eeg_theta1']);
   });
   it('heartbeat-evoked probe finds a planted response and not a missing one', () => {
     const fs = 256; const dur = 400; const n = fs * dur;

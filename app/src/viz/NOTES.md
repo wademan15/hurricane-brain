@@ -10,6 +10,7 @@ Things the visualizer needs from other roles. The visualizer does not edit these
    - `VIZ_SMOOTHING.RAMP_S` 0.5 s: the declared smoothing between a measurement and the picture (rule 2.8).
    - `VIZ_SMOOTHING.SLOW_STALE_S` 1.0 s and `HEART_STALE_S` 2.5 s: when the picture treats frames as no data.
    - `VIZ_SMOOTHING.PULSE_S` 0.6 s and `PULSE_MIN_INTERVAL_S` 0.34 s: the heartbeat pulse.
+   - `VIZ_SMOOTHING.BEAT_EXPIRY_PAD_S` 2.0 s: the eye wall's beat interval reads "not measured" once no beat has arrived for this long plus the last interval (or the heart frame is stale).
    - `VIZ_MAPPING.*`: rotation rate per Hz and its cap, dB for full brightness, pitch range, eye and
      combined-state hold time constants, symmetry offset, swell amplitude, pulse gain.
    - `VIZ_PHOTOSAFE.*` (3 Hz flicker limit, texture feature sizes) and `VIZ_REDUCED_MOTION.*`.

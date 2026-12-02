@@ -7,6 +7,7 @@
  * closeness from the same procedure (rule 3). No frame, no rings (rule 1).
  */
 import type { SlowFrame } from '../../engine/frames';
+import { chanceLineOf } from '../state/liveSignal';
 
 /** Fixed display edges of the log-frequency radius, Hz. */
 const F_LO = 2;
@@ -32,7 +33,7 @@ export function ringsOf(f: SlowFrame): RingSet {
       steps: c.steps,
       locked: !!f.states[k]?.active,
       closeness: fin(c.closeness.v),
-      chance: fin(c.chance.a.closeness.v),
+      chance: chanceLineOf(c),
     };
   };
   const peaks = f.tracks

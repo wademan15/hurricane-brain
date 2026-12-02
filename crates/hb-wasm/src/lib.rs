@@ -32,6 +32,11 @@
 //! session without EEG. Raw EEG is passed to the heart engine only for the pulse-artifact check;
 //! that produces no frames by itself, so an EEG-only session without motion is unchanged.
 //!
+//! Wave frames (the display trace) come from the EEG engine with an empty `pulse`; the glue fills
+//! it from the heart engine's band-passed pulse signal over the same stretch of time. A wave
+//! frame's `t` is the time of its last sample, about 0.75 s behind the frames around it; it is
+//! ordered by the time it was produced.
+//!
 //! Ordering: each `drain` returns everything produced since the previous one, sorted by `t`
 //! (stable: on equal `t`, frames keep the order they were produced in, EEG before the heart
 //! frames its slow frame caused). Each engine's own frames never go back in time across drains.
@@ -70,7 +75,8 @@ enum Out {
 impl Out {
     fn t(&self) -> f64 {
         match self {
-            Out::Eeg(f) => f.t(),
+            // Production time: a wave frame stays where the engine produced it.
+            Out::Eeg(f) => f.order_t(),
             Out::Heart(h) => h.t,
         }
     }
@@ -270,8 +276,15 @@ impl Core {
     fn collect_eeg(&mut self) {
         let Some(e) = self.eeg.as_mut() else { return };
         let frames = e.drain();
+        let wave_span = 1.0 / e.param_struct().wave_frames_per_s;
         let mut fed = false;
-        for f in frames {
+        for mut f in frames {
+            if let EegFrame::Wave(w) = &mut f {
+                // The pulse trace over the same stretch of time, from the heart engine.
+                if self.ppg_channels > 0 {
+                    w.pulse = self.heart.pulse_trace(w.t - wave_span, w.t);
+                }
+            }
             if self.heart_active {
                 if let EegFrame::Slow(s) = &f {
                     // The EEG engine's motion artifact gates the optics too.

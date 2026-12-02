@@ -8,7 +8,7 @@
  * - There is no simulated implementation: if nothing is pushed, no frames arrive.
  */
 import type { EngineClient } from './client';
-import type { DepthFrame, EngineConfig, Frame, Marker } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, WaveFrame } from './frames';
 import type { FromWorker, ToWorker } from './protocol';
 
 /** Delivery statistics, for diagnostics and the end-to-end test. Not part of EngineClient. */
@@ -50,6 +50,7 @@ export class WorkerEngineClient implements EngineClient {
   private worker: Worker | null;
   private listeners = new Set<(frame: Frame) => void>();
   private depthListeners = new Set<(frame: DepthFrame) => void>();
+  private waveListeners = new Set<(frame: WaveFrame) => void>();
   private seq = 0;
   private sentAt = new Float64Array(RING);
   private pendingInit: { resolve: () => void; reject: (e: Error) => void } | null = null;
@@ -135,6 +136,13 @@ export class WorkerEngineClient implements EngineClient {
     };
   }
 
+  subscribeWave(listener: (frame: WaveFrame) => void): () => void {
+    this.waveListeners.add(listener);
+    return () => {
+      this.waveListeners.delete(listener);
+    };
+  }
+
   info(): Promise<{ version: string; params: Record<string, number | string | boolean> }> {
     if (!this.worker) return Promise.reject(new Error('engine disposed'));
     const id = ++this.infoId;
@@ -149,6 +157,8 @@ export class WorkerEngineClient implements EngineClient {
     this.worker.terminate();
     this.worker = null;
     this.listeners.clear();
+    this.depthListeners.clear();
+    this.waveListeners.clear();
     this.rejectAll(new Error('engine disposed'));
   }
 
@@ -187,11 +197,13 @@ export class WorkerEngineClient implements EngineClient {
       }
       case 'frames': {
         const t0 = performance.now();
-        const all = JSON.parse(msg.json) as (Frame | DepthFrame)[];
+        const all = JSON.parse(msg.json) as (Frame | DepthFrame | WaveFrame)[];
         const frames: Frame[] = [];
         const depth: DepthFrame[] = [];
+        const wave: WaveFrame[] = [];
         for (const f of all) {
           if (f.kind === 'depth') depth.push(f);
+          else if (f.kind === 'wave') wave.push(f);
           else frames.push(f);
         }
         const t1 = performance.now();
@@ -210,6 +222,15 @@ export class WorkerEngineClient implements EngineClient {
               l(f);
             } catch (e) {
               console.error('engine frame listener failed', e);
+            }
+          }
+        }
+        for (const w of wave) {
+          for (const l of this.waveListeners) {
+            try {
+              l(w);
+            } catch (e) {
+              console.error('engine wave listener failed', e);
             }
           }
         }

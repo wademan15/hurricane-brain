@@ -31,6 +31,12 @@ export interface SynthOptions {
   /** Headset clock speed relative to nominal (1.001 = 0.1% fast). */
   clockScale?: number;
   ppg?: boolean;
+  /** Raw optical value for (channel, optical sample index). Default: a counting ramp. */
+  ppgRaw?: (ch: number, idx: number) => number;
+  /** Optical oscillator speed relative to the headset's EEG clock (1.01 = 1% fast). */
+  ppgClockScale?: number;
+  /** Arrival time (µs) of a packet generated at `genUs`, replacing `latencyMs` (all streams). */
+  arrivalUs?: (genUs: number) => number;
   motion?: boolean;
   /** Arrival-time origin, µs. */
   t0Us?: number;
@@ -80,7 +86,7 @@ export function synthClassic(o: SynthOptions): SynthResult {
   const genUs = (sampleEndIdx: number, rate: number) => t0 + Math.round(((sampleEndIdx / rate) * 1e6) / scale);
   for (let p = 0; p < nPkt; p++) {
     const seq = ((o.startCounter ?? 0) + p) & 0xffff;
-    const tUs = genUs((p + 1) * 12, 256) + Math.round(lat(p) * 1000);
+    const tUs = o.arrivalUs ? o.arrivalUs(genUs((p + 1) * 12, 256)) : genUs((p + 1) * 12, 256) + Math.round(lat(p) * 1000);
     if (o.dropEeg?.has(p)) continue;
     const vals: number[][] = [0, 1, 2, 3].map((ch) => Array.from({ length: 12 }, (_, s) => eeg(ch, p * 12 + s)));
     for (let ch = 0; ch < 4; ch++) {
@@ -91,17 +97,19 @@ export function synthClassic(o: SynthOptions): SynthResult {
   }
   if (ppg) {
     const n = Math.floor((o.seconds * 64) / 6);
+    const ppgRate = 64 * (o.ppgClockScale ?? 1);
+    const ppgRaw = o.ppgRaw ?? ((ch: number, idx: number) => 100000 * (ch + 1) + idx);
     for (let p = 0; p < n; p++) {
-      const tUs = genUs((p + 1) * 6, 64) + Math.round(lat(p) * 1000) + 5;
+      const tUs = o.arrivalUs ? o.arrivalUs(genUs((p + 1) * 6, ppgRate)) + 5 : genUs((p + 1) * 6, ppgRate) + Math.round(lat(p) * 1000) + 5;
       CLASSIC_PPG_CHARS.forEach((c, ch) => {
-        inputs.push(raw(c, tUs + ch, encodeClassicPpg(p & 0xffff, Array.from({ length: 6 }, (_, s) => 100000 * (ch + 1) + p * 6 + s))));
+        inputs.push(raw(c, tUs + ch, encodeClassicPpg(p & 0xffff, Array.from({ length: 6 }, (_, s) => ppgRaw(ch, p * 6 + s)))));
       });
     }
   }
   if (motion) {
     const n = Math.floor((o.seconds * 52) / 3);
     for (let p = 0; p < n; p++) {
-      const tUs = genUs((p + 1) * 3, 52) + Math.round(lat(p) * 1000) + 7;
+      const tUs = o.arrivalUs ? o.arrivalUs(genUs((p + 1) * 3, 52)) + 7 : genUs((p + 1) * 3, 52) + Math.round(lat(p) * 1000) + 7;
       const v = Array.from({ length: 9 }, (_, i) => ((p * 9 + i) % 2000) - 1000);
       inputs.push(raw(MuseChar.ACCEL, tUs, encodeClassicImu(p, v)));
       inputs.push(raw(MuseChar.GYRO, tUs + 1, encodeClassicImu(p + 500, v.map((x) => -x))));
