@@ -132,6 +132,14 @@ describe('modes, pacer and soundscapes', () => {
     expect(b.breathGuide?.pattern).toBe('box');
     expect(modeAudioPatch('free', null)).toEqual({});
   });
+  it("the person's \"At target\" choice reaches mind and focus sessions", () => {
+    expect(modeAudioPatch('mind', null).feedback?.mindInvert).toBe(false);
+    expect(modeAudioPatch('mind', null, true).feedback?.mindInvert).toBe(true);
+    // Focus blooms by default; the same choice flips it.
+    expect(modeAudioPatch('focus', null, true).feedback?.mindInvert).toBe(false);
+    // A program keeps the person's own setting (its patch does not touch it).
+    expect(modeAudioPatch('program', null, true).feedback).not.toHaveProperty('mindInvert');
+  });
   it('the pacer pattern is the guide timing', () => {
     expect(pacerPattern(breathTimingFor('box', null, 6))).toEqual([4, 4, 4, 4]);
     expect(pacerPattern(breathTimingFor('478', null, 6))).toEqual([4, 7, 8, 0]);

@@ -15,12 +15,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
-import { useServices } from '../state/app';
+import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
 import { BandHistory, ChainLine, EegTraces, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
 import { SimScenePicker } from './SimScene';
+import { SoundMixer, type HoldingState } from './SoundMixer';
 
 const fmtHold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const num = (v: number | null) => (v === null ? <span aria-label="not measured">–</span> : v.toFixed(2));
@@ -132,6 +133,8 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [mixOpen, setMixOpen] = useState(false);
+  const session = useController().session;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
@@ -256,11 +259,25 @@ export function LiveInstrument(p: LiveInstrumentProps) {
 
       <footer className="inst-bot">
         {p.soundOn !== null ? (
-          <button type="button" className="btn small" aria-pressed={!p.soundOn} onClick={p.onSound}>{p.soundOn ? 'Sound on' : 'Sound off'}</button>
+          <button type="button" className={`btn small inst-sound${p.soundOn ? '' : ' off'}`} aria-expanded={mixOpen} aria-haspopup="dialog" onClick={() => setMixOpen(!mixOpen)} data-info="Opens the sound mixer: choose the training sound, what happens when you reach your target, and the sound of each cascade. Changes play at once.">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2.2" /><circle cx="12" cy="9" r="2.2" /><circle cx="18" cy="15" r="2.2" /></svg>
+            {p.soundOn ? 'Sound' : 'Sound off'}
+          </button>
         ) : null}
         <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
       </footer>
+
+      {mixOpen ? (
+        <SoundMixer
+          soundOn={p.soundOn}
+          onSound={p.onSound}
+          onClose={() => setMixOpen(false)}
+          sessionType={session?.sessionType ?? null}
+          sessionName={session?.programName ?? null}
+          holding={(st.cls as HoldingState) ?? ''}
+        />
+      ) : null}
 
       {moreOpen ? (
         <>

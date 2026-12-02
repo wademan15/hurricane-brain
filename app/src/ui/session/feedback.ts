@@ -204,9 +204,10 @@ export class FeedbackTracker {
  * The sound settings a session type sets on top of the person's own feedback settings.
  * Free sessions and programs keep the person's choice.
  */
-export function modeAudioPatch(sessionType: SessionType, mode: ModeSpec | null): AudioSettingsPatch {
+export function modeAudioPatch(sessionType: SessionType, mode: ModeSpec | null, userInvert = false): AudioSettingsPatch {
   switch (sessionType) {
-    case 'mind': return { feedback: { mode: 'mind', mindInvert: false } };
+    // The person's own choice (the mixer's "At target") decides whether calm quiets or blooms.
+    case 'mind': return { feedback: { mode: 'mind', mindInvert: userInvert } };
     // A training program: its own reward drives the sound, so each program is heard as itself. The
     // soundscape glides with the shortest declared activity time constant (1 s, the settings floor),
     // so the reward is heard within about a second while the change stays a glide, never a step.
@@ -218,7 +219,8 @@ export function modeAudioPatch(sessionType: SessionType, mode: ModeSpec | null):
       return { feedback: { mode: 'breath' }, breathGuide: { pattern, ...(mode?.breathCustom ? { custom: mode.breathCustom } : {}) } };
     }
     // Focus: the optics focus level takes the mind index's place, and a rising level fills the soundscape out.
-    case 'focus': return { feedback: { mode: 'mind', mindInvert: true } };
+    // The person's "At target" choice flips it, as it does everywhere else.
+    case 'focus': return { feedback: { mode: 'mind', mindInvert: !userInvert } };
     case 'timer': return { feedback: { outputMode: 'tracking_only' } };
     // Sleep: the soundscape follows the movement sensor (calm while lying still), and fades with sleep.
     case 'sleep': return { feedback: { mode: 'body' } };
