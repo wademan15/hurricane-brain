@@ -24,7 +24,7 @@ import {
   type BluetoothLike, type ConnectionState, type DeviceSource, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
-import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription } from '../../engine/frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription, WaveFrame } from '../../engine/frames';
 import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
@@ -456,9 +456,11 @@ export class SessionController {
     };
     const offFrames = engine.subscribe((f) => this.onFrame(link, f));
     const offDepth = engine.subscribeDepth?.((d) => this.onDepth(link, d)) ?? (() => {});
+    const offWave = engine.subscribeWave?.((w) => this.onWave(link, w)) ?? (() => {});
     link.unsubEngine = () => {
       offFrames();
       offDepth();
+      offWave();
     };
     this.link = link;
     this.hub.reset();
@@ -720,6 +722,12 @@ export class SessionController {
     const a = this.active;
     if (a && !a.finishing) a.depth.push(d);
     this.hub.emitDepth(d);
+  }
+
+  /** The display trace: straight to the hub, for the live EEG rows (nothing else reads it). */
+  private onWave(link: Link, w: WaveFrame): void {
+    if (this.link !== link || this.replayClosed === link) return;
+    this.hub.emitWave(w);
   }
 
   private onFrame(link: Link, f: Frame): void {

@@ -461,7 +461,8 @@ function drawCascades(
         ctx.setLineDash([]);
       }
     }
-    const ch = cas.chance.a.closeness.v;
+    // The chance line (spec 8.5: the closeness 5% of random peak sets reach for this many steps); none without a cascade.
+    const ch = cas.steps > 0 ? (cas.chance.a.ref_closeness?.v ?? null) : null;
     header.push({
       col,
       text: cas.steps > 0

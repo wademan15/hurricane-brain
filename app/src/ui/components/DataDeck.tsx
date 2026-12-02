@@ -14,15 +14,19 @@ import { FIT_GAP_S } from '../state/fit';
 import { signalOf, type Chain, type LiveSignal } from '../state/liveSignal';
 import { AlignTrio } from './AlignTrio';
 import { BandStrip } from './BandStrip';
-import { SCOPE_SECONDS } from '../state/scope';
+import { drawWave, TRACE_SECONDS, useWave, waveWhy } from '../state/wave';
+import { heartNowOf, type HeartNow } from '../state/heartNow';
 
 const fmtSpan = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min`);
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
 /** Band history kept for the over-time chart: this many slow frames. */
 const HISTORY_FRAMES = 960; // four minutes at the 250 ms slow update
-/** Trace scale: ± this many µV fills a row (display only). */
+/** Trace scale: ± this many µV reaches ROW_FILL of half a row (display only). */
 const TRACE_UV = 100;
+const ROW_FILL = 0.9;
+/** The vertical scale mark, µV. */
+const MARK_UV = 50;
 
 const css = (el: Element, name: string, dflt: string) => getComputedStyle(el).getPropertyValue(name).trim() || dflt;
 
@@ -41,112 +45,78 @@ function sizeCanvas(c: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: n
   return { ctx, w, h };
 }
 
-/** Raw EEG per sensor, the last few seconds, one row each, beside that sensor's contact. */
+/**
+ * Live EEG per sensor, the last TRACE_SECONDS, one row each, beside that sensor's contact. Drawn from
+ * the engine's wave frames (spec 9): the conditioned trace at 128 Hz, gated stretches dimmed, an
+ * unusable channel empty with its reason. With no wave frame for WAVE_STALE_S the rows go empty.
+ */
 export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
-  const { controller } = useServices();
-  const scope = controller.scope;
+  const wave = useWave();
   const ref = useRef<HTMLCanvasElement>(null);
-  const [names, setNames] = useState<string[]>(scope.channels);
+  const names = wave.rows.length ? wave.rows.map((r) => r.name) : sensors.map((s) => s.name);
+  const key = names.join('|');
   useEffect(() => {
-    let raf = 0;
-    const draw = () => {
-      raf = 0;
-      const c = ref.current;
-      if (!c) return;
-      const s = sizeCanvas(c);
-      if (!s) return;
-      const { ctx, w, h } = s;
-      const nc = scope.channels.length;
-      // No measured frame now (headset lost): the old waves go, rather than freeze on screen.
-      if (!nc || scope.head === 0 || sensors.length === 0) return;
-      // The bottom strip holds the scale, so it never sits on a wave.
-      const scaleH = 16;
-      const rowH = (h - scaleH) / nc;
-      const ink = css(c, '--accent', '#6FE0D2');
-      const grid = css(c, '--glass-edge', 'rgba(255,255,255,0.08)');
-      for (let ch = 0; ch < nc; ch++) {
-        const ring = scope.rings[ch];
-        const n = ring.length;
-        const mid = rowH * ch + rowH / 2;
-        ctx.strokeStyle = grid;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, mid);
-        ctx.lineTo(w, mid);
-        ctx.stroke();
-        // Remove the row's own mean so each trace sits on its line (display only).
-        let sum = 0;
-        let cnt = 0;
-        for (let i = 0; i < n; i++) if (Number.isFinite(ring[i])) { sum += ring[i]; cnt++; }
-        const mean = cnt ? sum / cnt : 0;
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = 1.1;
-        ctx.globalAlpha = sensors[ch]?.usable === false ? 0.35 : 0.95;
-        ctx.beginPath();
-        let pen = false;
-        const start = scope.head - n;
-        for (let i = 0; i < n; i++) {
-          const idx = start + i;
-          const v = idx < 0 ? NaN : ring[((idx % n) + n) % n];
-          if (!Number.isFinite(v)) { pen = false; continue; }
-          const x = (i / (n - 1)) * w;
-          const y = mid - Math.max(-1, Math.min(1, (v - mean) / TRACE_UV)) * (rowH * 0.45);
-          if (pen) ctx.lineTo(x, y);
-          else { ctx.moveTo(x, y); pen = true; }
-        }
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-      // Scale: one second across, 50 µV up (display only, from SCOPE_SECONDS and TRACE_UV), in its own strip.
-      const sec = w / SCOPE_SECONDS;
-      const uv = (50 / TRACE_UV) * (rowH * 0.45);
-      const dim = css(c, '--dim', '#9AA');
-      const yb = h - 3;
-      ctx.strokeStyle = dim;
-      ctx.fillStyle = dim;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(w - 2 - sec, yb);
-      ctx.lineTo(w - 2, yb);
-      ctx.moveTo(4, yb);
-      ctx.lineTo(4, yb - Math.min(uv, scaleH - 2));
-      ctx.stroke();
-      ctx.font = `12px ${css(c, '--font-num', 'system-ui')}`;
-      ctx.textBaseline = 'bottom';
-      ctx.textAlign = 'right';
-      ctx.fillText('1 s', w - 8 - sec, h);
-      ctx.textAlign = 'left';
-      ctx.fillText(uv > scaleH - 2 ? `${Math.round((50 * (scaleH - 2)) / uv)} µV` : '50 µV', 9, h);
-    };
-    const off = scope.subscribe(() => {
-      setNames((prev) => (prev.length === scope.channels.length && prev.every((p, i) => p === scope.channels[i]) ? prev : scope.channels.slice()));
-      if (!raf) raf = requestAnimationFrame(draw);
+    const c = ref.current;
+    if (!c) return;
+    const s = sizeCanvas(c);
+    if (!s) return;
+    const { ctx, w, h } = s;
+    if (!names.length) return;
+    // The bottom strip holds the scale, so it never sits on a wave.
+    const scaleH = 16;
+    const rowH = (h - scaleH) / names.length;
+    const dim = css(c, '--dim', '#9AA');
+    const view = wave.rows.length ? wave : { ...wave, rows: names.map((n) => ({ name: n, why: 'no_frame' as const, runs: [] })) };
+    drawWave(ctx, w, h - scaleH, view, names, {
+      ink: css(c, '--accent', '#6FE0D2'),
+      grid: css(c, '--glass-edge', 'rgba(255,255,255,0.08)'),
+      dim,
+      font: `11px ${css(c, '--font-num', 'system-ui')}`,
+      uvScale: TRACE_UV,
+      fill: ROW_FILL,
+      lineWidth: 1.1,
     });
-    draw();
-    return () => {
-      off();
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [scope, sensors]);
+    // Scale: one second across, 50 µV up, from the trace's own TRACE_SECONDS and TRACE_UV, in its own strip.
+    const sec = w / TRACE_SECONDS;
+    const uv = (MARK_UV / TRACE_UV) * (rowH / 2) * ROW_FILL;
+    const yb = h - 3;
+    ctx.strokeStyle = dim;
+    ctx.fillStyle = dim;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(w - 2 - sec, yb);
+    ctx.lineTo(w - 2, yb);
+    ctx.moveTo(4, yb);
+    ctx.lineTo(4, yb - Math.min(uv, scaleH - 2));
+    ctx.stroke();
+    ctx.font = `12px ${css(c, '--font-num', 'system-ui')}`;
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'right';
+    ctx.fillText('1 s', w - 8 - sec, h);
+    ctx.textAlign = 'left';
+    ctx.fillText(uv > scaleH - 2 ? `${Math.round((MARK_UV * (scaleH - 2)) / uv)} µV` : `${MARK_UV} µV`, 9, h);
+  }, [wave, key]); // eslint-disable-line react-hooks/exhaustive-deps -- names is keyed by key
   const quality = new Map(sensors.map((s) => [s.name, s.usable]));
+  const whyOf = new Map(wave.rows.map((r) => [r.name, r.why]));
   return (
-    <div className="deck-card deck-eeg" data-info="Your raw brainwaves at each sensor, the last four seconds, in microvolts. The dot is that sensor's contact: lit when the signal is clean enough to measure.">
+    <div className="deck-card deck-eeg" data-info="Your brainwaves at each sensor, the last four seconds, in microvolts, as the engine cleans them. Dimmed stretches are blinks, movement or muscle. The dot is that sensor's contact: lit when the signal is clean enough to measure.">
       <div className="deck-h">Live EEG</div>
       {names.length ? (
         <div className="eeg-wrap">
           <ul className="eeg-names" aria-label="Sensor contact">
             {names.map((n) => {
               const u = quality.get(n);
+              const why = whyOf.get(n) ?? (wave.rows.length ? null : 'no_frame');
               return (
                 <li key={n}>
                   <i className={`q-dot ${u === undefined ? 'nm' : u ? 'ok' : 'bad'}`} aria-hidden="true" />
                   {n}
-                  <span className="sr-only">{u === undefined ? 'contact not measured' : u ? 'good contact' : 'poor contact'}</span>
+                  <span className="sr-only">{u === undefined ? 'contact not measured' : u ? 'good contact' : 'poor contact'}{why ? `, trace empty: ${waveWhy(why)}` : ''}</span>
                 </li>
               );
             })}
           </ul>
-          <canvas ref={ref} className="eeg-canvas" role="img" aria-label="Live EEG trace per sensor" />
+          <canvas ref={ref} className="eeg-canvas" role="img" aria-label="Live EEG trace per sensor, 1 second and 50 microvolt scale marks" />
         </div>
       ) : (
         <p className="deck-nm">No EEG arriving</p>
@@ -256,21 +226,18 @@ export function BandHistory({ since = null }: { since?: number | null }) {
   );
 }
 
-interface HeartNow { hr: number | null; rmssd: number | null; hrWhy: UiReason; rmssdWhy: UiReason }
-const fin = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? null : v);
-
 function useHeartNow(): HeartNow | null {
   const { controller } = useServices();
   const [h, setH] = useState<HeartNow | null>(null);
   useEffect(() => {
     let at = 0;
     const timer = setInterval(() => {
-      if (at && performance.now() - at > FIT_GAP_S * 1000 * 3) setH({ hr: null, rmssd: null, hrWhy: 'stale', rmssdWhy: 'stale' });
+      if (at && performance.now() - at > FIT_GAP_S * 1000 * 3) setH({ hr: null, rmssd: null, hrWhy: 'stale', rmssdWhy: 'stale', rmssdNote: null });
     }, 1000);
     const off = controller.hub.subscribe((f) => {
       if (f.kind !== 'heart') return;
       at = performance.now();
-      setH({ hr: fin(f.hr_bpm.v), rmssd: fin(f.rmssd_ms.v), hrWhy: f.hr_bpm.why, rmssdWhy: f.rmssd_ms.why });
+      setH(heartNowOf(f));
     });
     return () => {
       clearInterval(timer);
@@ -299,19 +266,19 @@ const heartWhy = (why: UiReason) => HEART_WHY[why] ?? reasonPlain(why);
 export function HeartRow() {
   const h = useHeartNow();
   // A null shows its reason under the dash (CLAUDE.md rule 1: null with a reason, never a bare dash).
-  const v = (x: number | null | undefined, why: UiReason) =>
+  const v = (x: number | null | undefined, why: UiReason, note: string | null = null) =>
     x === null || x === undefined ? (
       <>
         <span aria-hidden="true">–</span>
-        <small className="heart-why">{heartWhy(why)}</small>
+        <small className="heart-why">{note ?? heartWhy(why)}</small>
       </>
     ) : (
       Math.round(x)
     );
   return (
-    <div className="deck-card deck-heart" data-info="Heart rate in beats a minute, and heart rate variability (RMSSD, milliseconds): how much the gap between beats changes. Higher variability usually goes with a calmer body.">
+    <div className="deck-card deck-heart" data-info="Heart rate in beats a minute, and heart rate variability (RMSSD, milliseconds): how much the gap between beats changes. Higher variability usually goes with a calmer body. Variability is shown from a chest strap.">
       <div className="heart-cell"><span className="heart-v">{v(h?.hr, h?.hrWhy ?? 'no_frame')}</span><span className="heart-l">Heart rate</span></div>
-      <div className="heart-cell"><span className="heart-v">{v(h?.rmssd, h?.rmssdWhy ?? 'no_frame')}</span><span className="heart-l">HRV ms</span></div>
+      <div className="heart-cell"><span className="heart-v">{v(h?.rmssd, h?.rmssdWhy ?? 'no_frame', h?.rmssdNote ?? null)}</span><span className="heart-l">HRV ms</span></div>
     </div>
   );
 }

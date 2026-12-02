@@ -1,6 +1,7 @@
 /**
  * Golden ratio alignment beside octave alignment and the chance level (CLAUDE.md rule 3), from the
- * latest slow frame: each closeness on a dial with a tick where random peaks reach by the same procedure.
+ * latest slow frame: each closeness on a dial with a tick at the chance line, the closeness only 1 in 20
+ * random peak sets reach by the same procedure (chance A `ref_closeness`, spec 8.5).
  */
 import type { LiveSignal } from '../state/liveSignal';
 
@@ -23,7 +24,7 @@ function Dial({ v, chance, kind, label, steps }: { v: number | null; chance: num
 
 export function AlignTrio({ align }: { align: LiveSignal['align'] }) {
   return (
-    <div className="align-trio" role="group" aria-label="Golden ratio alignment, octave alignment and the chance level" data-info="How closely your brainwave peaks line up in golden ratio and in octave steps, from 0 to 1. The tick on each dial is what random peaks reach, measured the same way: above the tick is above chance.">
+    <div className="align-trio" role="group" aria-label="Golden ratio alignment, octave alignment and the chance level" data-info="How closely your brainwave peaks line up in golden ratio and in octave steps, from 0 to 1. The tick on each dial is what only 1 in 20 sets of random peaks reach, measured the same way: above the tick is above chance.">
       <Dial v={align.phi} chance={align.chancePhi} kind="phi" label="Golden ratio" steps={align.phiSteps} />
       <Dial v={align.oct} chance={align.chanceOct} kind="oct" label="Octave" steps={align.octSteps} />
       <div className="align-dial chance-cell">

@@ -5,7 +5,7 @@
  * Nothing is smoothed, held or invented here.
  */
 import { useEffect, useState } from 'react';
-import type { BandName, SlowFrame } from '../../engine/frames';
+import type { BandName, Cascade, SlowFrame } from '../../engine/frames';
 import { useServices } from './app';
 import { FIT_GAP_S } from './fit';
 
@@ -23,7 +23,11 @@ export interface LiveSignal {
   octActive: boolean;
   /** Each band's power above the fitted background, dB, at the temporal pair (else the first site with bands); null when not measured. */
   bands: Record<BandName, number | null> | null;
-  /** Closeness of the best cascade, 0..1, and the closeness random peaks reach (chance A), by the same procedure. Null when not measured. */
+  /**
+   * Closeness of the best cascade, 0..1, and the chance line: the closeness only 5% of random peak
+   * sets reach or beat (chance A `ref_closeness`, spec 8.5), by the same procedure. Above the line is
+   * above chance; the surrogates' mean is not the line. Null when not measured.
+   */
   align: { phi: number | null; oct: number | null; chancePhi: number | null; chanceOct: number | null; phiSteps: number; octSteps: number };
   /** Each chain as measured: its member peaks (Hz, lowest first), seconds held, and whether its state is active. */
   chains: { phi: Chain; oct: Chain };
@@ -76,6 +80,16 @@ function shownCloseness(f: SlowFrame, k: 'phi' | 'octave', chain: Chain): number
   return chain.peaks.length >= MIN_CASCADE_PEAKS ? clamp01(f.cascades[k].closeness.v) : null;
 }
 
+/**
+ * The chance line to draw beside a cascade's closeness: chance A's `ref_closeness`, the closeness only
+ * 5% of random peak sets reach or beat for a cascade of the observed number of steps (spec 8.5).
+ * Null while there is no cascade: for zero steps the engine's reference is 1 (any random cascade
+ * beats none), which is no line to read a closeness against.
+ */
+export function chanceLineOf(c: Cascade): number | null {
+  return c.steps > 0 ? clamp01(c.chance.a.ref_closeness?.v) : null;
+}
+
 export function signalOf(f: SlowFrame): LiveSignal {
   const phiChain = chainOf(f, 'phi');
   const octChain = chainOf(f, 'octave');
@@ -90,8 +104,8 @@ export function signalOf(f: SlowFrame): LiveSignal {
     align: {
       phi: shownCloseness(f, 'phi', phiChain),
       oct: shownCloseness(f, 'octave', octChain),
-      chancePhi: clamp01(f.cascades.phi.chance.a.closeness.v),
-      chanceOct: clamp01(f.cascades.octave.chance.a.closeness.v),
+      chancePhi: chanceLineOf(f.cascades.phi),
+      chanceOct: chanceLineOf(f.cascades.octave),
       phiSteps: f.cascades.phi.steps,
       octSteps: f.cascades.octave.steps,
     },
