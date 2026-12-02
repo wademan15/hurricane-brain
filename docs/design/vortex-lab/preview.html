@@ -185,10 +185,18 @@ uniform float u_pres;      // any confirmed peak 0..1
 uniform float u_ring[8];   // rho of each confirmed member's ring, inside to outside
 uniform float u_skin[8];   // skin of the annulus inside each ring: 0 atom, 1 whirlpool, 2 hurricane, 3 galaxy
 uniform float u_ringN;
+uniform float u_ringC;     // how many of the rings are confirmed rhythms; the rest are the fixed band levels
 uniform float u_inner;     // width of the annulus inside the innermost ring
 uniform vec2 u_span;       // innermost and outermost rho worth showing
 uniform sampler2D u_dye;   // simulation tracers: r arms, g rings, b unorganised
 uniform vec2 u_sim;        // rho0, span of the simulation grid
+// The app look's palette, linear RGB. Colour only: no structure depends on it.
+uniform vec3 u_cSpace;     // the stage behind everything
+uniform vec3 u_cSea;       // open water at hurricane scale
+uniform vec3 u_cAccent;    // the look's accent: whirlpool water, limb light
+uniform vec3 u_cGold;      // golden ratio structure
+uniform vec3 u_cPaper;     // light looks: the clay
+uniform vec3 u_cInk;       // light looks: the shade
 
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 // Smooth step that is also defined when the edges are given high-to-low.
@@ -223,6 +231,8 @@ struct Fld {
   float can;    // canopy aloft
   float lam;    // arm structure alone
   float rim;    // thin line at each confirmed rhythm's own radius
+  float heat;   // unorganised tracer, unshaped
+  vec2 agrad;   // screen direction up the smooth arm tracer, length 0..1
 };
 
 float armProfile(float psi, float n, float sharp, out float slope) {
@@ -259,7 +269,7 @@ Fld field(float rho, float theta, vec2 rhat) {
     if (float(i) < u_ringN && found < 0.5) {
       if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; }
       prev = u_ring[i];
-      f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
+      if (float(i) < u_ringC) f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
     }
   }
   f.rin = u_ring[0] - u_inner;
@@ -299,11 +309,14 @@ Fld field(float rho, float theta, vec2 rhat) {
   f.can = sat(dye.a);
   f.arm = max(sat(dye.r), 0.75 * f.can);
   f.order = ss(0.04, 0.45, f.arm);        // from the tracer, not from the alignment number
-  float ragged = f.arm * 1.35 + (f.st - 0.5) * 0.35 + (f.fil - 0.5) * 0.22 + (f.fn - 0.5) * 0.30;
-  float lam = ss(0.22, 0.95, ragged) * ss(0.02, 0.22, f.arm);
+  // Structure follows the tracers smoothly; noise only grains it, it never cuts an edge.
+  float lam = ss(0.04, 0.62, f.arm) * (0.78 + 0.22 * f.st);
   float tur = sat(dye.b);
-  float turb = ss(0.10, 0.65, tur * 1.3 + (blot - 0.5) * 0.4 + (f.fn - 0.5) * 0.25) * ss(0.01, 0.14, tur);
+  float turb = ss(0.02, 0.70, tur) * sat(0.62 + 0.80 * (blot - 0.5) + 0.30 * (f.fn - 0.5));
   f.turb = turb;
+  f.heat = tur;
+  vec2 ag = vec2(dFdx(f.arm), dFdy(f.arm));
+  f.agrad = ag / (length(ag) + 0.02);
   f.dens = max(lam, turb * 0.8);
   f.lam = lam;
   f.ring = ss(0.12, 1.10, dye.g) * (0.45 + 0.75 * f.fn + 0.45 * (f.blot - 0.5));
@@ -345,7 +358,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
   vec3 col;
   float a = f.amp * u_pres;
   float t = f.t;
-  vec3 space = vec3(0.0012, 0.0016, 0.0045);
+  vec3 space = u_cSpace;
   // One arm is never the twin of the next.
   float vary = 0.80 + 0.20 * cos(f.psi + 1.0) * f.order;
   if (f.k > 3.5) {
@@ -366,7 +379,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col += vec3(0.085, 0.058, 0.036) * glow;
     col += vec3(0.16, 0.24, 0.55) * d * (1.0 - d) * grain * 0.25;
     col += vec3(0.55, 0.66, 0.95) * d * d * grain * 0.15;
-    col += vec3(1.0, 0.60, 0.17) * (d * 0.55 + d * d * 2.00) * f.order;
+    col += u_cGold * (d * 0.55 + d * d * 2.00) * f.order;
     float knot = starLayer(q + 0.83, 64.0, 0.30 * d * d) + starLayer(q + 0.47, 128.0, 0.22 * d * d);
     col += vec3(1.0, 0.22, 0.40) * knot * 1.6;
     float dust = ss(0.52, 0.78, f.fil) * (0.4 + 0.6 * f.st) * d;
@@ -376,38 +389,48 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col += vec3(1.0, 0.70, 0.36) * bulge * 1.7 * a * f.arm * (0.75 + 0.5 * f.fn);
     col += vec3(1.0, 0.80, 0.50) * f.ring * env * 1.2 * a;
   } else if (f.k > 1.5) {
-    // Hurricane on a planet: central dense overcast with a sharp eye, rain bands, open ocean.
-    vec3 ocean = vec3(0.0030, 0.015, 0.050) * (0.7 + 0.7 * f.fn);
-    float puff = (f.fn - 0.5) * 0.40 + (f.fn2 - 0.5) * 0.25 + (f.blot - 0.5) * 0.30 + (f.fil - 0.5) * 0.30;
-    float nn = max(u_n, 1.0);
-    float cover = f.dens * a;
-    float cdo = ss(0.55, 1.0, f.arm);
-    float c = ss(0.30, 0.62, cover + puff * 0.8);
-    float groove = (f.fil - 0.5) * 0.30;
-    float tops = 0.60 + 0.9 * relief + groove + 0.55 * (f.fn - 0.5) + 0.75 * (f.fn2 - 0.5) + 0.25 * (f.fil - 0.5) + 0.16 * cdo;
-    float armShare = f.arm / max(f.arm + f.turb, 1e-3);
-    vec3 lit0 = mix(vec3(0.17, 0.21, 0.28), mix(vec3(1.0, 0.985, 0.95), vec3(1.0, 0.86, 0.58), 0.45 * f.order), armShare);
-    vec3 cloud = mix(vec3(0.10, 0.16, 0.30), lit0, sat(mix(0.55, tops, armShare)));
-    cloud = mix(cloud, vec3(0.30, 0.40, 0.56), ss(0.62, 0.30, cover + puff * 0.8) * 0.6);
-    col = mix(ocean * (1.0 - 0.55 * sat(cover * 1.3)), cloud, c);
-    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - c * 0.6);
+    // Hurricane on a planet: open sea, soft unorganised overcast, and rain bands that follow the arm
+    // tracer smoothly (no threshold, so no ragged edge), lit gold as they organise, round a clear eye.
+    vec3 ocean = u_cSea * (0.72 + 0.56 * f.fn);
+    float band = ss(0.03, 0.55, f.arm) * a;
+    float core = ss(0.35, 1.05, f.arm) * a;
+    float streak = sat(0.62 + 0.55 * (f.st - 0.5) + 0.40 * (f.fil - 0.5));
+    float over = ss(0.01, 0.40, f.heat) * (1.0 - band) * a;
+    float billow = sat(0.50 + 0.80 * (f.blot - 0.5) + 0.45 * (f.fn - 0.5) + 0.30 * (f.fn2 - 0.5));
+    float side = dot(f.agrad, LIGHT.xy) * band * (1.0 - core);
+    col = ocean * (1.0 - 0.45 * band);
+    // Unorganised activity: grey overcast, thick where the measured amplitude is, never a hard edge.
+    vec3 grey = mix(vec3(0.07, 0.085, 0.12), vec3(0.36, 0.40, 0.48), billow);
+    col = mix(col, grey, over * (0.35 + 0.55 * billow));
+    // The warm light of an organised band on the sea round it.
+    col += u_cGold * 0.10 * ss(0.01, 0.35, f.arm) * a;
+    // The band itself: cream at the edge, gold in the core, grained along its own spiral.
+    vec3 bandCol = mix(vec3(0.95, 0.80, 0.56), u_cGold, 0.45 + 0.40 * core) * (0.50 + 0.75 * streak);
+    bandCol *= 1.0 + 0.45 * side + 0.12 * core;
+    col = mix(col, bandCol, band * (0.72 + 0.28 * streak));
+    col += u_cGold * core * core * 0.16 * (0.6 + 0.8 * f.fil);
+    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - band * 0.6);
     float limb = ss(0.955, 0.99, t);
-    col = mix(col, vec3(0.04, 0.20, 0.60), limb * 0.6);
+    col = mix(col, u_cAccent * 0.55, limb * 0.6);
     col *= 1.0 - ss(0.985, 0.998, t);
-    col += vec3(0.16, 0.45, 1.0) * exp(-pow((t - 0.994) / 0.006, 2.0)) * 0.55;
+    col += u_cAccent * exp(-pow((t - 0.994) / 0.006, 2.0)) * 0.55;
     col += space;
   } else if (f.k > 0.5) {
     // Whirlpool in the eye's open water: fine ripple lines, glints, foam, a dark throat.
     float env = ss(1.0, 0.97, t) * ss(0.0, 0.12, t);
-    vec3 water = mix(vec3(0.0030, 0.015, 0.050), vec3(0.0, 0.050, 0.070), a * ss(1.0, 0.35, t));
+    vec3 water = mix(u_cSea, u_cAccent * 0.085, a * ss(1.0, 0.35, t));
     float nn = max(u_n, 1.0);
     float rip = sin(f.psi * nn * 6.0 + f.st * 10.0) * f.arm + (f.fil - 0.5) * 2.0 * f.turb;
     float rip2 = sin(f.psi * nn * 17.0 + f.fil * 14.0) * f.arm;
     float h = f.dens * vary * env * a;
-    float sl = (relief * 0.9 + (rip * 0.42 + rip2 * 0.20) * lit) * env * a;
+    float alit = dot(f.agrad, LIGHT.xy);
+    float sl = (alit * f.arm * (1.0 - f.arm) * 2.4 + (rip * 0.42 + rip2 * 0.20) * alit) * env * a;
     float spec = pow(sat(0.50 + sl), 16.0);
     col = water * (0.75 + 0.6 * f.fn);
-    col += vec3(0.0, 0.11, 0.14) * h * (0.7 + 0.5 * rip);
+    col += u_cAccent * 0.16 * h * (0.7 + 0.5 * rip);
+    // Unorganised activity at this scale: a soft mist on the water, thick where it was measured.
+    float mist = ss(0.01, 0.40, f.heat) * env * a * sat(0.50 + 0.80 * (f.blot - 0.5) + 0.45 * (f.fn - 0.5));
+    col = mix(col, mix(u_cAccent * 0.10, vec3(0.30, 0.36, 0.42), f.fn2), mist * 0.55);
     col *= 1.0 + 0.5 * sl;
     col += vec3(0.78, 0.94, 1.0) * spec * 1.5 * env;
     float foam = ss(0.50, 0.95, h * (0.20 + 1.5 * f.fil * (0.5 + f.fn))) * ss(0.75, 0.12, t);
@@ -436,7 +459,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col = vec3(0.0, 0.002, 0.006);
     col += cc * p * 0.50 + cc * dots * 0.8 + vec3(0.9, 0.95, 1.0) * p * p * 0.6;
     col += vec3(1.0, 0.82, 0.5) * f.ring * radial * 0.9 * a;
-    float na = u_pres * step(0.5, u_ringN);
+    float na = u_pres * step(0.5, u_ringC);
     col += vec3(1.0, 0.66, 0.30) * (exp(-pow(rr / 0.30, 2.0)) * 3.5 + exp(-rr * 2.2) * 0.35) * na;
     col += vec3(1.0, 0.95, 0.85) * exp(-pow(rr / 0.10, 2.0)) * 4.0 * na;
   }
@@ -444,7 +467,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
   // Every confirmed rhythm shows as a fine ring at its own radius, cascade or not.
   col += vec3(0.50, 0.62, 0.95) * f.rim * 0.22 * u_pres;
   // Calm water when nothing is confirmed.
-  vec3 calm = vec3(0.0030, 0.012, 0.034) * (0.8 + 0.5 * nz(vec2(theta / TAU, f.rho / TAU * 0.6)).g);
+  vec3 calm = u_cSea * 0.75 * (0.8 + 0.5 * nz(vec2(theta / TAU, f.rho / TAU * 0.6)).g);
   return mix(calm, col, ss(0.0, 1.0, u_pres));
 }
 #endif
@@ -552,17 +575,19 @@ vec3 shadeStyle(Fld f, vec2 rhat, float theta, float pix) {
   float hgt = d + f.ring * a * 0.8;
   float sl = f.slope * env * a * lit * 1.5 + (f.st - 0.5) * 0.10 * a;
   float ringSl = 0.0;
-  float sh = 0.80 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
-  vec3 clay = vec3(0.940, 0.925, 0.900);
-  col = clay * sat(sh) + vec3(0.02, 0.03, 0.05) * (1.0 - sat(sh));
-  float groove = ss(0.30, 0.04, f.arm) * env * a * ss(0.35, 0.9, u_coh);
-  vec3 gilt = vec3(0.80, 0.60, 0.24) * (0.75 + 0.6 * f.st + 0.5 * pow(sat(0.5 + lit * 0.5), 6.0));
+  float sh = 0.94 + 0.55 * sl + ringSl * 0.4 - 0.16 * (1.0 - hgt) * a;
+  // Lifted so that, after the tone curve, plain clay comes out as the look's own paper.
+  vec3 clay = u_cPaper / max(vec3(0.2), 1.0 - 0.55 * u_cPaper);
+  col = clay * sat(sh) + u_cInk * (1.0 - sat(sh));
+  // The bands are the grooves: gold fills them as the cascade locks, on plain clay.
+  float groove = ss(0.06, 0.55, f.arm) * env * a * ss(0.35, 0.9, u_coh);
+  vec3 gilt = u_cGold * vec3(0.80, 1.0, 1.41) * (0.75 + 0.6 * f.st + 0.5 * pow(sat(0.5 + lit * 0.5), 6.0));
   col = mix(col, gilt, groove * 0.92);
   col = mix(col, vec3(0.95, 0.78, 0.36), sat(f.bead * 3.0 * a));
   float lip = exp(-pow((t - 0.015) / 0.02, 2.0)) * a * inside;
   col *= 1.0 - 0.25 * lip;
-  col = mix(clay * 0.80, col, inside * 0.9 + 0.1);
-  vec3 calm = clay * 0.80;
+  col = mix(clay * 0.94, col, inside * 0.9 + 0.1);
+  vec3 calm = clay * 0.94;
 #elif STYLE == 7
   // Moonwater: a night sea at every scale.
   float d = f.dens * env * a;
@@ -743,12 +768,18 @@ void main() {
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
     X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.15, ALPHA_V: 2, VRW_GAIN: 1,
-    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06, SRC_BAND: 0.35, ARM_FADE: 15,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
     UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
     PENT_GAIN: 0.2, WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, MG_LEVELS: 6, MG_CYCLES: 2, MG_SMOOTH: 2, MG_COARSE: 24,
   };
+  // The default palette, linear RGB. A look may replace any entry at draw time.
+  var PALETTE = {
+    space: [0.0012, 0.0016, 0.0045], sea: [0.0030, 0.015, 0.050], accent: [0.16, 0.45, 1.0],
+    gold: [1.0, 0.60, 0.17], paper: [0.940, 0.925, 0.900], ink: [0.02, 0.03, 0.05],
+  };
+  function toLinear(c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
   var BAND_EDGES = [1, 4, 8, 13, 45];                 // delta, theta, alpha, beta+gamma
   var BAND_BETA = [0.8, 0.9, 1.0, 1.0];
   var ELECTRODE = [36, -36, 108, -108].map(function (d) { return d * Math.PI / 180; }); // AF7 AF8 TP9 TP10
@@ -880,12 +911,19 @@ void main() {
     // Golden-chain sources: N members, N sources per ring, on the reference golden spiral.
     var src = [];
     d.chains.forEach(function (c) {
-      if (c.kind !== 'phi' || c.idx.length < 2) return;
+      // Arms belong to a cascade: three rhythms or more. One pair alone never draws them.
+      if (c.kind !== 'phi' || c.idx.length < 3) return;
       var chi = 1 - Math.pow(1 - Math.max(0, Math.min(1, c.excess)), P.EXC_POW);
       var N = c.idx.length, tanPhi = 2 * Math.log(PHI) / Math.PI;
+      // Rain forms all along the inflow line, not at one point: each source is a band from just inside
+      // its ring to its eyewall, lying on the spiral of the chain's own measured pitch.
+      var rr = c.idx.map(function (i) { return mem[i].rho; });
+      var meanStep = (Math.max.apply(null, rr) - Math.min.apply(null, rr)) / ((N - 1) * GAMMA);
+      var tanp = Math.max(0.05, 2 * meanStep / Math.PI);
       c.idx.forEach(function (i) {
-        var m = mem[i];
-        src.push({ rho: m.rho - 2 * P.SRC_W, ang: P.THETA_0 - m.rho / tanPhi, n: N, str: P.SRC_GAIN * (F_IN / F_REF) * Math.exp(-m.rho / GAMMA) * m.h * chi });
+        var m = mem[i], xe = Math.min(0.95, Math.sqrt(P.B0 * m.D / (P.B_C0 * H)));
+        src.push({ rho: m.rho - 2 * P.SRC_W, ang: P.THETA_0 - m.rho / tanPhi, n: N, str: P.SRC_GAIN * (F_IN / F_REF) * Math.exp(-m.rho / GAMMA) * m.h * chi,
+          wind: 1 / tanp, len: Math.max(0, -Math.log(xe) - 2 * P.SRC_W) });
       });
     });
     return {
@@ -1058,6 +1096,7 @@ void main() {
 uniform sampler2D u_dye;
 uniform float u_srcN;
 uniform vec4 u_src[8];      // rho, first angle, arms, strength
+uniform vec2 u_srcB[8];     // band: winding (1 / tan pitch), length inward in rho
 uniform float u_lock;
 uniform float u_heat[16];   // unorganised amplitude per electrode per band, times gain and quality
 uniform vec4 u_el;
@@ -1072,14 +1111,16 @@ void main() {
   vec2 vel = velocity(pa, kappa, 0.0);
   vec2 back = v_uv - u_ds * vel / vec2(TAU, SPAN);
   vec4 c = texture2D(u_dye, back);
-  c.rgb /= 1.0 + kappa * u_ds * vec3(pb.y, pb.y, pb.y * 3.0);
+  // Rain bands are fed all along their length, so they also fade soon after the feed stops.
+  c.rgb /= 1.0 + kappa * u_ds * vec3(pb.y * ${PRM.ARM_FADE.toFixed(1)}, pb.y, pb.y * 3.0);
   for (int j = 0; j < 8; j++) {
     if (float(j) >= u_srcN) break;
     vec4 sj = u_src[j];
-    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float along = clamp(sj.x - rho, 0.0, u_srcB[j].y);       // how far in along the band this row is
+    float dr = (rho - (sj.x - along)) / ${PRM.SRC_W.toFixed(3)};
     float seg = TAU / sj.z;
-    float dth = (mod(theta - sj.y + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
-    c.r += u_ds * sj.w * exp(-dr * dr - dth * dth);
+    float dth = (mod(theta - sj.y - along * u_srcB[j].x + 0.5 * seg, seg) - 0.5 * seg) / ${(PRM.SRC_W*1.6).toFixed(3)};
+    c.r += u_ds * sj.w * ${PRM.SRC_BAND.toFixed(3)} * pa.w * exp(-dr * dr - dth * dth);
   }
   for (int i = 0; i < 16; i++) {
     float k = floor(float(i) / 4.0);
@@ -1094,14 +1135,15 @@ void main() {
   vec4 pc = texture2D(u_pc, vec2(0.5, v_uv.y));
   vec2 backUp = v_uv - u_ds * kappa * vec2(pc.x, pa.x) / vec2(TAU, SPAN);
   float m = texture2D(u_dye, backUp).a;
-  m /= 1.0 + kappa * u_ds * pb.y;
+  m /= 1.0 + kappa * u_ds * pb.y * ${PRM.ARM_FADE.toFixed(1)};
   for (int j = 0; j < 8; j++) {
     if (float(j) >= u_srcN) break;
     vec4 sj = u_src[j];
-    float dr = (rho - sj.x) / ${PRM.SRC_W.toFixed(3)};
+    float along = clamp(sj.x - rho, 0.0, u_srcB[j].y);
+    float dr = (rho - (sj.x - along)) / ${PRM.SRC_W.toFixed(3)};
     float seg = TAU / sj.z;
-    float dth = (mod(theta - sj.y - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${PRM.SRC_W.toFixed(3)};
-    m += u_ds * sj.w * u_lock * exp(-dr * dr - dth * dth);
+    float dth = (mod(theta - sj.y - along * u_srcB[j].x - 0.25 * seg + 0.5 * seg, seg) - 0.5 * seg) / ${(PRM.SRC_W*1.6).toFixed(3)};
+    m += u_ds * sj.w * ${PRM.SRC_BAND.toFixed(3)} * pa.w * u_lock * exp(-dr * dr - dth * dth);
   }
   c = min(c, vec4(2.0));
   c *= step(u_px.y * 1.5, v_uv.y) * step(v_uv.y, 1.0 - u_px.y * 1.5);
@@ -1259,9 +1301,9 @@ void main() {
       smooth: program(SIM_VERT, MG_SMOOTH, ['t', 'px', 'h2']),
       restrict: program(SIM_VERT, MG_RESTRICT, ['t', 'px', 'h2', 'pf', 'hf2']),
       prolong: program(SIM_VERT, MG_PROLONG, ['t', 'px', 'h2', 'c']),
-      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'heat', 'el', 'prho', 'pw', 'lock'])),
+      dye: program(SIM_VERT, SIM_DYE, cu.concat(['dye', 'srcN', 'src', 'srcB', 'heat', 'el', 'prho', 'pw', 'lock'])),
     };
-    var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'inner', 'span'];
+    var OUT_U = ['res', 'unit', 'off', 'noise', 'hash', 'view', 'rot', 'flow', 'n', 'b', 'coh', 'oct', 'both', 'pres', 'dye', 'sim', 'ring', 'skin', 'ringN', 'ringC', 'inner', 'span', 'cSpace', 'cSea', 'cAccent', 'cGold', 'cPaper', 'cInk'];
     var outs = {};
     function outFor(tk) {
       if (!outs[tk.id]) outs[tk.id] = program(VERT, '#extension GL_OES_standard_derivatives : enable\n' + frag(tk.style, tk.view), OUT_U);
@@ -1343,12 +1385,16 @@ void main() {
         for (var j = 0; j < ns; j++) { sv[j * 4] = prof.src[j].rho; sv[j * 4 + 1] = prof.src[j].ang; sv[j * 4 + 2] = prof.src[j].n; sv[j * 4 + 3] = prof.src[j].str; }
         gl.uniform1f(P.dye.U.srcN, ns);
         gl.uniform4fv(P.dye.U.src, sv);
+        var sb = new Float32Array(16);
+        for (j = 0; j < ns; j++) { sb[j * 2] = prof.src[j].wind; sb[j * 2 + 1] = prof.src[j].len; }
+        gl.uniform2fv(P.dye.U.srcB, sb);
         gl.uniform1fv(P.dye.U.heat, d.heat);
         gl.uniform1f(P.dye.U.lock, d.profile.lock || 0);
         pass(dye[1]); dye.reverse();
       },
-      /** Draw the current state. `view` is the rho that sits at the edge of the vortex circle. */
-      draw: function (view, off) {
+      /** Draw the current state. `view` is the rho that sits at the edge of the vortex circle. `pal` (optional) is the look's palette: sRGB triples 0..1 under
+       *  space, sea, accent, gold, paper, ink. Colour only. */
+      draw: function (view, off, pal) {
         var d = last, U = P.out.U;
         gl.useProgram(P.out.p);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1359,15 +1405,28 @@ void main() {
         gl.uniform1i(U.noise, 0); gl.uniform1i(U.hash, 1);
         bind(2, dye[0]); gl.uniform1i(U.dye, 2);
         gl.uniform2f(U.sim, 0, SPAN);
+        for (var pk in PALETTE) {
+          var pv = pal && pal[pk] ? pal[pk].map(toLinear) : PALETTE[pk];
+          gl.uniform3f(U['c' + pk.charAt(0).toUpperCase() + pk.slice(1)], pv[0], pv[1], pv[2]);
+        }
         gl.uniform1f(U.view, view);
         gl.uniform1f(U.rot, 0);
         gl.uniform2f(U.flow, flow - Math.floor(flow), flow + 0.5 - Math.floor(flow + 0.5));
         var rg = new Float32Array(8), sk = new Float32Array(8), nr = prof ? Math.min(8, prof.rings.length) : 0;
         for (var i = 0; i < 8; i++) { rg[i] = i < nr ? prof.rings[i] : 99; sk[i] = i < nr ? prof.skins[i] : 0; }
+        // Beyond the outermost confirmed rhythm the levels are the four fixed bands of the frequency
+        // axis, so measured unorganised activity has water to show in before any peak is confirmed.
+        var conf = nr, lastRho = nr ? rg[nr - 1] : -1e9;
+        var inner = conf > 0 ? prof.inner : rhoOf(BAND_EDGES[3]) - rhoOf(BAND_EDGES[4]);
+        for (var bi = 3; bi >= 0 && nr < 8; bi--) {
+          var edge = rhoOf(BAND_EDGES[bi]);
+          if (edge > lastRho + 1.0) { rg[nr] = edge; sk[nr] = SKIN_OF_BAND[bi]; nr++; }
+        }
         gl.uniform1fv(U.ring, rg); gl.uniform1fv(U.skin, sk);
         gl.uniform1f(U.ringN, nr);
-        gl.uniform1f(U.inner, prof ? prof.inner : 1.92);
-        gl.uniform2f(U.span, nr ? rg[0] - (prof.inner) : 6, nr ? rg[nr - 1] + 0.1 : 13);
+        gl.uniform1f(U.ringC, conf);
+        gl.uniform1f(U.inner, inner);
+        gl.uniform2f(U.span, conf ? rg[0] - inner : rg[0] - inner, conf ? rg[conf - 1] + 0.1 : rg[nr - 1] + 0.1);
         gl.uniform1f(U.n, d ? d.members.length : 0);
         gl.uniform1f(U.b, d && d.tanpRef > 0 ? 1 / d.tanpRef : 3.27);
         gl.uniform1f(U.coh, d ? d.coh : 0);

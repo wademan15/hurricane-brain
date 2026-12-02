@@ -5,15 +5,19 @@
  *
  * - layout 'top': the spectrum across the top, the state and numerals under it;
  * - layout 'dial': the cascade dial, with the state in its centre;
- * - layout 'gram': a full-bleed spectrogram with the numerals over it.
+ * - layout 'gram': a full-bleed spectrogram with the numerals in the row under it, never on the plot.
  *
  * Calm shows the picture, one state word and the four sensor dots. Balanced adds the numerals and
  * the cascades. Full data adds the live waves, bands over time and heart. Golden ratio is always
  * shown beside octave, each with its own chance level (rule 3). Everything is drawn from engine
  * frames; a value not measured shows a dash.
+ *
+ * On a phone the screen is a set of pages you swipe between, instead of everything stacked: the
+ * picture alone and large first, then the look's own cascade view, then waves and bands, then heart
+ * and contact. Nothing is drawn over the picture.
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, type SpectrumTrace } from '../../viz';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -130,6 +134,19 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
   );
 }
 
+const PHONE_Q = '(max-width: 899px)';
+const phoneSub = (cb: () => void) => {
+  if (typeof window === 'undefined' || !window.matchMedia) return () => {};
+  const m = window.matchMedia(PHONE_Q);
+  m.addEventListener('change', cb);
+  return () => m.removeEventListener('change', cb);
+};
+const phoneNow = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(PHONE_Q).matches;
+/** True on a phone-width screen: the live screen becomes swipeable pages. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(phoneSub, phoneNow, () => false);
+}
+
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -153,6 +170,17 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const showVortex = stage === 'vortex';
   const ownName = p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : calm ? 'Dial' : 'Spectrum';
   const full = p.view === 'full';
+  const phone = usePhone();
+  const [page, setPage] = useState(0);
+  const pagerRef = useRef<HTMLDivElement>(null);
+  const settleRef = useRef(0);
+  const touchingRef = useRef(false);
+  const flickRef = useRef<{ x: number; y: number; at: number; page: number } | null>(null);
+  const settle = (el: HTMLDivElement) => {
+    if (touchingRef.current) return;
+    const want = Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) * el.clientWidth;
+    if (Math.abs(el.scrollLeft - want) > 1) el.scrollTo({ left: want, behavior: 'smooth' });
+  };
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
   useEffect(() => {
     if (!moreOpen) return;
@@ -176,13 +204,190 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
       : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
 
-  const stageInfo = showVortex
-    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
-    : p.layout === 'dial'
+  const stageInfoOwn = p.layout === 'dial'
     ? 'The cascade dial: your spectrum around the ring, low frequencies at the lower left. Each white point is a confirmed peak. Gold chords join peaks in golden ratio, violet chords join octaves; bold means that alignment is locked now.'
     : p.layout === 'gram'
       ? 'The spectrogram: frequency up the side, time across, brighter where a rhythm stands above your background. Gold and violet lines are the golden ratio and octave cascade peaks; a line that holds is a cascade that holds.'
       : 'Your brainwave spectrum. Each white dot is a peak confirmed against your background. Gold arcs marked ×1.62 join peaks in golden ratio, the violet rail marked ×2 joins octave pairs. Bold means that alignment is locked now; a dashed step is still forming.';
+  const stageInfo = showVortex
+    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
+    : stageInfoOwn;
+
+  const ownView = p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
+    : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
+    : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
+  // Phone pages by density: Calm is the picture alone, Balanced adds the look's own view, Full data all four.
+  const pages = [
+    { id: 'vortex', name: 'Vortex' },
+    { id: 'cascade', name: p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : 'Spectrum' },
+    { id: 'waves', name: 'Waves' },
+    { id: 'body', name: 'Bands' },
+  ].slice(0, calm ? 1 : full ? 4 : 2);
+  const bottomBar = (
+    <footer className="inst-bot">
+      {p.soundOn !== null ? (
+        <button type="button" className={`btn small inst-sound${p.soundOn ? '' : ' off'}`} aria-expanded={mixOpen} aria-haspopup="dialog" onClick={() => setMixOpen(!mixOpen)} data-info="Opens the sound mixer: choose the training sound, what happens when you reach your target, and the sound of each cascade. Changes play at once.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2.2" /><circle cx="12" cy="9" r="2.2" /><circle cx="18" cy="15" r="2.2" /></svg>
+          {p.soundOn ? 'Sound' : 'Sound off'}
+        </button>
+      ) : null}
+      <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
+      <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
+    </footer>
+  );
+  const sheets = (
+    <>
+      {mixOpen ? (
+        <SoundMixer
+          soundOn={p.soundOn}
+          onSound={p.onSound}
+          onClose={() => setMixOpen(false)}
+          sessionType={session?.sessionType ?? null}
+          sessionName={session?.programName ?? null}
+          holding={(st.cls as HoldingState) ?? ''}
+        />
+      ) : null}
+      {moreOpen ? (
+        <>
+          <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+          <div className="inst-more" role="dialog" aria-label="More">
+            <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <SimScenePicker />
+            <div className="inst-more-looks">
+              <div className="deck-h">Vortex look</div>
+              <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
+            </div>
+            {p.more}
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+
+  if (phone) {
+    // The same readout, in the same place, under the picture on pages 1 and 2.
+    const readout = (
+      <div className="inst-page-under">
+        <div className="inst-page-read">
+          {word}
+          <RatioNums sig={sig} />
+        </div>
+        <div className="inst-chains">
+          <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
+          <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+        </div>
+      </div>
+    );
+    const go = (i: number) => {
+      const el = pagerRef.current;
+      if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' });
+    };
+    return (
+      <div className="instrument inst-phone" data-view={p.view} data-layout={p.layout} data-page={pages[page]?.id}>
+        <header className="inst-top">
+          {p.stop}
+          <div className="inst-title">
+            <h1 className="title" tabIndex={-1} ref={p.titleRef}>
+              <span className="inst-name">{p.name}</span>
+              <small>{p.time}</small>
+            </h1>
+            {p.tuning !== null ? (
+              <div className="tuning" role="progressbar" aria-label="Tuning to you" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.tuning * 100)} data-info="Tuning: the first minute sets today's own reference for calm and active. Training feedback starts when the line is full.">
+                <i style={{ width: `${p.tuning * 100}%` }} />
+              </div>
+            ) : null}
+          </div>
+          <Dots sig={sig} />
+          <DensityToggle />
+          <InfoToggle />
+        </header>
+
+        <div className="inst-alerts">
+          {p.lostS >= LOST_AFTER_S ? (
+            <div className="inst-lost" role="status">
+              <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
+              <button type="button" className="btn small" onClick={p.onReconnect}>Reconnect</button>
+              <button type="button" className="btn small" onClick={p.onEnd}>End</button>
+            </div>
+          ) : null}
+          {p.urgent}
+        </div>
+
+        <div className="inst-pager" ref={pagerRef} onScroll={(e) => {
+          const el = e.currentTarget;
+          const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+          if (i !== page) setPage(i);
+          // When a swipe or pinch leaves the pages part-way, settle on the nearest page,
+          // but never while a finger is still on the screen.
+          window.clearTimeout(settleRef.current);
+          if (!touchingRef.current) settleRef.current = window.setTimeout(() => settle(el), 220);
+        }}
+        onTouchStart={(e) => {
+          touchingRef.current = true;
+          window.clearTimeout(settleRef.current);
+          const t = e.touches[0];
+          const el = e.currentTarget;
+          flickRef.current = e.touches.length === 1 && t ? { x: t.clientX, y: t.clientY, at: performance.now(), page: Math.round(el.scrollLeft / Math.max(1, el.clientWidth)) } : null;
+        }}
+        onTouchEnd={(e) => {
+          touchingRef.current = e.touches.length > 0;
+          if (touchingRef.current) return;
+          const el = e.currentTarget;
+          window.clearTimeout(settleRef.current);
+          // A flick turns one page by its direction and speed, as a thumb expects: a fifth of the
+          // width, or a quick short flick, is enough.
+          const f = flickRef.current;
+          const t = e.changedTouches[0];
+          flickRef.current = null;
+          if (f && t) {
+            const dx = t.clientX - f.x;
+            const dy = t.clientY - f.y;
+            const v = Math.abs(dx) / Math.max(1, performance.now() - f.at);
+            if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > el.clientWidth * 0.2 || (v > 0.3 && Math.abs(dx) > 24))) {
+              const to = Math.max(0, Math.min(pages.length - 1, f.page + (dx < 0 ? 1 : -1)));
+              el.scrollTo({ left: to * el.clientWidth, behavior: 'smooth' });
+              return;
+            }
+          }
+          settleRef.current = window.setTimeout(() => settle(el), 120);
+        }}
+        onTouchCancel={() => { touchingRef.current = false; }}>
+          <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
+            <div className="inst-page-pic">{p.picture}</div>
+            {calm ? <div className="inst-page-read inst-page-calm">{word}</div> : readout}
+            {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+          </section>
+          {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
+            <div className="inst-page-pic inst-page-own">{ownView}</div>
+            {readout}
+          </section> : null}
+          {pages.length > 2 ? <>
+          <section className="inst-page inst-page-data" aria-label="Waves">
+            <div className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></div>
+          </section>
+          <section className="inst-page inst-page-data" aria-label="Bands, heart and contact">
+            <div className="inst-page-bands"><BandHistory since={p.tStart} /></div>
+            <HeartRow />
+            <div className="deck-card inst-contact">
+              <div className="deck-h">Sensor contact</div>
+              <Dots sig={sig} />
+              <p className="inst-contact-names">{(sig?.sensors.length ? sig.sensors.map((x) => x.name) : ['TP9', 'AF7', 'AF8', 'TP10']).join('  ·  ')}</p>
+            </div>
+          </section>
+          </> : null}
+        </div>
+
+        {pages.length > 1 ? <nav className="inst-pages" aria-label="Pages">
+          {pages.map((pg, i) => (
+            <button key={pg.id} type="button" aria-current={i === page ? 'page' : undefined} onClick={() => go(i)}>{pg.name}</button>
+          ))}
+        </nav> : null}
+
+        {bottomBar}
+        {sheets}
+      </div>
+    );
+  }
 
   return (
     <div className="instrument" data-view={p.view} data-layout={p.layout}>
@@ -230,20 +435,16 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           </div>
         ) : p.layout === 'dial' ? (
           <div className="inst-centre">{word}</div>
-        ) : p.layout === 'gram' ? (
-          <div className="inst-over">{word}<RatioNums sig={sig} /></div>
         ) : null}
         {p.overlay ? <div className="inst-overlay">{p.overlay}</div> : null}
       </section>
 
       {calm ? null : (
         <>
-          {p.layout === 'gram' ? null : (
-            <section className="inst-state">
-              {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
-              <RatioNums sig={sig} />
-            </section>
-          )}
+          <section className="inst-state">
+            {p.layout === 'dial' ? <div className="inst-dial-sub"><span className="inst-dial-word">{word}</span><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
+            <RatioNums sig={sig} />
+          </section>
           <div className="inst-chains">
             <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
             <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />

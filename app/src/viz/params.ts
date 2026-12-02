@@ -236,14 +236,14 @@ export const VIZ_VORTEX = {
   /** Zoom: rho at the edge of the circle. Limits, start, and the steps of wheel, pinch and keys. */
   VIEW_MIN: 5.5,
   VIEW_MAX: 14,
-  VIEW_START: 11,
+  VIEW_START: 12.52,
   /**
    * Automatic framing (until the person zooms): the outermost confirmed ring sits this far inside
    * the edge of the circle, in rho, and the view moves toward that at most this fast, rho per
    * session second of steps taken.
    */
   FIT_MARGIN_RHO: 0.12,
-  FIT_RHO_PER_S: 1,
+  FIT_RHO_PER_S: 4,
   /** The scale control names the level whose ring is the first at or outside the view edge less this, rho. */
   LEVEL_EDGE_RHO: 0.6,
   WHEEL_RHO_PER_PX: 0.003,
@@ -254,6 +254,8 @@ export const VIZ_VORTEX = {
   LABEL_MIN_R_PX: 14,
   /** Look shown first (id in `Vortex.TAKES`). */
   TAKE_DEFAULT: 1,
+  /** The look a light theme starts in: Porcelain, white relief with gold. */
+  TAKE_LIGHT: 10,
   /** A changed state is announced to screen readers after holding this long, seconds. */
   ANNOUNCE_DELAY_S: 2,
 } as const;

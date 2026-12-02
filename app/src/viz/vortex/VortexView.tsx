@@ -19,7 +19,9 @@ import type { DepthFrame, SlowFrame } from '../../engine/frames.ts';
 import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
 import { isEmptyDrive, VORTEX_LOOKS, type DriveMember } from './drive.ts';
+import { paletteFromTokens, type VortexPalette } from './palette.ts';
 import { Vortex, type VortexInstance, type VortexTake } from './solver.js';
+import { setStoredTake, useStoredTake } from './take.ts';
 import { peaksOf, textsFor, type Texts } from './texts.ts';
 import { VortexTimeline } from './timeline.ts';
 import '../viz.css';
@@ -49,6 +51,8 @@ export interface VortexViewProps {
   /** Look id, 1 to 12. Uncontrolled when omitted: the choice is kept on this device. */
   take?: number;
   onTakeChange?: (id: number) => void;
+  /** The look used until the person chooses one (a light theme asks for a light look). */
+  defaultTake?: number;
   /** Shown instead when this device cannot run the simulation, or cannot run it smoothly. */
   fallback?: ReactNode;
   /** Switch to the fallback when the device is too slow. Default true (tests on software graphics turn it off). */
@@ -60,17 +64,7 @@ export interface VortexViewProps {
 /** The solver's four skins, by index. */
 const LEVEL_NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
 
-const TAKE_KEY = 'hb.vortex.take';
 const lookOf = (id: number): VortexTake => VORTEX_LOOKS.find((t) => t.id === id) ?? VORTEX_LOOKS[0]!;
-
-function storedTake(): number {
-  try {
-    const v = Number(localStorage.getItem(TAKE_KEY));
-    return Number.isInteger(v) && v >= 1 && v <= 12 ? v : VIZ_VORTEX.TAKE_DEFAULT;
-  } catch {
-    return VIZ_VORTEX.TAKE_DEFAULT;
-  }
-}
 
 function useReducedMotionQuery(): boolean {
   const q = '(prefers-reduced-motion: reduce)';
@@ -108,6 +102,7 @@ export function VortexView({
   quality = 'medium',
   take,
   onTakeChange,
+  defaultTake = VIZ_VORTEX.TAKE_DEFAULT,
   fallback = null,
   fallbackWhenSlow = true,
   className,
@@ -115,8 +110,8 @@ export function VortexView({
 }: VortexViewProps) {
   const systemReduced = useReducedMotionQuery();
   const reduced = motion === 'auto' ? systemReduced : motion === 'reduced';
-  const [ownTake, setOwnTake] = useState(storedTake);
-  const look = lookOf(take ?? ownTake);
+  const ownTake = useStoredTake();
+  const look = lookOf(take ?? ownTake ?? defaultTake);
   const zooms = look.view === 0 || look.view === 2;
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -209,6 +204,7 @@ export function VortexView({
       sim = null;
       canvas = null;
     };
+    let palette: VortexPalette = {};
     const size = () => {
       const rect = picture.getBoundingClientRect();
       cssW = rect.width;
@@ -224,6 +220,11 @@ export function VortexView({
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w;
           canvas.height = h;
+          // A resized canvas is cleared. Draw the same state again at once, so the picture never blinks.
+          if (sim) {
+            sim.radius = (Math.min(cssW, cssH) / 2) * VIZ_VORTEX.RADIUS_FRACTION * (w / Math.max(1, cssW));
+            sim.draw(live.view, [0, 0], palette);
+          }
         }
       }
       overlay.width = Math.max(1, Math.round(cssW * device));
@@ -269,6 +270,13 @@ export function VortexView({
 
     // --- overlay: rings and labels in Data, and the selected ring ---
     const ink = getComputedStyle(host);
+    // The look's colours for the picture itself, read again when the look changes.
+    palette = paletteFromTokens((name) => getComputedStyle(host).getPropertyValue(name));
+    const lookWatch = new MutationObserver(() => {
+      palette = paletteFromTokens((name) => getComputedStyle(host).getPropertyValue(name));
+      liveRef.current.dirty = true;
+    });
+    lookWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-mode', 'data-contrast'] });
     const colour = (name: string, fallbackValue: string) => ink.getPropertyValue(name).trim() || fallbackValue;
     const gold = colour('--hb-gold', '#e2b86b');
     const pale = colour('--hb-ink', '#c9d4e3');
@@ -399,8 +407,14 @@ export function VortexView({
       if (n > 0 && live.autoFit) {
         const ms = tl.current().members;
         if (ms.length) {
+          // With a cascade of three or more, frame the cascade, so the storm fills the picture; a
+          // confirmed rhythm outside it may then lie beyond the edge. Otherwise frame every rhythm.
           let outer = -Infinity;
-          for (const m of ms) outer = Math.max(outer, Vortex.rhoOf(m.f));
+          for (const c of tl.current().chains) {
+            if (c.idx.length < 3) continue;
+            for (const i of c.idx) { const m = ms[i]; if (m) outer = Math.max(outer, Vortex.rhoOf(m.f)); }
+          }
+          if (outer === -Infinity) for (const m of ms) outer = Math.max(outer, Vortex.rhoOf(m.f));
           const want = Math.max(VIZ_VORTEX.VIEW_MIN, Math.min(VIZ_VORTEX.VIEW_MAX, outer + VIZ_VORTEX.FIT_MARGIN_RHO));
           const maxMove = VIZ_VORTEX.FIT_RHO_PER_S * n * tl.stepS();
           const next = live.view + Math.max(-maxMove, Math.min(maxMove, want - live.view));
@@ -425,7 +439,7 @@ export function VortexView({
         if (stepped || live.dirty) {
           const k = canvas ? canvas.width / Math.max(1, cssW) : 1;
           sim.radius = (Math.min(cssW, cssH) / 2) * VIZ_VORTEX.RADIUS_FRACTION * k;
-          sim.draw(live.view, [0, 0]);
+          sim.draw(live.view, [0, 0], palette);
         }
         drawOverlay();
         live.dirty = false;
@@ -480,6 +494,7 @@ export function VortexView({
       stop();
       document.removeEventListener('visibilitychange', onVis);
       ro.disconnect();
+      lookWatch.disconnect();
       offFrames();
       offDepth?.();
       teardown();
@@ -565,14 +580,7 @@ export function VortexView({
   }, [zooms, unsupported]);
 
   const choose = (id: number) => {
-    if (take === undefined) {
-      setOwnTake(id);
-      try {
-        localStorage.setItem(TAKE_KEY, String(id));
-      } catch {
-        // Private mode: the choice lasts for this visit.
-      }
-    }
+    if (take === undefined) setStoredTake(id);
     onTakeChange?.(id);
   };
 
