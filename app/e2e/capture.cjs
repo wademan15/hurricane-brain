@@ -69,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
     if (!fit) log.push('fit check never passed in 60 s');
     await rec(fit ? 'firstrun-there-you-are' : 'firstrun-fit-not-passed', false);
-    (await tryClick(/^Dive in$/)) || (await tryClick(/Dive in/));
+    if (!(await tryClick(/^Dive in$/))) await tryClick(/Dive in/);
     await page.waitForSelector('[data-testid=live-session]', { timeout: 20000 }).catch(() => log.push('no live-session after Dive in'));
     await sleep(6000); await rec('live-06s', false);
     await sleep(14000); await rec('live-20s', false);

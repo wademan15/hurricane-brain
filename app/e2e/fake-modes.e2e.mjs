@@ -90,12 +90,13 @@ test('good (default): fit passes, optical only after p50, counter wrap is seamle
     assert.ok(preset >= 0 && preset < cmds.indexOf('d'), `optical preset before d: ${cmds.join(',')}`);
     assert.ok((await fm(() => window.__fm.headset.sent.ppg)) > 0, 'no optical data after p50');
     await diveIn(page);
-    const phi = [];
+    const phi = [], snaps = [];
     // 100 s: the counters (starting at 65000) wrap after about 26 s; calibration ends at 60 s; the
     // golden persona first holds after about 80 s, so a golden default would show by then.
     for (let s = 0; s < 100; s += 5) {
       await sleep(5000);
       phi.push(await phiStatus(page));
+      snaps.push(await bands(page));
     }
     const sent = await fm(() => window.__fm.headset.sent.eeg);
     assert.ok(65000 + sent > 65536 + 200, `the EEG counter did not wrap (${sent} packets)`);
@@ -108,11 +109,15 @@ test('good (default): fit passes, optical only after p50, counter wrap is seamle
     assert.ok(parseInt(still, 10) >= 80, `a still head reads ${still} still (gyroscope copy of the accelerometer?)`);
     assert.match(await readout(page, 'heart'), /^\d+$/, 'no heart rate from the optical pulse');
     assert.ok(phi.every((p) => p === 'Not holding'), `the default persona read golden: ${phi.join(' | ')}`);
-    const b = await bands(page);
-    const theta = b.find((x) => x.band === 'theta'), alpha = b.find((x) => x.band === 'alpha');
-    assert.ok(theta && alpha, `theta and alpha both measured: ${JSON.stringify(b)}`);
+    // Theta waxes and wanes, so it is confirmed in some snapshots and not others.
+    const ratios = snaps.map((b) => {
+      const theta = b.find((x) => x.band === 'theta'), alpha = b.find((x) => x.band === 'alpha');
+      return theta && alpha ? alpha.hz / theta.hz : null;
+    }).filter((r) => r !== null);
+    console.log(`  good: alpha / theta in ${ratios.length} of ${snaps.length} snapshots: ${ratios.map((r) => r.toFixed(3)).join(' ')}`);
+    assert.ok(ratios.length >= 3, `theta and alpha both measured in only ${ratios.length} of ${snaps.length} snapshots`);
     // Planted: 10 / 6.6 = 1.515. Golden would be 1.618; the engine's tolerance is 0.03.
-    assert.ok(alpha.hz / theta.hz < 1.575, `alpha / theta = ${(alpha.hz / theta.hz).toFixed(3)}, too near the golden ratio for the default persona`);
+    assert.ok(ratios.every((r) => r < 1.575), `alpha / theta too near the golden ratio for the default persona: ${ratios.map((r) => r.toFixed(3)).join(' ')}`);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });
@@ -179,7 +184,8 @@ test('appHeld: the chooser ends with no device; the app says so and offers Conne
   const { browser, page, fm } = await start('appHeld');
   try {
     await connect(page);
-    await page.getByText(/No device was chosen/).waitFor({ timeout: 10000 });
+    // The Muse app holding the headset is the likeliest reason for an empty chooser: the app says so.
+    await page.getByText(/Close the Muse app/).waitFor({ timeout: 10000 });
     assert.equal(await fm(() => window.__fm.isStreaming()), false);
     assert.equal(await fm(() => window.__fm.requests), 1);
     await page.getByRole('button', { name: 'Connect headset' }).waitFor({ timeout: 5000 });
