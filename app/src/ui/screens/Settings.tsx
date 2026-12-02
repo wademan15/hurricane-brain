@@ -7,6 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
+import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
@@ -284,8 +285,33 @@ function SettingsBody() {
       </Card>
 
       <Card>
+        <h2>Cue sounds</h2>
+        <CueSoundSettings />
+      </Card>
+
+      <Card>
+        <h2>Spoken guidance</h2>
+        <VoiceGuideSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Hands-free</h2>
+        <HandsFreeSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Your own music</h2>
+        <MediaFeedbackSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Reminders</h2>
+        <ReminderSettings />
+      </Card>
+
+      <Card>
         <details>
-        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2> <span className="small dim">fine tuning</span></summary>
+        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2>{' '}<span className="small dim">fine tuning</span></summary>
         <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
         {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>

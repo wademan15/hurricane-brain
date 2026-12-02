@@ -161,7 +161,7 @@ export function FitCoach({
         <h3>Quick fit tips</h3>
         <ul>{GENERAL_FIT_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         <details open={smallHead}>
-          <summary>Smaller heads and children</summary>
+          <summary>Smaller heads</summary>
           <ul>{SMALL_HEAD_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         </details>
       </Card>
