@@ -50,14 +50,14 @@ describe('results from headset frames', () => {
     expect(html).toContain('data-lead="heart"');
     expect(html).not.toContain('Blood oxygen');
   });
-  it('breath sessions show harmony bands, or say not measured', () => {
+  it('breath sessions show harmony bands, and leave the section off when nothing was measured', () => {
     const c = new ResultsCollector(0);
     for (let t = 0; t < 10; t++) c.push(headsetHeart(t + 0.5, { harmony: t < 5 ? 0.95 : 0.3 }));
     const r = buildSessionResults({ meta: meta('breath', 10), mind: null, collector: c });
     expect(r.breath).toMatchObject({ pctHigh: 50, pctLow: 50 });
     expect(renderToStaticMarkup(<SessionResultsView results={r} />)).toContain('Average harmony');
     const empty = buildSessionResults({ meta: meta('breath', 10), mind: null, collector: new ResultsCollector(0) });
-    expect(renderToStaticMarkup(<SessionResultsView results={empty} />)).toContain('Breath harmony was not measured');
+    expect(renderToStaticMarkup(<SessionResultsView results={empty} />)).not.toContain('Breath harmony');
   });
 });
 

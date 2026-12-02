@@ -2,15 +2,16 @@
  * A playable first taste of golden ratio alignment. Two rhythms are two rings and two soft
  * tones. Slide to change the outer one. When their ratio lands on the golden ratio the rings
  * bloom gold; on 2 to 1 (the octave) they bloom violet. Everything moves only with the finger:
- * nothing animates on its own (rule 1). The tones are steady sines in both ears, glided gently,
- * with no beat and no pulse (rules 5 and 6). This is a toy for the idea, not a measurement.
+ * nothing animates on its own (rule 1). The two tones are the app's own tone voice (its harmonics,
+ * room and ceiling), the same in both ears with no beat or pulse (rules 5 and 6), and the two
+ * landings bloom differently: the golden ratio shimmer, or the octave voicing. A toy for the idea,
+ * not a measurement.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 export const PHI = (1 + Math.sqrt(5)) / 2;
 const MIN = 1.2;
 const MAX = 2.4;
-const BASE_HZ = 196;
 /** How close (in log units) counts as landed. */
 const LAND = 0.018;
 
@@ -28,61 +29,33 @@ function near(ratio: number, target: number): number {
   return Math.max(0, 1 - d / 0.12);
 }
 
-export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h: TunerHit) => void; sound?: boolean; info?: boolean }) {
+/** The sound the tuner plays through: the app's audio engine (start from the gesture, then tuner()). */
+export interface TunerVoice {
+  start(): Promise<void>;
+  tuner(c: { ratio: number; phi: number; octave: number } | null): void;
+}
+
+export function GoldenTuner({ onHit, voice = null, info = false }: { onHit?: (h: TunerHit) => void; voice?: TunerVoice | null; info?: boolean }) {
   const [ratio, setRatio] = useState(1.36);
   const track = useRef<HTMLDivElement>(null);
-  const audio = useRef<{ ctx: AudioContext; a: OscillatorNode; b: OscillatorNode; g: GainNode } | null>(null);
   const dragging = useRef(false);
   const hit = hitOf(ratio);
-  const gold = near(ratio, PHI);
-  const violet = near(ratio, 2);
 
   useEffect(() => { onHit?.(hit); }, [hit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const ensureAudio = () => {
-    if (!sound || audio.current) return;
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AC) return;
-    try {
-      const ctx = new AC();
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      g.connect(ctx.destination);
-      const a = ctx.createOscillator();
-      const b = ctx.createOscillator();
-      a.type = 'sine';
-      b.type = 'sine';
-      a.frequency.value = BASE_HZ;
-      b.frequency.value = BASE_HZ * ratio;
-      const ga = ctx.createGain();
-      const gb = ctx.createGain();
-      ga.gain.value = 0.5;
-      gb.gain.value = 0.4;
-      a.connect(ga).connect(g);
-      b.connect(gb).connect(g);
-      a.start();
-      b.start();
-      audio.current = { ctx, a, b, g };
-    } catch {
-      audio.current = null;
-    }
+  // Sound: the session's own tone voice follows the finger, and only while it is down.
+  // A landing blooms as the golden ratio shimmer or the octave voicing, so the two sound different.
+  const started = useRef(false);
+  const begin = () => {
+    if (!voice || started.current) return;
+    started.current = true;
+    void voice.start().catch(() => { started.current = false; });
   };
-
-  // Sound follows the ratio with a gentle glide, and swells a little when landed.
   useEffect(() => {
-    const au = audio.current;
-    if (!au) return;
-    const t = au.ctx.currentTime;
-    au.b.frequency.setTargetAtTime(BASE_HZ * ratio, t, 0.08);
-    au.g.gain.setTargetAtTime(dragging.current ? (hit ? 0.07 : 0.045) : 0, t, dragging.current ? 0.25 : 0.6);
+    if (!voice || !started.current) return;
+    voice.tuner(dragging.current ? { ratio, phi: hit === 'phi' ? 1 : 0, octave: hit === 'octave' ? 1 : 0 } : null);
   });
-
-  useEffect(() => () => {
-    const au = audio.current;
-    if (!au) return;
-    au.g.gain.setTargetAtTime(0, au.ctx.currentTime, 0.3);
-    setTimeout(() => void au.ctx.close().catch(() => {}), 1500);
-  }, []);
+  useEffect(() => () => voice?.tuner(null), [voice]);
 
   const fromX = (clientX: number) => {
     const r = track.current?.getBoundingClientRect();
@@ -91,29 +64,12 @@ export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h:
     setRatio(MIN + f * (MAX - MIN));
   };
 
-  const inner = 54;
-  const outer = inner * ratio;
-  const scale = 118 / (inner * MAX);
-  const ringA = inner * scale;
-  const ringB = outer * scale;
   const pos = (ratio - MIN) / (MAX - MIN);
   const tick = (v: number) => `${((v - MIN) / (MAX - MIN)) * 100}%`;
-  const glowColor = gold >= violet ? `rgba(217,178,99,${0.15 + gold * 0.7})` : `rgba(160,150,240,${0.15 + violet * 0.7})`;
 
   return (
     <div className={`gt ${hit ? `gt-hit gt-${hit}` : ''}`} data-testid="golden-tuner" data-hit={hit ?? ''}>
-      <svg viewBox="-130 -130 260 260" className="gt-rings" aria-hidden="true" data-info={info ? 'rings' : undefined}>
-        <defs>
-          <radialGradient id="gt-bloom">
-            <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.55} />
-            <stop offset="1" stopColor="#000" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle r={ringB + 12} fill="url(#gt-bloom)" />
-        <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.75" strokeWidth="2" />
-        <circle r={ringB} fill="none" stroke={glowColor} strokeWidth={2 + Math.max(gold, violet) * 4} />
-        <circle r="5" fill="#d9b263" />
-      </svg>
+      <TunerRings ratio={ratio} info={info} />
       <div className="gt-read" aria-live="polite">
         <span className="gt-num">{ratio.toFixed(3)}</span>
         <span className="gt-name">{hit === 'phi' ? 'Golden ratio' : hit === 'octave' ? 'Octave' : ' '}</span>
@@ -130,8 +86,7 @@ export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h:
         aria-valuenow={Number(ratio.toFixed(3))}
         aria-valuetext={`${ratio.toFixed(3)}${hit === 'phi' ? ', golden ratio' : hit === 'octave' ? ', octave' : ''}`}
         onPointerDown={(e) => {
-          ensureAudio();
-          void audio.current?.ctx.resume();
+          begin();
           dragging.current = true;
           (e.target as Element).setPointerCapture?.(e.pointerId);
           fromX(e.clientX);
@@ -152,5 +107,36 @@ export function GoldenTuner({ onHit, sound = true, info = false }: { onHit?: (h:
         <span className="gt-thumb" style={{ left: `${pos * 100}%` }} aria-hidden="true" />
       </div>
     </div>
+  );
+}
+
+/**
+ * The two rings of the tuner: an inner ring and an outer ring at `ratio` times its size, blooming
+ * gold near the golden ratio and violet near the octave. With `ratio` null only the inner ring is
+ * drawn, still (nothing measured). Shared by the tuner and the first live session.
+ */
+export function TunerRings({ ratio, info = false }: { ratio: number | null; info?: boolean }) {
+  const r = ratio === null ? null : Math.max(1.05, Math.min(3, ratio));
+  const gold = r === null ? 0 : near(r, PHI);
+  const violet = r === null ? 0 : near(r, 2);
+  const inner = 54;
+  const scale = 118 / (inner * MAX);
+  const ringA = inner * scale;
+  const ringB = r === null ? null : Math.min(126, inner * r * scale);
+  const glowColor = gold >= violet ? `rgba(217,178,99,${0.15 + gold * 0.7})` : `rgba(160,150,240,${0.15 + violet * 0.7})`;
+  const gid = useId();
+  return (
+    <svg viewBox="-130 -130 260 260" className="gt-rings" aria-hidden="true" data-info={info ? 'rings' : undefined}>
+      <defs>
+        <radialGradient id={gid}>
+          <stop offset="0" stopColor={gold >= violet ? '#f3d58f' : '#c3b8ff'} stopOpacity={Math.max(gold, violet) * 0.55} />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {ringB !== null ? <circle r={ringB + 12} fill={`url(#${gid})`} /> : null}
+      <circle r={ringA} fill="none" stroke="#f6f1e6" strokeOpacity="0.75" strokeWidth="2" />
+      {ringB !== null ? <circle r={ringB} fill="none" stroke={glowColor} strokeWidth={2 + Math.max(gold, violet) * 4} /> : null}
+      <circle r="5" fill="#d9b263" />
+    </svg>
   );
 }

@@ -28,7 +28,8 @@ export function InfoModeProvider({ children }: { children: ReactNode }) {
       e.preventDefault();
       e.stopPropagation();
       if (!el) {
-        setBubble(null);
+        setBubble({ text: 'Nothing to add here.', x: Math.min(Math.max(16, e.clientX), window.innerWidth - 16), y: e.clientY - 10, below: false });
+        setTimeout(() => setBubble((b) => (b && b.text === 'Nothing to add here.' ? null : b)), 1000);
         return;
       }
       const box = el.getBoundingClientRect();

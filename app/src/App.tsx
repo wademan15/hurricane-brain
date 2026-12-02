@@ -1,5 +1,5 @@
 import { lookOf } from './ui/looks';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Logo } from './ui/components/Logo';
 import { Aurora } from './ui/components/Aurora';
 import { InfoModeProvider, InfoToggle } from './ui/components/InfoMode';
@@ -29,28 +29,24 @@ import { Sentic } from './ui/screens/Sentic';
 import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useProfileInfo, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
+import { Signal } from './ui/screens/Signal';
+import { Coupling } from './ui/screens/Coupling';
+import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
-/** The first four (and More) are the phone's bottom bar; the rest open from More. */
-const NAV: { to: string; label: string; icon: string }[] = [
-  { to: 'home', label: 'Home', icon: 'home' },
-  { to: 'sessions', label: 'Sessions', icon: 'sessions' },
-  { to: 'progress', label: 'Progress', icon: 'progress' },
-  { to: 'programs', label: 'Programs', icon: 'programs' },
-  { to: 'heart', label: 'Heart', icon: 'heart' },
-  { to: 'depths', label: 'Depths', icon: 'depths' },
-  { to: 'discover', label: 'Discover', icon: 'discover' },
-  { to: 'sentic', label: 'Sentic', icon: 'sentic' },
-  { to: 'signatures', label: 'Signatures', icon: 'anchor' },
-  { to: 'history', label: 'History', icon: 'history' },
-  { to: 'sleep', label: 'Sleep', icon: 'sleep' },
-  { to: 'learn', label: 'Learn', icon: 'learn' },
-  { to: 'settings', label: 'Settings', icon: 'settings' },
+/** Five destinations on every screen size; each opens its first place, and the others sit in a tab row on top. */
+const NAV: { to: string; label: string; icon: string; places: { to: string; label: string }[] }[] = [
+  { to: 'home', label: 'Home', icon: 'home', places: [] },
+  { to: 'sessions', label: 'Train', icon: 'sessions', places: [{ to: 'sessions', label: 'Sessions' }, { to: 'programs', label: 'Programs' }, { to: 'sleep', label: 'Sleep' }, { to: 'sounds', label: 'Night sounds' }] },
+  { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'History' }] },
+  { to: 'discover', label: 'Explore', icon: 'discover', places: [{ to: 'discover', label: 'Discover' }, { to: 'heart', label: 'Heart' }, { to: 'coupling', label: 'Coupling' }, { to: 'signal', label: 'Signal' }, { to: 'depths', label: 'Depths' }, { to: 'signatures', label: 'Signatures' }, { to: 'sentic', label: 'Sentic' }] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }] },
 ];
+const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section)) ?? null;
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions',
+  sleep: 'Sleep', sessions: 'Sessions', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -62,9 +58,7 @@ export function App() {
   const st = useController();
   const { controller } = useServices();
   const section = path[0] ?? 'home';
-  const [more, setMore] = useState(false);
   useEffect(() => {
-    setMore(false);
     document.getElementById('main')?.scrollTo?.({ top: 0 });
   }, [path.join('/')]); // eslint-disable-line react-hooks/exhaustive-deps -- the route string is the dependency
   // Reduced motion also applies to the shell (the picture has its own `motion` prop).
@@ -169,6 +163,15 @@ export function App() {
     case 'depths':
       screen = <Depths navigate={navigate} />;
       break;
+    case 'coupling':
+      screen = <Coupling navigate={navigate} />;
+      break;
+    case 'signal':
+      screen = <Signal />;
+      break;
+    case 'sounds':
+      screen = <NightSounds navigate={navigate} />;
+      break;
     case 'discover':
       screen = <Discover navigate={navigate} />;
       break;
@@ -198,11 +201,10 @@ export function App() {
   }
 
   const initial = (info.name || '?').trim().charAt(0).toUpperCase();
-  const inMore = NAV.slice(4).some((n) => n.to === section);
   return (
     <InfoModeProvider>
       <Aurora off={live} />
-      <div className="app" data-more={more ? 'open' : undefined}>
+      <div className="app">
         <button type="button" className="skip-link" inert={covered} onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
         <header className="topbar" inert={covered}>
           <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
@@ -224,6 +226,13 @@ export function App() {
                 </div>
               </div>
             ) : null}
+            {!live && (groupOf(section)?.places.length ?? 0) > 1 ? (
+              <nav className="place-tabs" aria-label={groupOf(section)!.label}>
+                {groupOf(section)!.places.map((p) => (
+                  <a key={p.to} href={`#/${p.to}`} aria-current={section === p.to ? 'page' : undefined}>{p.label}</a>
+                ))}
+              </nav>
+            ) : null}
             {screen}
           </div>
         </main>
@@ -233,28 +242,13 @@ export function App() {
             <InfoToggle />
           </div>
           <div className="nav-density"><DensityToggle /></div>
-          {NAV.map((n, i) => (
-            <a key={n.to} href={`#/${n.to}`} className={i >= 4 ? 'nav-extra' : undefined} aria-current={section === n.to ? 'page' : undefined}>
+          {NAV.map((n) => (
+            <a key={n.to} href={`#/${n.to}`} aria-current={groupOf(section) === n ? 'page' : undefined}>
               <Icon name={n.icon} />
               <span>{n.label}</span>
             </a>
           ))}
-          <button type="button" className="nav-more-btn" aria-expanded={more} aria-current={inMore && !more ? 'page' : undefined} onClick={() => setMore((m) => !m)}>
-            <Icon name="more" />
-            <span>More</span>
-          </button>
         </nav>
-        {more ? <button type="button" className="nav-scrim" aria-label="Close menu" onClick={() => setMore(false)} /> : null}
-        {more ? (
-          <nav className="more-sheet" aria-label="More places">
-            {NAV.slice(4).map((n) => (
-              <a key={n.to} href={`#/${n.to}`} aria-current={section === n.to ? 'page' : undefined} onClick={() => setMore(false)}>
-                <Icon name={n.icon} />
-                <span>{n.label}</span>
-              </a>
-            ))}
-          </nav>
-        ) : null}
         {st.notice && section !== 'home' && !live ? <Toast onClose={() => controller.dismissNotice()}>{st.notice}</Toast> : null}
       </div>
     </InfoModeProvider>

@@ -18,8 +18,8 @@ export type ToWorklet =
   | { type: 'reset' }
   /** Headset feedback targets (FeedbackBinder output). */
   | { type: 'feedback'; control: FeedbackControl }
-  /** Session fade-in (feedback.sessionFadeInS). */
-  | { type: 'sessionStart' }
+  /** Session fade-in (feedback.sessionFadeInS, or `fadeS` when given, e.g. the first-run tuner). */
+  | { type: 'sessionStart'; fadeS?: number }
   /** Session fade-out (feedback.sessionFadeOutS). */
   | { type: 'sessionEnd' }
   /** Preview a soundscape for `seconds` (Settings screen). */

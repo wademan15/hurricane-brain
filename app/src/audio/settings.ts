@@ -12,6 +12,7 @@
  */
 
 import type { Site } from '../engine/frames.ts';
+import { DEFAULT_CHARACTER, SOUND_CHARACTER_IDS, type SoundCharacterId } from './timbre.ts';
 
 export const AUDIO_SETTINGS_VERSION = 1;
 
@@ -69,8 +70,8 @@ export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean',
  *  combined: mind on the soundscape, heart and body on their own layers (breath too if `combinedBreath`)
  *  rhythm: the original rhythm tones, bed and blooms only
  */
-export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm';
-export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm'];
+export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm' | 'program';
+export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm', 'program'];
 export type RewardSound = 'birds' | 'swell' | 'bowl' | 'none';
 export type RecoverySound = 'settle' | 'none';
 /** full: everything for the mode. rewards_only: just the rewards ("just birds"). tracking_only: silent. rhythm_only: rhythm tones, bed, blooms. */
@@ -195,13 +196,33 @@ export interface BloomSettings {
 
 export type BloomName = keyof BloomSettings;
 
+/** The shared space (space.ts). */
+export interface SpaceSettings {
+  /** How much of the space is heard, 0..2 (1 = as the sound character was designed, 0 = dry). */
+  amount: number;
+}
+
+/** Turbulence: the air each tone carries until its golden ratio alignment damps it. */
+export interface TurbulenceSettings {
+  /** 0..2 (1 = as designed, 0 = none). */
+  amount: number;
+}
+
 export interface AudioSettings {
+  // --- Sound character ------------------------------------------------------------------------
+  /** The recipe every pitched sound reads: harmonics, formant, bed chord, space (timbre.ts). */
+  character: SoundCharacterId;
+  space: SpaceSettings;
+  turbulence: TurbulenceSettings;
+
   // --- Tracking tones -------------------------------------------------------------------------
   /** Exact multiplier from brain frequency to tone pitch. Five octaves. Not user-editable. */
   readonly pitchMultiplier: 32;
   /**
    * THE declared pitch smoothing (portamento): one-pole time constant applied to log pitch, seconds.
-   * After 7 time constants the tone is within 0.1 cent of a 1-semitone step. Range 0.02..1.
+   * After 7 time constants the tone is within 0.1 cent of a 1-semitone step. Range 0.02..4.
+   * 0.8 s by default: the fast frequency estimate wanders by hundreds of cents within a second, and a
+   * tone that follows all of it sounds unsteady; this follows the rhythm, not its jitter.
    */
   pitchTauS: number;
   /** Fade out when a tone loses its measurement (null, unlocked, unconfirmed, artifact), and fade in on return. Raised cosine, seconds, >= 1. */
@@ -214,8 +235,6 @@ export interface AudioSettings {
   /** Gentle loudness roll-off above this pitch, dB per octave, so beta tones are never piercing. */
   rolloffStartHz: number;
   rolloffDbPerOctave: number;
-  /** Second harmonic of each tone (exact 2x, same phase), 0..0.3. Helps small speakers. 0 = pure sine. */
-  toneHarmonic2: number;
   /** Most tracking tones at once. */
   maxVoices: number;
 
@@ -228,6 +247,8 @@ export interface AudioSettings {
   warmthTauS: number;
   /** One-pole smoothing of steadiness, seconds. This is the "how long it has held" integrator. */
   steadyTauS: number;
+  /** One-pole smoothing between the measured alpha frequency and the bed's tuning (on log pitch), seconds (>= 1). */
+  bedPitchTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
   bedFadeS: number;
   /** Artifact thinning: bed level multiplier while the fast frame flags artifact, and its fade, seconds (>= 1). */
@@ -296,21 +317,25 @@ export interface AudioSettings {
 }
 
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
+  character: DEFAULT_CHARACTER,
+  space: { amount: 1 },
+  turbulence: { amount: 1 },
+
   pitchMultiplier: 32,
-  pitchTauS: 0.15,
+  pitchTauS: 0.8,
   toneFadeS: 1.5,
-  toneLoudnessTauS: 0.25,
+  toneLoudnessTauS: 1,
   heightFloorDb: 0,
   heightFullDb: 15,
   rolloffStartHz: 700,
   rolloffDbPerOctave: 6,
-  toneHarmonic2: 0.1,
   maxVoices: 6,
 
   bedSite: 'temporal',
   warmthRangeDb: 6,
   warmthTauS: 2,
   steadyTauS: 8,
+  bedPitchTauS: 4,
   bedFadeS: 2,
   thinLevel: 0.35,
   thinFadeS: 1,
@@ -323,7 +348,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 
   heartLatencyS: 0.3,
   heartLateToleranceS: 0.1,
-  heartPitchHz: 58,
+  heartPitchHz: 76,
   heartPulseS: 0.42,
   heartFlaggedLevel: 0.5,
 
@@ -346,7 +371,9 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence'>> & {
+  space?: Partial<SpaceSettings>;
+  turbulence?: Partial<TurbulenceSettings>;
   gains?: Partial<LayerGains>;
   breathGuide?: Partial<Omit<BreathGuideSettings, 'custom'>> & { custom?: Partial<BreathCustomTiming> };
   blooms?: { [K in BloomName]?: Partial<BloomSetting> };
@@ -374,20 +401,23 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     return { on: merged.on !== false, level: gain(merged.level, 1) };
   };
   return {
+    character: oneOf(m.character, SOUND_CHARACTER_IDS, d.character),
+    space: { amount: clamp({ ...d.space, ...base.space, ...patch.space }.amount, 0, 2, d.space.amount) },
+    turbulence: { amount: clamp({ ...d.turbulence, ...base.turbulence, ...patch.turbulence }.amount, 0, 2, d.turbulence.amount) },
     pitchMultiplier: 32,
-    pitchTauS: clamp(m.pitchTauS, 0.02, 1, d.pitchTauS),
+    pitchTauS: clamp(m.pitchTauS, 0.02, 4, d.pitchTauS),
     toneFadeS: clamp(m.toneFadeS, 1, 10, d.toneFadeS),
     toneLoudnessTauS: clamp(m.toneLoudnessTauS, 0.05, 2, d.toneLoudnessTauS),
     heightFloorDb: clamp(m.heightFloorDb, -10, 20, d.heightFloorDb),
     heightFullDb: Math.max(clamp(m.heightFloorDb, -10, 20, d.heightFloorDb) + 1, clamp(m.heightFullDb, -9, 40, d.heightFullDb)),
     rolloffStartHz: clamp(m.rolloffStartHz, 200, 2000, d.rolloffStartHz),
     rolloffDbPerOctave: clamp(m.rolloffDbPerOctave, 0, 18, d.rolloffDbPerOctave),
-    toneHarmonic2: clamp(m.toneHarmonic2, 0, 0.3, d.toneHarmonic2),
     maxVoices: Math.round(clamp(m.maxVoices, 1, 8, d.maxVoices)),
     bedSite: typeof m.bedSite === 'string' ? m.bedSite : d.bedSite,
     warmthRangeDb: clamp(m.warmthRangeDb, 1, 30, d.warmthRangeDb),
     warmthTauS: clamp(m.warmthTauS, 1, 10, d.warmthTauS),
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
+    bedPitchTauS: clamp(m.bedPitchTauS, 1, 30, d.bedPitchTauS),
     bedFadeS: clamp(m.bedFadeS, 1, 10, d.bedFadeS),
     thinLevel: clamp(m.thinLevel, 0, 1, d.thinLevel),
     thinFadeS: clamp(m.thinFadeS, 1, 10, d.thinFadeS),

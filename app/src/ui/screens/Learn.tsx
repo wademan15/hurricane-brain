@@ -8,11 +8,11 @@
 import { useEffect, type ReactNode } from 'react';
 import { NOT_OFFERED, PROGRAMS, STRATEGIES, type Evidence } from '../../training';
 import {
-  BREATH_GUIDE_NOTE, CHILD_CALIBRATION_NOTE, FRONTAL_BALANCE_NOTE, LOCKING_NOTE, EVIDENCE_GRADES_INTRO, EVIDENCE_GRADE_TEXT, EXPERIMENTAL_NOTE, EXTRA_TOPICS,
+  BREATH_GUIDE_NOTE, FRONTAL_BALANCE_NOTE, LOCKING_NOTE, EVIDENCE_GRADES_INTRO, EVIDENCE_GRADE_TEXT, EXPERIMENTAL_NOTE, EXTRA_TOPICS,
   GOLDEN_RATIO_SCIENCE, NO_ENTRAINMENT, SIGNATURES_SCIENCE, STORE_DESCRIPTION, WELLBEING_POINTS, WELLNESS,
 } from '../../learn/content';
 import {
-  CHILD_HELPER_NOTE, FIT_STEPS, GENERAL_SAFETY, GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, SMALL_HEAD_TIPS, techniqueCautions,
+  FIT_STEPS, GENERAL_SAFETY, GLOSSARY, GOLDEN_RATIO_TEXT, HEADPHONES, PHOTOSENSITIVITY, PRIVACY, SMALL_HEAD_TIPS, techniqueCautions,
 } from '../copy';
 import { Badge, Note, PageHeader } from '../components/kit';
 import { APP_VERSION } from '../session/controller';
@@ -73,7 +73,6 @@ export function Learn({ path }: { path: string[] }) {
         <ol>{FIT_STEPS.map((s) => <li key={s.title} style={{ marginBottom: 8 }}><strong>{s.title}.</strong> {s.text}</li>)}</ol>
         <h3>Smaller heads</h3>
         <ul>{SMALL_HEAD_TIPS.map((t) => <li key={t}>{t}</li>)}</ul>
-        <p className="dim">{CHILD_HELPER_NOTE}</p>
         <h3>Sound</h3>
         <ul>{HEADPHONES.map((t) => <li key={t}>{t}</li>)}</ul>
         <h3>The screen</h3>
@@ -112,8 +111,6 @@ export function Learn({ path }: { path: string[] }) {
         <h3>Left-right balance and locking</h3>
         <p>{LOCKING_NOTE}</p>
         <p>{FRONTAL_BALANCE_NOTE}</p>
-        <h3>Children</h3>
-        <p>{CHILD_CALIBRATION_NOTE}</p>
       </Topic>
 
       {EXTRA_TOPICS.map((t) => (

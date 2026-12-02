@@ -6,7 +6,8 @@
  *  birds   2 to 4 distant whistles (900 to 1,450 Hz), each a smooth glide with a raised-cosine window
  *          of 180 to 320 ms (attack >= 70 ms), the phrase rising over 0.8 s and over its first notes,
  *          low-passed and sent to the room so it sounds far away.
- *  swell   a warm just-intonation chord (1, 3/2, 2, 5/2 over ~131 Hz) rising over 2.5 s, falling over 5 s.
+ *  swell   a warm just-intonation chord (1, 3/2, 2, 5/2 over ~131 Hz) in the chosen sound character
+ *          (eight harmonics a note), rising over 2.5 s, falling over 5 s.
  *  bowl    sustained bowl-like partials (1, 2.76, 5.4 over ~196 Hz) rising over 1.5 s, no strike,
  *          a long smooth decay over 12 s. No detuned pairs, so nothing beats.
  *  settle  (recovery) a soft breath of air gliding down from 700 to 300 Hz with a low tone falling
@@ -16,12 +17,13 @@
  */
 
 import { OnePole, Partials, Pings, Pink, Rng, Svf, TWO_PI } from './dsp.ts';
+import { DEFAULT_CHARACTER, RichNote, type SoundCharacterId } from './timbre.ts';
 import type { RewardSound } from './settings.ts';
 import type { FeedbackEventKind } from './feedback-types.ts';
 
 /** Provisional reward parameters (README "Rewards"). */
 export const REWARD_PARAMS = {
-  birds: { level: 0.035, onsetS: 0.8, noteHz: [900, 1450] as const, noteS: [0.18, 0.32] as const, gapS: [0.09, 0.22] as const, lpHz: 1800, send: 0.55 },
+  birds: { level: 0.09, onsetS: 0.8, noteHz: [900, 1450] as const, noteS: [0.18, 0.32] as const, gapS: [0.09, 0.22] as const, lpHz: 1800, send: 0.55 },
   swell: { level: 0.05, rootHz: 130.81, riseS: 2.5, holdS: 0.8, releaseS: 5 },
   bowl: { level: 0.05, rootHz: 196, riseS: 1.5, releaseS: 12 },
   settle: { level: 0.045, riseS: 1, releaseS: 3, glideS: 3.5 },
@@ -72,7 +74,7 @@ class Birds implements Voice {
     while (this.notes.length && this.notes[0].at <= this.n) {
       const no = this.notes.shift()!;
       // Attack 40% of the note (>= 70 ms): a smooth whistle, never a chirp.
-      this.pings.trigger(no.f, no.amp, Math.max(0.07, no.len * 0.4), no.len, 'hann', no.glide, 0.05);
+      this.pings.trigger(no.f, no.amp, Math.max(0.07, no.len * 0.4), no.len, 'hann', no.glide, 0.14);
     }
     // Slow onset over the whole phrase (raised cosine over onsetS), on top of each note's own window.
     const on = REWARD_PARAMS.birds.onsetS * this.sr;
@@ -86,25 +88,28 @@ class Birds implements Voice {
 }
 
 class Swell implements Voice {
-  private partials: Partials;
+  private notes: RichNote[];
   private t = 0;
   private sr: number;
-  private level: number;
-  constructor(sr: number, ratio: number, level: number) {
+  constructor(sr: number, ratio: number, level: number, character: SoundCharacterId) {
     const P = REWARD_PARAMS.swell;
     this.sr = sr;
-    this.level = level;
-    this.partials = new Partials([1, 1.5, 2, 2.5].map((r) => P.rootHz * ratio * r), sr, 0.001);
+    // A just chord in the user's sound character: every note has the character's own harmonics.
+    const ratios = [1, 1.5, 2, 2.5];
     const a = [1, 0.6, 0.4, 0.2];
-    for (let j = 0; j < a.length; j++) this.partials.amps[j] = a[j];
+    this.notes = ratios.map((r, j) => {
+      const n = new RichNote(sr, character);
+      n.start(P.rootHz * ratio * r, level * a[j] * 0.45, P.riseS, P.holdS, P.releaseS);
+      return n;
+    });
   }
   run(out: { dry: number; send: number }): boolean {
     const P = REWARD_PARAMS.swell;
-    const e = envAt(this.t / this.sr, P.riseS, P.holdS, P.releaseS);
     this.t++;
-    const y = this.level * e * this.partials.run() * 0.45;
+    let y = 0;
+    for (const n of this.notes) y += n.run();
     out.dry += y;
-    out.send += y * 0.3;
+    out.send += y * 0.6;
     return this.t < (P.riseS + P.holdS + P.releaseS) * this.sr;
   }
 }
@@ -177,6 +182,8 @@ export class RewardBank {
   private acc = { dry: 0, send: 0 };
   played = 0;
   private sr: number;
+  /** The sound character the pitched rewards are voiced in (set by the feedback core from settings). */
+  character: SoundCharacterId = DEFAULT_CHARACTER;
   constructor(sr: number, seed: number) {
     this.sr = sr;
     this.rng = new Rng(seed ^ 0x7e3a);
@@ -190,7 +197,7 @@ export class RewardBank {
     const r = KIND_RATIO[kind] ?? 1;
     const P = REWARD_PARAMS;
     this.voices.push(
-      sound === 'birds' ? new Birds(this.sr, this.rng, r, P.birds.level) : sound === 'swell' ? new Swell(this.sr, r, P.swell.level) : new BowlHum(this.sr, r, P.bowl.level),
+      sound === 'birds' ? new Birds(this.sr, this.rng, r, P.birds.level) : sound === 'swell' ? new Swell(this.sr, r, P.swell.level, this.character) : new BowlHum(this.sr, r, P.bowl.level),
     );
     this.played++;
     return true;

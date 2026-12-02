@@ -10,21 +10,25 @@
  *  a. Tracking tones: one per confirmed, locked track. Pitch = measured frequency x 32 exactly,
  *     one-pole glide on log pitch with the declared `pitchTauS`. Loudness from height above
  *     background. Raised-cosine fade out (>= 1 s) when the measurement goes away; the pitch is never
- *     moved toward anything that was not measured.
- *  b. State bed: a fixed, seeded noise carrier whose level and colour move only with alpha power
- *     above background (relative to baseline). Blooms: the measured tones themselves gain a soft
- *     soft sub-octave pad (golden ratio) or a hollow octave-above pad (octave alignment), both dry
- *     and phase-locked to the tone, following the tone's presence with the declared bloomFollowTauS.
- *     When both states hold at once (`states.both`), a third bloom gathers: the fifth and twelfth
- *     above each member (the 3rd and 6th harmonics of its own sub-octave), the widest spread.
- *  c. Heartbeat: a low, rounded pulse with a smooth envelope on each scheduled measured beat.
+ *     moved toward anything that was not measured. Each tone is a rich voice: eight harmonics of the
+ *     chosen sound character (timbre.ts), all whole multiples of one phase, so nothing in it beats.
+ *  b. State bed: a warm resonant chord of air, tuned to the measured alpha rhythm (the alpha tone,
+ *     one octave down, followed slowly with the declared `bedPitchTauS`). Its level and fullness
+ *     move only with alpha power above background (relative to baseline). The texture inside each
+ *     band is a fixed, seeded noise carrier.
+ *     Blooms: the measured tones themselves gain a deep sub-octave with a sweet tenth (golden
+ *     ratio), hollow upper octaves (octave alignment), or fifths and a ninth (both at once). Every
+ *     bloom partial is a whole multiple of the tone's own half-frequency phase, so it is locked to
+ *     the tone and cannot beat. They follow the tone's presence with the declared bloomFollowTauS.
+ *  c. Heartbeat: a low, soft, felt-drum pulse with a smooth envelope on each scheduled measured beat.
  *  d. Breath guide: a slow swell of soft air at the pacer rate. Off by default. Not a measurement.
  *  e. Personal anchors: a small parametric voice, played only on explicit request.
- *  f. Per-layer gains, master gain, a peak leveller and a soft clipper under an absolute ceiling.
+ *  f. Space (space.ts): one static late tail shared by every layer, at a low level.
+ *  g. Per-layer gains, master gain, a peak leveller and a soft clipper under an absolute ceiling.
  *
  * No binaural, monaural or isochronic entrainment: both output channels carry the same dry signal,
- * the only left/right difference is the decorrelated tail of a static room on anchor sends, and
- * nothing is amplitude-modulated at a brainwave rate.
+ * the only left/right difference is the decorrelated tail of the static space, and nothing is
+ * amplitude-modulated at a brainwave rate.
  */
 
 import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
@@ -32,6 +36,11 @@ import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtS
 import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
+import { Svf } from './dsp.ts';
+import { Space } from './space.ts';
+import { type Shape, type SoundCharacter, TIMBRE_PARAMS, characterOf, interference, laminarTable, partialGain, toneTable } from './timbre.ts';
+
+const TIMBRE_REF_HZ = TIMBRE_PARAMS.refHz;
 
 // ---------------------------------------------------------------------------------------------
 // Control stream (what the frame binder sends; everything here is already measured or gated)
@@ -52,6 +61,12 @@ export interface VoiceControl {
   octave: number;
   /** Combined bloom target 0..1: min(phi excess, octave excess) while states.both is active and this track is in either cascade, else 0. */
   both: number;
+  /**
+   * Roughness of this partial, 0 (laminar) .. 1 (turbulent), from the shared vortex damping model
+   * (docs/spec/vortex-physics.md section 13: n_j, normalised). Optional: without it, the tone's own
+   * golden ratio bloom amount is used (roughness = 1 - amount).
+   */
+  rough?: number | null;
 }
 
 export interface BedControl {
@@ -61,6 +76,11 @@ export interface BedControl {
   warmth: number;
   /** Fast-frame artifact flag: thin the bed. */
   artifact: boolean;
+  /**
+   * Measured frequency of the confirmed alpha rhythm the bed stands on, Hz (NOT multiplied).
+   * The bed is tuned to it. Null or absent when it has no value: the bed keeps its last tuning.
+   */
+  freqHz?: number | null;
 }
 
 export interface SynthControl {
@@ -97,7 +117,7 @@ export interface SynthStatus {
   voices: VoiceStatus[];
   /** Tracks that wanted a voice when all were busy. */
   droppedVoiceIds: number[];
-  bed: { gate: number; warmth: number; steadiness: number; thin: number };
+  bed: { gate: number; warmth: number; steadiness: number; thin: number; rootHz: number };
   heart: { activePulses: number; pending: number; played: number };
   breath: { gate: number; phase: number; enabled: boolean; bpm: number };
   /** The breath pacer as it is running (pattern, stage, lung curve). See breath-pacer.ts. */
@@ -119,9 +139,6 @@ export interface SynthStatus {
 // ---------------------------------------------------------------------------------------------
 
 const TWO_PI = 2 * Math.PI;
-const LN2 = Math.LN2;
-const LN15 = Math.log(1.5);
-const LN3 = Math.log(3);
 const SNAP = 1e-9;
 const FLUSH = 1e-12;
 
@@ -196,78 +213,6 @@ class Noise {
   }
 }
 
-class Comb {
-  buf: Float64Array;
-  i = 0;
-  store = 0;
-  constructor(len: number) {
-    this.buf = new Float64Array(Math.max(1, len));
-  }
-  run(x: number, fb: number, damp: number): number {
-    const y = this.buf[this.i];
-    let s = y * (1 - damp) + this.store * damp;
-    if (s < FLUSH && s > -FLUSH) s = 0;
-    this.store = s;
-    let w = x + s * fb;
-    if (w < FLUSH && w > -FLUSH) w = 0;
-    this.buf[this.i] = w;
-    if (++this.i >= this.buf.length) this.i = 0;
-    return y;
-  }
-}
-
-class Allpass {
-  buf: Float64Array;
-  i = 0;
-  constructor(len: number) {
-    this.buf = new Float64Array(Math.max(1, len));
-  }
-  run(x: number): number {
-    const b = this.buf[this.i];
-    let w = x + b * 0.5;
-    if (w < FLUSH && w > -FLUSH) w = 0;
-    this.buf[this.i] = w;
-    if (++this.i >= this.buf.length) this.i = 0;
-    return b - x;
-  }
-}
-
-/** A small static stereo room (Schroeder style). Decays to exact zero. */
-class Room {
-  cl: Comb[];
-  cr: Comb[];
-  al: Allpass[];
-  ar: Allpass[];
-  outL = 0;
-  outR = 0;
-  constructor(sr: number) {
-    const k = sr / 44100;
-    const combs = [1116, 1188, 1277, 1356, 1422, 1491];
-    const aps = [556, 441, 341];
-    this.cl = combs.map((n) => new Comb(Math.round(n * k)));
-    this.cr = combs.map((n) => new Comb(Math.round((n + 23) * k)));
-    this.al = aps.map((n) => new Allpass(Math.round(n * k)));
-    this.ar = aps.map((n) => new Allpass(Math.round((n + 23) * k)));
-  }
-  run(x: number): void {
-    const fb = 0.84;
-    const damp = 0.45;
-    const inp = x * 0.03;
-    let l = 0;
-    let r = 0;
-    for (let j = 0; j < this.cl.length; j++) {
-      l += this.cl[j].run(inp, fb, damp);
-      r += this.cr[j].run(inp, fb, damp);
-    }
-    for (let j = 0; j < this.al.length; j++) {
-      l = this.al[j].run(l);
-      r = this.ar[j].run(r);
-    }
-    this.outL = l;
-    this.outR = r;
-  }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Voices
 // ---------------------------------------------------------------------------------------------
@@ -289,6 +234,19 @@ interface ToneVoice {
   bothTarget: number;
   /** Bloom presence: the tone's gate x loudness, followed with the declared bloomFollowTauS. */
   pres: number;
+  /** Levels of harmonics 1..8 of the tone at its pitch now (refreshed at control rate). */
+  tt: Float64Array;
+  /** The golden-damped levels of the same harmonics (what the tone moves toward as its golden ratio alignment forms). */
+  lt: Float64Array;
+  /** Shaping of the bloom partials m = 1..16 of the half-frequency phase at the pitch now. */
+  bt: Float64Array;
+  /** Samples until the tables are refreshed. */
+  tick: number;
+  /** Turbulence: a band of air around the tone's pitch. */
+  air: Svf;
+  /** Smoothness 0..1 now, and the roughness target from the vortex model (-1: none, use the bloom amount). */
+  lam: number;
+  roughTarget: number;
 }
 
 interface Pulse {
@@ -296,6 +254,73 @@ interface Pulse {
   phase: number;
   level: number;
 }
+
+/**
+ * Bloom recipes: which whole multiples m of the tone's half-frequency phase each bloom adds. Each
+ * partial's strength is the harmonic interference function at m (the square of m over the mth
+ * Fibonacci number, `interference` in timbre.ts), scaled so the whole bloom has the level given
+ * here. The three sets share no partial, so the blooms are told apart by ear and by spectrum.
+ *  golden ratio: m 3 and 5 make a 5 to 3 major sixth, the place of greatest resonance beside the
+ *                golden ratio's damping, over the sub-octave (m 1) and with the tenth doubled (m 10)
+ *  octave:       hollow upper octaves (m 4, 8, 16; m 16 is past the twelfth partial, so it is silent)
+ *  both:         built on partial 9, the harmonic centre, with the twelfths either side (m 6, 12)
+ */
+export const BLOOM_SETS = {
+  phi: { m: [1, 3, 5, 10], level: 0.65 },
+  octave: { m: [4, 8, 16], level: 0.579 },
+  both: { m: [6, 9, 12], level: 0.616 },
+} as const;
+
+function bloomAmps(set: { m: readonly number[]; level: number }): { m: readonly number[]; a: number[] } {
+  const y = set.m.map((m) => interference(m));
+  const norm = Math.sqrt(y.reduce((s2, v) => s2 + v * v, 0));
+  return { m: set.m, a: y.map((v) => (set.level * v) / norm) };
+}
+
+export const BLOOM_PARTIALS = {
+  phi: bloomAmps(BLOOM_SETS.phi),
+  octave: bloomAmps(BLOOM_SETS.octave),
+  both: bloomAmps(BLOOM_SETS.both),
+};
+
+/** How much of each layer goes to the space (the space's own return level is set by the character). */
+export const SPACE_SENDS = { tone: 0.45, bloom: 0.15, bed: 1, heart: 0.3, breath: 1 } as const;
+
+/** Provisional constants of the resonant bed, heartbeat and breath guide voices. */
+export const VOICE_PARAMS = {
+  /** Bed root when no alpha frequency has ever been measured in this session, Hz (10 Hz x 32 / 2). */
+  bedDefaultRootHz: 160,
+  /** The bed root is the alpha tone divided by this (one octave down). */
+  bedOctaveDown: 2,
+  /** Steadiness adds this much to the two lowest bed bands (the "held" body). */
+  bedBody: 1.4,
+  /** Bed bands above this are lifted by this factor, so the bed is still there on a phone speaker. */
+  bedPresenceHz: 300,
+  bedPresence: 1.6,
+  /** Heartbeat: raised-cosine attack, seconds, and which harmonics of the pulse pitch the six recipe levels are. */
+  heartAttackS: 0.06,
+  heartHarmonics: [1, 2, 3, 4, 6, 8, 10, 12],
+  /** The two highest harmonics (what a phone speaker can give of a heartbeat) as fractions of the recipe's sixth level. */
+  heartTop: [0.9, 0.6],
+  /** Upper harmonics of the pulse die away faster: harmonic h follows the envelope to the power 1 + heartDamp x (h - 1). */
+  heartDamp: 0.3,
+  /**
+   * Turbulence: each tone carries a band of air around its own pitch (resonance `airQ`), at
+   * `airLevel` of the tone when nothing is aligned. A tone's golden ratio bloom amount damps its
+   * air (level x (1 - amount)^1.5): rough flow turns smooth as the golden ratio forms.
+   */
+  airQ: 5,
+  /** The air's carrier is high-passed here (12 dB per octave), Hz. */
+  airLowCutHz: 70,
+  airLevel: 3,
+  /** Breath guide air: centre of the soft band at empty and full lungs, Hz, its resonance, and the upper "ah" band. */
+  breathAirHz: [330, 760],
+  breathAirQ: 1.3,
+  breathAir2Ratio: 2.7,
+  breathAir2Q: 2.2,
+  /** Breath guide tone: root, Hz. Its fifth swells in with the breath. */
+  breathToneHz: 110,
+} as const;
 
 interface AnchorVoice {
   p: AnchorSynthParams;
@@ -318,9 +343,10 @@ interface AnchorVoice {
 export const LAYER_LEVELS = {
   tone: 0.09,
   bloom: 0.1,
-  bed: 0.22,
-  heart: 0.26,
-  breath: 0.35,
+  bed: 0.32,
+  heart: 0.2,
+  breath: 0.44,
+  breathTone: 0.042,
   anchor: 0.14,
 } as const;
 
@@ -354,7 +380,6 @@ export class SynthCore {
   private retiredId = -1;
   private kGain = 0;
   private rollExp = 0;
-  private logRollStart = 0;
 
   // bed
   private noise: Noise;
@@ -363,16 +388,17 @@ export class SynthCore {
   private warm = 0;
   private warmTarget = 0;
   private steady = 0;
-  private bedLp1 = 0;
-  private bedLp2 = 0;
-  private bedHp = 0;
-  private bodyLp1 = 0;
-  private bodyLp2 = 0;
-  private bodyHp = 0;
-  private bedA = 0;
-  private hpA = 0;
-  private bodyA = 0;
-  private bodyHpA = 0;
+  private bedBands: Svf[] = [];
+  private bedLv = new Float64Array(6);
+  private bedLogRoot = Math.log(VOICE_PARAMS.bedDefaultRootHz);
+  private bedLogRootTarget = Math.log(VOICE_PARAMS.bedDefaultRootHz);
+  private kBedPitch = 0;
+  private ch: SoundCharacter;
+  private shape: Shape;
+  private heartNorm = 1;
+  private heartLv = new Float64Array(8);
+  private bloomNorm = { phi: 1, octave: 1, both: 1 };
+  private sH = new Float64Array(17);
 
   // heart
   private pending: { at: number; level: number }[] = [];
@@ -390,16 +416,21 @@ export class SynthCore {
   /** Consecutive exactly-silent output samples (a new core is silent). */
   private silentRun = 128;
   private fb: FeedbackCore;
-  private brLp1 = 0;
-  private brLp2 = 0;
-  private brHp = 0;
-  private brA = 0;
+  private brAir = new Svf();
+  private brAir2 = new Svf();
+  private brTable = new Float64Array(8);
 
   // anchors
   private anchors: AnchorVoice[] = [];
+  private bedTick = 0;
 
   // mix
-  private room: Room;
+  private space: Space;
+  private spaceAmt = 1;
+  private turb = 1;
+  private airLp1 = 0;
+  private airLp2 = 0;
+  private airHpA = 0;
   private g = { tones: 1, bed: 1, bloom: 1, heart: 1, breath: 1, anchor: 1, master: 1, bPhi: 1, bOct: 1, bBoth: 1 };
   private env = 0;
   private envAtk = 0;
@@ -412,7 +443,10 @@ export class SynthCore {
     this.sampleRate = sampleRate;
     this.s = mergeSettings(DEFAULT_AUDIO_SETTINGS, settings);
     this.noise = new Noise(this.s.seed * 2654435761);
-    this.room = new Room(sampleRate);
+    this.ch = characterOf(this.s.character);
+    this.shape = { rolloffStartHz: this.s.rolloffStartHz, rollExp: 1, sampleRate };
+    this.space = new Space(sampleRate, this.ch.space);
+    for (let j = 0; j < 6; j++) this.bedBands.push(new Svf());
     this.thin.reset(1);
     this.fb = new FeedbackCore(sampleRate, this.s);
     this.breathTiming = breathTiming(this.s.breathGuide);
@@ -457,7 +491,6 @@ export class SynthCore {
     this.floorPres = 1 / (4 * s.bloomFollowTauS * sr);
     this.kGain = tauCoef(s.gainTauS, sr);
     this.rollExp = s.rolloffDbPerOctave / (20 * Math.log10(2));
-    this.logRollStart = Math.log(s.rolloffStartHz);
     this.bedGate.setDuration(s.bedFadeS, sr);
     this.thin.setDuration(s.thinFadeS, sr);
     this.breathGate.setDuration(s.breathFadeS, sr);
@@ -471,22 +504,49 @@ export class SynthCore {
     }
     while (this.voices.length < s.maxVoices) {
       const gate = new Fade();
-      this.voices.push({ id: null, gate, logF: 0, logFTarget: 0, phase: 0, loud: 0, loudTarget: 0, phi: 0, phiTarget: 0, oct: 0, octTarget: 0, both: 0, bothTarget: 0, pres: 0 });
+      this.voices.push({ id: null, gate, logF: 0, logFTarget: 0, phase: 0, loud: 0, loudTarget: 0, phi: 0, phiTarget: 0, oct: 0, octTarget: 0, both: 0, bothTarget: 0, pres: 0, tt: new Float64Array(8), lt: new Float64Array(8), bt: new Float64Array(17), tick: 0, air: new Svf(), lam: 0, roughTarget: -1 });
     }
+    // Sound character: the recipe every pitched layer reads. A change is heard as the partial
+    // tables refresh (within a millisecond, each partial moving a little) and the space swapping.
+    this.ch = characterOf(s.character);
+    this.shape = { rolloffStartHz: s.rolloffStartHz, rollExp: this.rollExp, sampleRate: sr };
+    this.space.setRecipe(this.ch.space);
+    for (const v of this.voices) v.tick = 0;
+    this.kBedPitch = tauCoef(s.bedPitchTauS, sr);
+    this.airHpA = lpCoef(VOICE_PARAMS.airLowCutHz, sr);
+    let hn = 0;
+    for (let j = 0; j < 8; j++) {
+      this.heartLv[j] = j < 6 ? this.ch.heart[j] : this.ch.heart[5] * VOICE_PARAMS.heartTop[j - 6];
+      hn += this.heartLv[j];
+    }
+    this.heartNorm = 1.3 / hn;
+    // Level each bloom per character: the formant must colour a bloom, not make it louder.
+    const half = 0.5 * TIMBRE_REF_HZ;
+    for (const k of ['phi', 'octave', 'both'] as const) {
+      const B = BLOOM_PARTIALS[k];
+      let raw = 0;
+      let shaped = 0;
+      for (let j = 0; j < B.m.length; j++) {
+        raw += B.a[j] * B.a[j];
+        const a = B.a[j] * partialGain(this.ch, B.m[j] * half, { ...this.shape, sampleRate: 48000 });
+        shaped += a * a;
+      }
+      this.bloomNorm[k] = Math.sqrt(raw / shaped);
+    }
+    toneTable(this.ch, VOICE_PARAMS.breathToneHz, this.shape, this.brTable);
     // Voices beyond a reduced maxVoices fade out and are not reused.
     for (let i = s.maxVoices; i < this.voices.length; i++) this.voices[i].gate.setLevel(0);
     for (const v of this.voices) v.gate.setDuration(s.toneFadeS, sr);
-    this.hpA = lpCoef(70, sr);
-    this.bodyA = lpCoef(240, sr);
-    this.bodyHpA = lpCoef(110, sr);
     this.ceiling = dbToAmp(s.ceilingDb);
     this.envAtk = tauCoef(0.002, sr);
     this.envRel = tauCoef(0.4, sr);
     if (initial) {
       const g = s.gains;
       this.g = { ...g, master: dbToAmp(s.masterDb), ...bloomGains(s) };
-      this.bedA = lpCoef(1500, sr);
-      this.brA = lpCoef(300, sr);
+      this.spaceAmt = s.space.amount;
+      this.turb = s.turbulence.amount;
+      this.brAir.set(VOICE_PARAMS.breathAirHz[0], VOICE_PARAMS.breathAirQ, sr);
+      this.brAir2.set(VOICE_PARAMS.breathAirHz[0] * VOICE_PARAMS.breathAir2Ratio, VOICE_PARAMS.breathAir2Q, sr);
     }
   }
 
@@ -502,8 +562,8 @@ export class SynthCore {
   }
 
   /** Session fade-in over feedback.sessionFadeInS (from silence if the output is silent now). */
-  beginSession(): void {
-    this.fb.beginSession(this.silentRun >= 128);
+  beginSession(fadeS?: number): void {
+    this.fb.beginSession(this.silentRun >= 128, fadeS);
   }
 
   /** Session fade-out over feedback.sessionFadeOutS. */
@@ -565,6 +625,9 @@ export class SynthCore {
           // Silent: start exactly at the measured pitch (no glide from a stale or default pitch).
           v.logF = lf;
           v.phase = 0;
+          v.air.reset();
+          v.tick = 0;
+          v.lam = 0;
           v.loud = 0;
           v.phi = 0;
           v.oct = 0;
@@ -576,6 +639,7 @@ export class SynthCore {
         v.phiTarget = clamp01(Number.isFinite(vc.phi) ? vc.phi : 0);
         v.octTarget = clamp01(Number.isFinite(vc.octave) ? vc.octave : 0);
         v.bothTarget = clamp01(Number.isFinite(vc.both) ? vc.both : 0);
+        v.roughTarget = typeof vc.rough === 'number' && Number.isFinite(vc.rough) ? clamp01(vc.rough) : -1;
         v.gate.setLevel(this.voices.indexOf(v) < this.s.maxVoices ? 1 : 0);
       } else {
         // Measurement gone: fade at the last measured pitch, never move the pitch.
@@ -598,9 +662,16 @@ export class SynthCore {
     const bedValid = b.on && Number.isFinite(b.warmth);
     if (bedValid) {
       const w = clamp01(b.warmth);
+      const f = b.freqHz;
+      const tuned = typeof f === 'number' && Number.isFinite(f) && f > 0;
+      // The bed is tuned to the measured alpha rhythm. Without a value it keeps its last tuning.
+      if (tuned) this.bedLogRootTarget = Math.log(((f as number) * this.s.pitchMultiplier) / VOICE_PARAMS.bedOctaveDown);
       if (this.bedGate.idle) {
         this.warm = w;
         this.steady = 0;
+        // Silent: start exactly at the measured tuning (no glide from a stale one).
+        this.bedLogRoot = this.bedLogRootTarget;
+        this.bedTick = 0;
       }
       this.warmTarget = w;
       this.bedGate.setLevel(1);
@@ -714,7 +785,7 @@ export class SynthCore {
       timeS: this.timeS,
       voices: out,
       droppedVoiceIds: [...this.dropped],
-      bed: { gate: this.bedGate.value, warmth: this.warm, steadiness: this.steady, thin: this.thin.value },
+      bed: { gate: this.bedGate.value, warmth: this.warm, steadiness: this.steady, thin: this.thin.value, rootHz: Math.exp(this.bedLogRoot) },
       heart: { activePulses: this.pulses.length, pending: this.pending.length, played: this.beatsPlayed },
       breath: { gate: this.breathGate.value, phase: this.breathPhase, enabled: this.s.breathGuide.enabled, bpm: this.s.breathGuide.bpm },
       pacer: this.pacer(),
@@ -747,9 +818,6 @@ export class SynthCore {
     }
 
     const voices = this.voices;
-    const h2 = s.toneHarmonic2;
-    const rollExp = this.rollExp;
-    const lrs = this.logRollStart;
     const kPitch = this.kPitch;
     const kLoud = this.kLoud;
     const kGain = this.kGain;
@@ -764,8 +832,21 @@ export class SynthCore {
     this.breathGate.setLevel(pacerOn ? 1 : 0);
     const voice = s.breathGuide.voice;
     const pulseLen = s.heartPulseS * sr;
-    const pulseAtk = 0.04 * sr;
+    const pulseAtk = Math.min(VOICE_PARAMS.heartAttackS, s.heartPulseS * 0.4) * sr;
     const hf0 = s.heartPitchHz;
+    const ch = this.ch;
+    const shape = this.shape;
+    const sH = this.sH;
+    const BP = BLOOM_PARTIALS;
+    const spaceT = s.space.amount;
+    const turbT = s.turbulence.amount;
+    const airK = ((ch.air ?? 1) * VOICE_PARAMS.airLevel) / Math.sqrt(VOICE_PARAMS.airQ);
+    const trim = Math.pow(10, (ch.trimDb ?? 0) / 20);
+    const bedTrim = Math.pow(10, (ch.bedDb ?? 0) / 20);
+    const heartH = VOICE_PARAMS.heartHarmonics;
+    const brT = this.brTable;
+    const bn = this.bloomNorm;
+    const heartLv = this.heartLv;
 
     for (let i = offset; i < end; i++) {
       // ---- gains (smoothed) ----
@@ -783,11 +864,25 @@ export class SynthCore {
       if (g.bPhi < SNAP && bloomT.bPhi === 0) g.bPhi = 0;
       if (g.bOct < SNAP && bloomT.bOct === 0) g.bOct = 0;
       if (g.bBoth < SNAP && bloomT.bBoth === 0) g.bBoth = 0;
+      this.turb += (turbT - this.turb) * kGain;
+      if (this.turb < SNAP && turbT === 0) this.turb = 0;
+      this.spaceAmt += (spaceT - this.spaceAmt) * kGain;
+      if (this.spaceAmt < SNAP && spaceT === 0) this.spaceAmt = 0;
 
       let dry = 0;
       let send = 0;
       fb.tick();
       const mR = fb.mRhythm;
+
+      // ---- shared noise (a fixed, seeded carrier) ----
+      const w = this.noise.white();
+      const pink = this.noise.pink(w);
+      // The air every resonant layer is carved from: the same carrier with its rumble taken out
+      // (two one-pole high-passes), so a band of air never brings a low roar with it.
+      this.airLp1 += (pink - this.airLp1) * this.airHpA;
+      const a1 = pink - this.airLp1;
+      this.airLp2 += (a1 - this.airLp2) * this.airHpA;
+      const air = a1 - this.airLp2;
 
       // ---- a + b(blooms): tracking tones ----
       for (let vi = 0; vi < voices.length; vi++) {
@@ -810,72 +905,114 @@ export class SynthCore {
         v.phi = v.phiTarget > v.phi ? follow(v.phi, v.phiTarget, this.kBloomUp, this.floorUp) : follow(v.phi, v.phiTarget, this.kBloomDown, this.floorDown);
         v.oct = v.octTarget > v.oct ? follow(v.oct, v.octTarget, this.kBloomUp, this.floorUp) : follow(v.oct, v.octTarget, this.kBloomDown, this.floorDown);
         v.both = v.bothTarget > v.both ? follow(v.both, v.bothTarget, this.kBothUp, this.floorBoth) : follow(v.both, v.bothTarget, this.kBloomDown, this.floorDown);
+        // Smoothness: from the vortex model's roughness when it is given, else the golden ratio bloom amount.
+        v.lam = v.roughTarget < 0 ? v.phi : follow(v.lam, 1 - v.roughTarget, this.kBloomUp, this.floorUp);
         const f = Math.exp(v.logF);
         v.phase += f * inv;
         if (v.phase >= 2) v.phase -= 2;
-        const over = v.logF - lrs;
-        const r1 = over > 0 ? Math.exp(-rollExp * over) : 1;
-        const over2 = over + LN2;
-        const r2 = over2 > 0 ? Math.exp(-rollExp * over2) : 1;
-        const over4 = over + 2 * LN2;
-        const r4 = over4 > 0 ? Math.exp(-rollExp * over4) : 1;
-        const p = TWO_PI * v.phase;
-        const s1 = Math.sin(p);
-        const s2 = Math.sin(2 * p);
-        const amp = gate * v.loud;
-        dry += g.tones * mR * LAYER_LEVELS.tone * amp * (r1 * s1 + h2 * r2 * s2);
+        if (v.tick-- <= 0) {
+          // Control rate: the character's harmonic levels at the pitch now. The pitch moves slowly
+          // (pitchTauS), so each refresh is a tiny step.
+          v.tick = 31;
+          toneTable(ch, f, shape, v.tt);
+          laminarTable(ch, f, shape, v.lt);
+          const half = 0.5 * f;
+          for (let m = 1; m <= 16; m++) v.bt[m] = partialGain(ch, m * half, shape);
+          v.air.set(Math.min(f, 0.4 * sr), VOICE_PARAMS.airQ, sr);
+        }
+        // sin(m x) for m = 1..16 of the half-frequency phase, by recurrence: one phase, so every
+        // partial of the tone and of its blooms is locked to it and nothing beats.
+        const th = Math.PI * v.phase;
+        const c2 = 2 * Math.cos(th);
+        let s0 = 0;
+        let s1 = Math.sin(th);
+        sH[1] = s1;
+        for (let m = 2; m <= 16; m++) {
+          const s2 = c2 * s1 - s0;
+          s0 = s1;
+          s1 = s2;
+          sH[m] = s2;
+        }
+        const tt = v.tt;
+        const tone = tt[0] * sH[2] + tt[1] * sH[4] + tt[2] * sH[6] + tt[3] * sH[8] + tt[4] * sH[10] + tt[5] * sH[12] + tt[6] * sH[14] + tt[7] * sH[16];
+        const tb = g.tones * mR * LAYER_LEVELS.tone * gate * v.loud;
+        let voiced = tone;
+        if (v.lam > 0 && this.turb > 0) {
+          // Golden ratio damping: the harmonics move toward the golden-damped series as this tone's
+          // alignment forms (as far as the turbulence setting allows: at 0 the voicing never changes).
+          const lt = v.lt;
+          const lam = lt[0] * sH[2] + lt[1] * sH[4] + lt[2] * sH[6] + lt[3] * sH[8] + lt[4] * sH[10] + lt[5] * sH[12] + lt[6] * sH[14] + lt[7] * sH[16];
+          voiced += (lam - tone) * v.lam * (this.turb > 1 ? 1 : this.turb);
+        }
+        const tl = tb * voiced;
+        dry += tl;
+        send += tl * SPACE_SENDS.tone;
+        if (this.turb > 0 && v.lam < 1) {
+          // Turbulence: air around the tone, damped by the tone's own golden ratio alignment.
+          v.air.run(air);
+          const lam = 1 - v.lam;
+          const al = tb * this.turb * airK * lam * Math.sqrt(lam) * v.air.bp;
+          dry += al;
+          send += al;
+        }
         if (v.phi > 0 || v.oct > 0 || v.both > 0) {
-          const bl = g.bloom * mR * LAYER_LEVELS.bloom * v.pres;
-          // The blooms are dry and phase-locked to their tone. No room: any reverb (comb or allpass)
-          // turns the measured pitch's natural wander into level swings that are not in the data
-          // (both_phi_octave_12db: 52.7% of peak per 250 ms with the old comb room, 36% with a flat
-          // allpass diffuser, 12.8% dry). The three blooms differ by which partials they add.
-          // Golden ratio bloom: the measured tone's own sub-octave, deep and soft, plus a doubling.
-          const sub = Math.sin(0.5 * p);
-          dry += bl * g.bPhi * v.phi * (0.75 * sub + 0.25 * r1 * s1);
-          // Octave bloom: hollow upper octaves of the same tone, dry and close.
-          dry += bl * g.bOct * v.oct * 0.5 * (r2 * s2 + 0.55 * r4 * Math.sin(4 * p));
-          if (v.both > 0) {
-            // Combined bloom: the fifth (1.5x) and twelfth (3x) above the tone, i.e. the 3rd and
-            // 6th harmonics of its own sub-octave (phase-locked, no beating): the widest spread.
-            const over15 = over + LN15;
-            const r15 = over15 > 0 ? Math.exp(-rollExp * over15) : 1;
-            const over3 = over + LN3;
-            const r3 = over3 > 0 ? Math.exp(-rollExp * over3) : 1;
-            dry += bl * g.bBoth * v.both * (0.55 * r15 * Math.sin(1.5 * p) + 0.25 * r3 * Math.sin(3 * p));
+          const bt = v.bt;
+          let bloom = 0;
+          if (v.phi > 0 && g.bPhi > 0) {
+            const a = BP.phi.a;
+            bloom += g.bPhi * bn.phi * v.phi * (a[0] * bt[1] * sH[1] + a[1] * bt[3] * sH[3] + a[2] * bt[5] * sH[5] + a[3] * bt[10] * sH[10]);
           }
+          if (v.oct > 0 && g.bOct > 0) {
+            const a = BP.octave.a;
+            bloom += g.bOct * bn.octave * v.oct * (a[0] * bt[4] * sH[4] + a[1] * bt[8] * sH[8]);
+          }
+          if (v.both > 0 && g.bBoth > 0) {
+            const a = BP.both.a;
+            bloom += g.bBoth * bn.both * v.both * (a[0] * bt[6] * sH[6] + a[1] * bt[9] * sH[9] + a[2] * bt[12] * sH[12]);
+          }
+          const bl = g.bloom * mR * LAYER_LEVELS.bloom * v.pres * bloom;
+          dry += bl;
+          send += bl * SPACE_SENDS.bloom;
         }
       }
 
-      // ---- shared noise ----
-      const w = this.noise.white();
-      const pink = this.noise.pink(w);
+      // The character's loudness trim for what it voices up to here: tones, air and blooms.
+      dry *= trim;
+      send *= trim;
 
-      // ---- b: state bed ----
+      // ---- b: state bed (a resonant chord of air, tuned to the measured alpha rhythm) ----
       const bedG = this.bedGate.tick();
       const thin = this.thin.tick();
       if (bedG > 0) {
         this.warm += (this.warmTarget - this.warm) * this.kWarm;
         this.steady += (this.warmTarget - this.steady) * this.kSteady;
-        if ((i & 31) === 0) {
-          // Colour: cutoff falls from 1500 Hz (cool, airy) to 380 Hz (warm) as warmth rises.
-          this.bedA = lpCoef(1500 * Math.pow(380 / 1500, this.warm), sr);
+        this.bedLogRoot += (this.bedLogRootTarget - this.bedLogRoot) * this.kBedPitch;
+        const B = ch.bed;
+        if (this.bedTick-- <= 0) {
+          this.bedTick = 31;
+          const root = Math.exp(this.bedLogRoot);
+          const qn = 1 / Math.sqrt(B.q);
+          for (let j = 0; j < 6; j++) {
+            const hz = Math.min(0.4 * sr, Math.max(30, root * B.ratios[j]));
+            this.bedBands[j].set(hz, B.q, sr);
+            // Fuller as alpha rises; the two lowest bands gain a body as it holds.
+            let lv = B.calm[j] + (B.warm[j] - B.calm[j]) * this.warm;
+            if (j < 2) lv *= 1 + VOICE_PARAMS.bedBody * this.steady;
+            if (hz > VOICE_PARAMS.bedPresenceHz) lv *= VOICE_PARAMS.bedPresence;
+            this.bedLv[j] = lv * qn * partialGain(ch, hz, shape);
+          }
         }
-      }
-      this.bedLp1 += (pink - this.bedLp1) * this.bedA;
-      this.bedLp2 += (this.bedLp1 - this.bedLp2) * this.bedA;
-      this.bedHp += (this.bedLp2 - this.bedHp) * this.hpA;
-      this.bodyLp1 += (pink - this.bodyLp1) * this.bodyA;
-      this.bodyLp2 += (this.bodyLp1 - this.bodyLp2) * this.bodyA;
-      this.bodyHp += (this.bodyLp2 - this.bodyHp) * this.bodyHpA;
-      if (bedG > 0) {
-        const airy = this.bedLp2 - this.bedHp;
-        const body = this.bodyLp2 - this.bodyHp;
-        const lvl = g.bed * mR * LAYER_LEVELS.bed * bedG * thin;
-        dry += lvl * ((0.55 + 0.9 * this.warm) * airy + 2.4 * this.steady * body);
+        let y = 0;
+        for (let j = 0; j < 6; j++) {
+          this.bedBands[j].run(air);
+          y += this.bedLv[j] * this.bedBands[j].bp;
+        }
+        const bd = bedTrim * g.bed * mR * LAYER_LEVELS.bed * bedG * thin * (0.55 + 0.45 * this.warm) * y;
+        dry += bd;
+        send += bd * SPACE_SENDS.bed;
       }
 
-      // ---- c: heartbeat ----
+      // ---- c: heartbeat (a soft felt drum: harmonics of the pulse pitch, the upper ones dying first) ----
       while (this.pending.length > 0 && this.pending[0].at <= this.n) {
         const b = this.pending.shift() as { at: number; level: number };
         if (this.pulses.length < 3) this.pulses.push({ age: 0, phase: 0, level: b.level });
@@ -898,7 +1035,29 @@ export class SynthCore {
         pu.phase += f * inv;
         if (pu.phase >= 1) pu.phase -= 1;
         const ph = TWO_PI * pu.phase;
-        dry += g.heart * fb.mHeartbeat * LAYER_LEVELS.heart * pu.level * e * (Math.sin(ph) + 0.3 * Math.sin(2 * ph));
+        const c2 = 2 * Math.cos(ph);
+        let s0 = 0;
+        let s1 = Math.sin(ph);
+        sH[1] = s1;
+        for (let m = 2; m <= 12; m++) {
+          const s2 = c2 * s1 - s0;
+          s0 = s1;
+          s1 = s2;
+          sH[m] = s2;
+        }
+        // e^(1 + d (h - 1)) by repeated multiplication with e^d.
+        const ed = Math.pow(e, VOICE_PARAMS.heartDamp);
+        let y = 0;
+        let eh = e;
+        let hPrev = 1;
+        for (let j = 0; j < 8; j++) {
+          const h = heartH[j];
+          for (; hPrev < h; hPrev++) eh *= ed;
+          y += heartLv[j] * eh * sH[h];
+        }
+        const hb = g.heart * fb.mHeartbeat * LAYER_LEVELS.heart * pu.level * this.heartNorm * y;
+        dry += hb;
+        send += hb * SPACE_SENDS.heart;
         pu.age++;
       }
 
@@ -916,21 +1075,42 @@ export class SynthCore {
         }
         // The lung curve: raised cosine up (in), 1 (hold), raised cosine down (out), 0 (hold).
         const a = lungAtSeconds(this.breathTiming, this.breathPhase * cycleSeconds(this.breathTiming));
-        const bl = g.breath * fb.mBreath * LAYER_LEVELS.breath * brG * a;
+        const bl = g.breath * fb.mBreath * brG * a;
+        let y = 0;
         if (voice !== 'tone') {
-          if ((i & 31) === 0) this.brA = lpCoef(260 + 700 * a, sr);
-          this.brLp1 += (pink - this.brLp1) * this.brA;
-          this.brLp2 += (this.brLp1 - this.brLp2) * this.brA;
-          this.brHp += (this.brLp2 - this.brHp) * this.hpA;
-          dry += bl * (this.brLp2 - this.brHp);
+          // Soft air: a wide low band that opens as the lungs fill, with a quiet upper band (an "ah").
+          if ((i & 31) === 0) {
+            const P = VOICE_PARAMS;
+            const hz = P.breathAirHz[0] + (P.breathAirHz[1] - P.breathAirHz[0]) * a;
+            this.brAir.set(hz, P.breathAirQ, sr);
+            this.brAir2.set(hz * P.breathAir2Ratio, P.breathAir2Q, sr);
+          }
+          this.brAir.run(air);
+          this.brAir2.run(air);
+          y += LAYER_LEVELS.breath * (this.brAir.bp + 0.22 * a * this.brAir2.bp);
         }
         if (voice !== 'air') {
-          // A warm low tone (110 Hz with its fifth and octave, exact ratios) that swells with the breath.
-          this.brTonePh += 110 * inv;
-          if (this.brTonePh >= 2) this.brTonePh -= 2;
+          // A warm low note in the sound character, with its fifth swelling in on the in-breath.
+          // One phase at half the root, so the root's harmonics (even m) and the fifth (m 3, 6, 9) are locked.
+          this.brTonePh += 0.5 * VOICE_PARAMS.breathToneHz * inv;
+          if (this.brTonePh >= 1) this.brTonePh -= 1;
           const ph = TWO_PI * this.brTonePh;
-          dry += bl * 0.12 * (Math.sin(ph) + 0.35 * a * Math.sin(1.5 * ph) + 0.2 * Math.sin(2 * ph));
+          const c2 = 2 * Math.cos(ph);
+          let s0 = 0;
+          let s1 = Math.sin(ph);
+          sH[1] = s1;
+          for (let m = 2; m <= 16; m++) {
+            const s2 = c2 * s1 - s0;
+            s0 = s1;
+            s1 = s2;
+            sH[m] = s2;
+          }
+          const root = brT[0] * sH[2] + brT[1] * sH[4] + a * (brT[2] * sH[6] + brT[3] * sH[8] + brT[4] * sH[10] + brT[5] * sH[12] + brT[6] * sH[14] + brT[7] * sH[16]);
+          const fifth = brT[0] * a * (0.4 * sH[3] + 0.16 * sH[6] + 0.06 * sH[9]);
+          y += LAYER_LEVELS.breathTone * (root + fifth);
         }
+        dry += bl * y;
+        send += bl * y * SPACE_SENDS.breath;
       } else if (this.breathGate.idle && !pacerOn) {
         this.breathPhase = 0;
         this.breathCycleStartN = this.n;
@@ -963,12 +1143,13 @@ export class SynthCore {
       dry += fb.previewDry;
       send += fb.previewSend;
 
-      // ---- room ----
-      this.room.run(send);
+      // ---- f: space (one static late tail for every layer) ----
+      this.space.run(send);
+      const wet = this.spaceAmt;
 
-      // ---- f: master, leveller, soft clip under the ceiling ----
-      let l = (dry + this.room.outL) * g.master;
-      let r = (dry + this.room.outR) * g.master;
+      // ---- g: master, leveller, soft clip under the ceiling ----
+      let l = (dry + wet * this.space.outL) * g.master;
+      let r = (dry + wet * this.space.outR) * g.master;
       const pk = Math.max(Math.abs(l), Math.abs(r));
       this.env += (pk - this.env) * (pk > this.env ? this.envAtk : this.envRel);
       if (this.env < FLUSH) this.env = 0;

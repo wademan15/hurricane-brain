@@ -55,7 +55,7 @@ export function HistoryList({ navigate }: { navigate: (to: string) => void }) {
               <div style={{ minWidth: 0 }}>
                 <strong>{s.programName}</strong>
                 <div className="small dim">
-                  {fmtDateTime(s.startedAt)} · {fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · {s.interrupted ? 'interrupted' : s.completed ? 'completed' : 'ended early'}
+                  {fmtDateTime(s.startedAt)} · {fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)}{s.interrupted ? ' · interrupted' : ''}
                 </div>
               </div>
               <Button size="small" onClick={() => navigate(`history/${s.id}`)}>Open</Button>
@@ -136,7 +136,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
   return (
     <div>
       <p><a href="#/history">History</a></p>
-      <PageHeader title={s.programName} sub={<span>{`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)} · ${s.interrupted ? 'interrupted' : s.completed ? 'completed' : 'ended early'}`}</span>} />
+      <PageHeader title={s.programName} sub={<span>{`${fmtDateTime(s.startedAt)} · ${fmtDuration(s.tEnd !== null ? s.tEnd - s.tStart : null)}${s.interrupted ? ' · interrupted' : ''}`}</span>} />
       {error ? <Note tone="bad">{error}</Note> : null}
       <div className="row" style={{ marginBottom: 14 }}>
         <Button variant="primary" disabled={!s.recordingId || !!st.session} onClick={() => void replay()}>Replay through the engine</Button>

@@ -22,6 +22,30 @@ export const TRAINING_PARAMS = {
   maxEmgRiseDb: 6,
   /** Seconds of continuous gating before the UI is asked to suggest refitting the headband. */
   checkFitAfterS: 20,
+  /** Fewest spectrum bins a custom band range (fields.ts range()) needs to give a value. */
+  rangeMinBins: 3,
+  /** Widening of the custom range's chi-squared standard error for overlapping tapers and bins. */
+  rangeSeFactor: 1.5,
+  /**
+   * fit_hold_tolerance_s: failing frame time the fit hold absorbs per 10 s of required hold before
+   * it starts again, so real blinks on the forehead sensors do not reset it. Provisional
+   * (Muse device engineer, team review 1 Dec 2026). It never counts toward the hold.
+   */
+  fitHoldToleranceS: 1,
+
+  // --- First session (the hand-off from the first run). Provisional, product team, 1 Dec 2026.
+  /** Length of the first free session, seconds. */
+  firstSessionS: 300,
+  /** The "Blink." cue moves on after a measured blink on a brow sensor, or after this many seconds. */
+  firstBlinkWaitS: 6,
+  /** ...but not before this many seconds, so a blink from before the cue (still in the slow window) does not skip it. */
+  firstBlinkMinS: 2,
+  /** The "Soften your face." cue moves on after this many seconds with no muscle artifact on any sensor. */
+  firstSoftenQuietS: 4,
+  /** ...or after this many seconds at most. */
+  firstSoftenMaxS: 12,
+  /** The cues leave this long after "Close your eyes." if no alignment state has started. */
+  firstEyesHoldS: 60,
 
   // --- Thresholds and adaptation
   /** Default success band for feedback (fraction of clean time in target). */

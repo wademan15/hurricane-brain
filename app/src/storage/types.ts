@@ -2,6 +2,7 @@
  * Shapes stored on the device. Everything here stays in this browser's IndexedDB; nothing is
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
+import type { CueSettingsPatch, HandsFreeSettings, MediaFeedbackSettings, Reminder, VoiceGuideSettings } from '../cues';
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
@@ -63,7 +64,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'still-water',
   mode: 'dark',
   session: 'dark',
-  dim: '30',
+  dim: 'off',
   readouts: 'full',
   showNumbers: true,
   textSize: 'device',
@@ -326,6 +327,8 @@ export interface AppSettings {
   engineOverrides: Record<string, number>;
   replaySpeed: 1 | 4 | 'fast';
   keepScreenOn: boolean;
+  /** Polar H10 chest strap support (beta). Off: strap buttons, badges and strap-only programs are hidden. */
+  chestStrap: boolean;
   /** Appearance carried over from the round-3 global settings; each person's own choices sit on top. */
   appearanceBase: Partial<Appearance>;
   /** The calibration minute at the start of sessions (app/src/mind). */
@@ -350,6 +353,16 @@ export interface AppSettings {
   sentic?: Partial<SenticSettings>;
   /** The guided first contact with a headset ("Tune in"): offered once on Home, and its last results. */
   firstContact?: FirstContactSettings;
+  /** Cue sounds (app/src/cues): read through sanitizeCueSettings. */
+  cues?: CueSettingsPatch;
+  /** Practice reminders (app/src/cues/reminders.ts): read through sanitizeReminders. */
+  reminders?: Reminder[];
+  /** Spoken guidance voice (app/src/cues/voice.ts): read through sanitizeVoiceGuide. */
+  voiceGuide?: Partial<VoiceGuideSettings>;
+  /** Own music as feedback (app/src/cues/media.ts): read through sanitizeMediaFeedback. */
+  mediaFeedback?: Partial<MediaFeedbackSettings>;
+  /** Hands-free jaw-clench control (app/src/cues/clench.ts): read through sanitizeHandsFree. */
+  handsFree?: Partial<HandsFreeSettings>;
 }
 
 /** One step of a first-contact run, as measured. */
@@ -554,6 +567,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   engineOverrides: {},
   replaySpeed: 1,
   keepScreenOn: true,
+  chestStrap: false,
   appearanceBase: {},
   calibration: DEFAULT_CALIBRATION_SETTINGS,
   mind: DEFAULT_MIND_SETTINGS,

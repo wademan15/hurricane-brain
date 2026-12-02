@@ -13,7 +13,7 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
-import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
+import { createSimMuse, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -31,13 +31,14 @@ import { StreamOut, type StreamStatus } from '../../stream';
 import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
-  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD,
+  createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD, TRAINING_PARAMS,
   type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
 } from '../../training';
 import { CascadeLogger } from './cascadeLog';
 import { CHILD_ENGINE_PARAMS } from './child';
 import { CHILD_RSA_BAND } from '../../heart-training/params';
 import { FrameHub } from './hub';
+import type { KeyRow } from '../../storage';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
@@ -107,6 +108,12 @@ export interface ControllerDeps {
   notifyMs?: number;
 }
 
+/** Raw device samples, as delivered (EEG in microvolts, PPG in sensor units, motion in g and deg/s). */
+export type RawTap =
+  | { kind: 'eeg'; link: 'live' | 'replay'; firstIndex: number; nChannels: number; samples: Float32Array; rateHz: number; channels: string[] }
+  | { kind: 'ppg'; link: 'live' | 'replay'; t: number; nChannels: number; samples: Float32Array; rateHz: number }
+  | { kind: 'motion'; link: 'live' | 'replay'; t: number; acc: Float32Array; gyro: Float32Array };
+
 export interface DeviceView {
   state: ConnectionState | 'none';
   detail: string | null;
@@ -114,6 +121,8 @@ export interface DeviceView {
   retryInMs: number | null;
   name: string | null;
   battery: number | null;
+  /** Firmware version from the device's version reply, when it sent one. */
+  firmware?: string | null;
 }
 
 export interface SessionView {
@@ -143,6 +152,10 @@ export interface SessionView {
   /** Headset session mode and its planned length (null runs until stopped). */
   sessionMode?: SessionModeId | null;
   durationS?: number | null;
+  /** The first session after the first run (guided cues on the live screen). */
+  firstRun?: boolean;
+  /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
+  spoken?: boolean;
 }
 
 export interface FinishedView {
@@ -157,6 +170,8 @@ export interface FinishedView {
   journalOpen: boolean;
   journal: Journal | null;
   elapsedS: number;
+  /** Per-second rows (for the alignment chart on the results). */
+  keyRows: KeyRow[];
   /** The session's results record (saved for live sessions; computed but not saved for replays). */
   results?: SessionResults | null;
 }
@@ -386,6 +401,24 @@ export class SessionController {
   private rand(): number {
     return (this.deps.random ?? Math.random)();
   }
+  private readonly rawListeners = new Set<(e: RawTap) => void>();
+  /** Raw samples as they arrive from the devices, for the Signal screen. Returns unsubscribe. */
+  subscribeRaw(fn: (e: RawTap) => void): () => void {
+    this.rawListeners.add(fn);
+    return () => {
+      this.rawListeners.delete(fn);
+    };
+  }
+  private tapRaw(e: RawTap): void {
+    for (const fn of this.rawListeners) {
+      try {
+        fn(e);
+      } catch (err) {
+        console.error('raw listener failed', err);
+      }
+    }
+  }
+
   dismissNotice(): void {
     this.set({ notice: null });
   }
@@ -451,18 +484,29 @@ export class SessionController {
     return this.sim !== null;
   }
 
+  /** The simulator's scene, or null when the headset is real. */
+  get simScene(): SimScene | null {
+    return this.sim?.scene ?? null;
+  }
+  setSimScene(scene: SimScene): void {
+    this.sim?.setScene(scene);
+    this.set({});
+  }
+
   /**
-   * Connect the headset. Call from a tap. `remembered`: connect the headset offered as
-   * `rememberedMuse` without Chrome's list; if that fails, Chrome's list opens instead.
+   * Connect the headset. Call from a tap. `simulate`: the in-app simulator (true for its default
+   * scene, or a scene). `remembered`: connect the headset offered as `rememberedMuse` without
+   * Chrome's list; if that fails, Chrome's list opens instead.
    */
-  async connectMuse(opts: { simulate?: boolean; remembered?: boolean } = {}): Promise<void> {
+  async connectMuse(opts: { simulate?: boolean | SimScene; remembered?: boolean } = {}): Promise<void> {
     // A source left idle (chooser closed), stopped or failed does not block a new try.
     if (this.link?.sources.some((s) => s.kind === 'muse' && !DEAD_STATES.has(s.state))) return;
     const link = this.ensureLiveLink(false);
+    link.sources = link.sources.filter((s) => !(s.kind === 'muse' && s.state === 'idle'));
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
-      this.sim = createSimMuse();
+      this.sim = createSimMuse(typeof opts.simulate === 'string' ? { scene: opts.simulate } : {});
     }
     const device = opts.remembered && !opts.simulate ? (this.rememberedMuseDevice ?? undefined) : undefined;
     const dev = opts.simulate
@@ -533,15 +577,18 @@ export class SessionController {
         }
         if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, e.samples);
         this.push(link, (en) => en.pushEeg(e.firstIndex, e.samples));
+        this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
         this.set({ clockS: link.eegT });
       }),
       src.on('ppg', (e) => {
         if (this.streamRaw()) this.stream?.handlePpg(e.t, e.samples);
         this.push(link, (en) => en.pushPpg(e.t, e.samples));
+        this.tapRaw({ kind: 'ppg', link: link.kind, t: e.t, nChannels: e.nChannels, samples: e.samples, rateHz: link.streams.ppg?.rate_hz ?? 64 });
       }),
       src.on('motion', (e) => {
         if (this.streamRaw()) this.stream?.handleMotion(e.t, e.acc, e.gyro);
         this.push(link, (en) => en.pushMotion(e.t, e.acc, e.gyro));
+        this.tapRaw({ kind: 'motion', link: link.kind, t: e.t, acc: e.acc, gyro: e.gyro });
       }),
       src.on('rr', (e) => {
         this.lastDataWall = performance.now();
@@ -552,6 +599,12 @@ export class SessionController {
       src.on('battery', (b) => {
         const key = b.slot === 1 ? 'strap' : 'muse';
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
+      }),
+      src.on('info', (i) => {
+        const fw = (i.json as { fw?: unknown }).fw;
+        if (typeof fw !== 'string' || !fw) return;
+        const key = i.slot === 1 ? 'strap' : 'muse';
+        if (this.state[key].firmware !== fw) this.set({ [key]: { ...this.state[key], firmware: fw } } as Partial<ControllerState>);
       }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
       // Link hiccups are shown by the connection status line; the technical text goes to the
@@ -566,7 +619,7 @@ export class SessionController {
     if (key) {
       const name = (src as unknown as { deviceName?: string | null }).deviceName ?? this.state[key].name;
       this.set({
-        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery },
+        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery, firmware: this.state[key].firmware ?? null },
       } as Partial<ControllerState>);
       if (s.state === 'failed' && s.detail) this.set({ notice: s.detail });
     }
@@ -715,10 +768,11 @@ export class SessionController {
     await this.beginSession(link, spec, sessionId, 'live');
   }
 
-  async startFree(): Promise<void> {
+  /** A free session. `first`: the hand-off from the first run (no calibration minute, fixed length, guided cues). */
+  async startFree(opts: { first?: boolean } = {}): Promise<void> {
     const link = this.requireLive();
     const now = this.now();
-    await this.beginSession(link, freeSessionSpec(), this.nextSessionId(now, null), 'live');
+    await this.beginSession(link, freeSessionSpec(opts), this.nextSessionId(now, null), 'live');
   }
 
   /**
@@ -782,11 +836,13 @@ export class SessionController {
     const settings = this.deps.getSettings();
     let runner: SessionRunner | null = null;
     let programName = 'Free session';
+    let spoken = true;
     if (spec.kind === 'program' && spec.programId && spec.runner) {
       const program = getProgram(spec.programId);
       if (!program) throw new Error(`unknown program '${spec.programId}'`);
       programName = program.name;
       const plan = instantiateProgram(program, spec.instantiate ?? {});
+      spoken = plan.variables.voice !== false;
       runner = createSessionRunner(plan, spec.runner);
     }
     if (mode === 'live') {
@@ -797,13 +853,15 @@ export class SessionController {
     // The calibration minute and mind index config is fixed now and kept in the spec (so a replay is identical).
     if (!spec.mind) {
       spec = { ...spec, mind: mindConfigFor({ sessionType: sessionTypeOf(spec), calibration: mode === 'live' ? settings.calibration : null, mind: mode === 'live' ? settings.mind : null, profile: mode === 'live' ? this.deps.getProfile() : null }) };
+      // The first session goes straight to the person's own rhythms: no calibration minute.
+      if (spec.firstRun && spec.mind) spec = { ...spec, mind: { ...spec.mind, calibration: { ...spec.mind.calibration, on: false } } };
     }
     const sampler = new KeyRowSampler();
     sampler.start(t0);
     this.finishedCtx = null;
     const view: SessionView = {
       id, kind: spec.kind, mode, programId: spec.programId, programName, tStart: t0, elapsedS: 0, output: null, blockTitle: null,
-      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false,
+      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
     };
     const a: ActiveSession = {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
@@ -818,6 +876,12 @@ export class SessionController {
     a.view.sessionMode = modeSpec?.mode ?? null;
     a.view.durationS = modeSpec?.durationS ?? null;
     a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : null;
+    if (spec.firstRun) {
+      a.view.firstRun = true;
+      a.view.durationS = TRAINING_PARAMS.firstSessionS;
+      a.endAtT = t0 + TRAINING_PARAMS.firstSessionS;
+      programName = 'First session';
+    }
     const hf = mergeHeadsetFeedback(settings.headsetFeedback);
     a.feedback = new FeedbackTracker({ kinds: eventKindsFor(sessionType, hf.mode), focusDrivesIndex: sessionType === 'focus' });
     if (programName === 'Free session' && modeSpec) programName = MODE_NAMES[modeSpec.mode];
@@ -840,7 +904,10 @@ export class SessionController {
         document.addEventListener('visibilitychange', onHide);
         const onLeave = () => { if (this.active === a) void this.saveRecordingSnapshot(link, true); };
         window.addEventListener('pagehide', onLeave);
-        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); };
+        // A reload or a closed tab ends a running session: ask first (the browser shows its own prompt).
+        const onBefore = (e: BeforeUnloadEvent) => { if (this.active === a) { void this.saveRecordingSnapshot(link, true); e.preventDefault(); e.returnValue = ''; } };
+        window.addEventListener('beforeunload', onBefore);
+        this.offHide = () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', onLeave); window.removeEventListener('beforeunload', onBefore); };
       }
     }
     this.audioActive = mode === 'live' ? settings.soundOn : this.audioActive;
@@ -900,8 +967,13 @@ export class SessionController {
     const fb = a.feedback;
     if (!fb) return;
     fb.pushFrame(f);
-    if (f.t >= a.tStart && fb.due(f.t)) {
-      const inputs = fb.build(f.t, a.mind?.view() ?? null);
+    // Programs send their reward on every frame, fast frames included, so the sound follows the
+    // target within the reward's own time constant rather than the once-a-second input cadence.
+    const programLive = !!a.runner && a.view.sessionType === 'program';
+    if (f.t >= a.tStart && (fb.due(f.t) || programLive)) {
+      const built = fb.build(f.t, a.mind?.view() ?? null);
+      const out = a.runner && a.view.sessionType === 'program' ? a.runner.output() : null;
+      const inputs = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
       if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
       for (const l of [...this.feedbackListeners]) l(inputs);
     }
@@ -1216,7 +1288,7 @@ export class SessionController {
       session: null,
       finished: {
         sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results,
+        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results, keyRows: a.sampler.rows,
       },
     });
   }

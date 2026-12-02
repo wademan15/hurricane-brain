@@ -54,6 +54,9 @@ export const SIM = {
   beta: { hz: 18.0, widthHz: 1.8, rmsUv: 1.6, wanderHz: 0.25, weights: [1, 0.9, 0.9, 1] },
   /** The golden persona's theta, planted at alpha / 1.618: a little stronger, so it is there most of the time. */
   goldenThetaUv: 4.0,
+  /** The golden persona's beta, planted at alpha x 1.618 in place of the 18 Hz beta, so the cascade
+   *  has two steps (three peaks), which is what the live screen calls a cascade. */
+  goldenBetaUv: 3.2,
   /** Share of each rhythm common to both hemispheres. */
   rhythmShared: 0.6,
   /** Slow waxing and waning of each rhythm: spread of the log gain, and its time constant. */
@@ -86,29 +89,40 @@ export const SIM = {
   gyroBiasDps: [0.15, -0.1, 0.05],
   gyroSwayDps: 0.25,
   gyroNoiseDps: 0.06,
+  /** The octave scene's partners, planted at alpha / 2 and alpha x 2. Each is its own rhythm with
+   *  its own envelope, so they are octave partners that wax and wane independently, not harmonics
+   *  of alpha (the engine's co-movement test tells the two apart). */
+  octave: { lowUv: 6.5, highUv: 3.2, highWidthHz: 1.2 },
   /** The simulator's tour, seconds. One cycle shows every state the app can show. */
   tour: {
     cycleS: 300,
     /** Alpha present between these times; before and after there is no rhythm at all. */
     alpha: [20, 285],
-    /** The octave partner (twice alpha) is present in these stretches. */
+    /** The octave partners (alpha / 2 and alpha x 2) are present in these stretches. */
     octave: [[70, 130], [190, 270]],
-    /** The golden ratio partner (alpha / 1.618) is present in this stretch. */
+    /** The golden ratio partners (alpha x 1.618 and x 2.618) are present in this stretch. */
     golden: [[130, 270]],
     edgeS: 6,
-    partnerThetaUv: 4.6,
     partnerBetaUv: 3.2,
     partnerBetaWidthHz: 1.2,
+    /** Each stretch is a two-step cascade (three peaks), which is what the live screen calls a
+     *  cascade: octave 5, 10, 20 Hz; golden ratio 10, 16.18, 26.18 Hz (upwards, so that with both
+     *  on, the golden ratio partners do not crowd the 5 Hz octave partner). */
+    partnerLowUv: 6.5,
+    partnerGoldenHiUv: 3.4,
+    partnerGoldenTopUv: 2.6,
   },
 } as const;
 
-export type Persona = 'resting' | 'golden' | 'tour';
+export type Persona = 'resting' | 'alpha' | 'golden' | 'octave' | 'tour';
 export type Contact = 'good' | 'bad-ear' | 'left-ear-off' | 'noisy' | 'flat' | 'railed' | 'blinks' | 'jaw' | 'off-head';
 
 export interface SignalOptions {
   seed?: number;
   /** resting: alpha, a theta rhythm at 6.6 Hz, a weak beta. Nothing is planted at the golden ratio.
-   *  golden: the same, with theta planted at alpha / 1.618.
+   *  alpha: alpha alone, no other rhythm.
+   *  golden: alpha with theta planted at alpha / 1.618 and beta at alpha x 1.618.
+   *  octave: alpha with partners planted at alpha / 2 and alpha x 2, and no other rhythm.
    *  tour: the simulator's scripted cycle (SIM.tour). */
   persona?: Persona;
   /** Natural blinks on the forehead sensors. */
@@ -126,6 +140,8 @@ export interface Signal {
   motion(acc: number[], gyro: number[]): void;
   persona: Persona;
   contact: Contact;
+  /** Seconds of EEG at which the tour's cycle starts (a scene switched on mid-stream starts at its beginning). */
+  tourFrom: number;
   /** Scale of the alpha rhythm (eyes closed above 1, eyes open below 1). Not used by the tour. */
   alphaGain: number;
   blinks: boolean;
@@ -269,6 +285,9 @@ export function createSignal(opts: SignalOptions = {}): Signal {
   const theta = rhythm(SIM.theta, seed + 12);
   const beta = rhythm(SIM.beta, seed + 13);
   const tourBeta = rhythm({ ...SIM.beta, widthHz: SIM.tour.partnerBetaWidthHz, wanderHz: 0.1 }, seed + 14);
+  const octLow = rhythm({ ...SIM.theta, hz: SIM.alpha.hz / 2 }, seed + 15);
+  const octHigh = rhythm({ ...SIM.beta, widthHz: SIM.octave.highWidthHz, wanderHz: 0.1 }, seed + 16);
+  const goldTop = rhythm({ ...SIM.beta, hz: SIM.alpha.hz * GOLDEN * GOLDEN, widthHz: SIM.octave.highWidthHz, wanderHz: 0.1 }, seed + 17);
 
   // ---- artifacts ----
   let n = 0;
@@ -294,7 +313,7 @@ export function createSignal(opts: SignalOptions = {}): Signal {
   const turn = [0, 1, 2].map(() => slow(0.5, M, move.gauss));
 
   const tourGains = (tt: number) => {
-    const T = SIM.tour, s = tt % T.cycleS;
+    const T = SIM.tour, s = (((tt - self.tourFrom) % T.cycleS) + T.cycleS) % T.cycleS;
     return {
       alpha: inWindows(s, [T.alpha], T.edgeS),
       theta: inWindows(s, T.golden, T.edgeS),
@@ -305,6 +324,7 @@ export function createSignal(opts: SignalOptions = {}): Signal {
   const self: Signal = {
     persona: opts.persona ?? 'resting',
     contact: 'good',
+    tourFrom: 0,
     alphaGain: 1,
     blinks: opts.blinks ?? false,
     muscle: opts.muscle ?? false,
@@ -327,14 +347,29 @@ export function createSignal(opts: SignalOptions = {}): Signal {
       if (p === 'tour') {
         const g = tourGains(t);
         alpha.add(out, g.alpha, null, SIM.alpha.rmsUv);
-        theta.add(out, g.theta, alpha.hz / GOLDEN, SIM.tour.partnerThetaUv);
+        theta.add(out, 0, null, 0);
         tourBeta.add(out, g.beta, alpha.hz * 2, SIM.tour.partnerBetaUv);
         beta.add(out, 0, null, 0);
-      } else {
+        octLow.add(out, g.beta, alpha.hz / 2, SIM.tour.partnerLowUv);
+        octHigh.add(out, g.theta, alpha.hz * GOLDEN, SIM.tour.partnerGoldenHiUv);
+        goldTop.add(out, g.theta, alpha.hz * GOLDEN * GOLDEN, SIM.tour.partnerGoldenTopUv);
+      } else if (p === 'octave') {
         alpha.add(out, self.alphaGain, null, SIM.alpha.rmsUv);
-        theta.add(out, 1, p === 'golden' ? alpha.hz / GOLDEN : null, p === 'golden' ? SIM.goldenThetaUv : SIM.theta.rmsUv);
-        beta.add(out, 1, null, SIM.beta.rmsUv);
+        octLow.add(out, 1, alpha.hz / 2, SIM.octave.lowUv);
+        octHigh.add(out, 1, alpha.hz * 2, SIM.octave.highUv);
+        goldTop.add(out, 0, null, 0);
+        theta.add(out, 0, null, 0);
+        beta.add(out, 0, null, 0);
         tourBeta.add(out, 0, null, 0);
+      } else {
+        const others = p === 'alpha' ? 0 : 1, golden = p === 'golden';
+        alpha.add(out, self.alphaGain, null, SIM.alpha.rmsUv);
+        theta.add(out, others, golden ? alpha.hz / GOLDEN : null, golden ? SIM.goldenThetaUv : SIM.theta.rmsUv);
+        beta.add(out, golden ? 0 : others, null, SIM.beta.rmsUv);
+        tourBeta.add(out, 0, null, 0);
+        octLow.add(out, 0, null, 0);
+        octHigh.add(out, golden ? 1 : 0, golden ? alpha.hz * GOLDEN : null, SIM.goldenBetaUv);
+        goldTop.add(out, 0, null, 0);
       }
 
       // Blinks: forehead sensors move together, the ears see a trace of the opposite sign.

@@ -189,8 +189,41 @@ describe('in-app simulator scenes', () => {
   it('"Realistic" is the default scene', async () => {
     const { SIM_SCENES, createSimMuse } = await import('./simMuse');
     expect(SIM_SCENES[0]).toEqual({ id: 'realistic', label: 'Realistic' });
-    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'golden', 'tour']);
+    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'alpha', 'golden', 'octave', 'tour']);
     const sim = createSimMuse();
+    expect(sim.scene).toBe('realistic');
     sim.stop();
+  });
+
+  it('changes scene while streaming: the same head carries on with the new rhythms', async () => {
+    const { createSimMuse } = await import('./simMuse');
+    const sim = createSimMuse({ scene: 'alpha' });
+    expect(sim.scene).toBe('alpha');
+    sim.setScene('octave');
+    expect(sim.scene).toBe('octave');
+    sim.setScene('tour');
+    expect(sim.scene).toBe('tour');
+    sim.stop();
+  });
+
+  it('alpha and octave personas plant what they say, and leave the other personas unchanged', () => {
+    const peak = (persona: 'alpha' | 'octave' | 'resting', lo: number, hi: number) => {
+      // Power at the TP9 sensor in a band, by a plain DFT of 16 s.
+      const sig = createSignal({ seed: 9, persona });
+      const n = 256 * 16, x: number[] = [], o = [0, 0, 0, 0];
+      for (let i = 0; i < n; i++) { sig.eeg(o); x.push(o[0]); }
+      let p = 0;
+      for (let k = Math.round(lo * 16); k <= Math.round(hi * 16); k++) {
+        let re = 0, im = 0;
+        for (let i = 0; i < n; i++) { const a = (2 * Math.PI * k * i) / n; re += x[i] * Math.cos(a); im -= x[i] * Math.sin(a); }
+        p += re * re + im * im;
+      }
+      return p;
+    };
+    // Octave: partners at 5 and 20 Hz stand well above the alpha-only head there.
+    expect(peak('octave', 4.6, 5.4)).toBeGreaterThan(3 * peak('alpha', 4.6, 5.4));
+    expect(peak('octave', 19.2, 20.8)).toBeGreaterThan(3 * peak('alpha', 19.2, 20.8));
+    // Alpha only: no theta rhythm at 6.6 Hz, which the resting head has.
+    expect(peak('resting', 6.2, 7.0)).toBeGreaterThan(2 * peak('alpha', 6.2, 7.0));
   });
 });

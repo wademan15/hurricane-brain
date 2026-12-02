@@ -13,7 +13,7 @@ describe('FrameBinder', () => {
     const tone = b.traceAll().find((t) => t.element === 'tone');
     expect(tone?.fields['fast.tracks[id=3].freq.v']).toBe(10.21);
     expect(tone?.mapping).toContain('326.72 Hz = 10.210 Hz x 32');
-    expect(tone?.smoothing).toContain('tau 150 ms');
+    expect(tone?.smoothing).toContain('tau 800 ms');
     const bed = b.traceAll().find((t) => t.element === 'bed');
     expect(bed?.fields['slow.spectra[site=temporal].bands.alpha.above_bg_db.v']).toBe(2);
   });

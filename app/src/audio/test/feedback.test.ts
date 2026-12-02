@@ -23,7 +23,7 @@ import {
 } from '../settings.ts';
 import { createSoundscape } from '../soundscapes.ts';
 import { SynthCore } from '../synth-core.ts';
-import { SR, centroid, fastFrame, heartFrame, maxAbs, maxDiff, rms, slice, slowFrame, spectrum } from './helpers.ts';
+import { DRY, SR, centroid, fastFrame, heartFrame, maxAbs, maxDiff, rms, slice, slowFrame, spectrum } from './helpers.ts';
 
 // Long offline renders.
 vi.setConfig({ testTimeout: 120_000 });
@@ -51,6 +51,7 @@ function renderFb(
   settings: AudioSettingsPatch = {},
   opts: { frames?: (t: number, tick: number) => Frame[]; at?: At[]; setup?: (core: SynthCore) => void } = {},
 ): FbRender {
+  settings = { ...DRY, ...settings };
   const core = new SynthCore(SR, settings);
   const fb = new FeedbackBinder(settings);
   const binder = new FrameBinder(settings);
@@ -241,6 +242,14 @@ describe('feedback modes', () => {
     const calmInv = renderFb(10, () => mind(0.9), fbSet({ mindInvert: true }));
     const actInv = renderFb(10, () => mind(0.1), fbSet({ mindInvert: true }));
     expect(rms(slice(calmInv.left, 6, 10))).toBeGreaterThan(rms(slice(actInv.left, 6, 10)) * 1.4);
+  });
+
+  it('program mode: the program reward settles the soundscape, and a gate fades it out', () => {
+    const fb = new FeedbackBinder({ feedback: { mode: 'program' } });
+    expect(fb.handle({ programReward: 0.8, programGated: false }).scape).toBeCloseTo(0.2);
+    expect(fb.handle({ programReward: 0.1 }).scape).toBeCloseTo(0.9);
+    expect(fb.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
+    expect(fb.handle({ mindIndex: 0.9 }).scape).toBeNull();
   });
 
   it('mind zone is used when the index is missing', () => {

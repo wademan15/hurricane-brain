@@ -14,10 +14,13 @@ import { FIT_GAP_S } from '../state/fit';
 import { signalOf, type Chain, type LiveSignal } from '../state/liveSignal';
 import { AlignTrio } from './AlignTrio';
 import { BandStrip } from './BandStrip';
+import { SCOPE_SECONDS } from '../state/scope';
+
+const fmtSpan = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)} min`);
 
 const BANDS: BandName[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
 /** Band history kept for the over-time chart: this many slow frames. */
-const HISTORY_FRAMES = 120;
+const HISTORY_FRAMES = 960; // four minutes at the 250 ms slow update
 /** Trace scale: ± this many µV fills a row (display only). */
 const TRACE_UV = 100;
 
@@ -26,7 +29,7 @@ const css = (el: Element, name: string, dflt: string) => getComputedStyle(el).ge
 function sizeCanvas(c: HTMLCanvasElement): { ctx: CanvasRenderingContext2D; w: number; h: number } | null {
   const ctx = c.getContext('2d');
   if (!ctx) return null;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
   const w = c.clientWidth;
   const h = c.clientHeight;
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
@@ -54,8 +57,11 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
       if (!s) return;
       const { ctx, w, h } = s;
       const nc = scope.channels.length;
-      if (!nc || scope.head === 0) return;
-      const rowH = h / nc;
+      // No measured frame now (headset lost): the old waves go, rather than freeze on screen.
+      if (!nc || scope.head === 0 || sensors.length === 0) return;
+      // The bottom strip holds the scale, so it never sits on a wave.
+      const scaleH = 16;
+      const rowH = (h - scaleH) / nc;
       const ink = css(c, '--accent', '#6FE0D2');
       const grid = css(c, '--glass-edge', 'rgba(255,255,255,0.08)');
       for (let ch = 0; ch < nc; ch++) {
@@ -91,6 +97,26 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
+      // Scale: one second across, 50 µV up (display only, from SCOPE_SECONDS and TRACE_UV), in its own strip.
+      const sec = w / SCOPE_SECONDS;
+      const uv = (50 / TRACE_UV) * (rowH * 0.45);
+      const dim = css(c, '--dim', '#9AA');
+      const yb = h - 3;
+      ctx.strokeStyle = dim;
+      ctx.fillStyle = dim;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(w - 2 - sec, yb);
+      ctx.lineTo(w - 2, yb);
+      ctx.moveTo(4, yb);
+      ctx.lineTo(4, yb - Math.min(uv, scaleH - 2));
+      ctx.stroke();
+      ctx.font = `12px ${css(c, '--font-num', 'system-ui')}`;
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = 'right';
+      ctx.fillText('1 s', w - 8 - sec, h);
+      ctx.textAlign = 'left';
+      ctx.fillText(uv > scaleH - 2 ? `${Math.round((50 * (scaleH - 2)) / uv)} µV` : '50 µV', 9, h);
     };
     const off = scope.subscribe(() => {
       setNames((prev) => (prev.length === scope.channels.length && prev.every((p, i) => p === scope.channels[i]) ? prev : scope.channels.slice()));
@@ -129,24 +155,46 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
   );
 }
 
-/** Each band's power above background over the last HISTORY_FRAMES slow frames. */
-function useBandHistory(): (Record<BandName, number | null> | null)[] {
+/**
+ * Each band's power above background over the last HISTORY_FRAMES slow frames. Kept per frame
+ * source for the life of the page (a new session's clock starting again clears it), so changing
+ * density or look shows what was already measured.
+ */
+type BandRow = { t: number; b: Record<BandName, number | null> | null };
+const bandStores = new WeakMap<object, { rows: BandRow[]; lastT: number; listeners: Set<() => void> }>();
+function bandStore(hub: { subscribe: (f: (fr: { kind: string }) => void) => () => void }) {
+  let st = bandStores.get(hub);
+  if (!st) {
+    const s2 = { rows: [] as BandRow[], lastT: -Infinity, listeners: new Set<() => void>() };
+    hub.subscribe((f) => {
+      if (f.kind !== 'slow') return;
+      const fr = f as SlowFrame;
+      if (fr.t < s2.lastT) s2.rows = [];
+      s2.lastT = fr.t;
+      s2.rows = s2.rows.length >= HISTORY_FRAMES ? [...s2.rows.slice(s2.rows.length - HISTORY_FRAMES + 1), { t: fr.t, b: signalOf(fr).bands }] : [...s2.rows, { t: fr.t, b: signalOf(fr).bands }];
+      s2.listeners.forEach((l) => l());
+    });
+    bandStores.set(hub, s2);
+    st = s2;
+  }
+  return st;
+}
+function useBandHistory(since: number | null): (Record<BandName, number | null> | null)[] {
   const { controller } = useServices();
-  const [hist, setHist] = useState<(Record<BandName, number | null> | null)[]>([]);
-  useEffect(
-    () =>
-      controller.hub.subscribe((f) => {
-        if (f.kind !== 'slow') return;
-        const b = signalOf(f as SlowFrame).bands;
-        setHist((h) => (h.length >= HISTORY_FRAMES ? [...h.slice(h.length - HISTORY_FRAMES + 1), b] : [...h, b]));
-      }),
-    [controller],
-  );
+  const st = bandStore(controller.hub);
+  const pick = () => st.rows.filter((r) => since === null || r.t >= since).map((r) => r.b);
+  const [hist, setHist] = useState(pick);
+  useEffect(() => {
+    const on = () => setHist(pick());
+    st.listeners.add(on);
+    on();
+    return () => { st.listeners.delete(on); };
+  }, [st, since]); // eslint-disable-line react-hooks/exhaustive-deps -- pick reads st and since
   return hist;
 }
 
-export function BandHistory() {
-  const hist = useBandHistory();
+export function BandHistory({ since = null }: { since?: number | null }) {
+  const hist = useBandHistory(since);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -156,8 +204,10 @@ export function BandHistory() {
     const { ctx, w, h } = s;
     let max = 6;
     for (const r of hist) if (r) for (const b of BANDS) if (r[b] !== null && r[b]! > max) max = r[b]!;
-    const step = w / (HISTORY_FRAMES - 1);
-    const x0 = w - (hist.length - 1) * step;
+    // Fills from the left: until four minutes are measured the lines span what there is.
+    const plotW = w - 50;
+    const step = plotW / Math.max(hist.length - 1, 40);
+    const x0 = 0;
     const colors: Record<BandName, string> = {
       delta: css(c, '--octave', '#8F8CEE'),
       theta: css(c, '--both', '#CDB2F8'),
@@ -180,10 +230,24 @@ export function BandHistory() {
       });
       ctx.stroke();
     }
+    // Each line named at its latest value when there is room; otherwise the key below names them.
+    if (h < 5 * 13) return;
+    const last = hist[hist.length - 1];
+    const ends = BANDS.map((b) => ({ b, v: last?.[b] ?? null })).filter((e) => e.v !== null)
+      .map((e) => ({ b: e.b, y: h - 4 - (Math.max(0, e.v!) / max) * (h - 8) })).sort((a, b2) => a.y - b2.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 12) ends[i].y = ends[i - 1].y + 12;
+    const over = ends.length ? Math.max(0, ends[ends.length - 1].y - (h - 6)) : 0;
+    ctx.font = `12px ${css(c, '--font-body', 'system-ui')}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    for (const e of ends) {
+      ctx.fillStyle = colors[e.b];
+      ctx.fillText(e.b, x0 + (hist.length - 1) * step + 6, Math.max(7, e.y - over));
+    }
   }, [hist]);
   return (
-    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last couple of minutes. Gold is alpha, violet is delta, lilac is theta, teal is beta, green is gamma.">
-      <div className="deck-h">Bands over time</div>
+    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last four minutes. Gold is alpha, violet is delta, lilac is theta, teal is beta, green is gamma.">
+      <div className="deck-h">Bands over time{hist.length > 1 ? <span className="deck-sub"> · last {fmtSpan(hist.length * 0.25)}</span> : null}</div>
       <canvas ref={ref} className="bands-canvas" role="img" aria-label="Band power above background over time" />
       <ul className="bands-key" aria-hidden="true">
         {BANDS.map((b) => <li key={b} className={`band-${b}`}><i />{b}</li>)}
@@ -255,7 +319,7 @@ export function HeartRow() {
 const hold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** One measured chain under the spectrum: a rung per member peak, its steps, hold time and chance. */
-function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain | null; chance: number | null }) {
+export function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain | null; chance: number | null }) {
   const name = kind === 'phi' ? 'Golden ratio' : 'Octave';
   const steps = chain && chain.peaks.length > 1 ? chain.peaks.length - 1 : 0;
   return (
@@ -265,7 +329,7 @@ function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain: Chain 
         {(chain?.peaks ?? []).map((f, i) => <i key={i} title={`${f.toFixed(2)} Hz`} />)}
       </span>
       <span className="chain-text">
-        {steps ? `${chain!.peaks.map((f) => f.toFixed(1)).join(' · ')} Hz  ·  ${steps} step${steps === 1 ? '' : 's'}  ·  ${chain!.locked ? 'locked ' : ''}${hold(chain!.heldS)}` : 'no aligned pair'}
+        {steps ? `${chain!.peaks.map((f) => f.toFixed(1)).join(' · ')} Hz  ·  ${steps} step${steps === 1 ? '' : 's'}  ·  ${chain!.locked ? 'locked ' : ''}${hold(chain!.heldS)}` : 'no cascade yet'}
         {chance !== null ? `  ·  chance ${chance.toFixed(2)}` : ''}
       </span>
     </div>

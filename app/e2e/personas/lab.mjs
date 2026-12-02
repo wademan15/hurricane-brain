@@ -92,6 +92,9 @@ export function verdict(frames, t0 = 0, t1 = Infinity) {
     beta: frac((f) => has(f, 13, 30)),
     cleanMean: r(mean(slow.flatMap((f) => f.quality.map((qq) => val(qq.clean_fraction)).filter((x) => x !== null))), 3),
     goldenHolding: frac((f) => f.states.phi.active),
+    /** As the live screen shows it: the state active with at least three confirmed member peaks (two steps). */
+    goldenShown: frac((f) => f.states.phi.active && f.cascades.phi.tracks.filter((id) => conf(f).some((t) => t.id === id)).length >= 3),
+    octaveShown: frac((f) => f.states.octave.active && f.cascades.octave.tracks.filter((id) => conf(f).some((t) => t.id === id)).length >= 3),
     octaveHolding: frac((f) => f.states.octave.active),
     bothHolding: frac((f) => f.states.both.active),
     goldenCloseness: r(mean(pick((f) => f.cascades.phi.closeness)), 3),

@@ -59,15 +59,24 @@ for (const persona of ['resting', 'golden']) {
 // The in-app simulator's scenes exactly as simMuse.ts sets them up (its seed, blinks, jaw bursts).
 {
   const SIM_SEED = +/SIM_SEED = (\d+)/.exec(readFileSync(join(here, '..', '..', 'src', 'device', 'sim', 'params.ts'), 'utf8'))[1];
-  for (const [scene, persona] of [['realistic', 'resting'], ['golden', 'golden']]) {
+  for (const [scene, persona] of [['realistic', 'resting'], ['alpha', 'alpha'], ['golden', 'golden'], ['octave', 'octave']]) {
     const v = verdict(await run({ persona, blinks: true, muscle: true, seed: SIM_SEED }, seconds), SETTLE);
     report.personas[`scene:${scene}`] = [{ seed: SIM_SEED, ...v }];
     console.log(`\nsimulator scene "${scene}" (seed ${SIM_SEED}, blinks, jaw bursts): ${JSON.stringify(v)}`);
     if (scene === 'realistic') {
       check('simulator "Realistic" scene: golden ratio never holds', v.goldenHolding === 0, `holding fraction ${v.goldenHolding}, above chance in ${v.goldenExcess} of frames`);
       check('simulator "Realistic" scene: octave never holds', v.octaveHolding === 0, `holding fraction ${v.octaveHolding}`);
+    } else if (scene === 'alpha') {
+      check('simulator "Alpha only" scene: alpha confirmed in at least 80% of frames', v.alpha >= 0.8, `alpha fraction ${v.alpha}`);
+      check('simulator "Alpha only" scene: nothing holds', v.goldenHolding === 0 && v.octaveHolding === 0, `golden ${v.goldenHolding}, octave ${v.octaveHolding}`);
+    } else if (scene === 'octave') {
+      check('simulator "Octave cascade" scene: octave holds at least a third of the time', v.octaveHolding >= 1 / 3, `holding fraction ${v.octaveHolding}`);
+      check('simulator "Octave cascade" scene: the live screen shows a two-step octave cascade at least a third of the time', v.octaveShown >= 1 / 3, `fraction ${v.octaveShown}`);
+      check('simulator "Octave cascade" scene: golden ratio never holds', v.goldenHolding === 0, `holding fraction ${v.goldenHolding}`);
     } else {
       check('simulator "Golden ratio" scene: golden ratio holds at least a third of the time', v.goldenHolding >= 1 / 3, `holding fraction ${v.goldenHolding}`);
+      check('simulator "Golden ratio" scene: the live screen shows a two-step golden ratio cascade at least a third of the time', v.goldenShown >= 1 / 3, `fraction ${v.goldenShown}`);
+      check('simulator "Golden ratio" scene: octave never holds', v.octaveHolding === 0, `holding fraction ${v.octaveHolding}`);
     }
   }
 }
@@ -76,10 +85,12 @@ for (const persona of ['resting', 'golden']) {
 {
   const C = SIM.tour.cycleS;
   const frames = (await run({ persona: 'tour', muscle: true }, 2 * C)).filter((f) => f.kind === 'slow');
+  // As the live screen labels it: a state counts only with three confirmed member peaks (two steps).
+  const shown = (f, k) => f.states[k].active && f.cascades[k].tracks.filter((id) => f.tracks.some((t) => t.id === id && t.state === 'confirmed')).length >= 3;
   const label = (f) => {
-    if (f.states.both.active) return 'both';
-    if (f.states.phi.active) return 'golden';
-    if (f.states.octave.active) return 'octave';
+    if (shown(f, 'phi') && shown(f, 'octave')) return 'both';
+    if (shown(f, 'phi')) return 'golden';
+    if (shown(f, 'octave')) return 'octave';
     const n = f.tracks.filter((t) => t.state === 'confirmed').length;
     return n === 0 ? 'no peak' : n === 1 ? 'one rhythm' : 'rhythms, nothing holding';
   };

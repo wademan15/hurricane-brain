@@ -1,0 +1,231 @@
+/**
+ * Cue sound synthesis: a pure, deterministic render of one cue into a mono buffer.
+ *
+ * Designed as a safety signal (polyvagal: warm, low, slow-onset, prosodic), never an alarm:
+ *  - every note rises on a raised-cosine fade of at least CUE_LIMITS.minOnsetS and falls on a
+ *    raised-cosine fade of at least minReleaseS, so the cue starts and ends at exact zero;
+ *  - fundamentals stay between 65 and 440 Hz and everything passes two low-pass stages capped at
+ *    2.2 kHz, so there is nothing piercing;
+ *  - the pitch follows a spoken-phrase contour (a gentle fall, a soft rise and fall, or a two-note
+ *    "mm-hm"), the melody of a calm voice;
+ *  - nothing is amplitude-modulated at a steady rate and no two partials are detuned against each
+ *    other, so nothing pulses or beats;
+ *  - the result is normalized to the person's volume under a hard ceiling.
+ */
+
+import { OnePole, Pink, Rng, Svf, TWO_PI } from '../audio/dsp';
+import { CUE_LIMITS, CUE_ROOT_HZ } from './params';
+import { sanitizeCueSound, type CueContour, type CueSound, type CueVoice } from './settings';
+
+interface Note {
+  /** Start, s. */
+  at: number;
+  /** Body length, s (release follows). */
+  len: number;
+  /** Pitch at start and end of the body, semitones from the cue pitch. */
+  st0: number;
+  st1: number;
+  /** Peak level of this note relative to the cue. */
+  amp: number;
+}
+
+/** The notes of a contour over a body of `len` seconds. */
+export function contourNotes(contour: CueContour, len: number): Note[] {
+  switch (contour) {
+    case 'settle':
+      // One tone falling a whole tone, like a relaxed out-breath "mmm".
+      return [{ at: 0, len, st0: 0, st1: -2, amp: 1 }];
+    case 'lilt':
+      // Rises a little then settles below where it began: a warm, questioning "hmm".
+      return [{ at: 0, len: len * 0.45, st0: 0, st1: 2, amp: 1 }, { at: len * 0.4, len: len * 0.6, st0: 2, st1: -1, amp: 0.9 }];
+    case 'call':
+      // Two soft notes, the second a minor third lower: "mm-hm", the sound of someone listening.
+      return [{ at: 0, len: len * 0.5, st0: 0, st1: 0.3, amp: 1 }, { at: len * 0.42, len: len * 0.58, st0: -3, st1: -3.3, amp: 0.85 }];
+    case 'still':
+    default:
+      return [{ at: 0, len, st0: 0, st1: 0, amp: 1 }];
+  }
+}
+
+/** Partials (ratio, level) of each voice. No detuned pairs, so nothing beats. */
+const PARTIALS: Record<Exclude<CueVoice, 'breath'>, [number, number][]> = {
+  hum: [[1, 1], [2, 0.42], [3, 0.2], [4, 0.1], [5, 0.05], [6, 0.025]],
+  flute: [[1, 1], [2, 0.18], [3, 0.06]],
+  strings: [[1, 1], [2, 0.5], [3, 0.33], [4, 0.25], [5, 0.2], [6, 0.16], [7, 0.12], [8, 0.1]],
+  // A singing bowl: its low hum, the warm fundamental, a harmonic body and the bowl's own bright modes.
+  bowl: [[0.5, 0.22], [1, 1], [2, 0.34], [2.76, 0.4], [4, 0.12], [5.4, 0.16]],
+  // A just major triad over the root with a soft octave beneath.
+  chord: [[0.5, 0.45], [1, 1], [5 / 4, 0.7], [3 / 2, 0.6], [2, 0.18]],
+};
+
+/** Raised-cosine rise and release around a body; exact zero at both ends. */
+function env(t: number, rise: number, body: number, release: number): number {
+  if (t <= 0) return 0;
+  if (t < rise) return 0.5 - 0.5 * Math.cos((Math.PI * t) / rise);
+  if (t < body) return 1;
+  const u = (t - body) / release;
+  if (u >= 1) return 0;
+  const c = 0.5 + 0.5 * Math.cos(Math.PI * u);
+  return c * c;
+}
+
+/** Small room: four combs into two allpasses (Schroeder), deterministic. Two with different lengths make a stereo space. */
+class Room {
+  private combs: { buf: Float32Array; i: number; lp: number }[];
+  private aps: { buf: Float32Array; i: number }[];
+  private decay: number;
+  constructor(sr: number, decay: number, spread = 0) {
+    this.decay = decay;
+    this.combs = [0.0297, 0.0371, 0.0411, 0.0437].map((s) => ({ buf: new Float32Array(Math.round((s + spread) * sr)), i: 0, lp: 0 }));
+    this.aps = [0.005, 0.0017].map((s) => ({ buf: new Float32Array(Math.max(1, Math.round((s + spread * 0.3) * sr))), i: 0 }));
+  }
+  run(x: number): number {
+    let y = 0;
+    for (const c of this.combs) {
+      const o = c.buf[c.i];
+      c.lp = o * 0.6 + c.lp * 0.4;
+      c.buf[c.i] = x + c.lp * this.decay;
+      c.i = (c.i + 1) % c.buf.length;
+      y += o;
+    }
+    y *= 0.25;
+    for (const a of this.aps) {
+      const o = a.buf[a.i];
+      const v = y + o * 0.5;
+      a.buf[a.i] = v;
+      a.i = (a.i + 1) % a.buf.length;
+      y = o - v * 0.5;
+    }
+    return y;
+  }
+}
+
+export interface RenderOptions {
+  /** Master cue level 0..1 multiplied into the cue's own volume. */
+  master?: number;
+  seed?: number;
+}
+
+/** Total length of a cue, s: body plus release plus room tail. */
+export function cueDurationS(s: CueSound): number {
+  const c = sanitizeCueSound(s, s);
+  return c.lengthS + Math.max(CUE_LIMITS.minReleaseS, c.lengthS * 0.6) + CUE_LIMITS.roomTailS;
+}
+
+/** Render one cue, mono (the middle of the stereo render), at `sr`. */
+export function renderCue(sound: CueSound, sr: number, opts: RenderOptions = {}): Float32Array {
+  const { l, r } = renderCueStereo(sound, sr, opts);
+  const m = new Float32Array(l.length);
+  for (let i = 0; i < m.length; i++) m[i] = 0.5 * (l[i] + r[i]);
+  return m;
+}
+
+/** Render one cue in stereo at `sr`. The same inputs always give the same samples (rule 4). */
+export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions = {}): { l: Float32Array; r: Float32Array } {
+  const s = sanitizeCueSound(sound, sound);
+  const L = CUE_LIMITS;
+  const release = Math.max(L.minReleaseS, s.lengthS * 0.6);
+  const n = Math.round(cueDurationS(s) * sr);
+  const out = new Float32Array(n);
+  const rootHz = Math.min(L.maxRootHz, Math.max(L.minRootHz, CUE_ROOT_HZ * 2 ** (s.pitchSt / 12)));
+  const notes = contourNotes(s.contour, s.lengthS);
+  const rng = new Rng(opts.seed ?? 7);
+  const lpHz = L.maxLowpassHz - (L.maxLowpassHz - L.minLowpassHz) * s.warmth;
+  const lp1 = new OnePole();
+  const lp2 = new OnePole();
+  lp1.set(lpHz, sr);
+  lp2.set(lpHz * 1.2, sr);
+
+  for (const note of notes) {
+    const start = Math.round(note.at * sr);
+    const rise = Math.min(s.onsetS, note.len * 0.9);
+    const noteRelease = note === notes[notes.length - 1] ? release : Math.max(L.minReleaseS * 0.8, note.len * 0.6);
+    const total = note.len + noteRelease;
+    const len = Math.round(total * sr);
+    if (s.voice === 'breath') {
+      // Soft air through a gentle band that follows the contour, over a quiet low tone.
+      const pink = new Pink();
+      const bp = new Svf();
+      let ph = 0;
+      for (let i = 0; i < len && start + i < n; i++) {
+        const t = i / sr;
+        const u = Math.min(1, t / note.len);
+        const f = rootHz * 2 ** ((note.st0 + (note.st1 - note.st0) * (0.5 - 0.5 * Math.cos(Math.PI * u))) / 12);
+        bp.set(f * 3, 0.9, sr);
+        bp.run(pink.run(rng.white()));
+        ph += (TWO_PI * f) / sr;
+        out[start + i] += (bp.bp * 2.2 + 0.35 * Math.sin(ph)) * env(t, rise, note.len, noteRelease) * note.amp;
+      }
+      continue;
+    }
+    const parts = PARTIALS[s.voice];
+    const phases = parts.map(() => rng.next() * TWO_PI);
+    const breathy = s.voice === 'flute' ? new Pink() : null;
+    const breathBp = breathy ? new Svf() : null;
+    // Bowl partials ring a little longer than the body; strings swell like a slow bow.
+    for (let i = 0; i < len && start + i < n; i++) {
+      const t = i / sr;
+      const u = Math.min(1, t / note.len);
+      const glide = note.st0 + (note.st1 - note.st0) * (0.5 - 0.5 * Math.cos(Math.PI * u));
+      const f = rootHz * 2 ** (glide / 12);
+      let y = 0;
+      for (let k = 0; k < parts.length; k++) {
+        const pf = f * parts[k][0];
+        if (pf > L.maxLowpassHz * 1.6) continue;
+        phases[k] += (TWO_PI * pf) / sr;
+        if (phases[k] > TWO_PI) phases[k] -= TWO_PI;
+        // Upper partials of a bowl fade sooner, like a real bowl after the hand lifts.
+        const decay = s.voice === 'bowl' ? Math.exp(-t * (0.25 + 0.22 * k)) : 1;
+        y += parts[k][1] * decay * Math.sin(phases[k]);
+      }
+      if (breathy && breathBp) {
+        breathBp.set(f * 2, 1.2, sr);
+        breathBp.run(breathy.run(rng.white()));
+        y += breathBp.bp * 0.5;
+      }
+      const e = s.voice === 'strings' ? env(t, rise * 1.3, note.len, noteRelease) : env(t, rise, note.len, noteRelease);
+      out[start + i] += y * e * note.amp;
+    }
+  }
+
+  // Warmth: two low-pass stages, then a stereo room for distance and softness: the dry tone sits
+  // in the middle, each side gets its own room, so the cue sounds as if it is in a quiet space.
+  const roomL = new Room(sr, L.roomDecay, 0);
+  const roomR = new Room(sr, L.roomDecay, 0.0023);
+  const l = new Float32Array(n);
+  const r = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const dry = lp2.run(lp1.run(out[i])) * (1 - L.roomWet);
+    l[i] = dry + roomL.run(dry) * L.roomWet * 2;
+    r[i] = dry + roomR.run(dry) * L.roomWet * 2;
+  }
+
+  // Fade the last 0.5 s of the tail to exact zero (the room may still ring).
+  const tail = Math.round(0.5 * sr);
+  for (let i = 0; i < tail && n - 1 - i >= 0; i++) {
+    const w = 0.5 - 0.5 * Math.cos((Math.PI * i) / tail);
+    l[n - 1 - i] *= w;
+    r[n - 1 - i] *= w;
+  }
+  l[0] = 0;
+  r[0] = 0;
+
+  // Level by loudness, not by peak: the RMS of the sounding part (body and release) meets one
+  // target for every voice, then the hard ceiling still holds.
+  const sounding = Math.min(n, Math.round((s.lengthS + release) * sr));
+  let sum = 0;
+  let peak = 0;
+  for (let i = 0; i < n; i++) {
+    if (i < sounding) sum += 0.5 * (l[i] * l[i] + r[i] * r[i]);
+    peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
+  }
+  const rms = Math.sqrt(sum / Math.max(1, sounding));
+  const level = s.volume * Math.min(1, Math.max(0, opts.master ?? 1));
+  let g = rms > 0 ? (L.maxPeak * L.targetRmsRel * level) / rms : 0;
+  if (peak * g > L.maxPeak * level) g = (L.maxPeak * level) / peak;
+  for (let i = 0; i < n; i++) {
+    l[i] *= g;
+    r[i] *= g;
+  }
+  return { l, r };
+}

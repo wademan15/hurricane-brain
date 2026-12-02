@@ -88,7 +88,7 @@ export function PulseQuality({ pulse }: { pulse: PulseView }) {
       <span className={`dot ${tone === 'ok' ? 'ok' : tone === 'warn' ? 'bad' : ''}`} aria-hidden="true" />
       <div style={{ flex: 1 }}>
         <div className="row split">
-          <strong>{FIT_COPY.pulseTitle} <span className="dim small">{pulse.source === 'headset_ppg' ? 'forehead, headset' : pulse.source.replace('_', ' ')}</span></strong>
+          <strong>{FIT_COPY.pulseTitle} <span className="dim small">{pulse.source === 'headset_ppg' ? 'forehead, headset' : pulse.source === 'none' ? 'waiting for the headset\'s pulse sensor' : pulse.source.replace('_', ' ')}</span></strong>
           <Badge tone={tone}>{v === null ? 'not measured' : `quality ${Math.round(v * 100)}%`}</Badge>
         </div>
         <div className="small">{v === null ? `${FIT_COPY.pulseNone} ${reasonPlain(pulse.quality.why)}.` : v >= PULSE_READABLE_AT ? FIT_COPY.pulseGood : FIT_COPY.pulsePoor}</div>
@@ -174,7 +174,7 @@ export function FitCoach({
         <h3>Quick fit tips</h3>
         <ul>{GENERAL_FIT_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         <details open={smallHead}>
-          <summary>Smaller heads and children</summary>
+          <summary>Smaller heads</summary>
           <ul>{SMALL_HEAD_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         </details>
       </Card>

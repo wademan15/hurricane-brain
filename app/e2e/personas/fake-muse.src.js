@@ -5,7 +5,9 @@
 //
 // Control from tests through window.__fm. Set fm.mode at any time:
 //   good        the default person: alpha, theta at 6.6 Hz, a weak beta. NOT golden.
-//   golden      the same person with theta planted at alpha / 1.618.
+//   golden      alpha with theta planted at alpha / 1.618 and beta at alpha x 1.618.
+//   alpha       alpha alone, no other rhythm.
+//   octave      alpha with partners planted at alpha / 2 and alpha x 2.
 //   blinkyGood  good contact, natural blinks (110 to 250 uV) on AF7 and AF8.
 //   bad-ear | left-ear-off | noisy | flat | railed | blinks | jaw | off-head   contact faults.
 // and three that change the link, with the default person on it:
@@ -24,7 +26,7 @@ const fm = (window.__fm = {
   set mode(m) {
     mode = m;
     const s = headset.signal;
-    s.persona = m === 'golden' ? 'golden' : 'resting';
+    s.persona = m === 'golden' || m === 'alpha' || m === 'octave' ? m : 'resting';
     s.blinks = m === 'blinkyGood';
     s.contact = CONTACTS.includes(m) ? m : 'good';
     fm.bursty = m === 'bursty';
