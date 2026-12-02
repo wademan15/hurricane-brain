@@ -33,6 +33,20 @@ export const TRAINING_PARAMS = {
    */
   fitHoldToleranceS: 1,
 
+  // --- First session (the hand-off from the first run). Provisional, product team, 1 Dec 2026.
+  /** Length of the first free session, seconds. */
+  firstSessionS: 300,
+  /** The "Blink." cue moves on after a measured blink on a brow sensor, or after this many seconds. */
+  firstBlinkWaitS: 6,
+  /** ...but not before this many seconds, so a blink from before the cue (still in the slow window) does not skip it. */
+  firstBlinkMinS: 2,
+  /** The "Soften your face." cue moves on after this many seconds with no muscle artifact on any sensor. */
+  firstSoftenQuietS: 4,
+  /** ...or after this many seconds at most. */
+  firstSoftenMaxS: 12,
+  /** The cues leave this long after "Close your eyes." if no alignment state has started. */
+  firstEyesHoldS: 60,
+
   // --- Thresholds and adaptation
   /** Default success band for feedback (fraction of clean time in target). */
   successBandLo: 0.6,

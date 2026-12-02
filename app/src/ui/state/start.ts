@@ -7,7 +7,7 @@ import { getProgram } from '../../training';
 import type { ModeRequest, ProgramRequest } from '../session/plan';
 import { useController, useServices, useSettings } from './app';
 
-export type PendingStart = { kind: 'free' } | { kind: 'program'; req: ProgramRequest } | { kind: 'mode'; req: ModeRequest };
+export type PendingStart = { kind: 'free'; first?: boolean } | { kind: 'program'; req: ProgramRequest } | { kind: 'mode'; req: ModeRequest };
 
 
 export function usesHeadset(p: PendingStart): boolean {
@@ -22,7 +22,7 @@ export function useStarter(navigate: (to: string) => void) {
   const startNow = useCallback(
     async (p: PendingStart) => {
       pending.replace(null);
-      if (p.kind === 'free') await controller.startFree();
+      if (p.kind === 'free') await controller.startFree({ first: p.first });
       else if (p.kind === 'mode') await controller.startMode(p.req);
       else await controller.startProgram(p.req);
       navigate('session');
