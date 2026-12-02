@@ -2,6 +2,7 @@
  * Night sounds: the app's soundscapes and sleep stories for nights without the headband.
  * Pick a sound, an optional story and a timer; everything arrives slowly and fades out slowly.
  * The player lives outside the screen, so it keeps playing while the person moves around the app.
+ * A chosen listening sound, not feedback, so rule 1 does not apply (see the note in cues/night.ts).
  */
 
 import { useState, useSyncExternalStore } from 'react';
