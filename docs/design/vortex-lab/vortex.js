@@ -189,7 +189,7 @@ Fld field(float rho, float theta, vec2 rhat) {
   f.turb = turb;
   f.dens = max(lam, turb * 0.8);
   f.lam = lam;
-  f.ring = ss(0.18, 0.75, dye.g);
+  f.ring = ss(0.12, 1.10, dye.g) * (0.45 + 0.75 * f.fn + 0.45 * (f.blot - 0.5));
   f.bead = ss(0.45, 0.9, f.arm) * ss(0.30, 0.8, dye.g) * u_both;
   // Relief from the screen-space gradient of the structure.
   vec2 gr = vec2(dFdx(f.dens), dFdy(f.dens)) * 9.0;
@@ -257,7 +257,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col += vec3(0.92, 0.95, 1.0) * s * (0.25 + 2.0 * d);
     float bulge = exp(-t * 7.0) * ss(0.0, 0.05, t);
     col += vec3(1.0, 0.70, 0.36) * bulge * 1.7 * a * f.arm * (0.75 + 0.5 * f.fn);
-    col += vec3(1.0, 0.80, 0.50) * f.ring * env * 0.7 * a;
+    col += vec3(1.0, 0.80, 0.50) * f.ring * env * 1.2 * a;
   } else if (f.k > 1.5) {
     // Hurricane on a planet: central dense overcast with a sharp eye, rain bands, open ocean.
     vec3 ocean = vec3(0.0030, 0.015, 0.050) * (0.7 + 0.7 * f.fn);
@@ -273,7 +273,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     vec3 cloud = mix(vec3(0.10, 0.16, 0.30), lit0, sat(mix(0.55, tops, armShare)));
     cloud = mix(cloud, vec3(0.30, 0.40, 0.56), ss(0.62, 0.30, cover + puff * 0.8) * 0.6);
     col = mix(ocean * (1.0 - 0.55 * sat(cover * 1.3)), cloud, c);
-    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.45 * a * (1.0 - c * 0.6);
+    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.9 * a * (1.0 - c * 0.6);
     float limb = ss(0.955, 0.99, t);
     col = mix(col, vec3(0.04, 0.20, 0.60), limb * 0.6);
     col *= 1.0 - ss(0.985, 0.998, t);
@@ -295,7 +295,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col += vec3(0.78, 0.94, 1.0) * spec * 1.5 * env;
     float foam = ss(0.50, 0.95, h * (0.20 + 1.5 * f.fil * (0.5 + f.fn))) * ss(0.75, 0.12, t);
     col = mix(col, vec3(0.84, 0.95, 0.97), foam * 0.9);
-    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.4 * a;
+    col += vec3(1.0, 0.82, 0.5) * f.ring * 0.8 * a;
     // The throat.
     col *= mix(1.0, ss(0.0, 0.30, t), 0.97 * a);
   } else {
@@ -318,7 +318,7 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     cc = mix(vec3(0.5, 0.6, 1.0), cc, f.order);
     col = vec3(0.0, 0.002, 0.006);
     col += cc * p * 0.50 + cc * dots * 0.8 + vec3(0.9, 0.95, 1.0) * p * p * 0.6;
-    col += vec3(1.0, 0.82, 0.5) * f.ring * radial * 0.5 * a;
+    col += vec3(1.0, 0.82, 0.5) * f.ring * radial * 0.9 * a;
     float na = u_pres * step(0.5, u_ringN);
     col += vec3(1.0, 0.66, 0.30) * (exp(-pow(rr / 0.30, 2.0)) * 3.5 + exp(-rr * 2.2) * 0.35) * na;
     col += vec3(1.0, 0.95, 0.85) * exp(-pow(rr / 0.10, 2.0)) * 4.0 * na;
@@ -627,7 +627,7 @@ void main() {
     LAMBDA_0: 0.03, LAMBDA_SUB: 0.25, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
-    UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.02, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
+    UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
     PENT_GAIN: 0.2, WELL_GAIN: 0.5, WELL_OFFSET: Math.log((5 / 3) / ((1 + Math.sqrt(5)) / 2)), STEP_HZ: 64, MG_LEVELS: 6, MG_CYCLES: 2, MG_SMOOTH: 2, MG_COARSE: 24,
   };
   var BAND_EDGES = [1, 4, 8, 13, 45];                 // delta, theta, alpha, beta+gamma
