@@ -27,7 +27,7 @@
  * training layer never holds a value past its stated hold time (spec rule 2.1).
  */
 
-import type { BandName, FastFrame, HeartFrame, Measured, Reason, SiteComparison, SlowFrame, Track } from '../engine/frames';
+import type { BandName, FastFrame, HeartFrame, Measured, Reason, SiteComparison, SiteSpectrum, SlowFrame, Track } from '../engine/frames';
 import { TRAINING_PARAMS } from './params';
 
 export type FrameKind = 'slow' | 'fast' | 'heart';
@@ -144,6 +144,32 @@ function splitDiff(inner: string): [string, string] {
   throw new FieldPathError(`diff() needs two arguments: '${inner}'`);
 }
 
+
+/**
+ * Mean power above the fitted background over [lo, hi) Hz: 10 log10(sum psd / sum bg), the same
+ * ratio as the engine's band summaries. Standard error from the chi-squared spread of K averaged
+ * estimates over n bins (TRAINING_PARAMS.rangeSeFactor widens it for overlapping tapers).
+ * Null when the range holds too few bins or the fit is missing.
+ */
+export function rangeAboveBg(sp: SiteSpectrum, lo: number, hi: number): Measured {
+  const off = sp.bg_offset.v;
+  const ex = sp.bg_exponent.v;
+  if (off === null || ex === null || !sp.psd.length || !(sp.df > 0)) return nul('not_available');
+  let sumS = 0;
+  let sumBg = 0;
+  let n = 0;
+  for (let j = 0; j < sp.psd.length; j++) {
+    const f = sp.f0 + j * sp.df;
+    if (f < lo || f >= hi || f <= 0) continue;
+    sumS += sp.psd[j];
+    sumBg += 10 ** off / f ** ex;
+    n++;
+  }
+  if (n < TRAINING_PARAMS.rangeMinBins || !(sumBg > 0) || !(sumS > 0)) return nul('not_available');
+  const se = (10 / Math.LN10) * TRAINING_PARAMS.rangeSeFactor / Math.sqrt(Math.max(1, sp.k) * n);
+  return ok(10 * Math.log10(sumS / sumBg), se);
+}
+
 const cache = new Map<string, FieldRef>();
 
 /** Parse and compile a field path. Throws FieldPathError for an unknown path. */
@@ -212,6 +238,34 @@ function compileUncached(path: string): FieldRef {
       if (!sp) return nul('not_available');
       if (sp.why !== 'ok') return nul(sp.why);
       return copy(sp.bands[band][which]);
+    });
+  }
+  // spectra[SITE].range(LO,HI).above_bg_db: power above the fitted background over any band edges,
+  // from the site's PSD and its 1/f fit, the same sum ratio the engine uses for its named bands.
+  if ((m = path.match(/^spectra\[([^\]]+)\]\.range\(([\d.]+),([\d.]+)\)\.above_bg_db$/))) {
+    const site = m[1];
+    const lo = Number(m[2]);
+    const hi = Number(m[3]);
+    if (!(lo > 0 && hi > lo)) throw new FieldPathError(`bad range '${m[2]},${m[3]}'`);
+    return slowRef(path, 'dB', false, (s) => {
+      const sp = s.spectra.find((x) => x.site === site);
+      if (!sp) return nul('not_available');
+      if (sp.why !== 'ok') return nul(sp.why);
+      return rangeAboveBg(sp, lo, hi);
+    });
+  }
+  // spectra[SITE].iaf_range(LO,HI,FLO,FHI).above_bg_db: the same over IAF+LO to IAF+HI, so the band
+  // follows the person's own alpha; FLO to FHI (fixed Hz) while no IAF is set.
+  if ((m = path.match(/^spectra\[([^\]]+)\]\.iaf_range\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)\.above_bg_db$/))) {
+    const site = m[1];
+    const [lo, hi, flo, fhi] = [m[2], m[3], m[4], m[5]].map(Number);
+    if (!(hi > lo && flo > 0 && fhi > flo)) throw new FieldPathError(`bad iaf_range '${m[2]},${m[3]},${m[4]},${m[5]}'`);
+    return slowRef(path, 'dB', false, (s) => {
+      const sp = s.spectra.find((x) => x.site === site);
+      if (!sp) return nul('not_available');
+      if (sp.why !== 'ok') return nul(sp.why);
+      const iaf = s.iaf_hz;
+      return iaf !== null && iaf > 0 ? rangeAboveBg(sp, iaf + lo, iaf + hi) : rangeAboveBg(sp, flo, fhi);
     });
   }
   // spectra[SITE].(bg_exponent|bg_offset)

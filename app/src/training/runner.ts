@@ -207,7 +207,7 @@ export interface RunnerOutput {
     raw: number;
     tauS: number;
     gated: boolean;
-    why: Reason | 'muscle' | 'feedback_off' | 'no_threshold' | null;
+    why: Reason | 'muscle' | 'motion' | 'eyes' | 'feedback_off' | 'no_threshold' | null;
   };
   targets: TargetReading[];
   pacerBpm: number | null;
@@ -388,6 +388,16 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
   const gate = (): { ok: boolean; why: RunnerOutput['reward']['why'] } => {
     const g = plan.gating;
     if (g.fastArtifact && ctx.fast && ctx.now - ctx.fast.t <= P.staleFastS && ctx.fast.artifact) return { ok: false, why: 'artifact' };
+    if (g.stillness) {
+      const h = ctx.heart;
+      const body = h && ctx.now - h.t <= P.staleHeartS ? h.body : undefined;
+      if (!body || body.second_t === null) return { ok: false, why: 'no_data' };
+      if (!body.still) return { ok: false, why: 'motion' };
+    }
+    if (g.eyeArtifact) {
+      const s = ctx.slow;
+      if (s && ctx.now - s.t <= P.staleSlowS && s.quality.some((q) => q.artifacts.includes('blink') || q.artifacts.includes('eye_movement'))) return { ok: false, why: 'eyes' };
+    }
     if (g.channels.length) {
       const s = ctx.slow;
       if (!s || ctx.now - s.t > P.staleSlowS) return { ok: false, why: 'no_data' };

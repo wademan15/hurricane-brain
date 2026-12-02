@@ -102,6 +102,10 @@ export class FeedbackBinder {
     } else if (mode === 'breath') {
       scape = harmony === null ? null : 1 - harmony;
       scapeSrc = `breathHarmony ${r2(harmony)}`;
+    } else if (mode === 'program') {
+      const rew = fin(i.programReward) && i.programGated !== true ? c01(i.programReward) : null;
+      scape = rew === null ? null : 1 - rew;
+      scapeSrc = i.programGated === true ? 'program gated' : `programReward ${r2(rew)}`;
     }
     const scapeMapping =
       mode === 'mind' || mode === 'combined'
@@ -114,7 +118,9 @@ export class FeedbackBinder {
             ? 'position = movement (or 1 - stillness)'
             : mode === 'breath'
               ? 'position = 1 - breath harmony (calmer as breath follows the pacer)'
-              : 'no soundscape in rhythm mode';
+              : mode === 'program'
+                ? 'position = 1 - program reward (the target reached = settled and soft; gated = fades out)'
+                : 'no soundscape in rhythm mode';
     traces.push({
       element: 'soundscape',
       on: scape !== null && outputScape && mode !== 'rhythm',

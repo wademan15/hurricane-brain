@@ -28,21 +28,24 @@ import { Sentic } from './ui/screens/Sentic';
 import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useProfileInfo, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
+import { Signal } from './ui/screens/Signal';
+import { Coupling } from './ui/screens/Coupling';
+import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
 /** Five destinations on every screen size; each opens its first place, and the others sit in a tab row on top. */
 const NAV: { to: string; label: string; icon: string; places: { to: string; label: string }[] }[] = [
   { to: 'home', label: 'Home', icon: 'home', places: [] },
-  { to: 'sessions', label: 'Train', icon: 'sessions', places: [{ to: 'sessions', label: 'Sessions' }, { to: 'programs', label: 'Programs' }, { to: 'sleep', label: 'Sleep' }] },
+  { to: 'sessions', label: 'Train', icon: 'sessions', places: [{ to: 'sessions', label: 'Sessions' }, { to: 'programs', label: 'Programs' }, { to: 'sleep', label: 'Sleep' }, { to: 'sounds', label: 'Night sounds' }] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'History' }] },
-  { to: 'discover', label: 'Explore', icon: 'discover', places: [{ to: 'discover', label: 'Discover' }, { to: 'heart', label: 'Heart' }, { to: 'depths', label: 'Depths' }, { to: 'signatures', label: 'Signatures' }, { to: 'sentic', label: 'Sentic' }] },
+  { to: 'discover', label: 'Explore', icon: 'discover', places: [{ to: 'discover', label: 'Discover' }, { to: 'heart', label: 'Heart' }, { to: 'coupling', label: 'Coupling' }, { to: 'signal', label: 'Signal' }, { to: 'depths', label: 'Depths' }, { to: 'signatures', label: 'Signatures' }, { to: 'sentic', label: 'Sentic' }] },
   { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section)) ?? null;
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions',
+  sleep: 'Sleep', sessions: 'Sessions', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -155,6 +158,15 @@ export function App() {
       break;
     case 'depths':
       screen = <Depths navigate={navigate} />;
+      break;
+    case 'coupling':
+      screen = <Coupling navigate={navigate} />;
+      break;
+    case 'signal':
+      screen = <Signal />;
+      break;
+    case 'sounds':
+      screen = <NightSounds navigate={navigate} />;
       break;
     case 'discover':
       screen = <Discover navigate={navigate} />;

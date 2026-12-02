@@ -75,7 +75,7 @@ export const v = {
   rest: (def = 20): VariableSpec => ({ id: 'rest_s', label: 'Rest between blocks', description: 'A short pause between blocks.', kind: 'number', default: def, min: 10, max: 90, step: 5, unit: 's' }),
   transfer: (def = 120): VariableSpec => ({ id: 'transfer_s', label: 'Transfer block length', description: 'A block with the feedback off, to see whether the skill holds without it.', kind: 'number', default: def, min: 60, max: 300, step: 30, unit: 's' }),
   closing: (def = 60): VariableSpec => ({ id: 'closing_s', label: 'Closing rest', description: 'A quiet minute at the end.', kind: 'number', default: def, min: 30, max: 180, step: 15, unit: 's' }),
-  tau: (def: number, min = 0.5, max = 5): VariableSpec => ({ id: 'reward_tau_s', label: 'Sound response time', description: 'How quickly the sound follows your measurements. This one time constant is the only smoothing between measurement and sound, and it is stored with the session.', kind: 'number', default: def, min, max, step: 0.5, unit: 's' }),
+  tau: (def: number, min = 0.5, max = 5): VariableSpec => ({ id: 'reward_tau_s', label: 'Sound response time', description: 'How quickly the sound follows your measurements. This one time constant is the only smoothing between measurement and sound, and it is stored with the session.', kind: 'number', default: def, min, max, step: min < 0.5 ? 0.1 : 0.5, unit: 's' }),
   muscleGate: (def = 6): VariableSpec => ({ id: 'muscle_gate_db', label: 'Muscle tension allowance', description: 'How far forehead and jaw muscle activity may rise above your baseline before the reward pauses. Lower is stricter.', kind: 'number', default: def, min: 3, max: 12, step: 1, unit: 'dB' }),
   minClean: (def = 0.6): VariableSpec => ({ id: 'min_clean', label: 'Signal quality required', description: 'Share of clean signal needed in the analysis window for reward. Never lowered automatically.', kind: 'number', default: def, min: 0.6, max: 0.9, step: 0.05 }),
   soundscape: (): VariableSpec => ({ id: 'soundscape', label: 'Sound setting', description: 'The base sound under the feedback. Recorded so your profile can learn which setting suits you.', kind: 'choice', default: 'warm_pad', options: [{ value: 'warm_pad', label: 'Warm pad' }, { value: 'water', label: 'Flowing water' }, { value: 'forest', label: 'Forest' }, { value: 'quiet', label: 'Near silence' }] }),
@@ -128,7 +128,7 @@ export function standardSession(opts: { eyes: BlockSpec['eyes']; train: BlockSpe
   return items;
 }
 
-export const standardVariables = (o: { train?: number; blocks?: number; tau: number; tauMax?: number; muscle?: boolean; posture?: string; trainMin?: number; trainMax?: number }): VariableSpec[] => [
+export const standardVariables = (o: { train?: number; blocks?: number; tau: number; tauMin?: number; tauMax?: number; muscle?: boolean; posture?: string; trainMin?: number; trainMax?: number }): VariableSpec[] => [
   v.settle(),
   v.baseline(),
   v.trainBlock(o.train ?? 180, o.trainMin, o.trainMax),
@@ -136,7 +136,7 @@ export const standardVariables = (o: { train?: number; blocks?: number; tau: num
   v.rest(),
   v.transfer(),
   v.closing(),
-  v.tau(o.tau, 0.5, o.tauMax ?? 5),
+  v.tau(o.tau, o.tauMin ?? 0.5, o.tauMax ?? 5),
   ...(o.muscle === false ? [] : [v.muscleGate()]),
   v.minClean(),
   v.soundscape(),

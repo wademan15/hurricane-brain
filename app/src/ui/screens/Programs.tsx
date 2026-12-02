@@ -16,6 +16,7 @@ const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] 
   { title: 'Getting started', blurb: 'Teach the app your signals and find what suits you.', families: ['calibration', 'profiling'] },
   { title: 'Calm and stillness', blurb: 'Quieten the body and raise calm alpha.', families: ['stillness', 'alpha'] },
   { title: 'Deeper states', blurb: 'Slower rhythms, drowsy and dreamlike states.', families: ['theta', 'alpha_theta', 'sleep_onset'] },
+  { title: 'Every band', blurb: 'Your own low beta, bright beta and gamma, each behind gates that keep muscle and movement out.', families: ['beta', 'gamma'] },
   { title: 'Alignment', blurb: 'Golden ratio, octave and left-right balance. Always shown with the chance level.', families: ['alignment', 'hemisphere', 'asymmetry'] },
   { title: 'Daily checks', blurb: 'Morning readiness, the vagal brake test and the heartbeat counting trainer. Measured with the headset\'s pulse sensor.', families: ['assessment'] },
   { title: 'Heart', blurb: 'Breathing rate, heart rhythm, coherence and variability.', families: ['heart', 'brain_heart'] },

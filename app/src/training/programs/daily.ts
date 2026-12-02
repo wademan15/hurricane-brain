@@ -1,7 +1,7 @@
 /**
  * Daily checks and heart practice added from the competitor-gap research
  * (docs/research/competitor-gap-research.md): morning readiness, the vagal brake test, the
- * heartbeat counting trainer, breath patterns, coherence training, kids play and the frontier
+ * heartbeat counting trainer, breath patterns, coherence training and the frontier
  * brain-heart state. All run headset-only: the Muse pulse sensor supplies the heart rhythm
  * (requires.eeg so the headset is connected; heart 'optional' because the strap is not needed).
  */
@@ -207,83 +207,6 @@ export const COHERENCE_TRAINING: Program = program({
   watches: [],
   contraindications: [],
   safetyNotes: [SAFETY.general],
-});
-
-// ------------------------------------------------------------------------------------------ kids
-const KID_SAFETY = 'For children: a grown-up stays nearby. Stop any time. Breathing stays easy; never hold the breath.';
-
-export const KIDS_GARDEN: Program = program({
-  id: 'kids_garden',
-  version: 1,
-  name: 'Heart Garden',
-  family: 'kids',
-  state: 'calm_heart',
-  summary: 'Balloon breaths make the heart garden grow. Short and gentle, made for children.',
-  description: 'A short practice for children aged about 5 to 12. The child breathes in like filling a balloon and out slowly, and the garden on screen grows as their heart rhythm becomes smooth. The garden only moves when the measurement moves. No score is shown to the child; a grown-up summary is kept for the parent. Uses the child preset (faster breathing band).',
-  evidence: { grade: 'B', summary: 'HRV biofeedback and slow breathing have been studied in children and teenagers with encouraging results, mostly in small studies. The garden game itself is our design.', sources: ['Lehrer et al. 2020', 'Shaffer and Ginsberg 2017'] },
-  experimental: false,
-  requires: REQ,
-  targets: [{ id: 'coherence', label: 'Smooth heart', source: 'field', field: H.coherence, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.4 }, adapt: { enabled: true, band: [0.6, 0.8] }, spanSd: 1 } }],
-  combine: 'all',
-  rewardTauS: { var: 'reward_tau_s' },
-  gating: HEART_ONLY,
-  blocks: [
-    b.settle('any', 'Sit comfy and very still, like a statue, while the headband listens for your heartbeat.'),
-    b.baseline('any', 'Breathe normally. The garden is waking up.'),
-    { repeat: { var: 'blocks' }, blocks: [
-      b.train({ eyes: 'any', strategy: 'breath_resonance', pacer: { var: 'pacer_bpm' }, title: 'Balloon breaths', text: 'Breathe in and fill your tummy like a balloon. Now let the air out slowly, slowly. Watch your garden grow.' }),
-      b.rest({ text: 'Wiggle your fingers. Breathe normally.' }),
-    ] },
-    b.closing('Well done. Breathe normally and look at your garden.'),
-  ],
-  bindings: { sound: HEART_SOUND, visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: [H.coherence] },
-  observe: HEART_OBSERVE,
-  variables: [
-    { id: 'pacer_bpm', label: 'Breaths a minute', description: 'Children breathe faster than adults. 8 to 9 a minute suits most children.', kind: 'number', default: 8.5, min: 6, max: 12, step: 0.5, unit: '/min' },
-    v.settle(30), v.baseline(60), v.trainBlock(90, 60, 180), v.blocks(3, 5), v.rest(15), v.closing(30), v.tau(2, 1, 6),
-  ],
-  ladder: false,
-  strategies: { recommended: ['breath_resonance'], usesProfile: false },
-  watches: [],
-  contraindications: [],
-  safetyNotes: [KID_SAFETY, SAFETY.general],
-});
-
-export const KIDS_DRAGON: Program = program({
-  id: 'kids_dragon_breath',
-  version: 1,
-  name: 'Sleepy Dragon',
-  family: 'kids',
-  state: 'calm_heart',
-  summary: 'Long, slow dragon breaths out. The dragon settles as the heart calms.',
-  description: 'For children. Breathe in, then breathe out a long, warm dragon breath. The sound warms as the beat-to-beat swing of the heart grows (vagal tone). Short rounds with wiggle breaks.',
-  evidence: { grade: 'B', summary: 'Longer exhales lean towards calm and raise beat-to-beat variability. The dragon story is our design.', sources: ['Zaccaro et al. 2018'] },
-  experimental: false,
-  requires: REQ,
-  targets: [{ id: 'vagal', label: 'Calm heart', source: 'field', field: H.lnRmssd, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.4 }, adapt: { enabled: true, band: [0.6, 0.8] }, spanSd: 1 } }],
-  combine: 'all',
-  rewardTauS: { var: 'reward_tau_s' },
-  gating: HEART_ONLY,
-  blocks: [
-    b.settle('any', 'Get cosy. Be still like a sleeping dragon.'),
-    b.baseline('any', 'Breathe normally. The dragon is listening.'),
-    { repeat: { var: 'blocks' }, blocks: [
-      b.train({ eyes: 'any', strategy: 'breath_long_exhale', pacer: { var: 'pacer_bpm' }, title: 'Dragon breaths', text: 'Breathe in through your nose. Now breathe out a long, slow, warm dragon breath through your mouth.' }),
-      b.rest({ text: 'Stretch your dragon wings. Breathe normally.' }),
-    ] },
-    b.closing('The dragon is sleepy and calm. Breathe normally.'),
-  ],
-  bindings: { sound: HEART_SOUND, visual: [...HEART_VISUAL, visual('pacer_visual', 'pacer')], display: [H.lnRmssd] },
-  observe: HEART_OBSERVE,
-  variables: [
-    { id: 'pacer_bpm', label: 'Breaths a minute', description: '3 seconds in and 5 out is 7.5 a minute.', kind: 'number', default: 7.5, min: 6, max: 12, step: 0.5, unit: '/min' },
-    v.settle(30), v.baseline(60), v.trainBlock(90, 60, 180), v.blocks(3, 5), v.rest(15), v.closing(30), v.tau(2, 1, 6),
-  ],
-  ladder: false,
-  strategies: { recommended: ['breath_long_exhale'], usesProfile: false },
-  watches: [],
-  contraindications: [],
-  safetyNotes: [KID_SAFETY, SAFETY.general],
 });
 
 // ------------------------------------------------------------------------------------------ frontier
