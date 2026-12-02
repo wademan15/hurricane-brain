@@ -176,39 +176,54 @@ export function stepJaw(acc: JawAcc, slow: SlowFrame, prompted: boolean, maxEmgD
   return { ...acc, promptT, peak, softenAt: acc.softenAt ?? (soften ? slow.t : null), muscleSeen: acc.muscleSeen || muscle };
 }
 
+/**
+ * Passes only when the muscle level rose at least `jawMinRiseDb` above the relaxed reference
+ * recorded before the prompt and the "soften" hint showed. A jaw that was already tense before the
+ * prompt cannot pass on that alone.
+ */
 export function judgeJaw(acc: JawAcc, timedOut: boolean): Omit<StepResult, 'ms'> | null {
   const ref = acc.before.length ? median(acc.before.map(([, v]) => v)) : null;
   const rise = acc.peak !== null && ref !== null ? acc.peak - ref : null;
   const numbers = { referenceDb: ref, peakDb: acc.peak, riseDb: rise, softenAfterS: acc.softenAt !== null && acc.promptT !== null ? acc.softenAt - acc.promptT : null };
-  if (acc.softenAt !== null) return { id: 'jaw', outcome: 'pass', line: rise !== null ? `Muscle up ${rise.toFixed(1)} dB: "soften" shown` : '"Soften" shown', numbers };
+  const up = (r: number) => `Muscle up ${r.toFixed(1)} dB`;
+  if (acc.softenAt !== null && rise !== null && rise >= FC_PARAMS.jawMinRiseDb) return { id: 'jaw', outcome: 'pass', line: `${up(rise)}: "soften" shown`, numbers };
   if (!timedOut) return null;
   if (acc.peak === null) return { id: 'jaw', outcome: 'not_measured', line: 'Muscle not measured', numbers };
-  return { id: 'jaw', outcome: 'note', line: rise !== null ? `Muscle up ${rise.toFixed(1)} dB, no "soften"` : 'No "soften" shown', numbers };
+  if (rise === null) return { id: 'jaw', outcome: 'not_measured', line: 'No relaxed reference', numbers };
+  if (rise < FC_PARAMS.jawMinRiseDb) return { id: 'jaw', outcome: 'fail', line: `${up(rise)}, under ${FC_PARAMS.jawMinRiseDb} dB`, numbers };
+  return { id: 'jaw', outcome: 'note', line: `${up(rise)}, no "soften"`, numbers };
 }
 
 // ---- 4c Blink hard ten times ------------------------------------------------------------------
 
 export interface BlinkAcc {
   hold: FitHold;
-  /** The fit ring was running and started again from zero. */
+  /** The fit hold was running and started again from zero. */
   resets: number;
   frames: number;
+  /** Slow frames with a blink flagged at a forehead sensor (AF7 or AF8). */
   blinkFrames: number;
 }
 export const NO_BLINK: BlinkAcc = { hold: NO_HOLD, resets: 0, frames: 0, blinkFrames: 0 };
+const FOREHEAD = ['AF7', 'AF8'];
 
 export function stepBlink(acc: BlinkAcc, slow: SlowFrame, maxEmgDb: number): BlinkAcc {
   const hold = stepFitHold(acc.hold, slow, maxEmgDb);
   const reset = acc.hold.goodSinceT !== null && (hold.goodSinceT === null || hold.goodSinceT !== acc.hold.goodSinceT);
-  const blink = fitQuality(slow).some((q) => q.artifacts.includes('blink') || q.artifacts.includes('eye_movement'));
+  const blink = slow.quality.some((q) => FOREHEAD.includes(q.name) && q.artifacts.includes('blink'));
   return { hold, resets: acc.resets + (reset ? 1 : 0), frames: acc.frames + 1, blinkFrames: acc.blinkFrames + (blink ? 1 : 0) };
 }
 
+/**
+ * Blinks must be seen at the forehead (so the detector works) and the fit hold must survive them
+ * (so blinking does not throw away a good fit): at most `blinkMaxResets` restarts.
+ */
 export function judgeBlink(acc: BlinkAcc): Omit<StepResult, 'ms'> {
   const numbers = { ringResets: acc.resets, blinkFrames: acc.blinkFrames };
   if (!acc.frames) return { id: 'blink', outcome: 'not_measured', line: 'Contact not measured', numbers };
-  const seen = acc.blinkFrames > 0 ? 'blinks seen' : 'no blinks seen';
-  return { id: 'blink', outcome: 'note', line: `Ring reset ${acc.resets} ${acc.resets === 1 ? 'time' : 'times'}, ${seen}`, numbers };
+  if (acc.blinkFrames < FC_PARAMS.blinkMinFrames) return { id: 'blink', outcome: 'fail', line: 'No blinks seen at the forehead', numbers };
+  if (acc.resets > FC_PARAMS.blinkMaxResets) return { id: 'blink', outcome: 'fail', line: `Blinks seen, fit reset ${acc.resets}×`, numbers };
+  return { id: 'blink', outcome: 'pass', line: acc.resets ? `Blinks seen, fit reset ${acc.resets}×` : 'Blinks seen, fit held', numbers };
 }
 
 // ---- 5 Eyes -----------------------------------------------------------------------------------
@@ -217,45 +232,91 @@ export type EyesPhase = 'open' | 'closed' | 'reopen';
 
 /** 8-12 Hz power above the fitted background at the temporal pair (else all sensors), dB, or null. */
 export function alphaDb(slow: SlowFrame): number | null {
+  return alphaMeasured(slow)?.v ?? null;
+}
+
+/** The same value with the engine's standard error (null when it gives none). */
+export function alphaMeasured(slow: SlowFrame): { v: number; se: number | null } | null {
   const sp = slow.spectra.find((s) => s.site === 'temporal' && s.why === 'ok') ?? slow.spectra.find((s) => s.site === 'all' && s.why === 'ok');
   const b: BandName = 'alpha';
-  const v = (sp?.bands_fixed ?? sp?.bands)?.[b]?.above_bg_db.v;
-  return fin(v) ? v : null;
+  const m = (sp?.bands_fixed ?? sp?.bands)?.[b]?.above_bg_db;
+  return m && fin(m.v) ? { v: m.v, se: fin(m.se) ? m.se : null } : null;
 }
 
 export interface EyesAcc {
-  samples: { phase: EyesPhase; dt: number; settle: number; v: number }[];
+  /** `se`: the engine's standard error of that frame's value, dB, when it gives one. */
+  samples: { phase: EyesPhase; dt: number; settle: number; v: number; se: number | null }[];
 }
 export const NO_EYES: EyesAcc = { samples: [] };
 
 /** `phaseT0`: frame time the phase began. A frame counts once the slow window lies wholly inside the phase. */
 export function stepEyes(acc: EyesAcc, slow: SlowFrame, phase: EyesPhase, phaseT0: number): EyesAcc {
-  const v = alphaDb(slow);
-  if (v === null) return acc;
-  return { samples: [...acc.samples, { phase, dt: slow.t - phaseT0, settle: slow.window_s, v }] };
+  const a = alphaMeasured(slow);
+  if (a === null) return acc;
+  return { samples: [...acc.samples, { phase, dt: slow.t - phaseT0, settle: slow.window_s, v: a.v, se: a.se }] };
 }
 
-export function eyesMeans(acc: EyesAcc): Record<EyesPhase, number | null> {
-  const out = { open: null, closed: null, reopen: null } as Record<EyesPhase, number | null>;
+export interface PhaseStat {
+  mean: number;
+  /** Frames used (settled ones only). */
+  n: number;
+  /** Independent windows the frames span: (span + window) / window, at most n. */
+  nEff: number;
+  /** Standard error of the mean, dB: the larger of the frames' spread and the engine's per-frame error, over sqrt(nEff). */
+  se: number;
+}
+
+/** Each phase's settled frames: mean, independent sample count, standard error. Null when too few. */
+export function eyesStats(acc: EyesAcc): Record<EyesPhase, PhaseStat | null> {
+  const out = { open: null, closed: null, reopen: null } as Record<EyesPhase, PhaseStat | null>;
   for (const p of ['open', 'closed', 'reopen'] as EyesPhase[]) {
-    const v = acc.samples.filter((s) => s.phase === p && s.dt >= s.settle).map((s) => s.v);
-    out[p] = v.length >= FC_PARAMS.eyesMinFrames ? mean(v) : null;
+    const s = acc.samples.filter((x) => x.phase === p && x.dt >= x.settle);
+    if (s.length < FC_PARAMS.eyesMinFrames) continue;
+    const v = s.map((x) => x.v);
+    const m = mean(v);
+    const sd = Math.sqrt(v.reduce((a, x) => a + (x - m) ** 2, 0) / (v.length - 1));
+    const fse = s.map((x) => x.se).filter(fin);
+    const noise = Math.max(sd, fse.length ? median(fse) : 0);
+    const w = Math.max(...s.map((x) => x.settle));
+    const span = Math.max(...s.map((x) => x.dt)) - Math.min(...s.map((x) => x.dt));
+    const nEff = Math.min(s.length, w > 0 ? (span + w) / w : s.length);
+    out[p] = { mean: m, n: s.length, nEff, se: noise / Math.sqrt(nEff) };
   }
   return out;
 }
 
+export function eyesMeans(acc: EyesAcc): Record<EyesPhase, number | null> {
+  const st = eyesStats(acc);
+  return { open: st.open?.mean ?? null, closed: st.closed?.mean ?? null, reopen: st.reopen?.mean ?? null };
+}
+
+/** A change between two phases and how many standard errors of the difference it is (null when the noise is zero). */
+function change(a: PhaseStat, b: PhaseStat): { db: number; se: number; z: number | null } {
+  const db = a.mean - b.mean;
+  const se = Math.sqrt(a.se ** 2 + b.se ** 2);
+  return { db, se, z: se > 0 ? db / se : null };
+}
+
 export function judgeEyes(acc: EyesAcc): Omit<StepResult, 'ms'> {
-  const m = eyesMeans(acc);
-  const rise = m.closed !== null && m.open !== null ? m.closed - m.open : null;
-  const fall = m.closed !== null && m.reopen !== null ? m.closed - m.reopen : null;
-  const numbers = { openDb: m.open, closedDb: m.closed, reopenDb: m.reopen, riseDb: rise, fallDb: fall };
-  if (rise === null || fall === null) return { id: 'eyes', outcome: 'not_measured', line: 'Alpha not measured', numbers };
-  const lim = FC_PARAMS.alphaChangeDb;
+  const st = eyesStats(acc);
+  const rise = st.closed && st.open ? change(st.closed, st.open) : null;
+  const fall = st.closed && st.reopen ? change(st.closed, st.reopen) : null;
+  const numbers = {
+    openDb: st.open?.mean ?? null, closedDb: st.closed?.mean ?? null, reopenDb: st.reopen?.mean ?? null,
+    riseDb: rise?.db ?? null, fallDb: fall?.db ?? null,
+    riseSeDb: rise?.se ?? null, fallSeDb: fall?.se ?? null, riseZ: rise?.z ?? null, fallZ: fall?.z ?? null,
+    openN: st.open?.nEff ?? null, closedN: st.closed?.nEff ?? null, reopenN: st.reopen?.nEff ?? null,
+  };
+  if (!rise || !fall) return { id: 'eyes', outcome: 'not_measured', line: 'Alpha not measured', numbers };
+  if (rise.z === null || fall.z === null) return { id: 'eyes', outcome: 'not_measured', line: 'Alpha noise not measured', numbers };
   const sgn = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)} dB`;
-  const line = `Closed ${sgn(rise)}, opened ${sgn(-fall)}`;
-  if (rise >= lim && fall >= lim) return { id: 'eyes', outcome: 'pass', line, numbers };
-  if (rise >= lim || fall >= lim) return { id: 'eyes', outcome: 'note', line, numbers };
-  return { id: 'eyes', outcome: 'fail', line, numbers };
+  // The size of each change in standard errors; its direction is in the signed dB beside it.
+  const times = (z: number) => `${Math.abs(z).toFixed(1)}× noise`;
+  const line = `Closed ${sgn(rise.db)}, ${times(rise.z)} · opened ${sgn(-fall.db)}, ${times(fall.z)}`;
+  const real = (c: { db: number; z: number | null }) => c.db >= FC_PARAMS.alphaChangeDb && c.z !== null && c.z >= FC_PARAMS.eyesMinZ;
+  const r = real(rise);
+  const f = real(fall);
+  return { id: 'eyes', outcome: r && f ? 'pass' : r || f ? 'note' : 'fail', line, numbers };
 }
 
 // ---- 6 Heart ----------------------------------------------------------------------------------
@@ -353,7 +414,7 @@ export function keyNumber(r: Pick<StepResult, 'id' | 'outcome' | 'numbers'>): st
     case 'jaw': return db(n.riseDb);
     case 'blink': return fin(n.ringResets) ? `${n.ringResets} ${n.ringResets === 1 ? 'reset' : 'resets'}` : '—';
     case 'eyes': return db(n.riseDb);
-    case 'heart': return fin(n.engineBpm) ? `${Math.round(n.engineBpm)}${fin(n.countBpm) ? ` / ${Math.round(n.countBpm)}` : ''} bpm` : '—';
+    case 'heart': return fin(n.engineBpm) ? `${Math.round(n.engineBpm)}${fin(n.countBpm) ? `\u2009/\u2009${Math.round(n.countBpm)}` : ''} bpm` : '—';
     case 'drop': return fin(n.offlineS) ? sec(n.offlineS) : '—';
     default: return '—';
   }

@@ -13,9 +13,7 @@ import type { HeartFrame, SlowFrame } from '../../engine/frames';
 import { SIM_DEVICE_NAME } from '../../device/sim/simMuse';
 import { SenticVoice } from '../../sentics/sound';
 import { FIRST_CONTACT_KEEP, type FirstContactRecord } from '../../storage';
-import { SpectrumView } from '../../viz';
 import { Button, download, Icon } from '../components/kit';
-import { EegTraces } from '../components/DataDeck';
 import { HeadDiagram } from '../components/FitCoach';
 import { saveHeadsetLog, useLinkInfo } from '../components/HeadsetLog';
 import { visual } from '../direction';
@@ -29,6 +27,8 @@ import {
 } from '../firstContact/judges';
 import { FC_PARAMS as P } from '../firstContact/params';
 import { platformLines } from '../firstContact/platform';
+import { AlphaPlot, type AlphaPoint, type PhaseMark } from '../firstContact/AlphaPlot';
+import { FcTraces } from '../firstContact/Traces';
 import './firstContact.css';
 
 type Screen = 'prepare' | 'found' | 'table' | 'fit' | 'eyes' | 'heart' | 'drop' | 'done';
@@ -119,7 +119,7 @@ function LiveSensors({ slow, traces = true, head = true }: { slow: SlowFrame | n
     <div className="fc-sensors">
       {head ? <div className="fc-head" data-info="Each sensor lights from its measured contact. Dim means not judged yet."><Head usable={usable} /></div> : null}
       {/* The trace is drawn only while frames are current: a lost link shows no signal, never the last seconds again. */}
-      {traces ? slow ? <EegTraces sensors={slow.quality.map((q) => ({ name: q.name, usable: q.usable }))} /> : <div className="deck-card fc-nosignal"><span className="deck-nm">No EEG arriving</span></div> : null}
+      {traces ? slow ? <FcTraces sensors={slow.quality.map((q) => ({ name: q.name, usable: q.usable }))} /> : <div className="fc-nosignal">No EEG arriving</div> : null}
     </div>
   );
 }
@@ -209,6 +209,15 @@ export function FirstContact({ navigate }: { navigate: (to: string) => void }) {
   const back = () => (idx === 0 ? navigate('home') : go(SCREENS[idx - 1]));
   const done = PRODUCES[screen].length > 0 && PRODUCES[screen].every((id) => results[id]);
 
+  // The guided steps hide the shell's tab bar and detail toggle (firstContact.css), so nothing
+  // but the step is on screen. The result screen gives them back.
+  const guided = screen !== 'done';
+  useEffect(() => {
+    if (!guided) return;
+    document.body.classList.add('fc-guided');
+    return () => document.body.classList.remove('fc-guided');
+  }, [guided]);
+
   const props: StepProps = { finish, results };
   let body: ReactNode;
   switch (screen) {
@@ -219,7 +228,7 @@ export function FirstContact({ navigate }: { navigate: (to: string) => void }) {
     case 'eyes': body = <Eyes {...props} />; break;
     case 'heart': body = <Heart {...props} />; break;
     case 'drop': body = <Drop {...props} />; break;
-    default: body = <Done results={results} store={store} />;
+    default: body = <Done results={results} store={store} navigate={navigate} />;
   }
 
   return (
@@ -460,17 +469,20 @@ function Fit({ finish, results }: StepProps) {
     <>
       <h1 className="fc-line" tabIndex={-1} data-testid="fc-fit-phase" data-phase={phase}>{FIT_LINE[phase]}</h1>
       <div className="fc-hero">
-        <LiveSensors slow={slow} />
+        {/* Once fitted, the probe results take the head diagram's place. */}
+        <LiveSensors slow={slow} head={phase !== 'done'} />
       </div>
-      <div className="fc-probe">
-        {phase === 'fit' ? (
-          <div className="fc-stat" data-info="Time since this step began, until all four sensors are usable together.">
-            <span className="fc-big">{Math.floor(el)}</span><span className="fc-unit">s</span>
-          </div>
-        ) : limit !== null && phase !== 'done' ? (
-          <Ring frac={1 - el / limit} label={Math.max(0, Math.ceil(limit - el))} sub={hint ?? 's'} />
-        ) : null}
-      </div>
+      {phase !== 'done' ? (
+        <div className="fc-probe">
+          {phase === 'fit' ? (
+            <div className="fc-stat" data-info="Time since this step began, until all four sensors are usable together.">
+              <span className="fc-big">{Math.floor(el)}</span><span className="fc-unit">s</span>
+            </div>
+          ) : limit !== null ? (
+            <Ring frac={1 - el / limit} label={Math.max(0, Math.ceil(limit - el))} sub={hint ?? 's'} />
+          ) : null}
+        </div>
+      ) : null}
       {phase === 'done' && shown.length ? (
         <ul className="fc-mini">
           {shown.map((r) => (
@@ -522,15 +534,30 @@ function Eyes({ finish, results }: StepProps) {
   const cue = useCue();
   const running = phase === 'open' || phase === 'closed' || phase === 'reopen';
   const now = useClock(running);
+  // The plot: alpha of each slow frame on the frame clock, and where each phase began.
+  const [points, setPoints] = useState<AlphaPoint[]>([]);
+  const [marks, setMarks] = useState<PhaseMark[]>([]);
+  const [endT, setEndT] = useState<number | null>(null);
   const to = (p: EyesPhase | 'done') => {
     phaseAt.current = nowMs();
-    phaseT0.current = controller.hub.latest().slow?.t ?? null;
+    const t = controller.hub.latest().slow?.t ?? null;
+    phaseT0.current = t;
+    if (p === 'done') setEndT(t);
+    else if (t !== null) setMarks((m) => [...m, { phase: p, t0: t }]);
     setPhase(p);
     cue.cue();
   };
   useFrames((f) => {
-    if (f.kind !== 'slow' || !running) return;
-    if (phaseT0.current === null) phaseT0.current = f.t;
+    if (f.kind !== 'slow') return;
+    setPoints((ps) => {
+      const keep = ps.length && f.t - ps[0].t > P.eyesPlotS ? ps.filter((x) => f.t - x.t <= P.eyesPlotS) : ps;
+      return [...keep, { t: f.t, v: alphaDb(f) }];
+    });
+    if (!running) return;
+    if (phaseT0.current === null) {
+      phaseT0.current = f.t;
+      setMarks((m) => (m.length ? m : [{ phase: phase as EyesPhase, t0: f.t }]));
+    }
     acc.current = stepEyes(acc.current, f, phase, phaseT0.current);
   });
   useEffect(() => {
@@ -544,14 +571,24 @@ function Eyes({ finish, results }: StepProps) {
   }, [now]); // eslint-disable-line react-hooks/exhaustive-deps -- runs on each clock tick
   const a = slow ? alphaDb(slow) : null;
   const left = running ? Math.max(0, EYES_S[phase] - (now - phaseAt.current) / 1000) : 0;
+  const total = P.eyesOpenS + P.eyesClosedS + P.eyesReopenS;
+  const newest = points.length ? points[points.length - 1].t : null;
+  const begin = marks[0]?.t0 ?? null;
+  // Before Begin the window follows the newest frame; from Begin it is fixed to the run.
+  const from = begin ?? (newest !== null ? newest - total : 0);
+  const until = begin !== null ? begin + total : newest ?? total;
   return (
     <>
       <h1 className="fc-line" tabIndex={-1} data-testid="fc-eyes-phase" data-phase={phase}>{phase === 'ready' && !settings.soundOn ? 'Eyes open, then closed when asked.' : EYES_LINE[phase]}</h1>
-      <div className="fc-hero fc-spectrum" data-info="Your spectrum at the ear sensors, live. With eyes closed, a rhythm between 8 and 12 Hz usually rises above the fitted background.">
-        <SpectrumView source={controller.hub} site="temporal" labels="short" style={{ height: '100%' }} />
+      <div className="fc-hero fc-alpha" data-info="Alpha: power between 8 and 12 Hz above the fitted background, at the ear sensors, over time. With eyes closed it usually rises.">
+        {points.length ? (
+          <AlphaPlot points={points} phases={marks} from={from} to={until} end={endT} rolling={begin === null} height={208} />
+        ) : (
+          <div className="fc-nosignal">No EEG arriving</div>
+        )}
       </div>
       <div className="fc-probe fc-split">
-        <div className="fc-stat" data-info="Power between 8 and 12 Hz above the fitted background, at the ear sensors.">
+        <div className="fc-stat" data-info="Alpha now: power between 8 and 12 Hz above the fitted background, at the ear sensors.">
           <span className="fc-big" data-testid="fc-alpha">{a !== null ? `${a >= 0 ? '+' : '−'}${Math.abs(a).toFixed(1)}` : '—'}</span>
           <span className="fc-unit">{a !== null ? 'dB alpha' : 'alpha not measured'}</span>
         </div>
@@ -569,6 +606,8 @@ function Eyes({ finish, results }: StepProps) {
               cue.start();
               started.current = nowMs();
               acc.current = NO_EYES;
+              setMarks([]);
+              setEndT(null);
               to('open');
             }}
           >
@@ -605,7 +644,9 @@ function Heart({ finish, results }: StepProps) {
   }, [now, phase]); // eslint-disable-line react-hooks/exhaustive-deps -- runs on each clock tick
   const left = Math.max(0, P.heartS - (now - startAt.current) / 1000);
   const r = results.heart;
-  const bump = (d: number) => setCount((c) => Math.max(20, Math.min(240, (c ?? 60) + d)));
+  // Nothing is shown until the person acts: the first tap on an empty field starts at the stepper's
+  // start value (not a measurement), later taps step from what is there.
+  const bump = (d: number) => setCount((c) => (c === null ? P.heartStepStartBpm : Math.max(P.heartMinBpm, Math.min(P.heartMaxBpm, c + d))));
   return (
     <>
       <h1 className="fc-line" tabIndex={-1} data-testid="fc-heart-phase" data-phase={phase}>
@@ -696,7 +737,6 @@ function Heart({ finish, results }: StepProps) {
 function Drop({ finish, results }: StepProps) {
   const { controller } = useServices();
   const st = useController();
-  const info = useLinkInfo(controller);
   const slow = useSlow();
   const start = useRef(nowMs());
   const acc = useRef(NO_DROP);
@@ -747,7 +787,7 @@ function Drop({ finish, results }: StepProps) {
         </div>
         <div className="fc-stat" data-info="Gaps the session clock counted. A gap is a stretch of samples that never arrived.">
           <span className="fc-big">{Math.max(0, st.gaps - (a.start?.gaps ?? st.gaps))}</span>
-          <span className="fc-unit">{info.state === 'streaming' ? 'gaps counted' : info.state}</span>
+          <span className="fc-unit">gaps</span>
         </div>
       </div>
       {results.drop ? <Verdict r={results.drop} /> : null}
@@ -757,7 +797,7 @@ function Drop({ finish, results }: StepProps) {
 
 // ---- 8 Done --------------------------------------------------------------------------------------
 
-function Done({ results, store }: { results: Partial<Record<StepId, StepResult>>; store: ReturnType<typeof useServices>['settings'] }) {
+function Done({ results, store, navigate }: { results: Partial<Record<StepId, StepResult>>; store: ReturnType<typeof useServices>['settings']; navigate: (to: string) => void }) {
   const { controller } = useServices();
   const info = useLinkInfo(controller);
   const sim = controller.simulating || info.name === SIM_DEVICE_NAME;
@@ -774,59 +814,51 @@ function Done({ results, store }: { results: Partial<Record<StepId, StepResult>>
     const prev = store.get().firstContact ?? {};
     store.update({ firstContact: { ...prev, offered: true, runs: [record, ...(prev.runs ?? [])].slice(0, FIRST_CONTACT_KEEP) } });
   }, [record, store]);
-  const passed = record.steps.filter((s) => s.outcome === 'pass').length;
-  const files = () => {
-    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
-    return controller.headsetLogFiles({ userAgent: nav.userAgent, platform: nav.userAgentData?.platform || nav.platform || '' });
-  };
-  const [hasBytes] = useState(() => !!files().hbraw);
+  const count = (o: Outcome) => record.steps.filter((s) => s.outcome === o).length;
+  const passed = count('pass');
+  // Every step is in the total; the others are named beside it, so nothing hides in the score.
+  const rest = (['note', 'fail', 'not_measured', 'skipped'] as Outcome[])
+    .map((o) => [o, count(o)] as const)
+    .filter(([, n]) => n > 0)
+    .map(([o, n]) => `${n} ${OUTCOME_WORD[o].toLowerCase()}`);
   return (
     <>
       <div className="fc-result" data-testid="fc-result" data-simulator={sim ? 'yes' : 'no'}>
         <div className="fc-result-head">
           {sim ? <span className="eyebrow gold" data-testid="fc-sim-label">Simulator run</span> : <span className="eyebrow">{info.firmware ? `Firmware ${info.firmware}` : 'Firmware not reported'}</span>}
           <h1 className="fc-line" tabIndex={-1}>{record.device ?? 'Headset'}</h1>
-          <div className="fc-stat">
+          <div className="fc-stat" data-testid="fc-score">
             <span className="fc-big">{passed}<span className="fc-of"> / {record.steps.length}</span></span>
             <span className="fc-unit">passed</span>
           </div>
+          {rest.length ? <span className="fc-score-rest" data-testid="fc-score-rest">{rest.join(' · ')}</span> : null}
         </div>
         <ul className="fc-tiles">
           {record.steps.map((s) => (
             <li key={s.id} data-outcome={s.outcome} data-info={`${s.line}.${s.ms !== null ? ` The step took ${fmtS(s.ms)}.` : ''}`} aria-label={`${STEP_NAME[s.id as StepId]}: ${OUTCOME_WORD[s.outcome]}. ${s.line}.`}>
-              <OutcomeMark outcome={s.outcome} />
-              <span className="fc-tile-name">{STEP_NAME[s.id as StepId]}</span>
+              <span className="fc-tile-name"><OutcomeMark outcome={s.outcome} />{STEP_NAME[s.id as StepId]}</span>
               <span className="fc-tile-num">{keyNumber(s as StepResult)}</span>
-              <span className="fc-tile-ms">{s.ms !== null ? fmtS(s.ms) : ' '}</span>
             </li>
           ))}
         </ul>
       </div>
       <div className="fc-primary fc-save">
-        <Button
-          variant="primary"
-          size="big"
-          block
+        <Button variant="primary" size="big" block data-testid="fc-start" onClick={() => navigate('ready')}>
+          Start a session
+        </Button>
+        <button
+          type="button"
+          className="fc-link"
           data-testid="fc-save-log"
+          data-info="Saves the headset log with its raw recording, and this result, to this device."
           onClick={() => {
+            // The headset log (with its raw recording when there is one), then this result.
             saveHeadsetLog(controller);
             download(`first-contact-${record.at.replace(/[-:.TZ]/g, '').slice(0, 14)}.json`, JSON.stringify(record, null, 2), 'application/json');
           }}
         >
-          Save headset log
-        </Button>
-        <Button
-          block
-          data-testid="fc-save-rec"
-          disabled={!hasBytes}
-          onClick={() => {
-            const f = files();
-            if (f.hbraw) download(`first-contact-${record.at.replace(/[-:.TZ]/g, '').slice(0, 14)}.hbraw`, f.hbraw as BlobPart, 'application/octet-stream');
-          }}
-        >
-          Save recording
-        </Button>
-        <a className="fc-link" href="#/home">Done</a>
+          Save logs
+        </button>
       </div>
     </>
   );

@@ -98,38 +98,70 @@ describe('put it on', () => {
     expect(r.numbers.riseDb).toBeCloseTo(13);
     expect(r.numbers.softenAfterS).toBeCloseTo(1);
   });
-  it('jaw: no muscle measured is said, a small rise is a note', () => {
+  it('jaw: no muscle measured is said, a small rise fails', () => {
     let a = NO_JAW;
     a = stepJaw(a, frame(0, all({ emg_db: null })), true, 8);
     expect(judgeJaw(a, true)!.outcome).toBe('not_measured');
     let b = stepJaw(NO_JAW, frame(0, {}, { emgDb: 1 }), false, 8);
     b = stepJaw(b, frame(1, {}, { emgDb: 4 }), true, 8);
-    expect(judgeJaw(b, true)!.outcome).toBe('note');
+    expect(judgeJaw(b, true)!.outcome).toBe('fail');
+  });
+  it('jaw: a jaw already tense before the prompt does not pass on the soften hint alone', () => {
+    let a = NO_JAW;
+    for (let t = 0; t < 3; t += 0.25) a = stepJaw(a, frame(t, {}, { emgDb: 12 }), false, 8);
+    a = stepJaw(a, frame(3, {}, { emgDb: 13 }), true, 8);
+    expect(a.softenAt).not.toBeNull(); // the hint shows, as it already would have
+    expect(judgeJaw(a, false)).toBeNull();
+    const r = judgeJaw(a, true)!;
+    expect(r.outcome).toBe('fail');
+    expect(r.numbers.riseDb).toBeCloseTo(1);
+    // with no relaxed reference there is nothing to compare against
+    const b = stepJaw(NO_JAW, frame(0, {}, { emgDb: 20 }), true, 8);
+    expect(judgeJaw(b, true)!.outcome).toBe('not_measured');
   });
 
-  it('blink: counts fit ring resets and blink artifacts', () => {
+  const blinkAt = (name: string) => ({ [name]: { usable: true, why: 'ok' as const, artifacts: ['blink' as const] } });
+  it('blink: passes when blinks are seen at the forehead and the fit holds', () => {
+    let a = NO_BLINK;
+    for (let i = 0; i < 20; i++) a = stepBlink(a, frame(i / 4, i % 3 ? {} : blinkAt('AF8')), 8);
+    const r = judgeBlink(a);
+    expect(r.numbers.blinkFrames).toBe(7);
+    expect(r.numbers.ringResets).toBe(0);
+    expect(r.outcome).toBe('pass');
+    expect(r.line).toBe('Blinks seen, fit held');
+    expect(judgeBlink(NO_BLINK).outcome).toBe('not_measured');
+  });
+  it('blink: fails when the fit hold keeps starting again', () => {
     let a = NO_BLINK;
     let t = 0;
     for (let k = 0; k < 3; k++) {
-      for (let i = 0; i < 6; i++, t += 0.25) a = stepBlink(a, frame(t), 8);
+      for (let i = 0; i < 6; i++, t += 0.25) a = stepBlink(a, frame(t, blinkAt('AF7')), 8);
       a = stepBlink(a, frame(t, { AF7: { usable: false, why: 'artifact', artifacts: ['blink'] } }), 8);
       t += 0.25;
     }
     const r = judgeBlink(a);
     expect(r.numbers.ringResets).toBe(3);
-    expect(r.numbers.blinkFrames).toBe(3);
-    expect(r.line).toBe('Ring reset 3 times, blinks seen');
-    expect(judgeBlink(NO_BLINK).outcome).toBe('not_measured');
+    expect(r.outcome).toBe('fail');
+    expect(r.line).toBe('Blinks seen, fit reset 3×');
+  });
+  it('blink: fails when no blink is seen at the forehead (an ear flag does not count)', () => {
+    let a = NO_BLINK;
+    for (let i = 0; i < 20; i++) a = stepBlink(a, frame(i / 4, blinkAt('TP9')), 8);
+    const r = judgeBlink(a);
+    expect(r.numbers.blinkFrames).toBe(0);
+    expect(r.outcome).toBe('fail');
   });
 });
 
 describe('eyes', () => {
-  const run = (open: number, closed: number, reopen: number) => {
+  /** `jitter`: dB added and taken away on alternate frames (frame-to-frame noise). */
+  const run = (open: number, closed: number, reopen: number, jitter = 0) => {
     let a = NO_EYES;
     let t = 0;
+    let k = 0;
     const phase = (p: EyesPhase, s: number, db: number) => {
       const t0 = t;
-      for (; t < t0 + s; t += 0.25) a = stepEyes(a, slowFrame(t, { bands: { alpha: db } }), p, t0);
+      for (; t < t0 + s; t += 0.25) a = stepEyes(a, slowFrame(t, { bands: { alpha: db + (k++ % 2 ? jitter : -jitter) } }), p, t0);
     };
     phase('open', FC_PARAMS.eyesOpenS, open);
     phase('closed', FC_PARAMS.eyesClosedS, closed);
@@ -141,7 +173,23 @@ describe('eyes', () => {
     expect(r.outcome).toBe('pass');
     expect(r.numbers.riseDb).toBeCloseTo(4);
     expect(r.numbers.fallDb).toBeCloseTo(3.5);
-    expect(r.line).toBe('Closed +4.0 dB, opened −3.5 dB');
+    expect(r.numbers.riseZ).toBeGreaterThan(FC_PARAMS.eyesMinZ);
+    expect(r.line).toMatch(/^Closed \+4\.0 dB, \d+\.\d× noise · opened −3\.5 dB, \d+\.\d× noise$/);
+  });
+  it('counts overlapping windows once: independent samples are the phase span over the window', () => {
+    const r = run(1, 5, 1.5);
+    // closed: 30 s phase, frames settle after the 8 s window, so 22 s of frames span 30 s of signal
+    expect(r.numbers.closedN).toBeCloseTo((FC_PARAMS.eyesClosedS - 8 - 0.25 + 8) / 8, 1);
+    expect(r.numbers.openN).toBeCloseTo((FC_PARAMS.eyesOpenS - 8 - 0.25 + 8) / 8, 1);
+  });
+  it('does not pass a change that sits inside the noise', () => {
+    // a 1.5 dB change with ±2 dB frame-to-frame noise passed the old 1 dB limit; it is noise
+    const r = run(1, 2.5, 1, 2);
+    expect(r.numbers.riseDb).toBeCloseTo(1.5, 0);
+    expect(r.numbers.riseZ!).toBeLessThan(FC_PARAMS.eyesMinZ);
+    expect(r.outcome).toBe('fail');
+    // the same noise with a large change passes
+    expect(run(1, 9, 1, 2).outcome).toBe('pass');
   });
   it('fails with no change, notes a one-sided change', () => {
     expect(run(2, 2.2, 2).outcome).toBe('fail');
@@ -224,7 +272,7 @@ describe('result tiles', () => {
     const { keyNumber } = await import('./judges');
     expect(keyNumber({ id: 'found', outcome: 'pass', numbers: { chooseToFirstMs: 4100, tapToFirstMs: 9000 } })).toBe('4.1 s');
     expect(keyNumber({ id: 'jaw', outcome: 'pass', numbers: { riseDb: 21.84 } })).toBe('+21.8 dB');
-    expect(keyNumber({ id: 'heart', outcome: 'pass', numbers: { engineBpm: 66.2, countBpm: 66 } })).toBe('66 / 66 bpm');
+    expect(keyNumber({ id: 'heart', outcome: 'pass', numbers: { engineBpm: 66.2, countBpm: 66 } })).toBe('66\u2009/\u200966 bpm');
     expect(keyNumber({ id: 'heart', outcome: 'not_measured', numbers: { engineBpm: null, countBpm: 66 } })).toBe('—');
     expect(keyNumber({ id: 'drop', outcome: 'skipped', numbers: {} })).toBe('—');
   });

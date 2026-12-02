@@ -20,15 +20,33 @@
 .fc-sensors { display: flex; flex-direction: column; gap: 12px; }
 .fc-head { display: flex; justify-content: center; }
 .fc-head .head-diagram { width: min(168px, 44vw); height: auto; }
-.fc-sensors .eeg-canvas { height: 132px; }
-.fc-spectrum { height: 300px; }
-.fc-spectrum > * { flex: 1; min-height: 0; }
+/* Live EEG with its 1 s and 50 µV scale marks. */
+.fc-eeg { display: grid; grid-template-columns: auto 1fr; gap: 12px; padding: 12px 12px 8px; border-radius: var(--radius-md); background: var(--glass-2); box-shadow: inset 0 1px 0 var(--glass-hi, transparent), 0 16px 40px -24px var(--shade); }
+.fc-eeg-names { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-auto-rows: 1fr; font-family: var(--font-num); font-size: 0.75rem; color: var(--dim); }
+.fc-eeg-names li { display: flex; align-items: center; gap: 8px; }
+.fc-eeg-plot { min-width: 0; --fc-eeg-h: 132px; }
+.fc-eeg-canvas { display: block; width: 100%; height: var(--fc-eeg-h); }
+.fc-scale { display: flex; justify-content: flex-end; align-items: flex-end; gap: 8px; height: 24px; font-family: var(--font-num); font-size: 0.75rem; line-height: 1; color: var(--dim); white-space: nowrap; }
+.fc-scale-mark { box-sizing: border-box; border-left: 1.5px solid var(--text); border-bottom: 1.5px solid var(--text); opacity: 0.75; }
+
+/* Alpha over time (Eyes). */
+.fc-alpha { padding: 12px 8px 4px 4px; border-radius: var(--radius-md); background: var(--glass-2); box-shadow: inset 0 1px 0 var(--glass-hi, transparent), 0 16px 40px -24px var(--shade); }
+.fc-alpha-plot { width: 100%; }
+.fc-alpha-plot svg { display: block; overflow: visible; }
+.fc-alpha-plot text { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 12px; fill: var(--dim); }
+.fc-tick line { stroke: color-mix(in srgb, var(--text) 8%, transparent); stroke-width: 1; }
+.fc-tick line.zero { stroke: color-mix(in srgb, var(--text) 22%, transparent); }
+.fc-ph rect { fill: transparent; }
+.fc-ph-closed rect { fill: color-mix(in srgb, var(--gold) 20%, transparent); }
+.fc-ph-closed text { fill: var(--gold); }
+.fc-alpha-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fc-alpha-dot { fill: var(--accent); }
 
 .fc-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .fc-big { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 300; font-size: 3rem; line-height: 1; color: var(--text); }
 .fc-big.fc-dim { color: var(--dim); }
 .fc-of { font-size: 1.5rem; color: var(--dim); }
-.fc-unit { font-size: 0.8rem; letter-spacing: 0.08em; color: var(--dim); }
+.fc-unit { font-size: 0.8rem; letter-spacing: 0.02em; color: var(--dim); }
 .fc-icon .icon, .fc-icon svg { width: 44px; height: 44px; color: var(--gold); }
 
 .fc-probe { display: flex; justify-content: center; align-items: center; gap: 32px; min-height: 120px; }
@@ -60,8 +78,9 @@
 [data-outcome='note'] .fc-mark, .fc-verdict.note .fc-mark { color: var(--warn); }
 [data-outcome='fail'] .fc-mark, .fc-verdict.fail .fc-mark { color: var(--bad); }
 
-.fc-mini { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
-.fc-mini li { display: grid; grid-template-columns: 108px auto 1fr; align-items: center; gap: 8px; }
+.fc-mini { list-style: none; margin: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 0.9375rem; border-radius: var(--radius-md); background: var(--glass-2); box-shadow: inset 0 1px 0 var(--glass-hi, transparent), 0 16px 40px -24px var(--shade); }
+.fc-mini li { display: grid; grid-template-columns: 72px 92px 1fr; align-items: baseline; gap: 8px; }
+.fc-mini .fc-mark { align-self: center; }
 .fc-mini-name { color: var(--dim); }
 
 .fc-stepper { display: flex; align-items: center; gap: 16px; }
@@ -92,27 +111,33 @@
 .fc-actions .btn.primary:disabled { visibility: hidden; }
 .fc[data-screen='prepare'] .fc-actions { grid-template-columns: 1fr 1fr; }
 
-/* the result card */
-.fc-result { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-lg); background: var(--glass-2); border: 1px solid var(--glass-edge); box-shadow: var(--card-shadow, none); }
-.fc-result-head { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 16px; align-items: end; }
-.fc-result-head .eyebrow { grid-column: 1; margin: 0; }
-.fc-result-head .fc-line { grid-column: 1; }
-.fc-result-head .fc-stat { grid-column: 2; grid-row: 1 / span 2; }
+/* the result card: a raised surface with raised tiles on it (light from above, tinted shadow below, no box borders) */
+.fc-result { display: flex; flex-direction: column; gap: 12px; padding: 16px 12px 12px; border-radius: var(--radius-lg); background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 1px 0 var(--glass-hi, transparent), 0 28px 64px -32px var(--shade); }
+.fc-result-head { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; row-gap: 4px; align-items: end; padding: 0 4px; }
+.fc-result-head .eyebrow { grid-column: 1; grid-row: 1; margin: 0; }
+.fc-result-head .fc-line { grid-column: 1; grid-row: 2; }
+.fc-result-head .fc-stat { grid-column: 2; grid-row: 1 / span 2; align-items: flex-end; }
+.fc-score-rest { grid-column: 1 / -1; font-size: 0.8rem; color: var(--dim); text-align: right; }
 .fc-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.fc-tiles li { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--text) 4%, transparent); min-width: 0; }
-.fc-tiles .fc-mark { font-size: 0.75rem; gap: 4px; }
-.fc-tiles [data-outcome='not_measured'] .fc-mark-word { letter-spacing: 0.08em; }
+.fc-tiles li { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 8px 10px 10px; border-radius: var(--radius-md); background: var(--surface-2); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent), 0 10px 24px -14px var(--shade); min-width: 0; }
+/* In a tile the outcome is the mark's shape beside the name (the word is in the tile's label). */
+.fc-tile-name { display: flex; align-items: flex-start; gap: 6px; font-size: 0.75rem; line-height: 1.3; color: var(--dim); }
+.fc-tiles .fc-mark-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .fc-tiles .fc-mark svg { width: 16px; height: 16px; }
-.fc-tile-name { font-size: 0.8rem; color: var(--dim); }
-.fc-tile-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1rem; color: var(--text); overflow-wrap: anywhere; }
-.fc-tile-ms { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.75rem; color: var(--dim); }
-.fc-nosignal { min-height: 160px; display: flex; align-items: center; justify-content: center; }
-.fc-nosignal .deck-nm { color: var(--dim); }
-.fc-save { margin-top: 0; }
+.fc-tile-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1rem; color: var(--text); }
+.fc-nosignal { min-height: 160px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); background: var(--glass-2); color: var(--dim); }
+.fc-save { margin-top: auto; }
+
+/* The guided steps hide the shell's tab bar and its detail toggle: nothing but the step on screen.
+   (FirstContact sets body.fc-guided while a step is showing.) */
+@media (max-width: 899px) {
+  body.fc-guided { --nav-h: 0px; }
+  body.fc-guided .nav, body.fc-guided .nav-scrim, body.fc-guided .more-sheet { display: none; }
+}
+body.fc-guided .topbar .density-toggle, body.fc-guided .nav-density { display: none; }
 
 @media (min-width: 900px) {
   .fc { max-width: 720px; }
   .fc-sensors { display: grid; grid-template-columns: 220px 1fr; align-items: center; }
-  .fc-spectrum { height: 280px; }
 }
 :root[data-motion='reduced'] .fc-steps li, :root[data-motion='reduced'] .fc-ring-fill, :root[data-motion='reduced'] .fc-link-path i { transition: none; }

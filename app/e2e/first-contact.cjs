@@ -1,7 +1,7 @@
 // Tune in (first contact), walked end to end with the fake Muse 2 at 412 x 915, one screenshot per
 // step into e2e/out/first-contact/. The fake's modes play the person: off the head, on, the left
 // ear pad lifted, a clenched jaw, blinks, eyes open and closed (alpha scale), and the power button.
-// Usage: vite preview on :4173, then `node e2e/first-contact.cjs [fake|sim]`.
+// Usage: vite preview (PREVIEW_URL, default :4173), then `node e2e/first-contact.cjs [fake|sim]`.
 const path = require('path');
 const fs = require('fs');
 const { chromium, devices } = require('/opt/node22/lib/node_modules/playwright');
@@ -58,6 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await page.waitForSelector('[data-testid=first-contact][data-screen=prepare]');
   await sleep(800);
   console.log('hash', await page.evaluate(() => location.hash), 'bluetooth', await page.getAttribute('[data-testid=fc-bluetooth]', 'data-state'));
+  console.log('guided chrome hidden: nav', !(await page.isVisible('nav.nav')), 'detail toggle', !(await page.isVisible('.topbar .density-toggle')));
   await shot('prepare');
 
   // 1 -> 2: find the headset (still on the table).
@@ -128,7 +129,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(4000);
   await shot('heart-count');
   await waitPhase('fc-heart-phase', 'enter', 35000);
+  console.log('heart count before any input:', JSON.stringify(await page.inputValue('[data-testid=fc-count]')));
+  await shot('heart-enter-blank');
   await page.click('[aria-label="Two more"]');
+  console.log('heart count after first tap:', await page.inputValue('[data-testid=fc-count]'));
   await page.fill('[data-testid=fc-count]', '66');
   await shot('heart-enter');
   await page.click('[data-testid=fc-heart-check]');
@@ -155,8 +159,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   console.log('result:\n ', await page.$$eval('.fc-tiles li', (els) => els.map((e) => e.getAttribute('aria-label')).join('\n  ')));
   await shot('done');
   await page.screenshot({ path: path.join(OUT, `${String(++n).padStart(2, '0')}-done-full.png`), fullPage: true });
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }).catch(() => null), page.click('[data-testid=fc-save-rec]')]);
-  console.log('recording download:', dl ? dl.suggestedFilename() : 'none');
+  // One quiet "Save logs": the headset log (with its raw recording when there is one) and this result.
+  const names = [];
+  page.on('download', (d) => names.push(d.suggestedFilename()));
+  await page.click('[data-testid=fc-save-log]');
+  await sleep(1500);
+  console.log('downloads:', names.join(', ') || 'none');
+  console.log('start a session:', await page.isVisible('[data-testid=fc-start]'));
+  console.log('nav on done:', await page.isVisible('nav.nav'));
   const stored = await page.evaluate(() => new Promise((res) => {
     const r = indexedDB.open('hurricane-brain');
     r.onsuccess = () => res('db ok');
