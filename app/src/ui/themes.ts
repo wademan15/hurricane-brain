@@ -14,7 +14,6 @@ export const THEMES: ThemeInfo[] = [
   { id: 'still-water', name: 'Still Water', feel: 'A dark lake at night. The storm fills the screen and everything else stays faint.', layout: 'centred' },
   { id: 'dawn-journal', name: 'Dawn Journal', feel: 'Warm paper by day, candlelight in the session.', layout: 'window' },
   { id: 'calm-instrument', name: 'Calm Instrument', feel: 'A quiet lab bench. Every measure visible.', layout: 'grid' },
-  { id: 'night-garden', name: 'Night Garden', feel: 'Soft, rounded and friendly, for families.', layout: 'tile' },
 ];
 export const layoutOf = (id: ThemeId): ThemeInfo['layout'] => THEMES.find((t) => t.id === id)?.layout ?? 'centred';
 export const themeName = (id: ThemeId): string => THEMES.find((t) => t.id === id)?.name ?? id;

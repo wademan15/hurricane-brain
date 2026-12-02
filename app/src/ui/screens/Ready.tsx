@@ -1,3 +1,4 @@
+import { TRAINING_PARAMS } from '../../training';
 import { useState } from 'react';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
@@ -17,7 +18,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const p = pending.get();
   const { startNow } = useStarter(navigate);
-  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb);
+  const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb, TRAINING_PARAMS.fitHoldToleranceS * (settings.fitHoldS / 10));
   const required = settings.fitCheck.required;
   const battery = batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct);
   const [error, setError] = useState<string | null>(null);

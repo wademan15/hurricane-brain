@@ -27,14 +27,14 @@ export function readsBandsOrChance(p: Program): boolean {
   return p.requires.eeg && p.family !== 'calibration' && p.family !== 'profiling';
 }
 
-/** True when this child must run the calibration first for this program. */
-export function needsIaf(p: Program, ageGroup: AgeGroup | null | undefined, profile: UserProfile | null | undefined): boolean {
-  return isChild(ageGroup) && readsBandsOrChance(p) && profileIaf(profile) === null;
+/** No program is held back by age: the engine's age preset adapts the measurement instead. Kept for callers. */
+export function needsIaf(_p: Program, _ageGroup: AgeGroup | null | undefined, _profile: UserProfile | null | undefined): boolean {
+  return false;
 }
 
 export const NEEDS_IAF_TEXT = 'For a child, run the Calibration program first. It finds the alpha rhythm that the bands and the chance level are tuned to.';
 
-/** Whether the simple live view is on, from the setting and the person. */
-export function simpleViewOn(appearance: Pick<Appearance, 'kidView'>, ageGroup: AgeGroup | null | undefined): boolean {
-  return appearance.kidView === 'on' || (appearance.kidView === 'auto' && isChild(ageGroup));
+/** There is no separate kid version of the app: one screen for everyone. Kept so stored settings still read. */
+export function simpleViewOn(_appearance: Pick<Appearance, 'kidView'>, _ageGroup: AgeGroup | null | undefined): boolean {
+  return false;
 }

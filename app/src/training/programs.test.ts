@@ -30,7 +30,7 @@ describe('program library', () => {
     for (const id of ['alpha_eyes_closed', 'alpha_eyes_open', 'theta_drift', 'alpha_theta_twilight', 'sleep_onset_descent', 'golden_ratio_alignment', 'golden_cascade_growing', 'octave_alignment', 'hemisphere_balance', 'hrv_resonance_finding', 'hrv_resonance_breathing', 'brain_heart_calm', 'emotional_state_practice', 'signature_practice', 'anchor_pairing', 'anchor_probe']) {
       expect(ids).toContain(id);
     }
-    expect(NOT_OFFERED.map((n) => n.target)).toEqual(expect.arrayContaining(['gamma', 'smr', 'waking_delta', 'entrainment']));
+    expect(NOT_OFFERED.map((n) => n.target)).toEqual(expect.arrayContaining(['entrainment']));
   });
 
   it('is plain JSON and round-trips', () => {
@@ -40,10 +40,13 @@ describe('program library', () => {
 
   it('rejects forbidden targets, entrainment, medical wording and golden ratio without octave and chance', () => {
     const base = PROGRAMS.find((p) => p.id === 'alpha_eyes_closed') as Program;
-    const gamma: Program = { ...base, targets: [{ ...base.targets[0], field: 'spectra[temporal].bands.gamma.above_bg_db' }] };
-    expect(validateProgram(gamma).some((i) => /cannot be trained/.test(i.message))).toBe(true);
+    const gamma: Program = { ...base, targets: [{ ...base.targets[0], field: 'spectra[temporal].bands.gamma.above_bg_db' }], gating: { ...base.gating, maxEmgRiseDb: null } };
+    expect(validateProgram(gamma).some((i) => /muscle gate/.test(i.message))).toBe(true);
+    const gammaRange: Program = { ...gamma, targets: [{ ...base.targets[0], field: 'spectra[temporal].range(32,44).above_bg_db' }] };
+    expect(validateProgram(gammaRange).some((i) => /muscle gate/.test(i.message))).toBe(true);
     const delta: Program = { ...base, targets: [{ ...base.targets[0], field: 'spectra[temporal].bands.delta.above_bg_db' }] };
-    expect(validateProgram(delta).length).toBeGreaterThan(0);
+    expect(validateProgram(delta).some((i) => /stillness and eye gates/.test(i.message))).toBe(true);
+    expect(validateProgram({ ...delta, gating: { ...delta.gating, stillness: true, eyeArtifact: true } })).toEqual([]);
     const entrain: Program = { ...base, bindings: { ...base.bindings, sound: [...base.bindings.sound, { element: 'reward_layer', reads: 'reward', note: 'binaural beat at 10 Hz' }] } };
     expect(validateProgram(entrain).some((i) => /entrainment/.test(i.message))).toBe(true);
     const medical: Program = { ...base, summary: 'Treats anxiety.' };

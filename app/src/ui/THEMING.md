@@ -126,3 +126,17 @@ decorative animation, and the golden ratio, octave and chance cells always shown
   (text on a filled state badge). `--faint` is 5.6:1 on `--surface-2` so the not-measured text passes AA.
 - `--tap`, `--tap-small` and `--tap-big` are `max(Npx, Nrem)`: never under 44 px (48 and 64 for the others).
 - State badges (`.state-badge.phi | .oct | .both`, `.on` when holding) take their colour from `--c`, set per kind.
+
+## The brand layer (`src/ui/brand.css`)
+
+Loaded after `index.css`. It is the Cohereah design system every screen shares (onboarding too):
+glass surfaces (`--glass*`), glows (`--glow-accent`, `--glow-gold`), gradients (`--grad-primary`,
+`--grad-gold`, `--grad-text`), the logo (`components/Logo.tsx`, `--logo-ink`, `--logo-gold`), the
+aurora behind every screen (`components/Aurora.tsx`), the orb on Home (`components/LiveOrb.tsx`) and
+info mode (`components/InfoMode.tsx`: any element with `data-info="..."` explains itself when the
+(i) in the shell is on; explanations go there, not in paragraphs on the screen).
+
+Motion follows rule 1: light moves only when a measured value moves (`--m-phi`, `--m-oct`,
+`--m-signal`, set from slow frames by `Aurora`, back to rest when frames stop) or when the person
+acts (tap, hover, pointer move, arriving on a screen). Nothing runs on a timer. Reduced motion turns
+all of it off.

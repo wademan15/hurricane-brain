@@ -1,4 +1,4 @@
-// First-run walk with the fake Muse 2: hello, tuner, headset, dive in. Usage: node firstrun.cjs phone|laptop [kid]
+// First-run walk with the fake Muse 2: hello, tuner, headset, auto-enter. Usage: node firstrun.cjs phone|laptop
 const { open, sleep, URL } = require('./lib.cjs');
 const kind = process.argv[2] || 'phone';
 const kid = process.argv[3] === 'kid';
@@ -47,14 +47,15 @@ const kid = process.argv[3] === 'kid';
   await page.waitForFunction(() => window.__fm && window.__fm.isStreaming(), null, { timeout: 15000 });
   await sleep(2500);
   await shot('streaming');
-  let dived = false;
-  for (let i = 0; i < 60; i++) {
-    if (await page.getByRole('button', { name: 'Dive in', exact: true }).count()) { dived = true; break; }
-    await sleep(500);
+  // fit: wait for "There you are.", shoot it, then let the measured hold carry us in (auto-advance)
+  let held = false;
+  for (let i = 0; i < 80; i++) {
+    if (await page.locator('text=There you are.').count()) { held = true; break; }
+    if (await page.locator('[data-testid=live-session]').count()) break;
+    await sleep(250);
   }
-  console.log('fit held -> Dive in:', dived, 'sensors:', await page.$$eval('[data-sensor]', (els) => els.map((e) => e.dataset.sensor + ':' + e.dataset.state).join(' ')));
+  console.log('there you are:', held, 'sensors:', await page.$$eval('[data-sensor]', (els) => els.map((e) => e.dataset.sensor + ':' + e.dataset.state).join(' ')).catch(() => '-'), 'device:', await page.locator('[data-testid=ob-device]').innerText().catch(() => '-'), 'traces:', await page.locator('[data-testid=raw-traces]').count());
   await shot('there-you-are');
-  await page.getByRole('button', { name: /Dive in/ }).first().click();
   await page.waitForSelector('[data-testid=live-session]', { timeout: 20000 }).catch(() => console.log('no live-session testid'));
   await sleep(5000);
   await shot('live');

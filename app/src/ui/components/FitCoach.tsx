@@ -9,34 +9,61 @@ import { CHANNEL_HELP, FIT_COPY, FIX_BY_ARTIFACT, FIX_BY_REASON, GENERAL_FIT_TIP
 import { numberLine, reasonPlain } from '../measured';
 import { muscleOk, type FitHold, type PulseView } from '../state/fit';
 import { Badge, Card, Num } from './kit';
+import { visual, type HeadDiagramProps } from '../direction';
 
 /** Pulse quality at or above this reads as "readable" on the fit screen (display wording only). */
 export const PULSE_READABLE_AT = 0.5;
 
-/** The headband, from above, with the four sensor positions. A diagram, not a measurement. */
-export function HeadDiagram({ usable }: { usable: Record<string, boolean | undefined> }) {
-  const dot = (name: string, x: number, y: number) => {
+/** The headband, from above, with the four sensor positions. A diagram, not a measurement: each
+ * sensor node lights only from the engine's own per-channel quality. */
+export function HeadDiagram({ usable }: HeadDiagramProps) {
+  const node = (name: string, x: number, y: number, below: boolean) => {
     const u = usable[name];
-    const fill = u === undefined ? 'var(--diagram-unknown)' : u ? 'var(--diagram-ok)' : 'var(--diagram-bad)';
+    const state = u === undefined ? 'unknown' : u ? 'ok' : 'bad';
     return (
-      <g key={name}>
-        <circle cx={x} cy={y} r="11" fill={fill} />
-        <text x={x} y={y + (y < 100 ? -18 : 28)} textAnchor="middle" fontSize="12" fill="currentColor">{name}</text>
+      <g key={name} className={`hd-node ${state}`}>
+        <circle className="hd-halo" cx={x} cy={y} r="15" />
+        <circle className="hd-ring" cx={x} cy={y} r="8.5" />
+        <circle className="hd-core" cx={x} cy={y} r="4.2" />
+        <text className="hd-label" x={x} y={below ? y + 26 : y - 18} textAnchor="middle">{name}</text>
       </g>
     );
   };
   return (
-    <svg viewBox="0 0 240 200" width="240" role="img" aria-label="Top view of a head. Front sensors AF7 and AF8 are on the forehead, rear sensors TP9 and TP10 are behind the ears." style={{ maxWidth: '100%' }}>
-      <ellipse cx="120" cy="100" rx="70" ry="84" fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2" />
-      <path d="M108 14 L120 2 L132 14" fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2" />
-      <ellipse cx="46" cy="104" rx="8" ry="16" fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2" />
-      <ellipse cx="194" cy="104" rx="8" ry="16" fill="none" stroke="currentColor" strokeOpacity="0.5" strokeWidth="2" />
-      {dot('AF7', 88, 40)}
-      {dot('AF8', 152, 40)}
-      {dot('TP9', 58, 128)}
-      {dot('TP10', 182, 128)}
+    <svg className="head-diagram" viewBox="0 0 260 240" width="260" role="img" aria-label="Top view of a head. Front sensors AF7 and AF8 are on the forehead, rear sensors TP9 and TP10 are behind the ears." style={{ maxWidth: '100%' }}>
+      <defs>
+        <radialGradient id="hd-skin" cx="50%" cy="38%" r="65%">
+          <stop offset="0" stopColor="var(--surface-3)" stopOpacity="0.95" />
+          <stop offset="1" stopColor="var(--bg)" stopOpacity="0.6" />
+        </radialGradient>
+        <linearGradient id="hd-band" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="var(--gold)" stopOpacity="0.15" />
+          <stop offset="0.5" stopColor="var(--gold)" stopOpacity="0.75" />
+          <stop offset="1" stopColor="var(--gold)" stopOpacity="0.15" />
+        </linearGradient>
+      </defs>
+      {/* head: a soft egg, nose at the top, ears at the sides */}
+      <path className="hd-head" d="M130 22 C 182 22 214 64 214 118 C 214 172 180 214 130 214 C 80 214 46 172 46 118 C 46 64 78 22 130 22 Z" fill="url(#hd-skin)" />
+      <path className="hd-line" d="M122 23 Q130 10 138 23" />
+      <path className="hd-line" d="M46 104 C 36 106 34 136 46 140" />
+      <path className="hd-line" d="M214 104 C 224 106 226 136 214 140" />
+      {/* contour lines, like a scalp map */}
+      <ellipse className="hd-contour" cx="130" cy="122" rx="56" ry="62" />
+      <ellipse className="hd-contour" cx="130" cy="124" rx="30" ry="34" />
+      <line className="hd-contour" x1="130" y1="30" x2="130" y2="206" />
+      {/* the band: across the forehead, down to the pods behind the ears */}
+      <path className="hd-band" d="M58 136 C 54 92 76 50 130 46 C 184 50 206 92 202 136" stroke="url(#hd-band)" />
+      {node('AF7', 94, 58, false)}
+      {node('AF8', 166, 58, false)}
+      {node('TP9', 60, 138, true)}
+      {node('TP10', 200, 138, true)}
     </svg>
   );
+}
+
+function FitHead(p: HeadDiagramProps) {
+  const V = visual('HeadDiagram', HeadDiagram);
+  return <V {...p} />;
 }
 
 /** What to do about one channel, from its engine reason and the artifacts seen on it. */
@@ -80,7 +107,7 @@ export function FitCoach({
     <div className="stack">
       <Card>
         <div className="row" style={{ alignItems: 'flex-start' }}>
-          <HeadDiagram usable={byName} />
+          <FitHead usable={byName} />
           <div style={{ flex: 1, minWidth: 220 }}>
             <h2 data-testid="fit-state">
               {good ? 'Good to go' : waiting && lost ? 'The signal stopped' : waiting ? 'Waiting for the first signal' : hold.goodSinceT !== null ? 'Hold still, almost there' : 'Some sensors need attention'}
@@ -134,7 +161,7 @@ export function FitCoach({
         <h3>Quick fit tips</h3>
         <ul>{GENERAL_FIT_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         <details open={smallHead}>
-          <summary>Smaller heads and children</summary>
+          <summary>Smaller heads</summary>
           <ul>{SMALL_HEAD_TIPS.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         </details>
       </Card>

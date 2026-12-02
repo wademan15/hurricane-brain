@@ -12,6 +12,8 @@
  *
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
+import { EegScope } from '../state/scope';
+import { createSimMuse, type SimMuse } from '../../device/sim/simMuse';
 import type { AudioEngine } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -102,6 +104,12 @@ export interface ControllerDeps {
   notifyMs?: number;
 }
 
+/** Raw device samples, as delivered (EEG in microvolts, PPG in sensor units, motion in g and deg/s). */
+export type RawTap =
+  | { kind: 'eeg'; link: 'live' | 'replay'; firstIndex: number; nChannels: number; samples: Float32Array; rateHz: number; channels: string[] }
+  | { kind: 'ppg'; link: 'live' | 'replay'; t: number; nChannels: number; samples: Float32Array; rateHz: number }
+  | { kind: 'motion'; link: 'live' | 'replay'; t: number; acc: Float32Array; gyro: Float32Array };
+
 export interface DeviceView {
   state: ConnectionState | 'none';
   detail: string | null;
@@ -109,6 +117,8 @@ export interface DeviceView {
   retryInMs: number | null;
   name: string | null;
   battery: number | null;
+  /** Firmware version from the device's version reply, when it sent one. */
+  firmware?: string | null;
 }
 
 export interface SessionView {
@@ -138,6 +148,8 @@ export interface SessionView {
   /** Headset session mode and its planned length (null runs until stopped). */
   sessionMode?: SessionModeId | null;
   durationS?: number | null;
+  /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
+  spoken?: boolean;
 }
 
 export interface FinishedView {
@@ -252,6 +264,9 @@ export function applyEngineCall(en: EngineClient, c: EngineCall): void {
 
 export class SessionController {
   readonly hub: FrameHub;
+  /** The last few seconds of raw EEG per sensor (Full data view). */
+  readonly scope = new EegScope();
+  private sim: SimMuse | null = null;
   private readonly deps: ControllerDeps;
   private audio: AudioEngine | null = null;
   private listeners = new Set<() => void>();
@@ -315,6 +330,24 @@ export class SessionController {
   private rand(): number {
     return (this.deps.random ?? Math.random)();
   }
+  private readonly rawListeners = new Set<(e: RawTap) => void>();
+  /** Raw samples as they arrive from the devices, for the Signal screen. Returns unsubscribe. */
+  subscribeRaw(fn: (e: RawTap) => void): () => void {
+    this.rawListeners.add(fn);
+    return () => {
+      this.rawListeners.delete(fn);
+    };
+  }
+  private tapRaw(e: RawTap): void {
+    for (const fn of this.rawListeners) {
+      try {
+        fn(e);
+      } catch (err) {
+        console.error('raw listener failed', err);
+      }
+    }
+  }
+
   dismissNotice(): void {
     this.set({ notice: null });
   }
@@ -375,11 +408,24 @@ export class SessionController {
     return this.link ?? this.newLink('live', heartOnly);
   }
 
-  async connectMuse(): Promise<void> {
-    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed')) return;
+  /** True while the connected headset is the built-in simulator. */
+  get simulating(): boolean {
+    return this.sim !== null;
+  }
+
+  async connectMuse(opts: { simulate?: boolean } = {}): Promise<void> {
+    // A source left idle by a cancelled chooser is not live: a new tap must open the chooser again.
+    if (this.link?.sources.some((s) => s.kind === 'muse' && s.state !== 'stopped' && s.state !== 'failed' && s.state !== 'idle')) return;
     const link = this.ensureLiveLink(false);
+    link.sources = link.sources.filter((s) => !(s.kind === 'muse' && s.state === 'idle'));
     const clock = link.clock as SessionClock;
-    const dev = this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
+    if (opts.simulate) {
+      this.sim?.stop();
+      this.sim = createSimMuse();
+    }
+    const dev = opts.simulate
+      ? new MuseDevice({ clock, bluetooth: this.sim!.bluetooth })
+      : this.deps.museFactory ? this.deps.museFactory(clock) : new MuseDevice({ clock });
     this.wire(link, dev);
     try {
       await dev.start();
@@ -422,17 +468,24 @@ export class SessionController {
         const t = (e.firstIndex + e.nSamples) / link.eegRate;
         if (t > link.eegT) link.eegT = t;
         this.lastDataWall = performance.now();
+        if (link.streams.eeg) {
+          this.scope.configure(link.streams.eeg.channels, link.streams.eeg.rate_hz);
+          this.scope.push(e.firstIndex, e.nSamples, e.samples);
+        }
         if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, e.samples);
         this.push(link, (en) => en.pushEeg(e.firstIndex, e.samples));
+        this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
         this.set({ clockS: link.eegT });
       }),
       src.on('ppg', (e) => {
         if (this.streamRaw()) this.stream?.handlePpg(e.t, e.samples);
         this.push(link, (en) => en.pushPpg(e.t, e.samples));
+        this.tapRaw({ kind: 'ppg', link: link.kind, t: e.t, nChannels: e.nChannels, samples: e.samples, rateHz: link.streams.ppg?.rate_hz ?? 64 });
       }),
       src.on('motion', (e) => {
         if (this.streamRaw()) this.stream?.handleMotion(e.t, e.acc, e.gyro);
         this.push(link, (en) => en.pushMotion(e.t, e.acc, e.gyro));
+        this.tapRaw({ kind: 'motion', link: link.kind, t: e.t, acc: e.acc, gyro: e.gyro });
       }),
       src.on('rr', (e) => {
         this.lastDataWall = performance.now();
@@ -443,6 +496,12 @@ export class SessionController {
       src.on('battery', (b) => {
         const key = b.slot === 1 ? 'strap' : 'muse';
         this.set({ [key]: { ...this.state[key], battery: b.percent } } as Partial<ControllerState>);
+      }),
+      src.on('info', (i) => {
+        const fw = (i.json as { fw?: unknown }).fw;
+        if (typeof fw !== 'string' || !fw) return;
+        const key = i.slot === 1 ? 'strap' : 'muse';
+        if (this.state[key].firmware !== fw) this.set({ [key]: { ...this.state[key], firmware: fw } } as Partial<ControllerState>);
       }),
       src.on('gap', () => this.set({ gaps: this.state.gaps + 1 })),
       // Link hiccups are shown by the connection status line; the technical text goes to the console only.
@@ -456,7 +515,7 @@ export class SessionController {
     if (key) {
       const name = (src as unknown as { deviceName?: string | null }).deviceName ?? this.state[key].name;
       this.set({
-        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery },
+        [key]: { state: s.state, detail: s.detail ?? null, attempt: s.attempt ?? null, retryInMs: s.retryInMs ?? null, name, battery: this.state[key].battery, firmware: this.state[key].firmware ?? null },
       } as Partial<ControllerState>);
       if (s.state === 'failed' && s.detail) this.set({ notice: s.detail });
     }
@@ -514,6 +573,9 @@ export class SessionController {
     const link = this.link;
     if (!link) return;
     this.link = null;
+    this.scope.clear();
+    this.sim?.stop();
+    this.sim = null;
     if (this.replayTimer) clearInterval(this.replayTimer);
     this.replayTimer = null;
     link.initGen++;
@@ -668,11 +730,13 @@ export class SessionController {
     const settings = this.deps.getSettings();
     let runner: SessionRunner | null = null;
     let programName = 'Free session';
+    let spoken = true;
     if (spec.kind === 'program' && spec.programId && spec.runner) {
       const program = getProgram(spec.programId);
       if (!program) throw new Error(`unknown program '${spec.programId}'`);
       programName = program.name;
       const plan = instantiateProgram(program, spec.instantiate ?? {});
+      spoken = plan.variables.voice !== false;
       runner = createSessionRunner(plan, spec.runner);
     }
     if (mode === 'live') {
@@ -689,7 +753,7 @@ export class SessionController {
     this.finishedCtx = null;
     const view: SessionView = {
       id, kind: spec.kind, mode, programId: spec.programId, programName, tStart: t0, elapsedS: 0, output: null, blockTitle: null,
-      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false,
+      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
     };
     const a: ActiveSession = {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
@@ -786,8 +850,13 @@ export class SessionController {
     const fb = a.feedback;
     if (!fb) return;
     fb.pushFrame(f);
-    if (f.t >= a.tStart && fb.due(f.t)) {
-      const inputs = fb.build(f.t, a.mind?.view() ?? null);
+    // Programs send their reward on every frame, fast frames included, so the sound follows the
+    // target within the reward's own time constant rather than the once-a-second input cadence.
+    const programLive = !!a.runner && a.view.sessionType === 'program';
+    if (f.t >= a.tStart && (fb.due(f.t) || programLive)) {
+      const built = fb.build(f.t, a.mind?.view() ?? null);
+      const out = a.runner && a.view.sessionType === 'program' ? a.runner.output() : null;
+      const inputs = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
       if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
       for (const l of [...this.feedbackListeners]) l(inputs);
     }

@@ -7,6 +7,7 @@ import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
 import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
+import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
@@ -79,8 +80,7 @@ function DataManagement() {
   const u = usage.data;
   return (
     <Card>
-      <h2>Your data</h2>
-      <p className="dim">{PRIVACY_SENTENCE}</p>
+      <h2 data-info={PRIVACY_SENTENCE}>Your data</h2>
       {u ? (
         <dl className="kv">
           <dt>Recordings</dt><dd>{u.recordings} ({fmtBytes(u.recordingBytes)})</dd>
@@ -140,8 +140,7 @@ function StreamSettings() {
   const status = st.stream;
   return (
     <Card>
-      <h2>Live stream out</h2>
-      <p className="dim">Off by default. When on, the app sends its live measurements to a program you run on your own computer, at the address you enter below. Data leaves the app only to that address, and only while this is on.</p>
+      <h2 data-info="Off by default. When on, the app sends its live measurements to a program you run on your own computer, at the address you enter below. Data leaves the app only to that address, and only while this is on.">Live stream out</h2>
       <label className="check">
         <input type="checkbox" checked={cfg.stream.enabled} onChange={(e) => settings.update({ stream: { ...cfg.stream, enabled: e.target.checked, url } })} />
         <span><strong>Send live data to this address</strong></span>
@@ -198,8 +197,7 @@ function EngineParams() {
       <p className="small dim">Engine version {info.version}. These are the values in force for the current connection.</p>
       {tol.length ? (
         <div>
-          <h4>Tolerances</h4>
-          <p className="small dim">How close a ratio must be to its target to count as aligned. These change measurements, so they apply from the next session and are stored with it. Leave the box empty to use the engine's value.</p>
+          <h4 data-info="How close a ratio must be to its target to count as aligned. These change measurements, so they apply from the next session and are stored with it. Leave the box empty to use the engine's value.">Tolerances</h4>
           {tol.map(([k, v]) => (
             <TolField key={k} name={k} engine={v as number} value={cfg.engineOverrides[k]} onChange={(n) => {
               const next = { ...cfg.engineOverrides };
@@ -262,8 +260,7 @@ function SettingsBody() {
             <input type="range" min={0} max={2} step={0.05} value={audio.gains[g.k]} onChange={(e) => settings.updateAudio({ gains: { [g.k]: Number(e.target.value) } })} />
           </Field>
         ))}
-        <h3>Alignment sounds</h3>
-        <p className="small dim">Each state has its own sound. Mute it or set its level. All are on by default. A sound only plays while its state is measured as active.</p>
+        <h3 data-info="Each state has its own sound. Mute it or set its level. All are on by default. A sound only plays while its state is measured as active.">Alignment sounds</h3>
         {BLOOMS.map((b) => (
           <div key={b.k} style={{ marginBottom: 10 }}>
             <label className="check">
@@ -288,8 +285,33 @@ function SettingsBody() {
       </Card>
 
       <Card>
+        <h2>Cue sounds</h2>
+        <CueSoundSettings />
+      </Card>
+
+      <Card>
+        <h2>Spoken guidance</h2>
+        <VoiceGuideSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Hands-free</h2>
+        <HandsFreeSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Your own music</h2>
+        <MediaFeedbackSettingsView />
+      </Card>
+
+      <Card>
+        <h2>Reminders</h2>
+        <ReminderSettings />
+      </Card>
+
+      <Card>
         <details>
-        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2> <span className="small dim">fine tuning</span></summary>
+        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2>{' '}<span className="small dim">fine tuning</span></summary>
         <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
         {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>
@@ -368,8 +390,7 @@ function SettingsBody() {
       <HeartSettings />
 
       <Card>
-        <h2>People</h2>
-        <p className="dim">Everyone who trains on this device has their own calibration, history, signatures and anchors.</p>
+        <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>
         <a className="btn" href="#/profiles">Manage people</a>
       </Card>
 

@@ -284,3 +284,24 @@ export const HEADSET_LIVE = {
 
 export const HARMONY_WORDS: Record<'low' | 'medium' | 'high', string> = { low: 'low', medium: 'medium', high: 'high' };
 export const POSITION_WORDS: Record<'upright' | 'back' | 'left' | 'right' | 'front', string> = { upright: 'upright', back: 'on back', left: 'left side', right: 'right side', front: 'front' };
+
+/** Home: one short line per mode tile. */
+export const MODE_TAGS: Record<'mind' | 'heart' | 'body' | 'breath' | 'focus' | 'timer', string> = {
+  mind: 'Quiet the chatter',
+  heart: 'Slow and steady',
+  body: 'Find stillness',
+  breath: 'Breathe in rhythm',
+  focus: 'Light up focus',
+  timer: 'Just sit',
+};
+
+/** Home: what the orb says, by link state. The fit tip shows while the headset is connecting, where it is useful. */
+export const HOME_COPY = {
+  rest: 'Tap the orb to connect your headset',
+  choosing: 'Pick your Muse in the list',
+  connecting: 'Ear sensors snug behind the ears, forehead band flat on skin',
+  waiting: 'Listening for your first rhythms',
+  ready: 'Your signal is live',
+  replay: 'A replay is open',
+  noBluetooth: 'Open in Chrome on Android or Windows to connect',
+};

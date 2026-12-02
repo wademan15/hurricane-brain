@@ -2,6 +2,7 @@
  * Shapes stored on the device. Everything here stays in this browser's IndexedDB; nothing is
  * sent anywhere unless the user exports it (CLAUDE.md rule 8).
  */
+import type { CueSettingsPatch, HandsFreeSettings, MediaFeedbackSettings, Reminder, VoiceGuideSettings } from '../cues';
 import type { AudioSettings, AudioSettingsPatch } from '../audio';
 import { DEFAULT_HEADSET_FEEDBACK, type HeadsetFeedbackSettings } from '../audio/settings.ts';
 import type { Reason } from '../engine/frames';
@@ -24,8 +25,14 @@ export interface ProfileInfo {
 export type ThemeId = 'still-water' | 'dawn-journal' | 'calm-instrument' | 'night-garden';
 export const THEME_IDS: ThemeId[] = ['still-water', 'dawn-journal', 'calm-instrument', 'night-garden'];
 
+/** The twelve looks (ui/looks.ts, ui/looks.css). */
+export type LookId = 'still-water' | 'observatory' | 'aurora' | 'porcelain' | 'bloom' | 'monolith' | 'tide' | 'prism' | 'ember' | 'hurricane' | 'daybreak' | 'signal';
+export const LOOK_IDS: LookId[] = ['still-water', 'observatory', 'aurora', 'porcelain', 'bloom', 'monolith', 'tide', 'prism', 'ember', 'hurricane', 'daybreak', 'signal'];
+
 /** Everything under Settings, Appearance. None of it changes a measurement (docs/design/theming.md). */
 export interface Appearance {
+  /** The look: colour, type and shape for the whole app. */
+  look: LookId;
   theme: ThemeId;
   /** Light or dark for the app. 'system' follows the device. */
   mode: 'system' | 'light' | 'dark';
@@ -53,11 +60,12 @@ export interface Appearance {
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  look: 'still-water',
   theme: 'still-water',
-  mode: 'system',
+  mode: 'dark',
   session: 'dark',
   dim: '30',
-  readouts: 'standard',
+  readouts: 'full',
   showNumbers: true,
   textSize: 'device',
   highContrast: false,
@@ -69,11 +77,13 @@ export const DEFAULT_APPEARANCE: Appearance = {
   coregPrompts: 'auto',
 };
 
-/** Defaults, then the base carried over from older settings, then what this person chose. A child's profile starts in Night Garden, with the grown-up lock on Settings (a grown-up can turn it off for that child). */
+/** Defaults, then the base carried over from older settings, then what this person chose. One app for everyone: age changes the engine's settings, never the look. */
 export function resolveAppearance(ageGroup: AgeGroup | null | undefined, base?: Partial<Appearance>, own?: Partial<Appearance>): Appearance {
-  const start: Partial<Appearance> = ageGroup === 'child' ? { theme: 'night-garden' } : {};
-  const childLock: Partial<Appearance> = ageGroup === 'child' ? { lock: true } : {};
-  return { ...DEFAULT_APPEARANCE, ...start, ...base, ...childLock, ...own };
+  void ageGroup;
+  const out = { ...DEFAULT_APPEARANCE, ...base, ...own, kidView: 'off' as const, lock: false };
+  if (out.theme === 'night-garden') out.theme = DEFAULT_APPEARANCE.theme;
+  if (!LOOK_IDS.includes(out.look)) out.look = DEFAULT_APPEARANCE.look;
+  return out;
 }
 
 /** One member of a cascade as the engine reported it. */
@@ -312,6 +322,16 @@ export interface AppSettings {
   progress?: Partial<ProgressSettings>;
   /** Sentic touch settings (app/src/sentics/profile.ts); missing fields take their defaults. */
   sentic?: Partial<SenticSettings>;
+  /** Cue sounds (app/src/cues): read through sanitizeCueSettings. */
+  cues?: CueSettingsPatch;
+  /** Practice reminders (app/src/cues/reminders.ts): read through sanitizeReminders. */
+  reminders?: Reminder[];
+  /** Spoken guidance voice (app/src/cues/voice.ts): read through sanitizeVoiceGuide. */
+  voiceGuide?: Partial<VoiceGuideSettings>;
+  /** Own music as feedback (app/src/cues/media.ts): read through sanitizeMediaFeedback. */
+  mediaFeedback?: Partial<MediaFeedbackSettings>;
+  /** Hands-free jaw-clench control (app/src/cues/clench.ts): read through sanitizeHandsFree. */
+  handsFree?: Partial<HandsFreeSettings>;
 }
 
 /** Fit check settings beyond `fitCoaching` and `fitHoldS`. */

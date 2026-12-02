@@ -10,6 +10,10 @@ import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
 import { SessionController } from '../session/controller';
 import { withHistory } from '../../results';
+import { CouplingService } from '../../coupling';
+import { setSideBusLevels } from '../../audio/side-bus';
+import { DEFAULT_AUDIO_SETTINGS } from '../../audio/settings';
+import { ClenchDetector, sanitizeHandsFree, CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -25,6 +29,12 @@ export interface Services {
   pending: Store<PendingStart | null>;
   /** Morning readings, assessments, tags, check-ins (heart training and progress). */
   progress: ProgressService;
+  /** Gentle cue sounds (app/src/cues). */
+  cues: CuePlayer;
+  /** Practice reminders. */
+  reminders: ReminderService;
+  /** Heart-brain coupling, live (app/src/coupling). */
+  coupling: CouplingService;
 }
 
 export async function createServices(storage: Storage = createStorage()): Promise<Services> {
@@ -63,8 +73,11 @@ export async function createServices(storage: Storage = createStorage()): Promis
     },
   });
   let last = settings.get();
+  const busLevels = (a: typeof last.audio) => setSideBusLevels(a?.masterDb ?? DEFAULT_AUDIO_SETTINGS.masterDb, a?.ceilingDb ?? DEFAULT_AUDIO_SETTINGS.ceilingDb);
+  busLevels(last.audio);
   settings.subscribe(() => {
     const now = settings.get();
+    if (now.audio !== last.audio) busLevels(now.audio);
     if (now.audio !== last.audio || now.chanceDriver !== last.chanceDriver || now.headsetFeedback !== last.headsetFeedback) controller.applyAudioSettings();
     if (now.stream !== last.stream) controller.applyStreamSettings();
     last = now;
@@ -81,7 +94,70 @@ export async function createServices(storage: Storage = createStorage()): Promis
       void progress?.load();
     }
   });
-  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress };
+  const cues = new CuePlayer(() => sanitizeCueSettings(settings.get().cues));
+  const bridge = new CueBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const st = controller.getState();
+      const live = st.session && st.session.mode === 'live' ? st.session : null;
+      return { sessionId: live?.id ?? null, blockIndex: live?.output?.blockIndex ?? null, checkFit: live?.checkFit ?? false, battery: st.muse.battery, completed: live?.completed ?? false };
+    },
+    lowBatteryPct: () => settings.get().fitCheck?.lowBatteryPct ?? 20,
+    play: (id) => void cues.play(id),
+  });
+  bridge.start();
+  const liveSession = () => {
+    const st = controller.getState().session;
+    return st && st.mode === 'live' ? st : null;
+  };
+  new VoiceBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const v = liveSession();
+      return { sessionId: v?.id ?? null, spoken: v?.spoken !== false && !!v, guidance: v ? (v.tether ?? v.guidance) : null };
+    },
+    settings: () => sanitizeVoiceGuide(settings.get().voiceGuide),
+  }).start();
+  // Hands-free: jaw-clench gestures during live sessions.
+  let clench: { det: ClenchDetector; sens: number } | null = null;
+  controller.subscribeRaw((e) => {
+    if (e.kind !== 'eeg' || e.link !== 'live') return;
+    const hf = sanitizeHandsFree(settings.get().handsFree);
+    const v = liveSession();
+    if (!hf.on || !v) return;
+    if (!clench || clench.sens !== hf.sensitivity) clench = { det: new ClenchDetector(hf.sensitivity), sens: hf.sensitivity };
+    for (const g of clench.det.push(e.firstIndex / e.rateHz, e.rateHz, e.nChannels, e.samples)) {
+      const act = g === 'double' ? hf.double : hf.hold;
+      if (act === 'mark') {
+        controller.addNote('marked moment');
+        void cues.play('mark');
+      } else if (act === 'repeat_guidance') {
+        const text = v.tether ?? v.guidance;
+        if (text) VoiceBridge.say(text, { ...sanitizeVoiceGuide(settings.get().voiceGuide), on: true });
+      }
+    }
+  });
+  new MediaBridge({
+    subscribe: controller.subscribe,
+    read: () => {
+      const v = liveSession();
+      const r = v?.output?.reward;
+      return { sessionId: v && !v.completed ? v.id : null, program: v?.kind === 'program', level: r && !r.gated ? r.level : null };
+    },
+    settings: () => sanitizeMediaFeedback(settings.get().mediaFeedback),
+  }).start();
+  const reminders = new ReminderService({ getReminders: () => sanitizeReminders(settings.get().reminders), playCue: () => void cues.play('reminder'), title: 'Cohereah', icon: './icon-192.png' });
+  reminders.refresh();
+  let lastReminders = settings.get().reminders;
+  settings.subscribe(() => {
+    if (settings.get().reminders !== lastReminders) {
+      lastReminders = settings.get().reminders;
+      reminders.refresh();
+    }
+  });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reminders.refresh());
+  const coupling = new CouplingService({ subscribeFrames: (fn) => controller.hub.subscribe(fn), subscribeRaw: (fn) => controller.subscribeRaw(fn) });
+  return { controller, storage, settings, profile, view, pending: new Store<PendingStart | null>(null), progress, cues, reminders, coupling };
 }
 
 export const ServicesContext = createContext<Services | null>(null);
@@ -94,6 +170,11 @@ export function ServicesProvider({ services, children }: { services: Services; c
 export function useProgress() {
   const { progress } = useServices();
   return useSyncExternalStore(progress.subscribe, progress.get);
+}
+
+export function useCoupling() {
+  const { coupling } = useServices();
+  return useSyncExternalStore(coupling.subscribe, coupling.get);
 }
 
 export function useServices(): Services {
