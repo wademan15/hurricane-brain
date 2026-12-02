@@ -104,7 +104,8 @@ export class FeedbackBinder {
       scapeSrc = `breathHarmony ${r2(harmony)}`;
     } else if (mode === 'program') {
       const rew = fin(i.programReward) && i.programGated !== true ? c01(i.programReward) : null;
-      scape = rew === null ? null : 1 - rew;
+      // Default: reaching the target settles the soundscape. Inverted: reaching it fills it out.
+      scape = rew === null ? null : f.mindInvert ? rew : 1 - rew;
       scapeSrc = i.programGated === true ? 'program gated' : `programReward ${r2(rew)}`;
     }
     const scapeMapping =
@@ -119,7 +120,9 @@ export class FeedbackBinder {
             : mode === 'breath'
               ? 'position = 1 - breath harmony (calmer as breath follows the pacer)'
               : mode === 'program'
-                ? 'position = 1 - program reward (the target reached = settled and soft; gated = fades out)'
+                ? f.mindInvert
+                  ? 'position = program reward (the target reached = fuller, inverted; gated = fades out)'
+                  : 'position = 1 - program reward (the target reached = settled and soft; gated = fades out)'
                 : 'no soundscape in rhythm mode';
     traces.push({
       element: 'soundscape',
