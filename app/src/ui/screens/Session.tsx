@@ -448,7 +448,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
             layout={look.layout}
             trace={look.trace}
+            light={look.light}
             picture={<div className="inst-storm" key={ap.look}>{hurricane}</div>}
+            tStart={s && !isReplay ? s.tStart : null}
             overlay={s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
             stop={stopButton}
             soundOn={s && !isReplay ? st.soundOn : null}

@@ -24,6 +24,8 @@ export interface SpectrogramProps {
   site: string;
   /** Frequency and time labels; off for the Calm picture. */
   axes?: boolean;
+  /** Draw only frames at or after this time on the frame clock (the session's start). */
+  since?: number | null;
 }
 
 interface Column { t: number; v: Float32Array | null; phi: number[]; oct: number[]; phiOn: boolean; octOn: boolean }
@@ -78,13 +80,13 @@ function historyOf(source: FrameSource, site: string): History {
   return h;
 }
 
-export function Spectrogram({ source, site, axes = true }: SpectrogramProps) {
+export function Spectrogram({ source, site, axes = true, since = null }: SpectrogramProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
     const hist = historyOf(source, site);
-    const cols = hist.cols;
+    const all = hist.cols;
     let raf = 0;
     let off2: HTMLCanvasElement | null = null;
     const draw = () => {
@@ -93,6 +95,7 @@ export function Spectrogram({ source, site, axes = true }: SpectrogramProps) {
       const w = c.clientWidth;
       const h = c.clientHeight;
       if (!w || !h) return;
+      const cols = since === null ? all : all.filter((c2) => c2.t >= since);
       if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
         c.width = Math.round(w * dpr);
         c.height = Math.round(h * dpr);
@@ -185,6 +188,6 @@ export function Spectrogram({ source, site, axes = true }: SpectrogramProps) {
       mo.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [source, site, axes]);
+  }, [source, site, axes, since]);
   return <canvas ref={ref} className="hb-gram" role="img" aria-label={`Spectrogram at ${site}: brightness is power above your background, gold and violet lines are the golden ratio and octave cascade peaks`} />;
 }

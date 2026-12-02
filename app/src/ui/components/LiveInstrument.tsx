@@ -71,22 +71,34 @@ export interface LiveInstrumentProps {
   view: LiveView;
   layout: LiveLayout;
   trace: SpectrumTrace;
-  /** The Calm picture for the 'top' layout (the storm). */
+  /** A light look: its Calm picture is the dial on paper rather than the storm's dark water. */
+  light?: boolean;
+  /** The Calm picture for the 'top' layout on dark looks (the storm). */
   picture: ReactNode;
+  /** The session's start on the frame clock; earlier frames are ignored. Null for a replay. */
+  tStart: number | null;
   /** Drawn over the picture at every density (the first session's cues and rings). */
   overlay?: ReactNode;
 }
 
+function clampHolds(sig: LiveSignal, sinceS: number): LiveSignal {
+  const c = (ch: LiveSignal['chains']['phi']) => (ch.heldS > sinceS ? { ...ch, heldS: Math.max(0, sinceS) } : ch);
+  return { ...sig, chains: { phi: c(sig.chains.phi), oct: c(sig.chains.oct) } };
+}
+
 interface StateNow { word: string; cls: string; sub: string | null }
 
-function stateOf(sig: LiveSignal | null): StateNow {
+function stateOf(sig: LiveSignal | null, tStart: number | null): StateNow {
   const phi = sig?.chains.phi;
   const oct = sig?.chains.oct;
   const both = !!(phi?.locked && oct?.locked);
-  const held = both ? Math.min(phi!.heldS, oct!.heldS) : phi?.locked ? phi.heldS : oct?.locked ? oct.heldS : null;
+  // A hold never reaches back before this session started.
+  const since = tStart !== null && sig ? Math.max(0, sig.t - tStart) : Infinity;
+  const raw = both ? Math.min(phi!.heldS, oct!.heldS) : phi?.locked ? phi.heldS : oct?.locked ? oct.heldS : null;
+  const held = raw === null ? null : Math.min(raw, since);
   const peaks = phi?.locked ? phi.peaks.length : oct?.locked ? oct.peaks.length : 0;
   if (held !== null) {
-    return { word: both ? 'Both' : phi?.locked ? 'Golden' : 'Octave', cls: both ? 'both' : phi?.locked ? 'phi' : 'oct', sub: `${peaks} peaks · held ${fmtHold(held)}` };
+    return { word: both ? 'Both' : phi?.locked ? 'Golden' : 'Octave', cls: both ? 'both' : phi?.locked ? 'phi' : 'oct', sub: `${peaks} peak${peaks === 1 ? '' : 's'} · held ${fmtHold(held)}` };
   }
   if (!sig) return { word: '–', cls: '', sub: null };
   return { word: 'Listening', cls: '', sub: sig.strongest ? `${sig.strongest.hz.toFixed(1)} Hz peak · ${Math.round(sig.strongest.db)} dB above background` : null };
@@ -119,8 +131,11 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
   const [moreOpen, setMoreOpen] = useState(false);
-  const sig = p.sig;
-  const st = stateOf(sig);
+  // A frame from before this session started is not this session's data.
+  const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
+  // Holds count from this session's start at the earliest.
+  const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
+  const st = stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   const full = p.view === 'full';
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
@@ -140,10 +155,11 @@ export function LiveInstrument(p: LiveInstrumentProps) {
 
   const picture = calm
     ? p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
-      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" axes={false} />
+      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" axes={false} since={p.tStart} />
+      : p.light ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
       : p.picture
     : p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
-      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" />
+      : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
       : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
 
   const stageInfo = p.layout === 'dial'
@@ -202,7 +218,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         <>
           {p.layout === 'gram' ? null : (
             <section className="inst-state">
-              {p.layout === 'dial' ? <Dots sig={sig} /> : word}
+              {p.layout === 'dial' ? <div className="inst-dial-sub"><Dots sig={sig} /><small>{st.sub ?? ' '}</small></div> : word}
               <RatioNums sig={sig} />
             </section>
           )}
@@ -217,7 +233,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         <>
           <section className="inst-waves"><EegTraces sensors={sig?.sensors ?? []} /></section>
           <section className="inst-low">
-            <BandHistory />
+            <BandHistory since={p.tStart} />
             <HeartRow />
           </section>
         </>

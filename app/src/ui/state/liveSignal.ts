@@ -12,6 +12,8 @@ import { FIT_GAP_S } from './fit';
 export interface Chain { peaks: number[]; heldS: number; locked: boolean }
 
 export interface LiveSignal {
+  /** The frame's time on the session clock, seconds. */
+  t: number;
   /** One entry per EEG channel, in frame order. */
   sensors: { name: string; usable: boolean }[];
   /** Cascade excess over chance A, 0..1, or null when not measured. */
@@ -53,14 +55,32 @@ function bandsOf(f: SlowFrame): LiveSignal['bands'] {
 
 const clamp01 = (v: number | null | undefined): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.max(0, Math.min(1, v)));
 
+/** Fewest member peaks for a chain to count as a cascade on screen (two steps). */
+export const MIN_CASCADE_PEAKS = 3;
+
+/**
+ * A chain as the screen may show it: only member peaks that are confirmed in this same frame. It
+ * reads as locked only when its state is active and at least MIN_CASCADE_PEAKS of them are there,
+ * so the word and the hold never claim a cascade the spectrum does not show.
+ */
 function chainOf(f: SlowFrame, k: 'phi' | 'octave'): Chain {
   const c = f.cascades[k];
-  const peaks = c.tracks.map((id) => f.tracks.find((t) => t.id === id)?.freq.v).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-  return { peaks, heldS: c.held_s, locked: f.states[k].active };
+  const peaks = c.tracks
+    .map((id) => f.tracks.find((t) => t.id === id && t.state === 'confirmed')?.freq.v)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  return { peaks, heldS: c.held_s, locked: f.states[k].active && peaks.length >= MIN_CASCADE_PEAKS };
+}
+
+/** A cascade's closeness, only when the frame's own confirmed peaks form a cascade of two or more steps. */
+function shownCloseness(f: SlowFrame, k: 'phi' | 'octave', chain: Chain): number | null {
+  return chain.peaks.length >= MIN_CASCADE_PEAKS ? clamp01(f.cascades[k].closeness.v) : null;
 }
 
 export function signalOf(f: SlowFrame): LiveSignal {
+  const phiChain = chainOf(f, 'phi');
+  const octChain = chainOf(f, 'octave');
   return {
+    t: f.t,
     sensors: f.quality.map((q) => ({ name: q.name, usable: q.usable })),
     phi: clamp01(f.cascades.phi.excess_a.v),
     oct: clamp01(f.cascades.octave.excess_a.v),
@@ -68,14 +88,14 @@ export function signalOf(f: SlowFrame): LiveSignal {
     octActive: f.states.octave.active,
     bands: bandsOf(f),
     align: {
-      phi: clamp01(f.cascades.phi.closeness.v),
-      oct: clamp01(f.cascades.octave.closeness.v),
+      phi: shownCloseness(f, 'phi', phiChain),
+      oct: shownCloseness(f, 'octave', octChain),
       chancePhi: clamp01(f.cascades.phi.chance.a.closeness.v),
       chanceOct: clamp01(f.cascades.octave.chance.a.closeness.v),
       phiSteps: f.cascades.phi.steps,
       octSteps: f.cascades.octave.steps,
     },
-    chains: { phi: chainOf(f, 'phi'), oct: chainOf(f, 'octave') },
+    chains: { phi: phiChain, oct: octChain },
     strongest: strongestOf(f),
   };
 }

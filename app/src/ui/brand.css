@@ -534,10 +534,11 @@ details > summary:hover { color: var(--accent); }
 .instrument[data-layout='gram'] .inst-calm { bottom: auto; top: 18px; }
 .inst-calm .w { font-size: clamp(2.2rem, 9vw, 3.4rem); text-shadow: 0 2px 24px var(--bg); }
 .inst-centre { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; text-align: center; }
-.inst-centre .inst-word { max-width: 46%; }
-.inst-centre .w { font-size: clamp(1.8rem, 7vw, 2.6rem); }
-.inst-over { position: absolute; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; padding: 10px 12px 26px 46px; pointer-events: none;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 86%, transparent), transparent); }
+.inst-centre .inst-word { max-width: min(46%, 34vmin); }
+.inst-centre .w { font-size: clamp(1.4rem, 5.5vw, 2.3rem); }
+.inst-centre small { font-size: 0.75rem; }
+.inst-over { position: absolute; left: 40px; right: 8px; top: 8px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; pointer-events: none;
+  border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 84%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid var(--glass-edge); }
 .inst-over .inst-nums b { font-size: 2rem; }
 
 .inst-word .w { display: block; font-family: var(--font-display); font-style: var(--display-style, normal); font-weight: var(--display-weight, 300); font-size: 2rem; line-height: 1; letter-spacing: var(--display-ls, 0); text-transform: var(--display-case, none); }
@@ -593,8 +594,10 @@ details > summary:hover { color: var(--accent); }
 .sim-scene button { font: inherit; font-size: 0.85rem; min-height: 34px; padding: 0 12px; border-radius: var(--radius-pill); border: 0; background: transparent; color: var(--dim); cursor: pointer; }
 .sim-scene button[aria-checked='true'] { background: var(--grad-primary, var(--accent)); color: var(--on-primary, var(--accent-ink)); }
 .inst-more .sim-scene { margin: 8px 0 12px; }
-.inst-scene { display: none; }
-@media (min-width: 900px) { .inst-scene { display: block; } }
+.inst-top { flex-wrap: wrap; }
+.inst-scene { order: 10; flex-basis: 100%; display: flex; justify-content: center; }
+.inst-scene:empty { display: none; }
+@media (min-width: 900px) { .inst-scene { order: 0; flex-basis: auto; } }
 .align-chart { width: 100%; margin: 6px 0 4px; }
 .align-chart svg { width: 100%; height: 150px; display: block; }
 .align-chart path { fill: none; vector-effect: non-scaling-stroke; }
@@ -635,3 +638,8 @@ details > summary:hover { color: var(--accent); }
 .inst-overlay { position: absolute; inset: 0; pointer-events: none; }
 .inst-overlay .first-guide { inset: 12px; }
 .inst-overlay .first-cue { color: var(--text); text-shadow: 0 0 18px var(--bg); }
+/* dial: only the word sits in the centre; its peaks and hold go under the dial, clear of the points */
+.inst-centre .inst-word small { display: none; }
+.inst-dial-sub { display: grid; gap: 6px; justify-items: start; }
+.inst-dial-sub small { font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.inst-dial-sub .inst-dots { justify-content: flex-start; }

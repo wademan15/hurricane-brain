@@ -59,7 +59,9 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
       const nc = scope.channels.length;
       // No measured frame now (headset lost): the old waves go, rather than freeze on screen.
       if (!nc || scope.head === 0 || sensors.length === 0) return;
-      const rowH = h / nc;
+      // The bottom strip holds the scale, so it never sits on a wave.
+      const scaleH = 16;
+      const rowH = (h - scaleH) / nc;
       const ink = css(c, '--accent', '#6FE0D2');
       const grid = css(c, '--glass-edge', 'rgba(255,255,255,0.08)');
       for (let ch = 0; ch < nc; ch++) {
@@ -95,25 +97,26 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      // Scale: one second across, 50 µV up (display only, from SCOPE_SECONDS and TRACE_UV).
+      // Scale: one second across, 50 µV up (display only, from SCOPE_SECONDS and TRACE_UV), in its own strip.
       const sec = w / SCOPE_SECONDS;
       const uv = (50 / TRACE_UV) * (rowH * 0.45);
       const dim = css(c, '--dim', '#9AA');
+      const yb = h - 3;
       ctx.strokeStyle = dim;
       ctx.fillStyle = dim;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(w - 4 - sec, h - 6);
-      ctx.lineTo(w - 4, h - 6);
-      ctx.lineTo(w - 4, h - 6 - uv);
+      ctx.moveTo(w - 2 - sec, yb);
+      ctx.lineTo(w - 2, yb);
+      ctx.moveTo(4, yb);
+      ctx.lineTo(4, yb - Math.min(uv, scaleH - 2));
       ctx.stroke();
       ctx.font = `12px ${css(c, '--font-num', 'system-ui')}`;
-      ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillText('1 s', w - 4 - sec / 2, h - 8);
       ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('50 µV', w - 8, h - 6 - uv);
+      ctx.fillText('1 s', w - 8 - sec, h);
+      ctx.textAlign = 'left';
+      ctx.fillText(uv > scaleH - 2 ? `${Math.round((50 * (scaleH - 2)) / uv)} µV` : '50 µV', 9, h);
     };
     const off = scope.subscribe(() => {
       setNames((prev) => (prev.length === scope.channels.length && prev.every((p, i) => p === scope.channels[i]) ? prev : scope.channels.slice()));
@@ -157,7 +160,7 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
  * source for the life of the page (a new session's clock starting again clears it), so changing
  * density or look shows what was already measured.
  */
-type BandRow = Record<BandName, number | null> | null;
+type BandRow = { t: number; b: Record<BandName, number | null> | null };
 const bandStores = new WeakMap<object, { rows: BandRow[]; lastT: number; listeners: Set<() => void> }>();
 function bandStore(hub: { subscribe: (f: (fr: { kind: string }) => void) => () => void }) {
   let st = bandStores.get(hub);
@@ -168,7 +171,7 @@ function bandStore(hub: { subscribe: (f: (fr: { kind: string }) => void) => () =
       const fr = f as SlowFrame;
       if (fr.t < s2.lastT) s2.rows = [];
       s2.lastT = fr.t;
-      s2.rows = s2.rows.length >= HISTORY_FRAMES ? [...s2.rows.slice(s2.rows.length - HISTORY_FRAMES + 1), signalOf(fr).bands] : [...s2.rows, signalOf(fr).bands];
+      s2.rows = s2.rows.length >= HISTORY_FRAMES ? [...s2.rows.slice(s2.rows.length - HISTORY_FRAMES + 1), { t: fr.t, b: signalOf(fr).bands }] : [...s2.rows, { t: fr.t, b: signalOf(fr).bands }];
       s2.listeners.forEach((l) => l());
     });
     bandStores.set(hub, s2);
@@ -176,21 +179,22 @@ function bandStore(hub: { subscribe: (f: (fr: { kind: string }) => void) => () =
   }
   return st;
 }
-function useBandHistory(): BandRow[] {
+function useBandHistory(since: number | null): (Record<BandName, number | null> | null)[] {
   const { controller } = useServices();
   const st = bandStore(controller.hub);
-  const [hist, setHist] = useState<BandRow[]>(st.rows);
+  const pick = () => st.rows.filter((r) => since === null || r.t >= since).map((r) => r.b);
+  const [hist, setHist] = useState(pick);
   useEffect(() => {
-    const on = () => setHist(st.rows);
+    const on = () => setHist(pick());
     st.listeners.add(on);
     on();
     return () => { st.listeners.delete(on); };
-  }, [st]);
+  }, [st, since]); // eslint-disable-line react-hooks/exhaustive-deps -- pick reads st and since
   return hist;
 }
 
-export function BandHistory() {
-  const hist = useBandHistory();
+export function BandHistory({ since = null }: { since?: number | null }) {
+  const hist = useBandHistory(since);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
