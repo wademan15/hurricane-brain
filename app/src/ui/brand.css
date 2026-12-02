@@ -526,7 +526,7 @@ details > summary:hover { color: var(--accent); }
 .instrument[data-layout='gram'] .inst-spectrum { border-radius: var(--radius-sm); }
 .inst-spec-plot { position: absolute; inset: 0; }
 .inst-spec-plot > * { position: absolute; inset: 0; }
-.inst-spec-plot .hb-spectrum-plot { min-height: 0; }
+.inst-spec-plot .hb-spectrum, .inst-spec-plot .hb-spectrum-plot { min-height: 0; }
 .hb-dial, .hb-gram { display: block; width: 100%; height: 100%; }
 .inst-storm > * { position: absolute; inset: 0; }
 .inst-calm { position: absolute; left: 0; right: 0; bottom: 18px; display: grid; justify-items: center; gap: 12px; pointer-events: none; text-align: center; }
@@ -643,3 +643,42 @@ details > summary:hover { color: var(--accent); }
 .inst-dial-sub { display: grid; gap: 6px; justify-items: start; }
 .inst-dial-sub small { font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; }
 .inst-dial-sub .inst-dots { justify-content: flex-start; }
+
+/* waves: names and contact dots are drawn beside each trace in the canvas, so they never overprint */
+.eeg-wrap > .eeg-names { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.eeg-wrap { grid-template-columns: 1fr; position: relative; }
+/* laptop Full data: waves across, then bands and heart side by side, all inside the screen */
+@media (min-width: 900px) {
+  .instrument[data-view='full'], .instrument[data-view='full'][data-layout='gram'] { grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "top" "alerts" "spec" "state" "chains" "waves" "low" "bot";
+    grid-template-rows: auto auto minmax(200px, 40%) auto auto minmax(70px, 1fr) auto auto; }
+  .instrument[data-view='full'][data-layout='gram'] { grid-template-areas: "top" "alerts" "spec" "chains" "waves" "low" "bot";
+    grid-template-rows: auto auto minmax(220px, 44%) auto minmax(70px, 1fr) auto auto; }
+  .instrument[data-view='full'] .inst-low, .instrument[data-view='full'][data-layout='dial'] .inst-low { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: auto; }
+  .instrument[data-view='full'] .inst-low .bands-canvas { height: 48px; }
+  .instrument[data-view='full'] .inst-low .deck-heart { grid-template-columns: 1fr 1fr; align-items: center; }
+  .instrument[data-view='full'][data-layout='dial'] { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto; }
+}
+.instrument > * { min-height: 0; }
+/* laptop, spectrum on top: the waves get a real share of the height */
+@media (min-width: 900px) {
+  .instrument[data-view='full'][data-layout='top'] { grid-template-rows: auto auto minmax(190px, 34%) auto auto minmax(110px, 1fr) auto auto; }
+}
+/* short phones: everything fits above the bottom buttons */
+@media (max-height: 800px) and (max-width: 899px) {
+  .instrument[data-view='full'], .instrument[data-view='full'][data-layout='dial'] { grid-template-rows: auto auto minmax(130px, 26%) auto auto minmax(64px, 1fr) auto auto; }
+  .instrument[data-view='full'][data-layout='gram'] { grid-template-rows: auto auto minmax(150px, 30%) auto minmax(64px, 1fr) auto auto; }
+  .instrument[data-view='full'] .inst-word .w { font-size: 1.6rem; }
+  .instrument[data-view='full'] .inst-nums b { font-size: 1.3rem; }
+  .instrument[data-view='full'] .inst-low .bands-key { display: none; }
+  .instrument[data-view='full'] .inst-low .bands-canvas { height: 40px; }
+  .instrument[data-view='full'] .inst-low .deck-card { padding: 4px 8px; }
+  .instrument[data-view='full'] .inst-low .deck-heart { grid-template-columns: 1fr 1fr; align-items: center; }
+  .instrument[data-view='full'] .inst-low .heart-v { font-size: 1.05rem; }
+  .instrument[data-view='full'] .inst-low .heart-l { font-size: 0.75rem; }
+  .instrument[data-view='full'] .inst-chains .chain-line { margin-top: 0; }
+}
+@media (max-height: 800px) and (max-width: 899px) {
+  .instrument[data-view='full'] .inst-low .heart-l { letter-spacing: 0.02em; text-transform: none; }
+  .instrument[data-view='full'] .inst-low .heart-why { display: none; }
+}

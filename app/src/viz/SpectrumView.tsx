@@ -305,7 +305,8 @@ function drawSpectrum(
   // Bottom: flattened spectrum, dB above the fitted background.
   const flatDb = idx.map(([, i]) => db(Math.max(spec.flat[i] ?? 1, 1e-6)));
   const confirmed = frame.tracks.filter((t) => t.state === 'confirmed' && t.freq.v !== null);
-  const fMax = Math.max(6, ...flatDb, ...confirmed.map((t) => t.height_db.v ?? 0));
+  // Headroom above the tallest peak, so a strong peak and its arcs never touch the top.
+  const fMax = Math.max(6, ...flatDb, ...confirmed.map((t) => t.height_db.v ?? 0)) * 1.18 + 2;
   const fMin = Math.min(-2, ...flatDb);
   const YB = (v: number) => botY + botH - ((v - fMin) / (fMax + 2 - fMin)) * botH;
   axisY(ctx, COL, padL, botY, botH, fMin, fMax + 2, YB, 'dB above bg');
@@ -334,8 +335,10 @@ function drawSpectrum(
   // Confirmed peaks: marker, uncertainty bar (±1 standard error), label.
   ctx.textAlign = 'center';
   const placed: number[] = [];
+  const members = new Set([...frame.cascades.phi.tracks, ...frame.cascades.octave.tracks]);
   for (const t of confirmed) {
-    drawPeak(ctx, COL, t, site, X, YB, placed, labels);
+    // In short mode a cascade member's frequency is in the chain line under the plot; its label would sit under the arcs.
+    drawPeak(ctx, COL, t, site, X, YB, placed, labels, labels === 'short' && members.has(t.id));
   }
 
   drawCascades(ctx, COL, frame, confirmed, X, YB, botY, botH, padL, plotW, labels === 'full');
@@ -487,6 +490,7 @@ function drawPeak(
   YB: (v: number) => number,
   placed: number[],
   labels: 'full' | 'short' = 'full',
+  noLabel = false,
 ): void {
   const f = t.freq.v!;
   const se = t.freq.se ?? null;
@@ -514,6 +518,7 @@ function drawPeak(
   ctx.beginPath();
   ctx.arc(x, y, 3, 0, Math.PI * 2);
   ctx.fill();
+  if (noLabel) { ctx.globalAlpha = 1; return; }
   // Stack labels that would overlap.
   let ly = y - 14;
   while (placed.some((p) => Math.abs(p - x) < (labels === 'short' ? 34 : 70)) && ly > 30) ly -= 14;
@@ -528,7 +533,11 @@ function drawTrace(ctx: CanvasRenderingContext2D, pts: [number, number][], zeroY
   const step = pts.length > 1 ? Math.abs(pts[1][0] - pts[0][0]) : 4;
   if (trace === 'area' || trace === 'ridge') {
     area(ctx, pts, floorY, COL.bg, COL.flat);
+    ctx.save();
+    ctx.shadowColor = COL.flat;
+    ctx.shadowBlur = 8;
     line(ctx, pts, COL.flat, trace === 'ridge' ? 1.6 : 1.8);
+    ctx.restore();
   } else if (trace === 'bars' || trace === 'curtain') {
     for (let i = 0; i < pts.length; i++) {
       const [x, y] = pts[i];
@@ -577,9 +586,9 @@ function area(ctx: CanvasRenderingContext2D, pts: [number, number][], floorY: nu
     g.addColorStop(0, col);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
-    ctx.globalAlpha *= 0.45;
+    ctx.globalAlpha *= 0.6;
     ctx.fill();
-    ctx.globalAlpha /= 0.45;
+    ctx.globalAlpha /= 0.6;
   } else {
     ctx.fillStyle = bg;
     ctx.fill();

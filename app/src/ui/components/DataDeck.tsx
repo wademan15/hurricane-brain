@@ -61,6 +61,7 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
       if (!nc || scope.head === 0 || sensors.length === 0) return;
       // The bottom strip holds the scale, so it never sits on a wave.
       const scaleH = 16;
+      const labelW = 44;
       const rowH = (h - scaleH) / nc;
       const ink = css(c, '--accent', '#6FE0D2');
       const grid = css(c, '--glass-edge', 'rgba(255,255,255,0.08)');
@@ -68,10 +69,21 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         const ring = scope.rings[ch];
         const n = ring.length;
         const mid = rowH * ch + rowH / 2;
+        // The sensor's name and contact dot at the row's left, inside the row.
+        const u = sensors.find((x) => x.name === scope.channels[ch])?.usable;
+        ctx.fillStyle = u === undefined ? css(c, '--dim', '#999') : u ? css(c, '--ok', '#7FD6A2') : css(c, '--warn', '#E3B866');
+        ctx.beginPath();
+        ctx.arc(4, mid, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = css(c, '--dim', '#999');
+        ctx.font = `${Math.max(10, Math.min(12, rowH - 2))}px ${css(c, '--font-num', 'system-ui')}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(scope.channels[ch] ?? '', 11, mid);
         ctx.strokeStyle = grid;
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(0, mid);
+        ctx.moveTo(labelW, mid);
         ctx.lineTo(w, mid);
         ctx.stroke();
         // Remove the row's own mean so each trace sits on its line (display only).
@@ -89,7 +101,7 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
           const idx = start + i;
           const v = idx < 0 ? NaN : ring[((idx % n) + n) % n];
           if (!Number.isFinite(v)) { pen = false; continue; }
-          const x = (i / (n - 1)) * w;
+          const x = labelW + (i / (n - 1)) * (w - labelW);
           const y = mid - Math.max(-1, Math.min(1, (v - mean) / TRACE_UV)) * (rowH * 0.45);
           if (pen) ctx.lineTo(x, y);
           else { ctx.moveTo(x, y); pen = true; }
@@ -98,7 +110,7 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
         ctx.globalAlpha = 1;
       }
       // Scale: one second across, 50 µV up (display only, from SCOPE_SECONDS and TRACE_UV), in its own strip.
-      const sec = w / SCOPE_SECONDS;
+      const sec = (w - labelW) / SCOPE_SECONDS;
       const uv = (50 / TRACE_UV) * (rowH * 0.45);
       const dim = css(c, '--dim', '#9AA');
       const yb = h - 3;
