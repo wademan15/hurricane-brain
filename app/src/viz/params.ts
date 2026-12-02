@@ -176,3 +176,65 @@ export const VIZ_THEME_CSS: Record<keyof VizTheme, string> = {
  * no state or score. Provisional (spec section 14).
  */
 export const VIZ_FORMING_CLOSENESS = 0.3;
+
+/**
+ * The vortex fluid view (app/src/viz/vortex). Host-side numbers only: every constant of the fluid
+ * itself lives in the solver's own table (`Vortex.PRM`, docs/spec/vortex-physics.md section 15)
+ * and is read from there, never copied. Provisional (spec section 14).
+ */
+export const VIZ_VORTEX = {
+  /**
+   * Time constant of the running mean of each paddle's unorganised amplitude, seconds
+   * (vortex-physics.md section 6, `vortex.stir_mean_tau`). Not in the solver: the host builds xi.
+   */
+  STIR_MEAN_TAU_S: 30,
+  /** Declared smoothing: every drive input moves in a straight line to its new measured value over this, session seconds. */
+  RAMP_S: VIZ_SMOOTHING.RAMP_S,
+  /** A heart frame, depth frame or coupling reading older than this (session seconds) against the slow frame is not used. */
+  HEART_STALE_S: VIZ_SMOOTHING.HEART_STALE_S,
+  DEPTH_STALE_S: 2.5,
+  COUPLING_STALE_S: 10,
+  /** With no slow frame for this long (wall seconds) the still picture is veiled and the reason shown. */
+  SLOW_STALE_S: VIZ_SMOOTHING.SLOW_STALE_S,
+  /** Opacity of the picture while veiled. */
+  STALE_OPACITY: 0.35,
+  /**
+   * A jump in slow-frame time larger than this (session seconds), or time running backwards, starts
+   * the fluid again from rest: the time between was not measured, so it is not simulated.
+   */
+  GAP_RESET_S: 2,
+  /** Simulation steps run per drawn frame at most (64 steps a second of session time are needed at 1x). */
+  MAX_STEPS_PER_DRAW: 4,
+  /** No further step is started in a drawn frame once this much wall time has gone on stepping, ms. */
+  STEP_BUDGET_MS: 10,
+  /**
+   * Too slow for this device: when drawn frames that stepped the fluid stay further apart than
+   * SLOW_FRAME_MS for SLOW_FALLBACK_S (wall seconds) on end, the fallback visualizer takes over.
+   */
+  SLOW_FRAME_MS: 100,
+  SLOW_FALLBACK_S: 5,
+  /** The picture may run this far behind the newest frame (session seconds) before steps are dropped. */
+  BACKLOG_MAX_S: 2,
+  /** Reduced motion: each step advances the fluid by this share of its session time. */
+  REDUCED_MOTION_RATE: 0.35,
+  /** Device pixel ratio caps, as the lab gallery: narrow screens, wide screens, and the width that divides them (CSS px). */
+  DPR_CAP_NARROW: 1.5,
+  DPR_CAP_WIDE: 1.25,
+  NARROW_BELOW_PX: 700,
+  /** The vortex circle's radius as a share of half the smaller side of the picture. */
+  RADIUS_FRACTION: 1,
+  /** Zoom: rho at the edge of the circle. Limits, start, and the steps of wheel, pinch and keys. */
+  VIEW_MIN: 5.5,
+  VIEW_MAX: 14,
+  VIEW_START: 11,
+  WHEEL_RHO_PER_PX: 0.003,
+  KEY_RHO_STEP: 0.25,
+  /** A tap selects the ring within this distance in rho. */
+  TAP_RHO: 0.4,
+  /** Rings smaller than this on screen (CSS px) are not labelled. */
+  LABEL_MIN_R_PX: 14,
+  /** Look shown first (id in `Vortex.TAKES`). */
+  TAKE_DEFAULT: 1,
+  /** A changed state is announced to screen readers after holding this long, seconds. */
+  ANNOUNCE_DELAY_S: 2,
+} as const;

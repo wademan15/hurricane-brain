@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView } from '../../viz';
+import { HurricaneView, SpectrumView, VortexView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -15,7 +15,7 @@ import { HemisphereTable, PairTable } from '../components/LiveDetails';
 import { DataDeck } from '../components/DataDeck';
 import { useLiveSignal } from '../state/liveSignal';
 import { summarizeSignal, fmtDuration } from '../measured';
-import { useAppearance, useController, useProfileInfo, useServices, useSettings } from '../state/app';
+import { useAppearance, useController, useCoupling, useProfileInfo, useServices, useSettings } from '../state/app';
 import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
@@ -167,6 +167,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const live = useLive();
   const liveSig = useLiveSignal();
+  const couplingReading = useCoupling();
   const ap = useAppearance();
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
@@ -238,9 +239,27 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const sig = summarizeSignal(live.slow);
   const motion = settings.reducedMotion === 'on' ? 'reduced' : settings.reducedMotion === 'off' ? 'full' : 'auto';
+  // The vortex fluid is the live picture. The earlier procedural hurricane is kept only as the
+  // fallback for a device that cannot run the simulation.
   const hurricane = useMemo(
     () => <HurricaneView source={view} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} showFieldNames={ap.technicalNames} />,
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
+  );
+  const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' ? 'data' : 'balanced';
+  const picture = useMemo(
+    () => (
+      <VortexView
+        source={view}
+        depth={view}
+        coupling={couplingReading}
+        density={vortexDensity}
+        quality={settings.vizQuality}
+        chance={settings.chanceDriver}
+        motion={motion}
+        fallback={hurricane}
+      />
+    ),
+    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.
@@ -281,7 +300,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         <div className="live-banner" data-testid="replay-finished" role="status">
           <strong>{replay?.error ? 'The recording could not be played.' : 'The recording has ended.'}</strong>{' '}
           <span className="live-sub">
-            {replay?.error ? replay.error : 'Frames have stopped, so the picture has dissolved and nothing is measured now. The numbers below show not measured.'}
+            {replay?.error ? replay.error : 'Frames have stopped, so the picture is still and nothing is measured now. The numbers below show not measured.'}
           </span>
           <div className="row" style={{ marginTop: 8 }}>
             <Button size="small" variant="primary" onClick={exitReplay}>Exit</Button>
@@ -431,7 +450,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="live" data-testid="live-session" data-state={replayDone ? 'finished' : 'running'} data-view={simple ? 'simple' : 'standard'} data-layout={layout} data-readouts={ap.readouts} data-pal={sessionPalette(ap.session, mode)}>
       <div className="live-stage" inert={eyesClosed}>
-        {hurricane}
+        {picture}
         <div className="live-top">
           {stopButton}
           <h1 className="title" tabIndex={-1} ref={titleRef}>

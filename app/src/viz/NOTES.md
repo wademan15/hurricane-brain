@@ -70,3 +70,42 @@ Things the visualizer needs from other roles. The visualizer does not edit these
 - Context loss and restore: exercised in Playwright with WEBGL_lose_context (passes), not on a real device.
 - The combined state's `for_s` is assumed to reset to 0 when `both.active` turns false (frames.ts says
   "seconds in the current combined condition"). The visual only reads it while active.
+
+## Vortex view: what it needs from the solver (2 December 2026)
+
+For whoever owns `docs/design/vortex-lab/vortex.js`. The view works with the API as it is; each of
+these would remove a workaround or let a spec row be bound.
+
+1. **A presence input to `draw`.** `u_pres` is fixed at 1 and `draw` takes no state, so the view
+   cannot fade the picture to calm on a declared ramp. Today: members ramp to zero height, then the
+   rings and skins disappear in one frame; frames stopping is shown with a CSS veil over the canvas.
+2. **`reset()`.** Starting again from rest (new session clock, an unmeasured gap) is done by
+   destroying the instance and creating another on a new canvas, which recompiles every shader.
+3. **`destroy()` loses the context, so the canvas cannot be reused.** The view builds a new canvas
+   each time. A `dispose()` that deletes its GL objects without `loseContext` would allow reuse.
+4. **Stable member identity.** The standing-wave phase (`wave.phase[k]`) is keyed by the member's
+   index in `drive.members`. When a rhythm appears or ends, the indices of the others shift and
+   their phases are swapped. The drive carries `members[].id` (engine track id): key the phase by it.
+5. **Inputs the spec's variable table has and the drive does not** (so not bound today): hemisphere
+   `match` and `balance` per member (the `m = 1` forcing), `depth.lrtc` (moisture memory), the band
+   edges in force (`slow.band_edges`; the solver's are fixed at 1, 4, 8, 13, 45 Hz), a per-electrode
+   fog `1 - g_e`, and a gate that pauses the arm sources while `fast.artifact` is true (paddles are
+   paused by zeroing `xi` and `heat`; sources cannot be paused without stopping the mean flow).
+6. **More than 8 members.** The output shader takes 8 rings and 8 sources; further members still
+   act on the flow but are not drawn as rings.
+7. **Reduced motion.** The spec asks for the fields drawn from a time average
+   (`vortex.reduced_avg_s`). The solver has none, so the view does what the gallery does and
+   advances the fluid by 0.35 of each step's session time.
+8. **Cost.** One step is 42 full passes of 256 x 768. Stepping a rested fluid under an empty drive
+   is skipped by the view; a cheap early-out in the solver would be better.
+9. **`sampleDrive` has two `heat` keys** in its returned object (lint: duplicate key). Harmless.
+
+## Vortex view: for QA and the skeptic
+
+`app/e2e/fake-test.mjs`, `fake-dwell.mjs` and `ui-verify.cjs` find the live picture by
+`.hb-hurricane`, its calm text by `.hb-calm-message` and tap readouts by `.hb-readout`. The vortex
+view keeps the first two class names so screenshots and the calm reason still work. It has no
+`.hb-readout` panel (a tap selects a ring and labels it on the picture), so the "inspect by tapping"
+steps of those scripts need rewriting against `[data-testid="vortex-view"]`. On a machine that
+draws with software graphics the app switches to the fallback hurricane within a few seconds, and
+there the old selectors all still apply.
