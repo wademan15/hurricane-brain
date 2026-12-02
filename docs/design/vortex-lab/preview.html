@@ -222,6 +222,7 @@ struct Fld {
   vec2 across;  // screen direction across the arm
   float can;    // canopy aloft
   float lam;    // arm structure alone
+  float rim;    // thin line at each confirmed rhythm's own radius
 };
 
 float armProfile(float psi, float n, float sharp, out float slope) {
@@ -250,7 +251,7 @@ vec4 dyeSmooth(vec2 uv) {
 Fld field(float rho, float theta, vec2 rhat) {
   Fld f;
   // Which member's annulus is this? k is its skin, t runs 0 at the next ring in to 1 at its own ring.
-  f.k = 4.0; f.t = 0.0;
+  f.k = 4.0; f.t = 0.0; f.rim = 0.0;
   float prev = u_ring[0] - u_inner;
   float found = 0.0;
   if (rho < prev) { f.k = -1.0; found = 1.0; }
@@ -258,6 +259,7 @@ Fld field(float rho, float theta, vec2 rhat) {
     if (float(i) < u_ringN && found < 0.5) {
       if (rho <= u_ring[i]) { f.k = u_skin[i]; f.t = (rho - prev) / max(u_ring[i] - prev, 1e-3); found = 1.0; }
       prev = u_ring[i];
+      f.rim = max(f.rim, exp(-pow((rho - u_ring[i]) / 0.010, 2.0)));
     }
   }
   f.rin = u_ring[0] - u_inner;
@@ -361,10 +363,10 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
             + starLayer(q + 0.61, 64.0, 0.02 + 0.25 * d * d) * 1.5;
     col = space;
     col += vec3(0.085, 0.090, 0.105) * haze * (0.55 + 0.9 * f.blot);
-    col += vec3(0.080, 0.068, 0.075) * glow;
-    col += vec3(0.16, 0.24, 0.55) * d * (1.0 - d) * grain * 0.5;
+    col += vec3(0.085, 0.058, 0.036) * glow;
+    col += vec3(0.16, 0.24, 0.55) * d * (1.0 - d) * grain * 0.25;
     col += vec3(0.55, 0.66, 0.95) * d * d * grain * 0.15;
-    col += vec3(1.0, 0.66, 0.25) * (d * 0.50 + d * d * 1.90) * f.order;
+    col += vec3(1.0, 0.60, 0.17) * (d * 0.55 + d * d * 2.00) * f.order;
     float knot = starLayer(q + 0.83, 64.0, 0.30 * d * d) + starLayer(q + 0.47, 128.0, 0.22 * d * d);
     col += vec3(1.0, 0.22, 0.40) * knot * 1.6;
     float dust = ss(0.52, 0.78, f.fil) * (0.4 + 0.6 * f.st) * d;
@@ -439,6 +441,8 @@ vec3 shadeNest(Fld f, vec2 rhat, float theta, float pix) {
     col += vec3(1.0, 0.95, 0.85) * exp(-pow(rr / 0.10, 2.0)) * 4.0 * na;
   }
   col += vec3(1.0, 0.80, 0.42) * f.bead * 2.6 * a;
+  // Every confirmed rhythm shows as a fine ring at its own radius, cascade or not.
+  col += vec3(0.50, 0.62, 0.95) * f.rim * 0.22 * u_pres;
   // Calm water when nothing is confirmed.
   vec3 calm = vec3(0.0030, 0.012, 0.034) * (0.8 + 0.5 * nz(vec2(theta / TAU, f.rho / TAU * 0.6)).g);
   return mix(calm, col, ss(0.0, 1.0, u_pres));
@@ -739,7 +743,7 @@ void main() {
   var PRM = {
     B0: 2 * Math.PI * F_REF / 200, H_HALF: 6, K_EXC: 1, EXC_POW: 4, RING_W: 0.35,
     X_REF: 0.625, B_C0: (2 * Math.PI * F_REF / 200) * (15 / 21 * 2) / (0.625 * 0.625), EYE_BLEND: 0.15, NU_0: 0.0005, ALPHA_0: 0.15, ALPHA_V: 2, VRW_GAIN: 1,
-    LAMBDA_0: 0.03, LAMBDA_SUB: 0.25, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
+    LAMBDA_0: 0.03, LAMBDA_SUB: 0.03, THETA_0: 0, SRC_GAIN: 0.45, SRC_W: 0.06,
     STIR_GAIN: 0.1, STIR_W_THETA: 0.35, HEAT_SRC: 0.02, HEAT_GAIN: 1, SCORE_HALF: 1,
     BREATH_Q: 0.15, RSA_HALF: 5, BREATH_ALL: 0.10, PULSE_A: 0.05, PULSE_LEN: 0.35,
     UP_F: 1, C_LAYER: 0.5, OCT_GAIN: 0.05, C_WAVE: 8 * (2 * Math.PI * F_REF / 200) * Math.log(1 / 0.625) / Math.PI, Z_WAVE: 0.08, K_PIN: 100, ETA_REF: 0.2,
