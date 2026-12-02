@@ -49,6 +49,8 @@ export interface VortexViewProps {
   /** Look id, 1 to 12. Uncontrolled when omitted: the choice is kept on this device. */
   take?: number;
   onTakeChange?: (id: number) => void;
+  /** The look used until the person chooses one (a light theme asks for a light look). */
+  defaultTake?: number;
   /** Shown instead when this device cannot run the simulation, or cannot run it smoothly. */
   fallback?: ReactNode;
   /** Switch to the fallback when the device is too slow. Default true (tests on software graphics turn it off). */
@@ -63,12 +65,14 @@ const LEVEL_NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
 const TAKE_KEY = 'hb.vortex.take';
 const lookOf = (id: number): VortexTake => VORTEX_LOOKS.find((t) => t.id === id) ?? VORTEX_LOOKS[0]!;
 
-function storedTake(): number {
+/** The look chosen on this device, or null when none has been chosen. */
+function storedTake(): number | null {
   try {
-    const v = Number(localStorage.getItem(TAKE_KEY));
-    return Number.isInteger(v) && v >= 1 && v <= 12 ? v : VIZ_VORTEX.TAKE_DEFAULT;
+    const raw = localStorage.getItem(TAKE_KEY);
+    const v = Number(raw);
+    return raw !== null && Number.isInteger(v) && v >= 1 && v <= 12 ? v : null;
   } catch {
-    return VIZ_VORTEX.TAKE_DEFAULT;
+    return null;
   }
 }
 
@@ -108,6 +112,7 @@ export function VortexView({
   quality = 'medium',
   take,
   onTakeChange,
+  defaultTake = VIZ_VORTEX.TAKE_DEFAULT,
   fallback = null,
   fallbackWhenSlow = true,
   className,
@@ -115,8 +120,8 @@ export function VortexView({
 }: VortexViewProps) {
   const systemReduced = useReducedMotionQuery();
   const reduced = motion === 'auto' ? systemReduced : motion === 'reduced';
-  const [ownTake, setOwnTake] = useState(storedTake);
-  const look = lookOf(take ?? ownTake);
+  const [ownTake, setOwnTake] = useState<number | null>(storedTake);
+  const look = lookOf(take ?? ownTake ?? defaultTake);
   const zooms = look.view === 0 || look.view === 2;
 
   const hostRef = useRef<HTMLDivElement>(null);

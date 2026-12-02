@@ -254,6 +254,8 @@ export const VIZ_VORTEX = {
   LABEL_MIN_R_PX: 14,
   /** Look shown first (id in `Vortex.TAKES`). */
   TAKE_DEFAULT: 1,
+  /** The look a light theme starts in: Porcelain, white relief with gold. */
+  TAKE_LIGHT: 10,
   /** A changed state is announced to screen readers after holding this long, seconds. */
   ANNOUNCE_DELAY_S: 2,
 } as const;
