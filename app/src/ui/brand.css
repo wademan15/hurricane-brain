@@ -846,3 +846,9 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-phone .inst-top .density-toggle { padding-left: 10px; padding-right: 10px; min-width: 44px; }
 .inst-phone .inst-title .title small { white-space: nowrap; overflow: visible; }
 .inst-phone .inst-title { min-width: 3.5em; }
+/* phone: the clock alone in the title (the session's name is on the Sessions screen); a steady readout height so the picture never resizes */
+.inst-phone .inst-name { display: none; }
+.inst-phone .inst-title .title small { font-size: 0.95rem; color: var(--text); }
+.inst-page-read { min-height: 4.6rem; }
+.inst-page-read .inst-word { min-width: 0; overflow-wrap: anywhere; }
+.inst-page-under .inst-chains { min-height: 2.9rem; }
