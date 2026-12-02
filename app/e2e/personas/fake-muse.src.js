@@ -7,7 +7,7 @@
 //   good        the default person: alpha, theta at 6.6 Hz, a weak beta. NOT golden.
 //   golden      the same person with theta planted at alpha / 1.618.
 //   blinkyGood  good contact, natural blinks (110 to 250 uV) on AF7 and AF8.
-//   bad-ear | noisy | flat | railed | blinks | jaw | off-head   contact faults.
+//   bad-ear | left-ear-off | noisy | flat | railed | blinks | jaw | off-head   contact faults.
 // and three that change the link, with the default person on it:
 //   bursty      30 to 90 ms connection events, shuffled channel order, 0.5% of notifications lost.
 //   slowReplies no reply to h and v1.
@@ -17,7 +17,7 @@
 const SIG = (n) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
 const MU = (n) => `273e${n.toString(16).padStart(4, '0')}-4c4d-454d-96be-f03bac821358`;
 const headset = createHeadset({ name: 'Muse-FAKE', seed: 12345, persona: 'resting', batteryPercent: 71.5 });
-const CONTACTS = ['bad-ear', 'noisy', 'flat', 'railed', 'blinks', 'jaw', 'off-head'];
+const CONTACTS = ['bad-ear', 'left-ear-off', 'noisy', 'flat', 'railed', 'blinks', 'jaw', 'off-head'];
 let mode = 'good';
 const fm = (window.__fm = {
   get mode() { return mode; },
@@ -33,6 +33,10 @@ const fm = (window.__fm = {
     headset.silentTo = m === 'slowReplies' ? ['h', 'v1'] : [];
     fm.appHeld = m === 'appHeld';
   },
+  /** Scale of the 10 Hz rhythm (eyes closed > 1, eyes open < 1). */
+  get alpha() { return headset.signal.alphaGain; },
+  set alpha(g) { headset.signal.alphaGain = g; },
+  offUntil: 0, // switched off until this wall time (ms): connects fail
   bursty: false,
   appHeld: false,
   deny: false, // requestDevice rejects like a cancelled chooser
@@ -69,6 +73,7 @@ device.gatt = {
   connect: async () => {
     await new Promise((r) => setTimeout(r, 150));
     if (fm.failConnects > 0) { fm.failConnects--; throw Object.assign(new Error('Connection failed for unknown reason.'), { name: 'NetworkError' }); }
+    if (Date.now() < fm.offUntil) throw Object.assign(new Error('Connection failed for unknown reason.'), { name: 'NetworkError' });
     device.gatt.connected = true; return device.gatt;
   },
   disconnect: () => { if (device.gatt.connected) fm.drop(); },
@@ -76,6 +81,8 @@ device.gatt = {
 };
 fm.drop = () => { device.gatt.connected = false; headset.reset(); for (const c of chars.values()) c.notifying = false; device.dispatchEvent(new Event('gattserverdisconnected')); };
 fm.isStreaming = () => headset.streaming;
+// The power button: off for `ms`, then it answers connects again.
+fm.switchOff = (ms) => { fm.offUntil = Date.now() + ms; fm.drop(); };
 
 function onControl(bytes) {
   const reply = headset.command(bytes);

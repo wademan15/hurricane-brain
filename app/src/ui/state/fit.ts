@@ -1,5 +1,6 @@
 /**
- * "Good to go" for the headband fit: every channel the engine reports must stay usable, and
+ * "Good to go" for the headband fit: every scalp channel the engine reports (TP9, AF7, AF8, TP10;
+ * not the Athena AUX inputs) must stay usable, and
  * relaxed enough (muscle level `emg_db` at or under the fit check's limit), for a number of
  * seconds in a row. Time is the engine's own frame time. A frame with an unusable or tense
  * channel starts the count again; so does a gap in the frames. Nothing is assumed in between.
@@ -26,8 +27,28 @@ export const NO_HOLD: FitHold = { goodSinceT: null, goodForS: 0, lastT: null };
 /** A slow frame is expected four times a second; a longer silence breaks the run. */
 export const FIT_GAP_S = 2;
 
+/**
+ * The sensors the fit judges: the four scalp sites. An Athena in 8-channel mode also reports
+ * AUX1..AUX4, whose physical inputs are unverified and may float; they are shown as "aux, not
+ * part of fit" and never hold the fit back.
+ */
+export const FIT_SITES: readonly string[] = ['TP9', 'AF7', 'AF8', 'TP10'];
+export const AUX_NOT_IN_FIT = 'aux, not part of fit';
+
+export function isFitChannel(name: string): boolean {
+  return FIT_SITES.includes(name);
+}
+
+/** The channels of a frame that count for the fit. A headset reporting none of the four sites counts every channel. */
+export function fitQuality(slow: SlowFrame): ChannelQuality[] {
+  const sites = slow.quality.filter((q) => isFitChannel(q.name));
+  return sites.length ? sites : slow.quality;
+}
+
 export function allUsable(slow: SlowFrame | null | undefined): boolean {
-  return !!slow && slow.quality.length > 0 && slow.quality.every((q) => q.usable);
+  if (!slow) return false;
+  const q = fitQuality(slow);
+  return q.length > 0 && q.every((c) => c.usable);
 }
 
 /**
@@ -40,7 +61,7 @@ export function muscleOk(q: ChannelQuality, maxEmgDb: number): boolean {
 
 /** Every channel usable and relaxed enough. */
 export function fitGood(slow: SlowFrame | null | undefined, maxEmgDb = Infinity): boolean {
-  return allUsable(slow) && (slow as SlowFrame).quality.every((q) => muscleOk(q, maxEmgDb));
+  return allUsable(slow) && fitQuality(slow as SlowFrame).every((q) => muscleOk(q, maxEmgDb));
 }
 
 export function stepFitHold(prev: FitHold, slow: SlowFrame, maxEmgDb = Infinity): FitHold {
@@ -136,7 +157,7 @@ export function stepContactWatch(prev: ContactWatch, slow: SlowFrame, lossS: num
   const gap = prev.lastT !== null && slow.t - prev.lastT > FIT_GAP_S;
   const badSince: Record<string, number> = {};
   const lost: string[] = [];
-  for (const q of slow.quality) {
+  for (const q of fitQuality(slow)) {
     if (q.usable) continue;
     const since = !gap && prev.badSince[q.name] !== undefined ? prev.badSince[q.name] : slow.t;
     badSince[q.name] = since;

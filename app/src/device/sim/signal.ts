@@ -103,7 +103,7 @@ export const SIM = {
 } as const;
 
 export type Persona = 'resting' | 'golden' | 'tour';
-export type Contact = 'good' | 'bad-ear' | 'noisy' | 'flat' | 'railed' | 'blinks' | 'jaw' | 'off-head';
+export type Contact = 'good' | 'bad-ear' | 'left-ear-off' | 'noisy' | 'flat' | 'railed' | 'blinks' | 'jaw' | 'off-head';
 
 export interface SignalOptions {
   seed?: number;
@@ -126,6 +126,8 @@ export interface Signal {
   motion(acc: number[], gyro: number[]): void;
   persona: Persona;
   contact: Contact;
+  /** Scale of the alpha rhythm (eyes closed above 1, eyes open below 1). Not used by the tour. */
+  alphaGain: number;
   blinks: boolean;
   muscle: boolean;
   /** Seconds of EEG generated so far. */
@@ -303,6 +305,7 @@ export function createSignal(opts: SignalOptions = {}): Signal {
   const self: Signal = {
     persona: opts.persona ?? 'resting',
     contact: 'good',
+    alphaGain: 1,
     blinks: opts.blinks ?? false,
     muscle: opts.muscle ?? false,
     get t() { return n / R; },
@@ -328,7 +331,7 @@ export function createSignal(opts: SignalOptions = {}): Signal {
         tourBeta.add(out, g.beta, alpha.hz * 2, SIM.tour.partnerBetaUv);
         beta.add(out, 0, null, 0);
       } else {
-        alpha.add(out, 1, null, SIM.alpha.rmsUv);
+        alpha.add(out, self.alphaGain, null, SIM.alpha.rmsUv);
         theta.add(out, 1, p === 'golden' ? alpha.hz / GOLDEN : null, p === 'golden' ? SIM.goldenThetaUv : SIM.theta.rmsUv);
         beta.add(out, 1, null, SIM.beta.rmsUv);
         tourBeta.add(out, 0, null, 0);
@@ -377,6 +380,7 @@ export function createSignal(opts: SignalOptions = {}): Signal {
       else if (c === 'railed') out[0] = out[1] = out[2] = out[3] = 999;
       else if (c === 'off-head') for (let ch = 0; ch < 4; ch++) out[ch] = 900 * mains + 300 * harsh.gauss();
       else if (c === 'bad-ear') { out[0] = 700 * mains + 250 * harsh.gauss(); out[3] = 700 * mains + 250 * harsh.gauss(); }
+      else if (c === 'left-ear-off') out[0] = 700 * mains + 250 * harsh.gauss();
       else if (c === 'noisy') for (let ch = 0; ch < 4; ch++) out[ch] += 90 * harsh.gauss();
     },
 

@@ -16,8 +16,13 @@ export interface FrameSource {
 
 export interface ReceivedBeat {
   beat: Beat;
-  /** Wall-clock seconds at which the visualizer received it. */
+  /** Wall-clock seconds at which the pulse for it started. */
   receivedAt: number;
+  /**
+   * Wall-clock seconds at which this beat arrived. Equals `receivedAt` unless the pulse was
+   * suppressed (too soon after the previous one); the beat interval expires from this time.
+   */
+  seenAt: number;
 }
 
 /** An immutable view of what has arrived. */
@@ -75,10 +80,10 @@ export function applyFrame(
       const tooSoon = lastBeat !== null && receivedAt - lastBeat.receivedAt < minPulseIntervalS;
       if (!tooSoon) {
         prevBeat = lastBeat;
-        lastBeat = { beat: newest, receivedAt };
+        lastBeat = { beat: newest, receivedAt, seenAt: receivedAt };
       }
       // A suppressed beat still counts as seen, so it can never fire later.
-      else lastBeat = { beat: newest, receivedAt: lastBeat!.receivedAt };
+      else lastBeat = { beat: newest, receivedAt: lastBeat!.receivedAt, seenAt: receivedAt };
     }
     return { ...snap, heart: frame, heartAt: receivedAt, lastBeat, prevBeat };
   }

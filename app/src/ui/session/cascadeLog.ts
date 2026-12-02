@@ -77,6 +77,16 @@ export class CascadeLogger {
     }
   }
 
+  /** The events as if the session ended now (open ones end at their last active frame), without ending any. */
+  snapshot(): CascadeEvent[] {
+    const out = this.events.slice();
+    for (const kind of ['phi', 'octave', 'both'] as const) {
+      const o = this.open[kind];
+      if (o) out.push({ kind, tStart: o.tStart, tEnd: o.lastActiveT, durationS: o.lastActiveT - o.tStart, parts: o.parts });
+    }
+    return out.sort((a, b) => a.tStart - b.tStart);
+  }
+
   /** End every open event (the session ended). The event ends at its last active frame. */
   finish(): CascadeEvent[] {
     this.closeAll(this.lastT ?? 0);

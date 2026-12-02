@@ -14,7 +14,9 @@ import { GENERAL_SAFETY, PHOTOSENSITIVITY, PRIVACY_SENTENCE, SAFETY_QUESTIONS } 
 import { WELLNESS } from '../../learn/content';
 import { GoldenField, fieldEnergy, type FieldPointer } from '../components/GoldenField';
 import { GoldenTuner, type TunerHit } from '../components/GoldenTuner';
-import { muscleOk, useFitHold } from '../state/fit';
+import { HeadsetLogDialog, useLongPress } from '../components/HeadsetLog';
+import { BLUETOOTH_OFF_TEXT } from '../../device';
+import { fitQuality, muscleOk, useFitHold } from '../state/fit';
 import { useController, useServices, useSettings } from '../state/app';
 import { useStarter } from '../state/start';
 import { useRoute } from '../state/router';
@@ -59,6 +61,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [infoText, setInfoText] = useState<string | null>(null);
   const [foundPhi, setFoundPhi] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
+  // A long press on the info button opens the headset log (for sending back a failed first contact).
+  const [logOpen, setLogOpen] = useState(false);
+  const infoPress = useLongPress(() => setLogOpen(true));
 
 
   useEffect(() => {
@@ -76,13 +81,13 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const hint = (() => {
     if (!streaming) return null;
     if (!slow || !slow.quality.length) return 'Listening…';
-    const bad = slow.quality.find((q) => !q.usable);
+    const bad = fitQuality(slow).find((q) => !q.usable);
     if (bad) {
       if (bad.why === 'bad_contact' || bad.why === 'no_data') return `Press the ${WHERE[bad.name] ?? bad.name} sensor onto skin`;
       if (bad.why === 'gap') return 'Bring the headset closer';
       return 'Be still. Soft jaw.';
     }
-    if (slow.quality.some((q) => !muscleOk(q, cfg.fitCheck.maxEmgDb))) return 'Soften your jaw and forehead';
+    if (fitQuality(slow).some((q) => !muscleOk(q, cfg.fitCheck.maxEmgDb))) return 'Soften your jaw and forehead';
     return good ? null : 'Hold still…';
   })();
 
@@ -218,7 +223,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
                     ? hint
                     : connecting
                       ? 'Front pads just above your brows. Back pads behind your ears.'
-                      : 'Switch on your Muse. Put it on.'}
+                      : st.bluetoothOff
+                        ? BLUETOOTH_OFF_TEXT
+                        : 'Switch on your Muse. Put it on.'}
             </p>
             {good || streaming ? (
               <button type="button" className="ob-go" data-info="dive" disabled={busy || !(good || st.engine === 'ready')} onClick={() => void finish(true)}>
@@ -239,6 +246,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
               </button>
             )}
             {st.notice && !streaming ? <p className="ob-small ob-warn">{st.notice}</p> : null}
+            <button type="button" className="ob-link" disabled={busy} data-testid="ob-tune-in" onClick={() => { settings.update({ onboarded: true, photoNoticeSeen: true }); navigate('first-contact'); }}>
+              Tune in step by step
+            </button>
             <button type="button" className="ob-link" disabled={busy} onClick={() => void finish(false)}>
               {streaming ? 'Look around first' : 'Not now, look around'}
             </button>
@@ -253,7 +263,9 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         className="ob-i"
         aria-label={infoMode ? 'Leave info mode' : 'Info mode: tap anything to learn what it is'}
         aria-pressed={infoMode}
+        {...infoPress.handlers}
         onClick={() => {
+          if (infoPress.consumeClick()) return;
           setInfoMode(!infoMode);
           setInfoText(null);
         }}
@@ -269,6 +281,8 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
       <button type="button" className="ob-fine" data-info="fine" onClick={() => setSheet(true)}>
         Safety &amp; privacy
       </button>
+
+      {logOpen ? <HeadsetLogDialog onClose={() => setLogOpen(false)} /> : null}
 
       {sheet ? (
         <div className="ob-sheet" role="dialog" aria-modal="true" aria-label="Safety and privacy">

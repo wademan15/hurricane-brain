@@ -21,6 +21,7 @@ export function sessionSummaryCsv(s: StoredSession): string {
   out.push(`# started,${csvCell(s.startedAt)}`);
   out.push(`# ended,${csvCell(s.endedAt)}`);
   out.push(`# completed,${s.completed}`);
+  if (s.interrupted) out.push('# interrupted,true');
   out.push(`# engine version,${csvCell(s.settings.engine.version)}`);
   out.push(`# app version,${csvCell(s.settings.appVersion)}`);
   out.push(`# mains,${csvCell(s.settings.mains)}`);

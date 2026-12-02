@@ -24,6 +24,18 @@ export function bothStatus(st: SlowFrame['states']): StateStatus {
   return alignedStatus(st.phi) === 'holding' && alignedStatus(st.octave) === 'holding' ? 'holding' : 'fading';
 }
 
+/**
+ * The hold time a session may show: the engine's `for_s`, but never longer than the session has run
+ * (the engine can enter a state during the fit check, before the session starts). `frameT` is the
+ * frame's time and `tStart` the session start, both on the engine's session clock. With no session
+ * start known, the engine's value is shown as it is.
+ */
+export function holdInSession(forS: number | null, frameT: number | null, tStart: number | null | undefined): number | null {
+  if (forS === null || !Number.isFinite(forS)) return null;
+  if (tStart === null || tStart === undefined || frameT === null || !Number.isFinite(tStart) || !Number.isFinite(frameT)) return Math.max(0, forS);
+  return Math.max(0, Math.min(forS, frameT - tStart));
+}
+
 export function statusesOf(st: SlowFrame['states']): { phi: StateStatus; octave: StateStatus; both: StateStatus } {
   return { phi: alignedStatus(st.phi), octave: alignedStatus(st.octave), both: bothStatus(st) };
 }
