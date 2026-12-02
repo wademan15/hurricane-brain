@@ -203,6 +203,7 @@ export class FeedbackCore {
     const prev = this.f;
     this.f = s.feedback;
     const f = this.f;
+    this.bank.character = s.character;
     this.kGain = tauCoef(s.gainTauS, sr);
     this.volSettled = false;
     this.kAct = tauCoef(f.activityTauS, sr);
