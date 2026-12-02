@@ -28,6 +28,7 @@ const num = (v: number | null) => (v === null ? <span aria-label="not measured">
 /** After this many seconds with no frames, the screen says the headset is lost (display only). */
 export const LOST_AFTER_S = 3;
 export const LOST_LONG_S = 30;
+const STAGE_KEY = 'cohereah.stage';
 
 /** Seconds since the last slow frame, counted while the session runs; 0 while frames arrive. */
 export function useLostFor(sig: LiveSignal | null, running: boolean): number {
@@ -137,6 +138,17 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
   const st = stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
+  // The stage shows the vortex or the look's own picture; the choice is kept on this device.
+  const [stage, setStageState] = useState<'vortex' | 'own'>(() => {
+    try { const v = localStorage.getItem(STAGE_KEY); if (v === 'vortex' || v === 'own') return v; } catch { /* storage may be blocked */ }
+    return !p.light && p.layout === 'top' ? 'vortex' : 'own';
+  });
+  const setStage = (v: 'vortex' | 'own') => {
+    setStageState(v);
+    try { localStorage.setItem(STAGE_KEY, v); } catch { /* storage may be blocked */ }
+  };
+  const showVortex = stage === 'vortex';
+  const ownName = p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : calm ? 'Dial' : 'Spectrum';
   const full = p.view === 'full';
   useEffect(() => startSpectrogram(controller.hub, 'temporal'), [controller]);
   useEffect(() => {
@@ -153,16 +165,17 @@ export function LiveInstrument(p: LiveInstrumentProps) {
     </div>
   );
 
-  const picture = calm
+  const picture = showVortex ? p.picture : calm
     ? p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
       : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" axes={false} since={p.tStart} />
-      : p.light ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
-      : p.picture
+      : <CascadeDial source={controller.hub} site="temporal" trace={p.trace} labels={false} />
     : p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
       : p.layout === 'gram' ? <Spectrogram source={controller.hub} site="temporal" since={p.tStart} />
       : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
 
-  const stageInfo = p.layout === 'dial'
+  const stageInfo = showVortex
+    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
+    : p.layout === 'dial'
     ? 'The cascade dial: your spectrum around the ring, low frequencies at the lower left. Each white point is a confirmed peak. Gold chords join peaks in golden ratio, violet chords join octaves; bold means that alignment is locked now.'
     : p.layout === 'gram'
       ? 'The spectrogram: frequency up the side, time across, brighter where a rhythm stands above your background. Gold and violet lines are the golden ratio and octave cascade peaks; a line that holds is a cascade that holds.'
@@ -201,6 +214,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
 
       <section className="inst-spectrum" data-info={stageInfo}>
         <div className="inst-spec-plot">{picture}</div>
+        {(
+          <div className="inst-stage-switch" role="group" aria-label="Picture" data-info="Switch the main picture between the vortex and this look's own view. Both are drawn from the same measurements.">
+            <button type="button" aria-pressed={stage === 'vortex'} onClick={() => setStage('vortex')}>Vortex</button>
+            <button type="button" aria-pressed={stage === 'own'} onClick={() => setStage('own')}>{ownName}</button>
+          </div>
+        )}
         {calm ? (
           <div className="inst-calm">
             {word}

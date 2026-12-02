@@ -1,0 +1,104 @@
+/*
+ * Vortex view. The looks bring their own ground (night water, paper, porcelain), so the controls
+ * drawn over them are self-contained dark glass and do not follow the app's light or dark theme.
+ * Colours and type come from the visualizer tokens in ../viz.css (--hb-*).
+ */
+.hb-vortex.hb-vortex {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: var(--hb-min-height);
+  overflow: hidden;
+  background: var(--hb-bg);
+  color: var(--hb-ink);
+  font: var(--hb-font-size)/1.45 var(--hb-font);
+  --hbv-glass: rgba(8, 12, 22, 0.62);
+  --hbv-line: color-mix(in srgb, var(--hb-gold) 24%, transparent);
+  --hbv-top: var(--hb-readout-top, var(--hb-gutter));
+  cursor: default;
+}
+.hb-vortex-gl, .hb-vortex-picture { position: absolute; inset: 0; }
+.hb-vortex-canvas, .hb-vortex-overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Frames stopped: the still picture is veiled over the declared ramp (values set from params.ts). */
+.hb-vortex-canvas { transition: opacity var(--hbv-ramp, 0.5s) linear; }
+.hb-vortex[data-stale] .hb-vortex-canvas { opacity: var(--hbv-stale-opacity, 0.35); }
+.hb-vortex-picture { touch-action: none; cursor: crosshair; }
+.hb-vortex-overlay { pointer-events: none; }
+.hb-vortex :focus-visible { outline: 2px solid var(--hb-focus-strong); outline-offset: 2px; }
+
+.hb-vortex .hb-vortex-message {
+  position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%);
+  max-width: calc(100% - 2 * var(--hb-gutter)); padding: 6px 14px; border-radius: 999px;
+  background: var(--hbv-glass); color: var(--hb-ink); text-align: center;
+  font-size: var(--hb-font-size-message); letter-spacing: 0.02em; pointer-events: none;
+}
+
+/* Data: golden ratio alignment beside octave alignment, each with its chance level. */
+.hb-vortex-align {
+  position: absolute; left: var(--hb-gutter); top: var(--hbv-top); margin: 0;
+  display: grid; grid-template-columns: auto auto auto; column-gap: 12px; row-gap: 2px; align-items: baseline;
+  padding: 8px 12px; border-radius: var(--hb-radius);
+  background: var(--hbv-glass); border: 1px solid var(--hbv-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  font-size: var(--hb-font-size-small); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.hb-vortex-align > div { display: contents; }
+.hb-vortex-align dt { color: var(--hb-ink-dim); letter-spacing: 0.02em; }
+.hb-vortex-align dd { margin: 0; color: var(--hb-ink); text-align: right; }
+.hb-vortex-align [data-kind='phi'] dd:not(.chance) { color: var(--hb-gold); }
+.hb-vortex-align [data-kind='oct'] dd:not(.chance) { color: var(--hb-octave); }
+.hb-vortex-align dd.chance { color: var(--hb-ink-dim); }
+.hb-vortex-align dd.chance span { font-size: var(--hb-font-size-tiny); letter-spacing: 0.06em; text-transform: uppercase; margin-right: 4px; }
+
+.hb-vortex-peaks {
+  position: absolute; left: var(--hb-gutter); right: var(--hb-gutter); bottom: 64px; margin: 0; padding: 0; list-style: none;
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; pointer-events: none;
+  font-size: var(--hb-font-size-small); font-variant-numeric: tabular-nums;
+}
+.hb-vortex-peaks li { padding: 2px 10px; border-radius: 999px; background: var(--hbv-glass); color: var(--hb-ink); }
+.hb-vortex-peaks li[data-phi] { color: var(--hb-gold); }
+
+/* Zoom and look, bottom right, quiet until used. */
+.hb-vortex-tools {
+  position: absolute; right: var(--hb-gutter); bottom: 12px; display: flex; align-items: center; gap: 8px;
+  transition: opacity 200ms;
+}
+.hb-vortex[data-density='calm'] .hb-vortex-tools:not(:hover):not(:focus-within) { opacity: 0.45; }
+.hb-vortex-look {
+  display: inline-flex; align-items: center; gap: 8px; min-height: var(--hb-touch-target); padding: 0 14px 0 12px;
+  border-radius: 999px; border: 1px solid var(--hbv-line); background: var(--hbv-glass); color: var(--hb-ink);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  font: inherit; font-size: var(--hb-font-size-small); letter-spacing: 0.04em; cursor: pointer;
+}
+.hb-vortex-look svg { width: 18px; height: 18px; fill: none; stroke: var(--hb-gold); stroke-width: 1.4; }
+.hb-vortex-zoom { display: inline-flex; align-items: center; gap: 10px; font-size: var(--hb-font-size-small); letter-spacing: 0.04em; min-height: var(--hb-touch-target); padding: 0 12px; border-radius: 999px; background: var(--hbv-glass); border: 1px solid var(--hbv-line); }
+.hb-vortex-zoom input { -webkit-appearance: none; appearance: none; width: 96px; height: 28px; margin: 0; background: transparent; }
+.hb-vortex-zoom input::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--hb-ink) 22%, transparent); }
+.hb-vortex-zoom input::-moz-range-track { height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--hb-ink) 22%, transparent); }
+.hb-vortex-zoom input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -7px; border-radius: 50%; background: var(--hb-ink); }
+.hb-vortex-zoom input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--hb-ink); }
+
+.hb-vortex-looks {
+  position: absolute; right: var(--hb-gutter); bottom: calc(12px + var(--hb-touch-target) + 8px);
+  width: min(calc(100% - 2 * var(--hb-gutter)), 360px); max-height: calc(100% - var(--hbv-top) - 80px); overflow-y: auto;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px; border-radius: 18px;
+  background: var(--hbv-glass); border: 1px solid var(--hbv-line);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+}
+.hb-vortex-looks button {
+  min-height: var(--hb-touch-target); padding: 0 12px; border-radius: 999px; border: 0; text-align: left; white-space: nowrap;
+  background: color-mix(in srgb, var(--hb-ink) 7%, transparent); color: var(--hb-ink-dim);
+  font: inherit; font-size: var(--hb-font-size-small); cursor: pointer;
+}
+.hb-vortex-looks button[aria-pressed='true'] { background: var(--hb-gold); color: #1a1408; font-weight: 600; }
+.hb-vortex-looks .n { display: inline-block; min-width: 2ch; margin-right: 6px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 520px) {
+  .hb-vortex-zoom input { width: 72px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-vortex-tools { transition: none; }
+}
+
+.hb-vortex-zoom .k { color: var(--hb-ink-dim); text-transform: uppercase; font-size: var(--hb-font-size-tiny); letter-spacing: 0.08em; }
+.hb-vortex-zoom .v { color: var(--hb-ink); min-width: 9ch; }
