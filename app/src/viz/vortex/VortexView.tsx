@@ -20,6 +20,7 @@ import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
 import { isEmptyDrive, VORTEX_LOOKS, type DriveMember } from './drive.ts';
 import { Vortex, type VortexInstance, type VortexTake } from './solver.js';
+import { setStoredTake, useStoredTake } from './take.ts';
 import { peaksOf, textsFor, type Texts } from './texts.ts';
 import { VortexTimeline } from './timeline.ts';
 import '../viz.css';
@@ -62,19 +63,7 @@ export interface VortexViewProps {
 /** The solver's four skins, by index. */
 const LEVEL_NAMES = ['Atom', 'Whirlpool', 'Hurricane', 'Galaxy'];
 
-const TAKE_KEY = 'hb.vortex.take';
 const lookOf = (id: number): VortexTake => VORTEX_LOOKS.find((t) => t.id === id) ?? VORTEX_LOOKS[0]!;
-
-/** The look chosen on this device, or null when none has been chosen. */
-function storedTake(): number | null {
-  try {
-    const raw = localStorage.getItem(TAKE_KEY);
-    const v = Number(raw);
-    return raw !== null && Number.isInteger(v) && v >= 1 && v <= 12 ? v : null;
-  } catch {
-    return null;
-  }
-}
 
 function useReducedMotionQuery(): boolean {
   const q = '(prefers-reduced-motion: reduce)';
@@ -120,7 +109,7 @@ export function VortexView({
 }: VortexViewProps) {
   const systemReduced = useReducedMotionQuery();
   const reduced = motion === 'auto' ? systemReduced : motion === 'reduced';
-  const [ownTake, setOwnTake] = useState<number | null>(storedTake);
+  const ownTake = useStoredTake();
   const look = lookOf(take ?? ownTake ?? defaultTake);
   const zooms = look.view === 0 || look.view === 2;
 
@@ -570,14 +559,7 @@ export function VortexView({
   }, [zooms, unsupported]);
 
   const choose = (id: number) => {
-    if (take === undefined) {
-      setOwnTake(id);
-      try {
-        localStorage.setItem(TAKE_KEY, String(id));
-      } catch {
-        // Private mode: the choice lasts for this visit.
-      }
-    }
+    if (take === undefined) setStoredTake(id);
     onTakeChange?.(id);
   };
 
