@@ -24,7 +24,18 @@ import type {
 
 export interface BluetoothLike {
   requestDevice(options: RequestDeviceOptions): Promise<BluetoothDevice>;
+  /** Devices this site was already given (Chrome; may be missing or behind a flag). */
+  getDevices?(): Promise<BluetoothDevice[]>;
+  /** False when the adapter is off or missing (Chrome; may be missing). */
+  getAvailability?(): Promise<boolean>;
 }
+
+/**
+ * First connect: further connect attempts after a NetworkError or a GATT failure, and the
+ * pause between them. Spec section 14 ("First connect retries").
+ */
+export const FIRST_CONNECT_RETRIES = 2;
+export const FIRST_CONNECT_RETRY_MS = 1000;
 
 export interface Timers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -54,6 +65,8 @@ export interface BleSourceOptions {
   reconnect?: ReconnectPolicy;
   /** Disconnect and reconnect if no data notification arrives for this long while streaming, ms. */
   watchdogMs?: number;
+  /** First connect retries (default FIRST_CONNECT_RETRIES) and their spacing in ms (default FIRST_CONNECT_RETRY_MS). */
+  firstConnect?: { retries?: number; delayMs?: number };
 }
 
 const defaultTimers: Timers = {
@@ -87,6 +100,8 @@ export abstract class BleSource implements DeviceSource {
   private readonly bluetooth: BluetoothLike | null;
   private readonly policy: Required<ReconnectPolicy>;
   private readonly watchdogMs: number;
+  private readonly firstRetries: number;
+  private readonly firstRetryMs: number;
   private _state: ConnectionState = 'idle';
   private stopping = false;
   private everStreamed = false;
@@ -105,6 +120,8 @@ export abstract class BleSource implements DeviceSource {
     this.timers = opts.timers ?? defaultTimers;
     this.policy = { maxAttempts: 20, baseMs: 1000, maxMs: 30000, ...opts.reconnect };
     this.watchdogMs = opts.watchdogMs ?? 5000;
+    this.firstRetries = opts.firstConnect?.retries ?? FIRST_CONNECT_RETRIES;
+    this.firstRetryMs = opts.firstConnect?.delayMs ?? FIRST_CONNECT_RETRY_MS;
   }
 
   get state(): ConnectionState {
@@ -148,12 +165,24 @@ export abstract class BleSource implements DeviceSource {
       }
     }
     this.device.addEventListener('gattserverdisconnected', this.onGattDisconnected);
-    try {
-      await this.connectOnce();
-    } catch (err) {
-      this.setState('failed', describeError(err));
-      this.safeDisconnect();
-      throw err;
+    // The first connect is retried a few times without a gesture: on Android in particular a
+    // first GATT connect that fails and then works on the next try is common (unverified, NOTES).
+    for (let n = 0; ; n++) {
+      try {
+        await this.connectOnce(n);
+        return;
+      } catch (err) {
+        this.safeDisconnect();
+        if (this.stopping) throw err;
+        if (n < this.firstRetries && isRetryableConnectError(err)) {
+          this.em.emit('error', { slot: this.slot, message: `connect attempt ${n + 1} failed (${errorText(err)}); trying again in ${this.firstRetryMs} ms` });
+          await new Promise<void>((r) => this.timers.setTimeout(r, this.firstRetryMs));
+          if (this.stopping) throw err;
+          continue;
+        }
+        this.setState('failed', describeError(err));
+        throw err;
+      }
     }
   }
 
@@ -221,10 +250,12 @@ export abstract class BleSource implements DeviceSource {
 
   // ---- connection lifecycle ------------------------------------------------------
 
-  private async connectOnce(): Promise<void> {
+  /** `firstTry`: which retry of the first connect this is (0 = the first try). */
+  private async connectOnce(firstTry = 0): Promise<void> {
     const device = this.device!;
     if (!device.gatt) throw new Error('This device has no GATT server.');
-    this.setState(this.attempt > 0 ? 'reconnecting' : 'connecting', undefined, this.attempt > 0 ? { attempt: this.attempt } : {});
+    if (this.attempt > 0) this.setState('reconnecting', undefined, { attempt: this.attempt });
+    else this.setState('connecting', firstTry > 0 ? `try ${firstTry + 1} of ${this.firstRetries + 1}` : undefined, firstTry > 0 ? { attempt: firstTry } : {});
     for (const { ch, fn } of this.subscriptions) ch.removeEventListener('characteristicvaluechanged', fn);
     this.subscriptions = [];
     const server = await device.gatt.connect();
@@ -314,12 +345,73 @@ export abstract class BleSource implements DeviceSource {
   }
 }
 
+/** What a person sees when Chrome's list was closed without a choice (it may have been empty). */
+export const CHOOSER_CANCELLED_TEXT =
+  'Headset not in the list? Close the Muse app on your phone, switch the headset off and on, and try again. On Windows, remove Muse from Settings > Bluetooth if it is listed there.';
+/** What a person sees when the Bluetooth adapter is off or missing. */
+export const BLUETOOTH_OFF_TEXT = 'Bluetooth is off. Turn it on and try again.';
+
+/**
+ * Chrome raises NotFoundError both for a chooser closed without a choice ("User cancelled the
+ * requestDevice() chooser.") and for an adapter that is off or missing ("Bluetooth adapter not
+ * available."). Message texts as remembered from Chromium, unverified on the owner's machines.
+ * A NotFoundError about a service or characteristic is a protocol problem and keeps its message.
+ */
+const ADAPTER_OFF = /adapter|radio|powered off|bluetooth (is )?(off|turned off|disabled|unavailable|not available)/i;
+const GATT_LOOKUP = /service|characteristic|descriptor/i;
+
 export function describeError(err: unknown): string {
   if (err instanceof Error) {
-    if (err.name === 'NotFoundError') return 'No device was chosen. Press Connect to look again; the device must be switched on and close by.';
+    if (err.name === 'NotFoundError') {
+      if (ADAPTER_OFF.test(err.message)) return BLUETOOTH_OFF_TEXT;
+      if (GATT_LOOKUP.test(err.message)) return err.message;
+      return CHOOSER_CANCELLED_TEXT;
+    }
     if (err.name === 'SecurityError') return 'Bluetooth needs a click or tap to start, and a secure (https) page.';
     if (err.name === 'NetworkError') return 'The device could not be reached. Make sure it is switched on, close by, and not connected to another app, then try again.';
     return err.message || err.name;
   }
   return String(err);
+}
+
+/** The technical text of an error, for the headset log. */
+export function errorText(err: unknown): string {
+  return err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+}
+
+/** A first-connect failure worth another try: NetworkError, or a GATT failure reported by the browser. */
+export function isRetryableConnectError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  if (err.name === 'NetworkError') return true;
+  return err.name !== 'Error' && /gatt/i.test(err.message);
+}
+
+/**
+ * Whether the Bluetooth adapter is available: false when Chrome says it is off or missing, null
+ * when the browser cannot say (no Web Bluetooth, or no getAvailability()).
+ */
+export async function bluetoothAdapterAvailable(bluetooth?: BluetoothLike | null): Promise<boolean | null> {
+  const bt = bluetooth === undefined ? (bluetoothAvailable() ? (navigator.bluetooth as BluetoothLike) : null) : bluetooth;
+  if (!bt?.getAvailability) return null;
+  try {
+    return await bt.getAvailability();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Devices this site was given earlier whose name starts with `namePrefix`, from
+ * navigator.bluetooth.getDevices(). Empty when the browser does not offer it (it was behind a
+ * Chrome flag for a long time; unverified on the owner's Chrome) or it fails.
+ */
+export async function rememberedDevices(namePrefix: string, bluetooth?: BluetoothLike | null): Promise<BluetoothDevice[]> {
+  const bt = bluetooth === undefined ? (bluetoothAvailable() ? (navigator.bluetooth as BluetoothLike) : null) : bluetooth;
+  if (!bt?.getDevices) return [];
+  try {
+    const all = await bt.getDevices();
+    return all.filter((d) => (d.name ?? '').startsWith(namePrefix));
+  } catch {
+    return [];
+  }
 }

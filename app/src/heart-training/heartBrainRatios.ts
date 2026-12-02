@@ -8,6 +8,10 @@
  * step is 2 ln(1 + tol) / ln(step). Golden and octave use the same procedure (CLAUDE.md rule 3).
  * A binomial tail gives the probability of at least that many hits by chance. Pairs are not
  * independent, so the p-value is a guide, not a test. Evidence: F.
+ *
+ * Pairs of two brain rhythms are left out: the engine scores those itself, with its own pair
+ * evidence and chance A, on the live screen. Scoring them a second way here let one pair read
+ * "Holding" there and an unremarkable p here. Only pairs with a heart or breath rhythm are mapped.
  */
 import { HEART_TRAINING_PARAMS as P } from './params';
 
@@ -17,6 +21,8 @@ export interface Rhythm {
   id: string;
   label: string;
   hz: number;
+  /** 'brain' for an EEG peak. Two brain rhythms are never paired here (the engine scores them). */
+  kind?: 'brain' | 'body';
 }
 
 export interface PairHit {
@@ -68,6 +74,7 @@ export function ratioMap(rhythms: readonly Rhythm[], tol = P.ratioTolerance): Ra
     for (let j = i + 1; j < rs.length; j++) {
       const ratio = rs[j].hz / rs[i].hz;
       if (ratio < 1 + tol) continue; // same rhythm twice
+      if (rs[i].kind === 'brain' && rs[j].kind === 'brain') continue; // scored by the engine
       const ph = nearestStep(ratio, PHI);
       const oc = nearestStep(ratio, 2);
       pairs.push({ a: rs[i].id, b: rs[j].id, ratio, phi: { ...ph, hit: ph.n >= 1 && ph.off <= tol }, octave: { ...oc, hit: oc.n >= 1 && oc.off <= tol } });
@@ -91,6 +98,6 @@ export function rhythmsFrom(x: { hrBpm: number | null; breathBpm: number | null;
   if (x.resonanceHz) out.push({ id: 'resonance', label: 'Slow heart wave', hz: x.resonanceHz });
   if (x.breathBpm) out.push({ id: 'breath', label: 'Breathing', hz: x.breathBpm / 60 });
   if (x.hrBpm) out.push({ id: 'heart', label: 'Heartbeat', hz: x.hrBpm / 60 });
-  for (const p of x.eegPeaks) if (p.hz) out.push({ id: `eeg_${p.id}`, label: `Brain ${p.id}`, hz: p.hz });
+  for (const p of x.eegPeaks) if (p.hz) out.push({ id: `eeg_${p.id}`, label: `Brain ${p.id}`, hz: p.hz, kind: 'brain' });
   return out;
 }

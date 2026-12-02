@@ -102,11 +102,6 @@ function bothInfo(s: VisualState): Readout['both'] {
   return s.slow ? { active: s.slow.states.both.active, forS: s.slow.states.both.for_s } : null;
 }
 
-const SYMMETRY_NOTE =
-  'Left and right match combines frequency, amplitude balance and phase locking between TP9 and TP10. ' +
-  'All channels share one reference electrode (the shared reference), which inflates the locking part, so this is not a measure ' +
-  'of synchrony between the hemispheres.';
-
 function hasStructure(s: VisualState): boolean {
   const u = toUniforms(s);
   return u.armCount > 0.01 || u.bandCount > 0.01 || u.ring > 0.01 || u.eye > 0.01 || u.both > 0.01;
@@ -208,7 +203,7 @@ export function readoutFor(s: VisualState, key: string): Readout {
     case 'storm':
       return {
         ...base, element: 'The storm as a whole',
-        summary: `Rotation follows the strongest confirmed rhythm. ${SYMMETRY_NOTE}`,
+        summary: 'Rotation follows the strongest confirmed rhythm.',
         bindings: [s.rotation, s.symmetry, s.armCount, s.combined, s.swell], alignment: alignmentRows(s),
       };
     case 'water':
@@ -258,7 +253,7 @@ export function listParts(s: VisualState): StormPart[] {
     out.push({ key: 'combined-wall', name: `Shared eye wall, both at once: for ${short(s.combinedHeld)}` });
     out.push({ key: 'bead', name: `Arms crossing rings, both at once: strength ${short(s.combinedStrength)}` });
   } else {
-    out.push({ key: 'eyewall', name: `Eye wall: heartbeat ${s.pulse.measured === null ? 'not measured' : `interval ${s.pulse.measured} ms`}` });
+    out.push({ key: 'eyewall', name: `Eye wall: heartbeat ${s.pulse.measured === null ? 'not measured' : `interval ${Math.round(s.pulse.measured)} ms`}` });
   }
   const nArms = Math.round(u.armCount);
   for (let i = 0; i < nArms; i++) {

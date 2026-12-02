@@ -34,6 +34,12 @@ export const VIZ_SMOOTHING = {
    * 3 pulses per second). Only matters above 180 beats per minute.
    */
   PULSE_MIN_INTERVAL_S: 0.34,
+  /**
+   * The eye wall's heartbeat interval expires when no new beat has been seen for this long plus
+   * the last interval (or when the heart frame goes stale, HEART_STALE_S). Then it reads
+   * "heartbeat not measured" instead of holding the last value.
+   */
+  BEAT_EXPIRY_PAD_S: 2.0,
 } as const;
 
 export const VIZ_MAPPING = {

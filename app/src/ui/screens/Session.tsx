@@ -25,6 +25,19 @@ import { batteryLevel, useContactWatch } from '../state/fit';
 
 type Panel = 'none' | 'spectrum' | 'details' | 'signal';
 
+/**
+ * After this much session time with no mains frequency, the line says none was found rather than
+ * "detecting". The engine decides within its own detection window (hb-engine `mains_detect_s`,
+ * 4 s); this allows two and a half of those.
+ */
+const MAINS_NOT_FOUND_AFTER_S = 10;
+
+function mainsText(slow: { t: number; mains_hz: number | null } | null): string {
+  if (slow?.mains_hz != null) return `Mains ${slow.mains_hz} Hz`;
+  if (slow && slow.t >= MAINS_NOT_FOUND_AFTER_S) return 'No mains line found';
+  return 'Mains: detecting';
+}
+
 const RATING_TEXT: Record<RatingKey, { q: string; lo: string; hi: string }> = {
   ease: { q: 'How easy was that?', lo: 'hard', hi: 'easy' },
   depth: { q: 'How deep did it feel?', lo: 'shallow', hi: 'deep' },
@@ -338,7 +351,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           <h2 className="h-sm">Left and right</h2>
           <HemisphereTable slow={live.slow} />
           <p className="small live-sub">
-            Mains {live.slow?.mains_hz ?? 'detecting'} Hz · individual alpha {live.slow?.iaf_hz != null ? `${live.slow.iaf_hz.toFixed(2)} Hz` : 'not set'} · the hurricane and blooms follow chance {settings.chanceDriver.toUpperCase()}.
+            {mainsText(live.slow)} · individual alpha {live.slow?.iaf_hz != null ? `${live.slow.iaf_hz.toFixed(2)} Hz` : 'not set'} · the hurricane and blooms follow chance {settings.chanceDriver.toUpperCase()}.
           </p>
         </div>
       ) : null}
@@ -381,7 +394,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <details className="live-details" open={details} onToggle={(e) => setDetails((e.currentTarget as HTMLDetailsElement).open)}>
         <summary>Details: states, chance and the precise terms</summary>
         <div className="stack">
-          <CascadeStates live={live} />
+          <CascadeStates live={live} tStart={s?.tStart ?? null} />
           <AlignmentDetails live={live} chanceDriver={settings.chanceDriver} />
           <dl className="small live-glossary">
             {GLOSSARY.map((g) => <div key={g.term}><dt>{g.term}</dt><dd>{g.text}</dd></div>)}
@@ -457,7 +470,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <div className="live-dock" inert={eyesClosed}>
         <div className="live-strip">
           <SignalLine live={live} compact />
-          <StateStrip live={live} />
+          <StateStrip live={live} tStart={s?.tStart ?? null} />
         </div>
         {simple ? (
           <div className="simple-view" data-testid="simple-view">

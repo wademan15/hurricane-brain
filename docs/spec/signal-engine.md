@@ -755,6 +755,8 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Coupling: shortest clean stretch, bins, surrogates, edge, smallest shift, threshold | 6 s, 18, 50, 0.5 s, 1 s, z 3 | 9 |
 | Lagged synchrony segment, minimum segments | 1 s, 4 | 9 |
 | Spectrum view: closeness at which an unaligned pair touching a cascade is drawn as the step forming (display only) | 0.3 | 8.3 |
+| Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
+| First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 

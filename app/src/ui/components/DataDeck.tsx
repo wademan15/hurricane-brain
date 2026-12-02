@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BandName, SlowFrame } from '../../engine/frames';
 import { SpectrumView } from '../../viz';
+import { reasonPlain, type UiReason } from '../measured';
 import { useServices } from '../state/app';
 import { FIT_GAP_S } from '../state/fit';
 import { signalOf, type Chain, type LiveSignal } from '../state/liveSignal';
@@ -191,7 +192,7 @@ export function BandHistory() {
   );
 }
 
-interface HeartNow { hr: number | null; rmssd: number | null }
+interface HeartNow { hr: number | null; rmssd: number | null; hrWhy: UiReason; rmssdWhy: UiReason }
 const fin = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? null : v);
 
 function useHeartNow(): HeartNow | null {
@@ -200,12 +201,12 @@ function useHeartNow(): HeartNow | null {
   useEffect(() => {
     let at = 0;
     const timer = setInterval(() => {
-      if (at && performance.now() - at > FIT_GAP_S * 1000 * 3) setH(null);
+      if (at && performance.now() - at > FIT_GAP_S * 1000 * 3) setH({ hr: null, rmssd: null, hrWhy: 'stale', rmssdWhy: 'stale' });
     }, 1000);
     const off = controller.hub.subscribe((f) => {
       if (f.kind !== 'heart') return;
       at = performance.now();
-      setH({ hr: fin(f.hr_bpm.v), rmssd: fin(f.rmssd_ms.v) });
+      setH({ hr: fin(f.hr_bpm.v), rmssd: fin(f.rmssd_ms.v), hrWhy: f.hr_bpm.why, rmssdWhy: f.rmssd_ms.why });
     });
     return () => {
       clearInterval(timer);
@@ -215,13 +216,38 @@ function useHeartNow(): HeartNow | null {
   return h;
 }
 
+/** Short reason under a heart dash; anything not listed uses the plain engine reason. */
+const HEART_WHY: Partial<Record<UiReason, string>> = {
+  ok: 'waiting',
+  no_frame: 'waiting',
+  stale: 'no signal',
+  no_data: 'no pulse sensor',
+  warming_up: 'finding pulse',
+  weak: 'pulse too faint',
+  artifact: 'moving',
+  gap: 'no recent beat',
+  too_few_beats: 'needs a minute',
+  insufficient_clean: 'too few clean beats',
+  too_many_corrections: 'irregular beats',
+};
+const heartWhy = (why: UiReason) => HEART_WHY[why] ?? reasonPlain(why);
+
 export function HeartRow() {
   const h = useHeartNow();
-  const v = (x: number | null | undefined) => (x === null || x === undefined ? <span aria-label="not measured">–</span> : Math.round(x));
+  // A null shows its reason under the dash (CLAUDE.md rule 1: null with a reason, never a bare dash).
+  const v = (x: number | null | undefined, why: UiReason) =>
+    x === null || x === undefined ? (
+      <>
+        <span aria-hidden="true">–</span>
+        <small className="heart-why">{heartWhy(why)}</small>
+      </>
+    ) : (
+      Math.round(x)
+    );
   return (
     <div className="deck-card deck-heart" data-info="Heart rate in beats a minute, and heart rate variability (RMSSD, milliseconds): how much the gap between beats changes. Higher variability usually goes with a calmer body.">
-      <div className="heart-cell"><span className="heart-v">{v(h?.hr)}</span><span className="heart-l">Heart rate</span></div>
-      <div className="heart-cell"><span className="heart-v">{v(h?.rmssd)}</span><span className="heart-l">HRV ms</span></div>
+      <div className="heart-cell"><span className="heart-v">{v(h?.hr, h?.hrWhy ?? 'no_frame')}</span><span className="heart-l">Heart rate</span></div>
+      <div className="heart-cell"><span className="heart-v">{v(h?.rmssd, h?.rmssdWhy ?? 'no_frame')}</span><span className="heart-l">HRV ms</span></div>
     </div>
   );
 }

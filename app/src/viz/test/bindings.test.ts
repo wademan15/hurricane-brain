@@ -99,10 +99,13 @@ describe('binding table: each visual parameter equals its bound field', () => {
     expect(toUniforms(s).eye).toBeCloseTo(eyeClarityFromHeld(40), 12);
   });
 
-  it('left/right symmetry <- hemispheres[track=dominant].match', () => {
-    expect(s.symmetry.field).toBe('slow.hemispheres[track=3].match');
-    expect(s.symmetry.value).toBe(0.85);
-    expect(toUniforms(s).symmetry).toBeCloseTo(symmetryOffsetFromMatch(0.85), 12);
+  it('left/right symmetry is not bound to the locking field: halves aligned, not measured', () => {
+    expect(f.hemispheres.some((h) => h.match.v !== null)).toBe(true);
+    expect(s.symmetry.measured).toBeNull();
+    expect(s.symmetry.value).toBeNull();
+    expect(s.symmetry.why).toBe('not_available');
+    expect(toUniforms(s).symmetry).toBe(symmetryOffsetFromMatch(1));
+    expect(toUniforms(s).symmetry).toBe(0);
   });
 
   it('cascade members are arms, so no band duplicates them', () => {
@@ -139,6 +142,45 @@ describe('heart bindings', () => {
     snap = applyFrame(snap, heartFrame(1.2, [{ t: 1.2, ibi: 200 }], 0), 1.2, MIN);
     expect(snap.lastBeat!.receivedAt).toBe(1);
     expect(snap.lastBeat!.beat.t).toBe(1.2);
+  });
+
+  it('the beat interval is shown in whole milliseconds', () => {
+    const sched = [{ at: 0.5, frame: heartFrame(0.5, [{ t: 0.45, ibi: 1035.6223068924967 }], 1.0) as Frame }];
+    const s = run(sched, 0.6);
+    expect(s.pulse.measured).toBe(1036);
+  });
+
+  it('the beat interval expires 2 s plus the last interval after the last beat, while heart frames still arrive', () => {
+    const sched: { at: number; frame: Frame }[] = [{ at: 0.5, frame: heartFrame(0.5, [{ t: 0.45, ibi: 1000 }], 1.0) }];
+    for (let at = 1; at <= 6; at += 0.5) sched.push({ at, frame: heartFrame(at, [], 1.0) });
+    const limit = 0.5 + VIZ_SMOOTHING.BEAT_EXPIRY_PAD_S + 1.0;
+    expect(run(sched, limit - 0.05).pulse.measured).toBe(1000);
+    const after = run(sched, limit + 0.05);
+    expect(after.pulse.measured).toBeNull();
+    expect(after.pulse.why).toBe('no_beat');
+  });
+
+  it('the beat interval expires at once when the heart frame goes stale', () => {
+    const sched = [{ at: 0.5, frame: heartFrame(0.5, [{ t: 0.45, ibi: 1500 }], 1.0) as Frame }];
+    expect(run(sched, 0.5 + VIZ_SMOOTHING.HEART_STALE_S - 0.05).pulse.measured).toBe(1500);
+    const stale = run(sched, 0.5 + VIZ_SMOOTHING.HEART_STALE_S + 0.05);
+    expect(stale.pulse.measured).toBeNull();
+    expect(stale.pulse.why).toBe('stale');
+  });
+
+  it('a flagged beat, or a frame whose heart rate is not measured, shows no interval', () => {
+    const flagged = heartFrame(0.5, [{ t: 0.45, ibi: 385 }], 1.0);
+    flagged.beats[0].flagged = true;
+    const a = run([{ at: 0.5, frame: flagged as Frame }], 0.6);
+    expect(a.pulse.measured).toBeNull();
+    expect(a.pulse.why).toBe('beat_flagged');
+    const noHr = heartFrame(0.5, [{ t: 0.45, ibi: 385 }], 1.0);
+    noHr.hr_bpm = { v: null, why: 'too_few_beats' };
+    const b = run([{ at: 0.5, frame: noHr as Frame }], 0.6);
+    expect(b.pulse.measured).toBeNull();
+    expect(b.pulse.why).toBe('too_few_beats');
+    // The pulse itself still follows the detected beat.
+    expect(b.pulse.value).toBeGreaterThan(0);
   });
 
   it('slow swell <- breath_phase', () => {

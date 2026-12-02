@@ -84,6 +84,8 @@ pub struct HeartEngine {
     ppg: PpgDetector,
     ppg_beats: BeatSeries,
     ppg_last_pulse: Option<f64>,
+    /// Session time of the newest optical sample pushed (for the reason of a null heart rate).
+    ppg_arrived_t: Option<f64>,
 
     emitted_strap: u64,
     emitted_ppg: u64,
@@ -125,6 +127,7 @@ impl HeartEngine {
             ppg: PpgDetector::new(),
             ppg_beats: BeatSeries::default(),
             ppg_last_pulse: None,
+            ppg_arrived_t: None,
             emitted_strap: 0,
             emitted_ppg: 0,
             brain: BTreeMap::new(),
@@ -213,6 +216,7 @@ impl HeartEngine {
             return;
         }
         let t_last = t_first + (n - 1) as f64 / self.p.ppg_rate_hz;
+        self.ppg_arrived_t = Some(self.ppg_arrived_t.map_or(t_last, |a| a.max(t_last)));
         self.advance(t_last, false);
         if self.p.ppg_motion_gate != 0.0 {
             self.ppg.gates = self.motion.gates.iter().copied().collect();
@@ -463,10 +467,11 @@ impl HeartEngine {
         self.emitted_ppg = self.ppg_beats.total;
 
         let hrv_clean_s = series.map_or(0.0, |s| hrv::clean_seconds(s.window(t - p.hrv_window_s, t), p.hrv_window_s));
+        let none_why = if series.is_none() { self.no_source_reason(t) } else { Reason::NoData };
         let (hr, td, fd, pacer) = match series {
             None => {
-                let m = Measured::null(Reason::NoData);
-                (m, TimeDomain { rmssd: m, sdnn: m, corrected_fraction: 0.0 }, hrv::FreqDomain::null(Reason::NoData), {
+                let m = Measured::null(none_why);
+                (m, TimeDomain { rmssd: m, sdnn: m, corrected_fraction: 0.0 }, hrv::FreqDomain::null(none_why), {
                     if self.pacer.is_some() {
                         m
                     } else {
@@ -484,7 +489,7 @@ impl HeartEngine {
         };
 
         let (vag, coh) = match series {
-            None => (vagal::Vagal::null(Reason::NoData), coherence::Coherence::null(Reason::NoData)),
+            None => (vagal::Vagal::null(none_why), coherence::Coherence::null(none_why)),
             Some(s) => (vagal::compute(&p, &s.beats, s.first_t, t, td.rmssd), coherence::compute(&p, &s.beats, s.first_t, t)),
         };
 
@@ -545,6 +550,25 @@ impl HeartEngine {
             vagal: vag,
             coherence: coh,
         }
+    }
+
+    /// Why no heart source is in use at `t`. `NoData` only when no heart data is arriving at all;
+    /// while the optical stream is arriving: `Artifact` during a motion gate, `Weak` when every
+    /// pulse channel was analysed and none passes the quality bar (sensor off the skin, too
+    /// faint), otherwise `WarmingUp` (the first window is filling or pulses are being confirmed).
+    fn no_source_reason(&self, t: f64) -> Reason {
+        let p = &self.p;
+        let optical = self.ppg_arrived_t.is_some_and(|a| t - a <= p.ppg_fresh_s);
+        if !optical {
+            return Reason::NoData;
+        }
+        if self.motion.present() && self.motion.is_gated(t) {
+            return Reason::Artifact;
+        }
+        if self.ppg.active_channel().is_none() && self.ppg.quality.iter().any(|q| q.is_some()) {
+            return Reason::Weak;
+        }
+        Reason::WarmingUp
     }
 
     fn series_of(&self, source: HeartSource) -> Option<&BeatSeries> {
