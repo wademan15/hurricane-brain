@@ -153,6 +153,20 @@ export function RecordCalibration({ navigate }: { navigate: (to: string) => void
               {st.muse.battery !== null ? ` · battery ${Math.round(st.muse.battery)}%` : ''}
             </p>
           )}
+          {streaming && !controller.simulating ? (
+            st.strap.state === 'streaming' || st.strap.state === 'reconnecting' ? (
+              <p className="rec-linked" data-testid="rec-strap">
+                <span className="rec-dot ok" aria-hidden="true" /> {st.strap.name ?? 'Chest strap'} connected: its heartbeats{/^Polar/i.test(st.strap.name ?? '') ? ' and ECG' : ''} are recorded too
+                {st.strap.battery !== null ? ` · battery ${Math.round(st.strap.battery)}%` : ''}
+              </p>
+            ) : (
+              <div className="rec-actions">
+                <Button size="small" variant="ghost" disabled={!st.bluetooth || st.strap.state === 'connecting'} onClick={() => controller.connectStrap().catch(() => {})} data-testid="rec-connect-strap">
+                  {st.strap.state === 'connecting' ? 'Connecting the chest strap…' : '+ Connect chest strap (optional)'}
+                </Button>
+              </div>
+            )
+          ) : null}
           <h2 className="rec-h2">Choose a protocol</h2>
           <div className="train-list">
             {PROTOCOLS.map((p) => (

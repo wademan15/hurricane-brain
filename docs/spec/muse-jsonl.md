@@ -114,7 +114,18 @@ link changes are `ble` lines with `"device":"strap"`.
 {"type":"rr","t_ms":5120.4,"hr_bpm":64,"contact":true,"rr_raw":[958],"rr_ms":[935.547]}
 ```
 
-The Polar ECG stream (PMD service, 130 Hz) is not recorded yet.
+### ecg (Polar chest strap, optional)
+
+Polar straps (H10) also stream raw ECG over the Polar Measurement Data service. The app starts it
+when the strap is paired; other straps simply have none. One line per notification (about 10 a
+second, about 73 samples each at 130 Hz). `uv` are the samples exactly as sent, in microvolts;
+`sensor_ns` is the strap's own clock at the last sample (a decimal string, it exceeds 2^53).
+PMD control-point replies are logged as `control` lines with `"device":"strap"` and the raw bytes
+in `hex`.
+
+```json
+{"type":"ecg","t_ms":5121.0,"fs_hz":130,"sensor_ns":"599634983000000000","uv":[-104,-98,…]}
+```
 
 ### hsi (derived electrode contact, 1 Hz)
 
