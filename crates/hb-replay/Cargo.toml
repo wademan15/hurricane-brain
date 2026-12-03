@@ -1,0 +1,26 @@
+[package]
+name = "hb-replay"
+description = "Hurricane Brain replay and calibration harness: raw .muse.jsonl recordings through the real session glue (hb-wasm Core), with a Markdown report and calibration.json."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "hb-replay"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "hb-replay"
+path = "src/main.rs"
+
+# Writes synthetic .muse.jsonl recordings for the three calibration protocols (test fixtures).
+[[bin]]
+name = "hb-replay-synth"
+path = "src/bin/hb-replay-synth.rs"
+
+[dependencies]
+hb-wasm = { path = "../hb-wasm" }
+hb-engine = { path = "../hb-engine", default-features = false }
+serde_json = "1"
+# All transcendental maths through libm, as in the engines.
+libm = "0.2"

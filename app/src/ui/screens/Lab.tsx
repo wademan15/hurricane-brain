@@ -10,6 +10,7 @@ const ITEMS: { to: string; icon: string; title: string; line: string }[] = [
   { to: 'heart', icon: 'heart', title: 'Heart lab', line: 'Vagal tone, coherence and the heart-brain ratio map' },
   { to: 'coupling', icon: 'coupling', title: 'Heart and brain together', line: 'Every rhythm on one line, with golden and octave arcs' },
   { to: 'first-contact', icon: 'discover', title: 'Tune in', line: 'Step-by-step headset check with live traces' },
+  { to: 'record', icon: 'signal', title: 'Record calibration session', line: 'Three guided 10-minute recordings of the raw headset data, saved and exported as .muse.jsonl' },
 ];
 
 export function Lab({ navigate }: { navigate: (to: string) => void }) {
