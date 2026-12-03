@@ -213,10 +213,15 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0x1eef02b2d15d745b
-- digest(7, 150) = 0x38d57d70376ebe46
+- digest(7, 45) = 0xa7951db19674acbd
+- digest(7, 150) = 0x3f5acc9b73e7b053
 
-Regenerated when the harmony block (spec 8.7) joined the slow frame. With `harmony` removed
+Regenerated 3 December 2026, checked native = wasm32 under Node 22, when (1) the cascade frames
+(five-stage fast branch, `src/cascade.rs`) joined the output and (2) the conditioning gained the
+100 Hz 4th-order Butterworth low-pass (`lowpass_hz`, review of 3 December), which moves every
+number slightly. With the cascade alone (before the low-pass) they were 0xc2aa7d2998be585a and
+0xe1e384dc8a62484b.
+Before that: 0x1eef02b2d15d745b and 0x38d57d70376ebe46, regenerated when the harmony block (spec 8.7) joined the slow frame. With `harmony` removed
 from every frame, the 150 s self-check session differs from the build before it only in
 `param_id` (600 frames, the new `harmony_*` parameters): the cascade output is unchanged.
 Before harmony: 0xd1dfb76c8435ae9d and 0x360b66d5d292d1d7.

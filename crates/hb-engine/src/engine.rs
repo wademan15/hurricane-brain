@@ -204,6 +204,8 @@ struct Chan {
     name: String,
     hp: Biquad,
     notch: Option<Biquad>,
+    /// 4th-order Butterworth low-pass at `lowpass_hz` (two sections), when below Nyquist.
+    lp100: Vec<Biquad>,
     steplp: Biquad,
     raw: Ring<f32>,
     rawhp: Ring<f32>,
@@ -391,6 +393,8 @@ pub struct Engine {
     /// Each site's reason in the current slow update (`ok` when it has a spectrum).
     site_why: Vec<Reason>,
     param_id: String,
+    /// The five-stage cascade pipeline (fast 2 s branch), when enabled.
+    cascade: Option<crate::cascade::Cascade>,
 }
 
 /// Parts of the depth frame computed so far in the current interval.
@@ -442,6 +446,11 @@ impl Engine {
                 name: name.clone(),
                 hp: Biquad::highpass(rate, p.highpass_hz, q),
                 notch: mains.filter(|f| (*f as f64) < nyq).map(|f| Biquad::notch(rate, f as f64, p.notch_q)),
+                lp100: if p.lowpass_hz > 0.0 && p.lowpass_hz < nyq * 0.95 {
+                    [0.541_196_100_146_197, 1.306_562_964_876_376_6].iter().map(|qq| Biquad::lowpass(rate, p.lowpass_hz, *qq)).collect()
+                } else {
+                    vec![]
+                },
                 steplp: Biquad::lowpass(rate, p.step_lowpass_hz, q),
                 raw: Ring::new(cap),
                 rawhp: Ring::new(cap),
@@ -556,6 +565,11 @@ impl Engine {
             wave: Wave::new(rate, &p),
             site_why: vec![Reason::WarmingUp; nsites],
             param_id: p.id(),
+            cascade: if p.cascade_enabled {
+                Some(crate::cascade::Cascade::new(&eeg.channels, rate, &p, mains.map(|f| f as f64), cfg.seed))
+            } else {
+                None
+            },
             p,
         };
         e.update_response();
@@ -568,7 +582,10 @@ impl Engine {
     fn update_response(&mut self) {
         let ch = &self.chans[0];
         self.response = (0..self.mt.nstore)
-            .map(|i| ch.hp.power_response(m::TAU * i as f64 * self.mt.df / self.rate))
+            .map(|i| {
+                let w = m::TAU * i as f64 * self.mt.df / self.rate;
+                ch.hp.power_response(w) * ch.lp100.iter().map(|f| f.power_response(w)).product::<f64>()
+            })
             .collect();
     }
 
@@ -596,6 +613,10 @@ impl Engine {
     /// Set or clear the individual alpha frequency (band edges scale to it).
     pub fn set_iaf(&mut self, hz: Option<f64>) {
         self.iaf = hz.filter(|h| h.is_finite() && *h > 2.5 && *h < 25.0);
+        let iaf = self.iaf;
+        if let Some(c) = self.cascade.as_mut() {
+            c.set_profile_iaf(iaf);
+        }
     }
 
     pub fn push_marker(&mut self, mk: Marker) {
@@ -818,16 +839,22 @@ impl Engine {
                         if let Some(n) = ch.notch.as_mut() {
                             n.reset();
                         }
+                        for f in ch.lp100.iter_mut() {
+                            f.reset();
+                        }
                         ch.steplp.reset();
                         ch.primed = true;
                     }
                     ch.raw.push(r);
                     let h = ch.hp.process(r as f64);
                     ch.rawhp.push(h as f32);
-                    let y = match ch.notch.as_mut() {
+                    let mut y = match ch.notch.as_mut() {
                         Some(n) => n.process(h),
                         None => h,
                     };
+                    for f in ch.lp100.iter_mut() {
+                        y = f.process(y);
+                    }
                     ch.x.push(y as f32);
                     let l = ch.steplp.process(y);
                     ch.lp.push(l as f32);
@@ -865,6 +892,13 @@ impl Engine {
         if !self.mains_fixed && self.mains.is_none() && end >= self.mains_next_check + (m::round(self.p.mains_detect_s * self.rate) as u64) {
             self.mains_next_check = end;
             self.detect_mains(idx);
+        }
+        if let Some(c) = self.cascade.as_mut() {
+            let xs: Vec<f64> = vals.iter().zip(kinds).map(|(v, k)| if *k == Kind::Invalid { f64::NAN } else { *v as f64 }).collect();
+            let usable: Vec<bool> = self.chans.iter().map(|ch| ch.usable).collect();
+            if let Some(fr) = c.push(idx, &xs, &usable, &self.p) {
+                self.out.push(Frame::Cascade(Box::new(fr)));
+            }
         }
         self.emit_wave(idx);
         self.fast_feed(idx);
@@ -1199,6 +1233,9 @@ impl Engine {
         if best[pick] >= self.p.mains_detect_db {
             let f = if pick == 0 { 50 } else { 60 };
             self.mains = Some(f);
+            if let Some(c) = self.cascade.as_mut() {
+                c.set_mains(Some(f as f64), &self.p);
+            }
             let settle = m::round(self.p.gap_settle_s * rate) as u64;
             let next = self.next_idx;
             for ch in self.chans.iter_mut() {
@@ -1848,7 +1885,22 @@ impl Engine {
             self.depth_part = DepthPart::default();
         }
         if phase == 0 {
-            let r = self.depth_complexity(end, p);
+            let r = if p.depth_complexity {
+                self.depth_complexity(end, p)
+            } else {
+                // Lab switch off (phone budget): the complexity measures are null, not computed.
+                self.chans
+                    .iter()
+                    .map(|ch| ChannelDepth {
+                        name: ch.name.clone(),
+                        why: Reason::NotAvailable,
+                        lzc: Measured::null(Reason::NotAvailable),
+                        mse: vec![Measured::null(Reason::NotAvailable); p.depth_mse_scales],
+                        mse_ci: Measured::null(Reason::NotAvailable),
+                        hfd: Measured::null(Reason::NotAvailable),
+                    })
+                    .collect()
+            };
             self.depth_part.channels = Some(r);
         }
         if phase == 1 % every {
@@ -3066,6 +3118,9 @@ impl Engine {
             let mut gd = ch.hp.group_delay_samples(w);
             if let Some(n) = &ch.notch {
                 gd += n.group_delay_samples(w);
+            }
+            for f in &ch.lp100 {
+                gd += f.group_delay_samples(w);
             }
             let target = TrackTarget { centre_hz: centre, se_hz: tr.last_se, width_hz: tr.last_width, bg_psd: bg, cond_delay_s: gd / self.rate };
             match self.trackers.get_mut(&tr.id) {
