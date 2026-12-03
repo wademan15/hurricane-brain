@@ -40,6 +40,7 @@ const DEFAULTS = {
   tauC: 2400,                  // time convection takes to answer the inflow, s (Emanuel 1993); it also keeps
                                // heating from feeding grid-scale gravity waves
   nuB: 4000,                   // lateral mixing in the boundary layer, m2/s
+  open: false,                 // true: hold the far field at rest (see step)
   vSeed: 8, rSeed: 80000,      // the initial swirl: peak wind (m/s) and its radius (m)
 };
 
@@ -147,6 +148,12 @@ function step(S, sea) {
     nth[i] = thB[i] + dt * (-ubc * upw(ubc, thB, i) + wdn * (P.thE1 - thB[i]) / P.h0
       + P.ce * (spd + 1) * (thS - thB[i]) / P.h0 - (thB[i] - P.thB0) / P.tauB * 0
       + P.nuB * (rf[i + 1] * (thp - thB[i]) - rf[i] * (thB[i] - thm)) / (r * dr * dr));
+  }
+  // Open surroundings (optional): near the outer wall the layers are held at their resting depths, so
+  // the storm sits in a wide atmosphere at rest instead of a closed tank that its own outflow warms.
+  if (P.open) for (let i = Math.floor(0.85 * n); i < n; i++) {
+    const s = (i - 0.85 * n) / (0.15 * n), k = 1 / (1 + dt * s * s / 600);
+    nh1[i] = P.H1 + (nh1[i] - P.H1) * k; nh2[i] = P.H2 + (nh2[i] - P.H2) * k;
   }
   S.ub = nub; S.u1 = nu1; S.u2 = nu2; S.vb = nvb; S.v1 = nv1; S.v2 = nv2; S.h1 = nh1; S.h2 = nh2; S.thB = nth;
   S.t += dt;
