@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../engine/frames.ts';
 import { anchorFromSeed, neutralControlFor } from '../anchors.ts';
-import { DEFAULT_AUDIO_SETTINGS } from '../settings.ts';
+import { DEFAULT_AUDIO_SETTINGS, synthVoices } from '../settings.ts';
 import { FrameBinder } from '../bindings.ts';
 import { SynthCore, softClip } from '../synth-core.ts';
 import {
@@ -400,7 +400,7 @@ describe('anchors', () => {
     expect(allZero(slice(r.left, 9, 10))).toBe(true);
   });
   it('stopAnchor releases smoothly', () => {
-    const core = new SynthCore(SR, DRY);
+    const core = new SynthCore(SR, synthVoices(DRY));
     core.playAnchor({ ...anchorFromSeed(2), sustainS: 30, releaseS: 2 });
     const a = new Float32Array(SR * 11);
     core.render(a, null, 0, SR * 4);
@@ -486,7 +486,7 @@ describe('noise-only input is silent (fake test failure 4)', () => {
 describe('consecutive sessions in one page load (fake test failure 5)', () => {
   /** Session A for 6 s (10 Hz), then session B whose clock restarts at 0 (12 Hz, same track id). */
   function twoSessions(explicit: boolean) {
-    const core = new SynthCore(SR, DRY);
+    const core = new SynthCore(SR, synthVoices(DRY));
     const binder = new FrameBinder();
     const total = 16 * SR;
     const left = new Float32Array(total);

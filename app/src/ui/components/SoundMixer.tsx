@@ -5,8 +5,9 @@
  * controller.applyAudioSettings. Nothing in the sheet moves on its own: a channel's light is lit
  * only while that state is measured as holding (rule 1).
  */
-import { useEffect, useRef, type ReactNode } from 'react';
-import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, type BloomName, type HeadsetFeedbackPatch, type RewardSound } from '../../audio/settings';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
+import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type StateKey, type StateSoundId } from '../../audio/settings';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
@@ -23,11 +24,58 @@ const REWARDS: { value: RewardSound; label: string }[] = [
   { value: 'none', label: 'None' },
 ];
 
-const CHANNELS: { k: BloomName; label: string; cls: string; info: string }[] = [
-  { k: 'phi', label: 'Golden ratio', cls: 'phi', info: 'The chord that warms in while your golden ratio cascade holds above chance.' },
-  { k: 'octave', label: 'Octave', cls: 'oct', info: 'The hollow upper octaves that open while your octave cascade holds above chance.' },
-  { k: 'both', label: 'Both together', cls: 'both', info: 'The slow gathering sound while golden ratio and octave hold at the same time.' },
+const STATES: { k: StateKey; label: string; cls: string; hold: HoldingState | null; info: string }[] = [
+  { k: 'alpha', label: 'Alpha', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
+  { k: 'theta', label: 'Theta', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
+  { k: 'phi', label: 'Golden ratio', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
+  { k: 'octave', label: 'Octave', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
+  { k: 'both', label: 'Both together', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
 ];
+
+type PickTab = LibraryCategory | 'more';
+const TABS: { value: PickTab; label: string }[] = [...LIBRARY_CATEGORIES.map((c) => ({ value: c.id as PickTab, label: c.name })), { value: 'more', label: 'Synth' }];
+const SYNTH_IDS: StateSoundId[] = ['default', 'drone', 'bowl', 'rain', 'ocean', 'stream', 'wind', 'forest', 'crickets', 'campfire', 'cavern'];
+
+/**
+ * The list a state's sound is chosen from. A tap chooses the sound and plays a few seconds of it
+ * (the person's own tap, not a measurement); a second tap on the same one stops the sample.
+ */
+function SoundPicker({ value, onPick, onPreview }: { value: StateSoundId; onPick: (id: StateSoundId) => void; onPreview: (id: StateSoundId | null) => void }) {
+  const current = librarySound(value);
+  const [tab, setTab] = useState<PickTab>(current ? current.category : value === 'none' ? 'music' : 'more');
+  const [heard, setHeard] = useState<string | null>(null);
+  const options: { id: StateSoundId; name: string; desc: string }[] =
+    tab === 'more' ? SYNTH_IDS.map((id) => ({ id, name: STATE_SOUND_NAMES[id], desc: '' })) : libraryByCategory(tab).map((x) => ({ id: x.id, name: x.name, desc: x.desc }));
+  useEffect(() => () => onPreview(null), [onPreview]);
+  return (
+    <div className="mix-pick">
+      <Chips label="Kind of sound" value={tab} options={TABS} onChange={setTab} />
+      <div className="mix-opts" role="radiogroup" aria-label="Sound">
+        <button type="button" role="radio" aria-checked={value === 'none'} className="mix-opt" onClick={() => { onPick('none'); onPreview(null); setHeard(null); }}>
+          <span>Silence</span>
+        </button>
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={value === o.id}
+            className={`mix-opt${heard === o.id ? ' heard' : ''}`}
+            onClick={() => {
+              const again = value === o.id && heard === o.id;
+              onPick(o.id);
+              onPreview(again ? null : o.id);
+              setHeard(again ? null : o.id);
+            }}
+          >
+            <span>{o.name}</span>
+            {o.desc ? <small>{o.desc}</small> : null}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** A row of pill choices; the chosen one is filled. Scrolls sideways when it is wider than the sheet. */
 function Chips<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -94,6 +142,16 @@ export function SoundMixer(p: SoundMixerProps) {
     return () => window.removeEventListener('keydown', on);
   }, [p]);
 
+  const [open, setOpen] = useState<StateKey | null>(null);
+  const { controller } = useServices();
+  // Samples play through the session's own sound, so they are heard at the level the session will use.
+  const preview = useRef((id: StateSoundId | null) => {
+    const au = controller.hasAudio() ? controller.getAudio() : null;
+    if (!au) return;
+    if (id && librarySound(id)) au.previewLibrarySound(id);
+    else au.stopLibraryPreview();
+  }).current;
+
   const type = p.sessionType ?? 'free';
   // The mode this session actually plays: the session's own, else the person's choice.
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
@@ -122,8 +180,29 @@ export function SoundMixer(p: SoundMixerProps) {
             <Level label="Volume" value={volPos} max={1} onChange={(v) => settings.updateAudio({ masterDb: Math.round(v * 46 - 40) })} />
           </div>
 
+          <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence.">
+            {STATES.map((c) => {
+              const set = audio.stateSounds[c.k];
+              const live = c.hold !== null && p.holding === c.hold;
+              const isOpen = open === c.k;
+              return (
+                <div key={c.k} className="mix-state" data-info={c.info}>
+                  <div className={`mix-ch ${c.cls}${live ? ' holding' : ''}`}>
+                    <i className={`mix-led${c.hold === null ? ' none' : ''}`} aria-hidden="true" />
+                    <span className="mix-name">{c.label}{live ? <span className="sr-only"> (holding now)</span> : null}</span>
+                    <Level label={`${c.label} level`} value={set.level} max={1} disabled={set.sound === 'none'} onChange={(v) => settings.updateAudio({ stateSounds: { [c.k]: { level: v } } })} />
+                    <button type="button" className="mix-sound" aria-expanded={isOpen} aria-label={`${c.label} sound: ${STATE_SOUND_NAMES[set.sound] ?? 'Silence'}`} onClick={() => setOpen(isOpen ? null : c.k)}>
+                      {STATE_SOUND_NAMES[set.sound] ?? 'Silence'}
+                    </button>
+                  </div>
+                  {isOpen ? <SoundPicker value={set.sound} onPick={(id) => settings.updateAudio({ stateSounds: { [c.k]: { sound: id } } })} onPreview={preview} /> : null}
+                </div>
+              );
+            })}
+          </Group>
+
           {hasScape ? (
-            <Group title="Training" sub={p.sessionName} info="The soundscape your training plays. It moves with your target; choose what it sounds like, and whether reaching the target quiets it or makes it bloom.">
+            <Group title="Training backdrop" sub={p.sessionName} info="An optional backdrop your training plays, silent unless you choose one. It moves with your target; choose what it sounds like, and whether reaching the target quiets it or makes it bloom.">
               <Chips label="Soundscape" value={hf.soundscape} options={SOUNDSCAPE_IDS.map((id) => ({ value: id, label: SOUNDSCAPE_LABEL[id] }))} onChange={(v) => setFb({ soundscape: v })} />
               {canFlip ? (
                 <div className="mix-row stack">
@@ -142,22 +221,7 @@ export function SoundMixer(p: SoundMixerProps) {
             </Group>
           ) : null}
 
-          <Group title="Cascades" info="Each alignment has its own sound, heard only while that cascade is measured holding above chance. The light shows which one holds now.">
-            {CHANNELS.map((c) => {
-              const b = audio.blooms[c.k];
-              const live = p.holding === c.cls;
-              return (
-                <div key={c.k} className={`mix-ch ${c.cls}${live ? ' holding' : ''}`} data-info={c.info}>
-                  <i className="mix-led" aria-hidden="true" />
-                  <span className="mix-name">{c.label}{live ? <span className="sr-only"> (holding now)</span> : null}</span>
-                  <Level label={`${c.label} level`} value={b.level} disabled={!b.on} onChange={(v) => settings.updateAudio({ blooms: { [c.k]: { level: v } } })} />
-                  <Switch label={c.label} on={b.on} onChange={(on) => settings.updateAudio({ blooms: { [c.k]: { on } } })} />
-                </div>
-              );
-            })}
-          </Group>
-
-          <Group title="Rhythm tones" info="The tones that follow each of your brain rhythms. Voice sets the sound of every tone and chord.">
+          <Group title="Synth tones" info="Optional synth tones that follow each of your brain rhythms, off unless you turn them on. Voice sets their sound.">
             <div className="mix-ch tones">
               <i className="mix-led none" aria-hidden="true" />
               <span className="mix-name">Tones</span>

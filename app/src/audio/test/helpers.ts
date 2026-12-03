@@ -2,7 +2,7 @@
 
 import type { Cascade, FastFrame, FastTrack, Frame, HeartFrame, Measured, SiteSpectrum, SlowFrame, Track } from '../../engine/frames.ts';
 import { FrameBinder } from '../bindings.ts';
-import type { AudioSettingsPatch } from '../settings.ts';
+import { type AudioSettingsPatch, synthVoices } from '../settings.ts';
 import { SynthCore } from '../synth-core.ts';
 
 export const SR = 48000;
@@ -180,8 +180,8 @@ export const DRY: AudioSettingsPatch = { tuning: 'exact', space: { amount: 0 }, 
  */
 export function renderSession(script: Script, seconds: number, settings: AudioSettingsPatch = {}, setup?: (core: SynthCore, binder: FrameBinder) => void): Rendered {
   settings = { ...DRY, ...settings };
-  const core = new SynthCore(SR, settings);
-  const binder = new FrameBinder(settings);
+  const core = new SynthCore(SR, synthVoices(settings));
+  const binder = new FrameBinder(synthVoices(settings));
   setup?.(core, binder);
   const total = Math.round(seconds * SR);
   const left = new Float32Array(total);

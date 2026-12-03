@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { renderCue } from '../../cues/synth.ts';
 import { CUE_EVENT_IDS, CUE_VOICES, DEFAULT_CUE_SETTINGS } from '../../cues/settings.ts';
 import { SILENT_FEEDBACK } from '../feedback-types.ts';
-import { type AudioSettingsPatch, STATE_SOUND_IDS } from '../settings.ts';
+import { type AudioSettingsPatch, BUILTIN_STATE_SOUND_IDS, synthVoices } from '../settings.ts';
 import { STACK, SynthCore, type SynthControl, type VoiceControl } from '../synth-core.ts';
 import { SOUND_CHARACTER_IDS, WARM, brightnessCap, characterOf, toneTable } from '../timbre.ts';
 import { SR, slice } from './helpers.ts';
@@ -17,7 +17,7 @@ const voice = (id: number, freqHz: number, extra: Partial<VoiceControl> = {}): V
 
 /** Render with the settings a person hears by default (space on, stack tuning). */
 function render(seconds: number, control: (t: number) => SynthControl, settings: AudioSettingsPatch = {}, each?: (core: SynthCore, t: number) => void): Float32Array {
-  const core = new SynthCore(SR, settings);
+  const core = new SynthCore(SR, synthVoices(settings));
   const total = Math.round(seconds * SR);
   const left = new Float32Array(total);
   const right = new Float32Array(total);
@@ -136,7 +136,7 @@ describe('every sound keeps the sound rules', () => {
   });
 
   it('sounds chosen for a state: nature sounds are heard warm, pitched ones keep the tonal rules', () => {
-    for (const id of STATE_SOUND_IDS) {
+    for (const id of BUILTIN_STATE_SOUND_IDS) {
       if (id === 'default' || id === 'none') continue;
       const x = render(10, () => ({ voices: [], bed: alphaBed }), { stateSounds: { alpha: { sound: id } } });
       expect(warmFailures(slice(x, 4, 10), id === 'drone' || id === 'bowl' ? 'tonal' : 'nature'), id).toEqual([]);

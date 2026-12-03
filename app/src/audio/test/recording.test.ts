@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { ReplaySource } from '../../device/recording/replay';
 import type { Frame } from '../../engine/frames.ts';
 import { FrameBinder } from '../bindings.ts';
-import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch } from '../settings.ts';
+import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch, synthVoices } from '../settings.ts';
 import { SynthCore } from '../synth-core.ts';
 import { levelSwing } from '../loudness.ts';
 import { SOUND_CHARACTER_IDS } from '../timbre.ts';
@@ -58,8 +58,8 @@ interface Run {
 }
 
 function render(frames: Frame[], seconds: number, settings: AudioSettingsPatch): Run {
-  const core = new SynthCore(SR, settings);
-  const binder = new FrameBinder(settings);
+  const core = new SynthCore(SR, synthVoices(settings));
+  const binder = new FrameBinder(synthVoices(settings));
   const left = new Float32Array(Math.round(seconds * SR));
   const levels: Run['levels'] = [];
   const targets: Run['targets'] = [];

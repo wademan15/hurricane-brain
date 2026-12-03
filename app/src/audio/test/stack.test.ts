@@ -252,9 +252,11 @@ describe('state sounds', () => {
   it('settings merge per state and reject unknown sounds', () => {
     const s = mergeSettings(DEFAULT_AUDIO_SETTINGS, { stateSounds: { theta: { sound: 'ocean', invert: true }, phi: { sound: 'siren' as never, level: 7 } } });
     expect(s.stateSounds.theta).toEqual({ sound: 'ocean', level: 1, invert: true });
-    expect(s.stateSounds.phi).toEqual({ sound: 'default', level: 1, invert: false });
-    expect(s.stateSounds.alpha.sound).toBe('default');
+    expect(s.stateSounds.phi).toEqual({ sound: 'music-vibraphone', level: 1, invert: false });
+    expect(s.stateSounds.alpha.sound).toBe('music-piano-upright');
     expect(STATE_SOUND_IDS).toContain('bowl');
+    expect(STATE_SOUND_IDS).toContain('nature-birds-morning');
+    expect(mergeSettings(DEFAULT_AUDIO_SETTINGS, { stateSounds: { alpha: { sound: 'tone-sine' } } }).stateSounds.alpha.sound).toBe('tone-sine');
   });
 });
 

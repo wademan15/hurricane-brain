@@ -12,6 +12,7 @@
  */
 
 import type { Site } from '../engine/frames.ts';
+import { LIBRARY, LIBRARY_IDS, type LibraryId } from './library/catalog.ts';
 import { DEFAULT_CHARACTER, SOUND_CHARACTER_IDS, type SoundCharacterId } from './timbre.ts';
 
 export const AUDIO_SETTINGS_VERSION = 1;
@@ -65,19 +66,26 @@ export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean',
  * State sounds: each measured state can play a sound of its own, chosen by the person.
  *  alpha, theta:        that rhythm's power above background (confirmed rhythm only)
  *  phi, octave, both:   the golden ratio cascade, the octave cascade, and both at once
- * `default` keeps the engine's own voice for that state (the alpha chord for alpha, a deep
- * octave for theta, the chord blooms for the cascades); `none` is silence; anything else is that
- * soundscape, as loud as the state is strong. `invert` turns it round: the sound plays while the
+ * A library id plays that recording or tone while the state holds (library/player.ts, on the main
+ * thread). `default` is the engine's own synth voice for that state (the alpha chord for alpha, a deep
+ * octave for theta, the chord blooms for the cascades); `none` is silence; a soundscape id is that
+ * synth soundscape, as loud as the state is strong. `invert` turns it round: the sound plays while the
  * state is weak and goes quiet as it forms. Nothing plays without a measured value.
  */
 export type StateKey = 'alpha' | 'theta' | 'phi' | 'octave' | 'both';
 export const STATE_KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
-export type StateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
-export const STATE_SOUND_IDS: readonly StateSoundId[] = ['default', 'none', 'rain', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'drone', 'bowl', 'wind', 'cavern'];
-export const STATE_SOUND_NAMES: Record<StateSoundId, string> = {
-  default: 'Cohereah', none: 'Silence', rain: 'Rain', wind: 'Wind', ocean: 'Ocean', stream: 'Stream', campfire: 'Campfire',
-  crickets: 'Night', forest: 'Forest', cavern: 'Cavern', drone: 'Drone', bowl: 'Singing bowl',
+export type BuiltinStateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
+/** A library sound (recorded instruments, pure tones, chimes, nature: see library/catalog.ts) or one of the engine's own. */
+export type StateSoundId = BuiltinStateSoundId | LibraryId;
+export const BUILTIN_STATE_SOUND_IDS: readonly BuiltinStateSoundId[] = ['default', 'none', 'rain', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'drone', 'bowl', 'wind', 'cavern'];
+export const STATE_SOUND_IDS: readonly StateSoundId[] = [...LIBRARY_IDS, ...BUILTIN_STATE_SOUND_IDS];
+const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
+  default: 'Synth chord', none: 'Silence', rain: 'Synth rain', wind: 'Synth wind', ocean: 'Synth ocean', stream: 'Synth stream', campfire: 'Synth campfire',
+  crickets: 'Synth night', forest: 'Synth forest', cavern: 'Synth cavern', drone: 'Synth drone', bowl: 'Synth bowl',
 };
+export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
+/** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
+export const DEFAULT_STATE_SOUNDS: Record<StateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none' };
 export interface StateSoundSetting {
   sound: StateSoundId;
   /** 0..1 of the sound's design level. */
@@ -172,9 +180,10 @@ export interface FeedbackSettings {
 }
 
 export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
-  soundscape: 'rain',
+  // Silence unless a state holds: no soundscape and no synth tones until the person turns them on.
+  soundscape: 'silence',
   mode: 'mind',
-  mixRhythm: true,
+  mixRhythm: false,
   combinedBreath: false,
   mindInvert: false,
   heartSound: 'crickets',
@@ -381,7 +390,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   steadyTauS: 8,
   bedPitchTauS: 4,
   rootSettleS: 30,
-  stateSounds: { alpha: { sound: 'default', level: 1, invert: false }, theta: { sound: 'default', level: 1, invert: false }, phi: { sound: 'default', level: 1, invert: false }, octave: { sound: 'default', level: 1, invert: false }, both: { sound: 'default', level: 1, invert: false } },
+  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false } },
   stateSoundTauS: 3,
   tuning: 'stack',
   noteFadeS: 0.7,
@@ -611,4 +620,15 @@ function mergeStateSounds(m: unknown, d: Record<StateKey, StateSoundSetting>): R
     out[k] = { sound: STATE_SOUND_IDS.includes(v.sound as StateSoundId) ? (v.sound as StateSoundId) : d[k].sound, level, invert: v.invert === true };
   }
   return out;
+}
+
+/**
+ * The engine's own synth voices, as they were before the sound library: the alpha chord, the theta
+ * hum and the cascade blooms for the states, the rhythm tones mixed in, and the rain soundscape.
+ * The patch's own choices win. Used by the synth tests and renders.
+ */
+export function synthVoices(patch: AudioSettingsPatch = {}): AudioSettingsPatch {
+  const ss: NonNullable<AudioSettingsPatch['stateSounds']> = {};
+  for (const k of STATE_KEYS) ss[k] = { sound: 'default', ...patch.stateSounds?.[k] };
+  return { ...patch, stateSounds: ss, feedback: { soundscape: 'rain', mixRhythm: true, ...patch.feedback } };
 }

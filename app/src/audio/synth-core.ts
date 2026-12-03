@@ -35,6 +35,7 @@ import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
 import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtSeconds, pacerAt, sameTiming } from './breath-pacer.ts';
 import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
 import type { FeedbackControl } from './feedback-types.ts';
+import { isLibraryId } from './library/catalog.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, STATE_KEYS, type SoundscapeId, type StateKey, type StateSoundId, mergeSettings } from './settings.ts';
 import { FADE, Fade, Svf } from './dsp.ts';
 import { Space } from './space.ts';
@@ -130,6 +131,8 @@ export interface SynthStatus {
   pacer: PacerState;
   /** Headset feedback layers (soundscape, heart layer, drops, harmony, rewards, sleep, session fade). */
   feedback: FeedbackStatus;
+  /** Every state's presence (is it measured) and strength (how far it has formed), 0..1. The library player follows these. */
+  states: Record<StateKey, { presence: number; strength: number }>;
   anchor: { playing: boolean; level: number };
   /** Peak absolute output sample since the previous status call, and the ceiling. */
   peak: number;
@@ -534,6 +537,9 @@ export class SynthCore {
   private theta = 0;
   private thetaTarget = 0;
   private layers: Record<StateKey, StateLayer>;
+  /** Each state's presence and strength at the last rendered sample (alpha, theta, phi, octave, both). */
+  private stPres = new Float64Array(5);
+  private stStr = new Float64Array(5);
   private kState = 0;
   /** Smoothed level of each state's built-in voice (0 while another sound is chosen for it). */
   private sk = { alpha: 1, theta: 1 };
@@ -982,6 +988,7 @@ export class SynthCore {
       breath: { gate: this.breathGate.value, phase: this.breathPhase, enabled: this.s.breathGuide.enabled, bpm: this.s.breathGuide.bpm },
       pacer: this.pacer(),
       feedback: this.fb.status(),
+      states: Object.fromEntries(STATE_KEYS.map((k, i) => [k, { presence: this.stPres[i], strength: this.stStr[i] }])) as SynthStatus['states'],
       anchor: { playing: this.anchors.length > 0, level: anchorLevel },
       peak,
       ceiling: this.ceiling,
@@ -1046,6 +1053,8 @@ export class SynthCore {
     const bothLift = dbToAmp(STACK.bothLiftDb) - 1;
     const SL = STACK.levels;
     const lay = this.layers;
+    const stPres = this.stPres;
+    const stStr = this.stStr;
     const ss = s.stateSounds;
     const kState = this.kState;
     // A state's chosen sound is swapped only while that state's layer is silent.
@@ -1053,7 +1062,8 @@ export class SynthCore {
       const L = lay[k];
       if (L.id !== ss[k].sound && L.g === 0) {
         L.id = ss[k].sound;
-        L.scape = L.id === 'default' || L.id === 'none' ? null : createSoundscape(L.id, sr, (s.seed + 101 * (STATE_KEYS.indexOf(k) + 1)) >>> 0, fb.tuning);
+        // Library sounds are played on the main thread (library/player.ts); here they are silence.
+        L.scape = L.id === 'default' || L.id === 'none' || isLibraryId(L.id) ? null : createSoundscape(L.id, sr, (s.seed + 101 * (STATE_KEYS.indexOf(k) + 1)) >>> 0, fb.tuning);
       }
     }
 
@@ -1402,22 +1412,22 @@ export class SynthCore {
         const L = lay[key];
         const set = ss[key];
         let target = 0;
-        if (L.scape !== null && L.id === set.sound) {
-          // Presence (is there a measurement) and strength (how far the state has formed), both 0..1.
-          let p: number;
-          let st: number;
-          if (ki === 0) {
-            p = bedG;
-            st = bedG * this.warm;
-          } else if (ki === 1) {
-            p = thG;
-            st = thG * this.theta;
-          } else {
-            p = aPres;
-            st = ki === 2 ? aPhi : ki === 3 ? aOct : aBoth;
-          }
-          target = set.level * (set.invert ? (p > st ? p - st : 0) : st);
+        // Presence (is there a measurement) and strength (how far the state has formed), both 0..1.
+        let p: number;
+        let st: number;
+        if (ki === 0) {
+          p = bedG;
+          st = bedG * this.warm;
+        } else if (ki === 1) {
+          p = thG;
+          st = thG * this.theta;
+        } else {
+          p = aPres;
+          st = ki === 2 ? aPhi : ki === 3 ? aOct : aBoth;
         }
+        stPres[ki] = p;
+        stStr[ki] = st;
+        if (L.scape !== null && L.id === set.sound) target = set.level * (set.invert ? (p > st ? p - st : 0) : st);
         if (L.g !== target) {
           L.g += (target - L.g) * kState;
           if (target === 0 && L.g < 1e-5) L.g = 0;

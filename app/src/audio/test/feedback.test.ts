@@ -20,6 +20,7 @@ import {
   mergeHeadsetFeedback,
   mergeSettings,
   DEFAULT_AUDIO_SETTINGS,
+  synthVoices,
 } from '../settings.ts';
 import { createSoundscape } from '../soundscapes.ts';
 import { SynthCore } from '../synth-core.ts';
@@ -52,9 +53,9 @@ function renderFb(
   opts: { frames?: (t: number, tick: number) => Frame[]; at?: At[]; setup?: (core: SynthCore) => void } = {},
 ): FbRender {
   settings = { ...DRY, ...settings };
-  const core = new SynthCore(SR, settings);
-  const fb = new FeedbackBinder(settings);
-  const binder = new FrameBinder(settings);
+  const core = new SynthCore(SR, synthVoices(settings));
+  const fb = new FeedbackBinder(synthVoices(settings));
+  const binder = new FrameBinder(synthVoices(settings));
   opts.setup?.(core);
   const total = Math.round(seconds * SR);
   const left = new Float32Array(total);
@@ -246,12 +247,12 @@ describe('feedback modes', () => {
   });
 
   it('program mode: the program reward settles the soundscape, and a gate fades it out', () => {
-    const fb = new FeedbackBinder({ feedback: { mode: 'program' } });
+    const fb = new FeedbackBinder(synthVoices({ feedback: { mode: 'program' } }));
     expect(fb.handle({ programReward: 0.8, programGated: false }).scape).toBeCloseTo(0.2);
     expect(fb.handle({ programReward: 0.1 }).scape).toBeCloseTo(0.9);
     expect(fb.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
     // Inverted (the mixer's "Blooms"): reaching the target fills the soundscape out instead.
-    const inv = new FeedbackBinder({ feedback: { mode: 'program', mindInvert: true } });
+    const inv = new FeedbackBinder(synthVoices({ feedback: { mode: 'program', mindInvert: true } }));
     expect(inv.handle({ programReward: 0.8 }).scape).toBeCloseTo(0.8);
     expect(inv.handle({ programReward: 0.8, programGated: true }).scape).toBeNull();
     expect(fb.handle({ mindIndex: 0.9 }).scape).toBeNull();
@@ -312,13 +313,13 @@ describe('feedback modes', () => {
   });
 
   it('combined mode: mind on the soundscape, heart and body on their own layers', () => {
-    const fb = new FeedbackBinder(fbSet({ mode: 'combined' }));
+    const fb = new FeedbackBinder(synthVoices(fbSet({ mode: 'combined' })));
     const c = fb.handle({ mindIndex: 0.7, movement: 0.4, heartBeats: true, breathHarmony: 0.9 });
     expect(c.scape).toBeCloseTo(0.3);
     expect(c.drops).toBeCloseTo(0.4);
     expect(c.heartLayer).toBe(true);
     expect(c.harmony).toBeNull();
-    const fb2 = new FeedbackBinder(fbSet({ mode: 'combined', combinedBreath: true }));
+    const fb2 = new FeedbackBinder(synthVoices(fbSet({ mode: 'combined', combinedBreath: true })));
     expect(fb2.handle({ breathHarmony: 0.9 }).harmony).toBeCloseTo(0.9);
     expect(fb.traceAll().map((t) => t.element)).toEqual(['soundscape', 'heart_layer', 'drops', 'harmony', 'pacer', 'rewards', 'recovery', 'sleep', 'wake']);
   });
@@ -630,7 +631,7 @@ describe('settings', () => {
       calmLevel: 2,
       sleep: { fadeOutS: 1, returnLevel: 4, wakeSoundscape: 'ocean' },
     });
-    expect(f.soundscape).toBe('rain');
+    expect(f.soundscape).toBe('silence');
     expect(f.mode).toBe('heart');
     expect(f.volumes.soundscape).toBe(2);
     expect(f.volumes.rewards).toBe(0);

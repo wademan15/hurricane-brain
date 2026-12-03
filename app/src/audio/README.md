@@ -1,5 +1,26 @@
 # Sound layer (`app/src/audio`)
 
+## State sounds from the sound library (current model)
+
+Each state (alpha, theta, golden ratio, octave, both together) plays the sound the user chose for it
+in the mixer for as long as the state is held, and fades out when it ends. With no state held the app
+is silent: no bed, no drone, no backdrop unless the user turns one on. The choices are 80 free sounds:
+23 real recorded instruments playing slow phrases in E major, 10 pure tones, 17 chimes and bells, and
+30 nature recordings. Chimes and bells are allowed because the user chooses them.
+
+- `library/catalog.ts`: the menu, and every number in `LIBRARY_PARAMS` (hold thresholds, fades, chord
+  length, levels, room). `library/catalog.gen.ts` is written by `tools/sound-library/export.py`.
+- `library/phrases.ts`: the music. Chords I, IV, vi, V on a shared 12 s chord clock so two states
+  sounding together stay in harmony; pentatonic melodies; every phrase ends in a rest. Seeded, so the
+  same session gives the same notes.
+- `library/player.ts`: `LibraryPlayer`, on the main thread. It reads `SynthStatus.states` (presence and
+  strength per state, measured) about ten times a second. Music is tuned to the measured alpha root.
+- Files are Ogg Opus in `app/public/sounds/`, loaded only for the sounds chosen. Sources and licences:
+  `tools/sound-library/SOURCES.md`. Credits are shown in Learn, About.
+- The older synth voices remain as the "Synth" category and through `synthVoices()` for the older
+  tests. The sections below describe that synth layer; where they say "no chimes" or describe a bed,
+  the model above wins.
+
 The sound of Cohereah. Most sessions are eyes closed, so the sound alone carries the state.
 It is designed to calm: a warm mid register (tones roughly 100 to 1,000 Hz, rolled off above 700 Hz),
 slow predictable change, no beeps, chimes, clicks or sudden changes, and no penalty sound. Leaving a

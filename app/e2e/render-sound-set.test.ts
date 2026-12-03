@@ -7,7 +7,7 @@
  */
 import { it } from 'vitest';
 import { SILENT_FEEDBACK } from '../src/audio/feedback-types.ts';
-import { type AudioSettingsPatch, STATE_SOUND_IDS } from '../src/audio/settings.ts';
+import { type AudioSettingsPatch, BUILTIN_STATE_SOUND_IDS, synthVoices } from '../src/audio/settings.ts';
 import { SOUND_CHARACTER_IDS } from '../src/audio/timbre.ts';
 import { SynthCore, type SynthControl, type VoiceControl } from '../src/audio/synth-core.ts';
 import { renderCueStereo } from '../src/cues/synth.ts';
@@ -36,7 +36,7 @@ const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t
 const voice = (id: number, freqHz: number, extra: Partial<VoiceControl> = {}): VoiceControl => ({ id, on: true, freqHz, heightDb: 14, phi: 0, octave: 0, both: 0, ...extra });
 
 function render(seconds: number, control: (t: number) => SynthControl, settings: AudioSettingsPatch = {}, each?: (core: SynthCore, t: number) => void): { left: Float32Array; right: Float32Array } {
-  const core = new SynthCore(SR, settings);
+  const core = new SynthCore(SR, synthVoices(settings));
   const total = Math.round(seconds * SR);
   const left = new Float32Array(total);
   const right = new Float32Array(total);
@@ -97,7 +97,7 @@ it('renders the listening set', () => {
   );
 
   // A nature sound chosen as the alpha state's sound (the choice is the same for every state).
-  for (const id of STATE_SOUND_IDS) {
+  for (const id of BUILTIN_STATE_SOUND_IDS) {
     if (id === 'default' || id === 'none') continue;
     write(`scape-${id}`, render(SCAPE_S, (t) => ({ voices: [], bed: out(t) ? { on: true, warmth: ramp(t, 2, 9), artifact: false, freqHz: 10 } : off }), { stateSounds: { alpha: { sound: id } } }));
   }
