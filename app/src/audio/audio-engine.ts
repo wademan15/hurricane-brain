@@ -19,6 +19,7 @@ import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.t
 import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
+import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
@@ -57,6 +58,8 @@ export interface AudioDebug {
   feedback: FeedbackTrace[];
   /** Reward and recovery events not played because they were stale (older than feedback.eventMaxAgeS). */
   skippedEvents: number;
+  /** Library voices (recorded instruments, tones, chimes, nature) and whether their state is held. */
+  library: LibraryVoiceDebug[];
 }
 
 export interface AudioEngineOptions {
@@ -78,6 +81,7 @@ export class AudioEngine {
   private startedAt = 0;
   private createContext: () => AudioContext;
   private starting: Promise<void> | null = null;
+  private library: LibraryPlayer | null = null;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -128,6 +132,7 @@ export class AudioEngine {
       node.port.onmessage = (e: MessageEvent<FromWorklet>) => {
         if (e.data.type === 'status') {
           this.status = e.data.status;
+          this.driveLibrary(e.data.status);
           const off = ctx.currentTime - e.data.status.timeS;
           if (off < this.coreOffset) this.coreOffset = off;
           if (this.pacerListeners.size) {
@@ -137,6 +142,7 @@ export class AudioEngine {
         }
       };
       node.connect(ctx.destination);
+      this.library = makeLibrary(ctx, this.settings);
       this.startedAt = ctx.currentTime;
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
@@ -148,6 +154,28 @@ export class AudioEngine {
     };
     p.then(clear, clear);
     return p;
+  }
+
+  /** The library voices follow the core's own account of each state, about ten times a second. */
+  private driveLibrary(status: SynthStatus): void {
+    const lib = this.library;
+    if (!lib) return;
+    const f = status.feedback;
+    const open = f.outputMode === 'full' && !status.watchdog ? 1 : 0;
+    const gain = open * f.sessionGain * f.sleep.gain * Math.pow(10, this.settings.masterDb / 20);
+    lib.update(status.states ?? null, status.bed.rootHz, gain);
+  }
+
+  /** Hear a library sound for a few seconds while choosing it. Needs a running engine. */
+  previewLibrarySound(id: string, seconds?: number): void {
+    this.library?.previewSound(id, seconds);
+  }
+  stopLibraryPreview(): void {
+    this.library?.stopPreview();
+  }
+  /** The library sound being previewed now, if any. */
+  libraryPreviewing(): string | null {
+    return this.library?.previewing() ?? null;
   }
 
   /** Core time now, seconds. */
@@ -190,6 +218,7 @@ export class AudioEngine {
     this.settings = mergeSettings(this.settings, patch);
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
+    this.library?.setSounds(this.settings.stateSounds);
     this.post({ type: 'settings', patch });
   }
 
@@ -285,11 +314,15 @@ export class AudioEngine {
     this.ctx = null;
     this.status = null;
     this.coreOffset = Infinity;
+    const lib = this.library;
+    this.library = null;
     if (!node || !ctx) return;
+    lib?.update(null, null, 0);
     // Gentle exit: master to silence over 1.5 s before the context closes (never a click).
     node.port.postMessage({ type: 'settings', patch: { masterDb: -60, gainTauS: 0.3 } } satisfies ToWorklet);
     await new Promise((r) => setTimeout(r, 1600));
     node.port.postMessage({ type: 'dispose' });
+    lib?.dispose();
     node.disconnect();
     await ctx.close();
   }
@@ -333,6 +366,7 @@ export class AudioEngine {
       settings: this.settings,
       feedback: this.feedbackBinder.traceAll(),
       skippedEvents: this.feedbackBinder.skippedEvents,
+      library: this.library?.debug() ?? [],
     };
   }
 
@@ -344,4 +378,17 @@ export class AudioEngine {
 function stripReadonly(s: AudioSettings): AudioSettingsPatch {
   const { pitchMultiplier: _ignored, ...rest } = s;
   return rest;
+}
+
+/** The library player, or null where the context cannot host it (a test double without Web Audio nodes). */
+function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer | null {
+  try {
+    if (typeof ctx.createConvolver !== 'function') return null;
+    const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+    const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
+    lib.setSounds(settings.stateSounds);
+    return lib;
+  } catch {
+    return null;
+  }
 }

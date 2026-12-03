@@ -12,6 +12,7 @@
  */
 
 import type { Site } from '../engine/frames.ts';
+import { LIBRARY, LIBRARY_IDS, type LibraryId } from './library/catalog.ts';
 import { DEFAULT_CHARACTER, SOUND_CHARACTER_IDS, type SoundCharacterId } from './timbre.ts';
 
 export const AUDIO_SETTINGS_VERSION = 1;
@@ -62,6 +63,37 @@ export type SoundscapeId = 'rain' | 'wind' | 'ocean' | 'stream' | 'campfire' | '
 export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'cavern', 'drone', 'bowl', 'silence'];
 
 /**
+ * State sounds: each measured state can play a sound of its own, chosen by the person.
+ *  alpha, theta:        that rhythm's power above background (confirmed rhythm only)
+ *  phi, octave, both:   the golden ratio cascade, the octave cascade, and both at once
+ * A library id plays that recording or tone while the state holds (library/player.ts, on the main
+ * thread). `default` is the engine's own synth voice for that state (the alpha chord for alpha, a deep
+ * octave for theta, the chord blooms for the cascades); `none` is silence; a soundscape id is that
+ * synth soundscape, as loud as the state is strong. `invert` turns it round: the sound plays while the
+ * state is weak and goes quiet as it forms. Nothing plays without a measured value.
+ */
+export type StateKey = 'alpha' | 'theta' | 'phi' | 'octave' | 'both';
+export const STATE_KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
+export type BuiltinStateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
+/** A library sound (recorded instruments, pure tones, chimes, nature: see library/catalog.ts) or one of the engine's own. */
+export type StateSoundId = BuiltinStateSoundId | LibraryId;
+export const BUILTIN_STATE_SOUND_IDS: readonly BuiltinStateSoundId[] = ['default', 'none', 'rain', 'ocean', 'stream', 'campfire', 'crickets', 'forest', 'drone', 'bowl', 'wind', 'cavern'];
+export const STATE_SOUND_IDS: readonly StateSoundId[] = [...LIBRARY_IDS, ...BUILTIN_STATE_SOUND_IDS];
+const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
+  default: 'Synth chord', none: 'Silence', rain: 'Synth rain', wind: 'Synth wind', ocean: 'Synth ocean', stream: 'Synth stream', campfire: 'Synth campfire',
+  crickets: 'Synth night', forest: 'Synth forest', cavern: 'Synth cavern', drone: 'Synth drone', bowl: 'Synth bowl',
+};
+export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
+/** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
+export const DEFAULT_STATE_SOUNDS: Record<StateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none' };
+export interface StateSoundSetting {
+  sound: StateSoundId;
+  /** 0..1 of the sound's design level. */
+  level: number;
+  invert: boolean;
+}
+
+/**
  * Which measurement drives the soundscape (see README, "Feedback modes"):
  *  mind: mind index (louder and fuller when active; `mindInvert` rewards calm with richness instead)
  *  heart: heart rate relative to calibration, plus a beat-locked layer on measured beats
@@ -72,7 +104,7 @@ export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean',
  */
 export type FeedbackMode = 'mind' | 'heart' | 'body' | 'breath' | 'combined' | 'rhythm' | 'program';
 export const FEEDBACK_MODES: readonly FeedbackMode[] = ['mind', 'heart', 'body', 'breath', 'combined', 'rhythm', 'program'];
-export type RewardSound = 'birds' | 'swell' | 'bowl' | 'none';
+export type RewardSound = 'harp' | 'swell' | 'bowl' | 'none';
 export type RecoverySound = 'settle' | 'none';
 /** full: everything for the mode. rewards_only: just the rewards ("just birds"). tracking_only: silent. rhythm_only: rhythm tones, bed, blooms. */
 export type OutputMode = 'full' | 'rewards_only' | 'tracking_only' | 'rhythm_only';
@@ -148,13 +180,14 @@ export interface FeedbackSettings {
 }
 
 export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
-  soundscape: 'rain',
+  // Silence unless a state holds: no soundscape and no synth tones until the person turns them on.
+  soundscape: 'silence',
   mode: 'mind',
-  mixRhythm: true,
+  mixRhythm: false,
   combinedBreath: false,
   mindInvert: false,
   heartSound: 'crickets',
-  rewardSound: 'birds',
+  rewardSound: 'harp',
   recoverySound: 'settle',
   outputMode: 'full',
   volumes: { soundscape: 1, feedback: 1, rewards: 1, rhythm: 1, heartbeat: 1, breathGuide: 1 },
@@ -249,6 +282,26 @@ export interface AudioSettings {
   steadyTauS: number;
   /** One-pole smoothing between the measured alpha frequency and the bed's tuning (on log pitch), seconds (>= 1). */
   bedPitchTauS: number;
+  /**
+   * How the tones are tuned.
+   *  stack: one root follows the measured alpha rhythm (alpha x 16, slowly). Every tone stands on
+   *         the note of that root's just major chord nearest its measured frequency x 32, and
+   *         every state sound is made of whole harmonics of the root. Nothing can clash.
+   *  exact: each tone sounds at its measured frequency x 32 exactly.
+   */
+  tuning: 'stack' | 'exact';
+  /**
+   * stack tuning: the root follows the measured alpha rhythm for this many seconds of alpha in a session, then
+   * holds for the rest of the session (10..600). A chord that keeps sinking or rising is uneasy; after this the
+   * alpha tone moves between chord notes like every other tone.
+   */
+  rootSettleS: number;
+  /** stack tuning: a tone moving to another note crossfades at equal power over twice this, seconds (>= 0.3). */
+  noteFadeS: number;
+  /** The sound each measured state plays (see StateSoundSetting). */
+  stateSounds: Record<StateKey, StateSoundSetting>;
+  /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
+  stateSoundTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
   bedFadeS: number;
   /** Artifact thinning: bed level multiplier while the fast frame flags artifact, and its fade, seconds (>= 1). */
@@ -319,11 +372,11 @@ export interface AudioSettings {
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   character: DEFAULT_CHARACTER,
   space: { amount: 1 },
-  turbulence: { amount: 1 },
+  turbulence: { amount: 0 },
 
   pitchMultiplier: 32,
   pitchTauS: 0.8,
-  toneFadeS: 1.5,
+  toneFadeS: 3,
   toneLoudnessTauS: 1,
   heightFloorDb: 0,
   heightFullDb: 15,
@@ -336,7 +389,12 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   warmthTauS: 2,
   steadyTauS: 8,
   bedPitchTauS: 4,
-  bedFadeS: 2,
+  rootSettleS: 30,
+  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false } },
+  stateSoundTauS: 3,
+  tuning: 'stack',
+  noteFadeS: 0.7,
+  bedFadeS: 3,
   thinLevel: 0.35,
   thinFadeS: 1,
   bloomTauS: 3,
@@ -353,7 +411,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   heartFlaggedLevel: 0.5,
 
   breathGuide: { enabled: false, bpm: 6, pattern: 'rate', custom: { inS: 4, holdInS: 0, outS: 6, holdOutS: 0 }, voice: 'air' },
-  breathFadeS: 2,
+  breathFadeS: 2.5,
 
   feedback: DEFAULT_FEEDBACK_SETTINGS,
 
@@ -371,7 +429,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds'>> & {
+  stateSounds?: { [K in StateKey]?: Partial<StateSoundSetting> };
   space?: Partial<SpaceSettings>;
   turbulence?: Partial<TurbulenceSettings>;
   gains?: Partial<LayerGains>;
@@ -417,7 +476,12 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     warmthRangeDb: clamp(m.warmthRangeDb, 1, 30, d.warmthRangeDb),
     warmthTauS: clamp(m.warmthTauS, 1, 10, d.warmthTauS),
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
-    bedPitchTauS: clamp(m.bedPitchTauS, 1, 30, d.bedPitchTauS),
+    bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
+    stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
+    stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
+    tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,
+    noteFadeS: clamp(m.noteFadeS, 0.3, 5, d.noteFadeS),
+    rootSettleS: clamp(m.rootSettleS, 10, 600, d.rootSettleS),
     bedFadeS: clamp(m.bedFadeS, 1, 10, d.bedFadeS),
     thinLevel: clamp(m.thinLevel, 0, 1, d.thinLevel),
     thinFadeS: clamp(m.thinFadeS, 1, 10, d.thinFadeS),
@@ -480,7 +544,7 @@ export function mergeFeedbackSettings(base: Partial<FeedbackSettings> | null | u
     combinedBreath: m.combinedBreath === true,
     mindInvert: m.mindInvert === true,
     heartSound: oneOf(m.heartSound, ['crickets', 'pulse'] as const, d.heartSound),
-    rewardSound: oneOf(m.rewardSound, ['birds', 'swell', 'bowl', 'none'] as const, d.rewardSound),
+    rewardSound: oneOf((m.rewardSound as string) === 'birds' ? 'harp' : m.rewardSound, ['harp', 'swell', 'bowl', 'none'] as const, d.rewardSound),
     recoverySound: oneOf(m.recoverySound, ['settle', 'none'] as const, d.recoverySound),
     outputMode: oneOf(m.outputMode, ['full', 'rewards_only', 'tracking_only', 'rhythm_only'] as const, d.outputMode),
     volumes: {
@@ -545,4 +609,26 @@ export function headsetFeedbackToAudioPatch(h: Partial<HeadsetFeedbackSettings> 
   const m = mergeHeadsetFeedback(h);
   const { breath, ...feedback } = m;
   return { feedback, breathGuide: { pattern: breath.pattern, custom: breath.custom, voice: breath.voice } };
+}
+
+function mergeStateSounds(m: unknown, d: Record<StateKey, StateSoundSetting>): Record<StateKey, StateSoundSetting> {
+  const src = (m && typeof m === 'object' ? m : {}) as Partial<Record<StateKey, Partial<StateSoundSetting>>>;
+  const out = {} as Record<StateKey, StateSoundSetting>;
+  for (const k of STATE_KEYS) {
+    const v = src[k] ?? {};
+    const level = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.min(1, Math.max(0, v.level)) : d[k].level;
+    out[k] = { sound: STATE_SOUND_IDS.includes(v.sound as StateSoundId) ? (v.sound as StateSoundId) : d[k].sound, level, invert: v.invert === true };
+  }
+  return out;
+}
+
+/**
+ * The engine's own synth voices, as they were before the sound library: the alpha chord, the theta
+ * hum and the cascade blooms for the states, the rhythm tones mixed in, and the rain soundscape.
+ * The patch's own choices win. Used by the synth tests and renders.
+ */
+export function synthVoices(patch: AudioSettingsPatch = {}): AudioSettingsPatch {
+  const ss: NonNullable<AudioSettingsPatch['stateSounds']> = {};
+  for (const k of STATE_KEYS) ss[k] = { sound: 'default', ...patch.stateSounds?.[k] };
+  return { ...patch, stateSounds: ss, feedback: { soundscape: 'rain', mixRhythm: true, ...patch.feedback } };
 }

@@ -345,8 +345,15 @@ export class FrameBinder {
       why: s.breathGuide.enabled ? 'ok' : 'disabled',
     });
 
+    // Theta state: theta power above background at the bed site, only with a confirmed theta rhythm there (rule 2).
+    const thetaDb = spec ? num(spec.bands.theta.above_bg_db) : null;
+    const thetaTrack = slow
+      ? slow.tracks.find((t) => t.band === 'theta' && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
+      : undefined;
+    const theta = thetaDb !== null && thetaTrack !== undefined ? clamp01(thetaDb / s.warmthRangeDb) : null;
+
     this.traces = traces;
-    return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null } };
+    return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null }, theta };
   }
 }
 

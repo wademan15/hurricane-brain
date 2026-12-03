@@ -9,7 +9,7 @@ import type { Frame } from '../../engine/frames.ts';
 import { PHONE_SPEAKER_HZ, levelSwing, loudnessLufs, phoneSpeaker } from '../loudness.ts';
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettingsPatch } from '../settings.ts';
 import { Space, renderInSpace, spaceImpulse } from '../space.ts';
-import { CHARACTERS, RichNote, SOUND_CHARACTER_IDS, characterNorm, interference, laminarTable, partialGain, toneTable } from '../timbre.ts';
+import { CHARACTERS, RichNote, SOUND_CHARACTER_IDS, characterNorm, interference, laminarTable, partialGain, toneTable, WARM, brightnessCap } from '../timbre.ts';
 import { SR, type TrackSpec, centroid, fastFrame, heartFrame, maxAbs, renderSession, rms, slice, slowFrame, spectrum } from './helpers.ts';
 import { BLOOM_PARTIALS, BLOOM_SETS } from '../synth-core.ts';
 
@@ -50,14 +50,14 @@ describe('loudness tools', () => {
 });
 
 describe('sound characters', () => {
-  it('there are twelve, and none is a bare tone: at least four harmonics within 30 dB of the first', () => {
+  it('there are twelve, and none is a bare tone: at least three harmonics within 30 dB of the first, even in the darkest', () => {
     expect(SOUND_CHARACTER_IDS.length).toBe(12);
     const t = new Float64Array(8);
     for (const id of SOUND_CHARACTER_IDS) {
       const c = CHARACTERS[id];
       toneTable(c, 320, { rolloffStartHz: 700, rollExp: 1, sampleRate: SR }, t);
       const audible = Array.from(t).filter((a) => a > t[0] * 0.0316).length;
-      expect(audible, id).toBeGreaterThanOrEqual(4);
+      expect(audible, id).toBeGreaterThanOrEqual(3);
       expect(c.space.predelayS, id).toBeGreaterThanOrEqual(0.08);
       expect(characterNorm(c)).toBeGreaterThan(0);
       // Nothing folds back: a partial at or above 0.45 of the sample rate is silent.
@@ -70,9 +70,10 @@ describe('sound characters', () => {
     const l = tones.map(lufs);
     expect(Math.max(...l) - Math.min(...l)).toBeLessThan(4.5);
     const cents = tones.map(centroid);
-    expect(Math.max(...cents) / Math.min(...cents)).toBeGreaterThan(1.5);
+    // All twelve are warm, so they differ less in brightness than in harmonic colour.
+    expect(Math.max(...cents) / Math.min(...cents)).toBeGreaterThan(1.15);
     const set = new Set(tones.map((x) => Math.round(centroid(x))));
-    expect(set.size).toBeGreaterThanOrEqual(10);
+    expect(set.size).toBeGreaterThanOrEqual(8);
   });
 
   it('every harmonic is a whole multiple of the measured pitch x 32: nothing in a voice beats', () => {
@@ -100,11 +101,14 @@ describe('sound characters', () => {
 });
 
 describe('golden ratio damping: rough turns smooth as the alignment forms', () => {
-  it('the golden-damped voicing is the Fibonacci series: harmonic n is the first divided by the nth Fibonacci number', () => {
+  it('the golden-damped voicing is the Fibonacci series held under the warm slope: harmonic n is at most the first divided by the nth Fibonacci number', () => {
     const t = new Float64Array(8);
     laminarTable(CHARACTERS.velvet, 80, { rolloffStartHz: 700, rollExp: 1, sampleRate: SR }, t);
     const fib = [1, 1, 2, 3, 5, 8, 13, 21];
-    for (let k = 0; k < 8; k++) expect(t[k] / t[0]).toBeCloseTo(1 / fib[k], 6);
+    for (let k = 0; k < 8; k++) {
+      const want = k < WARM.harmonics ? Math.min(1 / fib[k], Math.pow(k + 1, -WARM.slope)) * (brightnessCap(80 * (k + 1)) / brightnessCap(80)) : 0;
+      expect(t[k] / t[0]).toBeCloseTo(want, 6);
+    }
   });
 
   it('the interference function is the square of the harmonic over its Fibonacci number, for 12 harmonics', () => {

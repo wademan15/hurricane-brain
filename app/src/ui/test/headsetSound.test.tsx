@@ -20,7 +20,7 @@ describe('headset sound settings', () => {
       if (id !== 'silence') expect(html).toContain(`Preview ${SOUNDSCAPE_LABEL[id]}`);
     }
     expect(html).not.toContain('Preview Silence');
-    for (const word of ['Mind', 'Heart', 'Body', 'Breath', 'Combined', 'Rhythm tones', 'Rewards only', 'Silent', 'Distant birds', 'Box', '4-7-8']) expect(html).toContain(word);
+    for (const word of ['Mind', 'Heart', 'Body', 'Breath', 'Combined', 'Rhythm tones', 'Rewards only', 'Silent', 'Soft harp', 'Box', '4-7-8']) expect(html).toContain(word);
   });
 
   it('copy carries no hedge words', () => {

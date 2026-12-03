@@ -11,7 +11,7 @@
  * Pure and deterministic (seeded noise only, no clock).
  */
 
-import { Fade, Partials, Pings, follow, tauCoef } from './dsp.ts';
+import { DEFAULT_ROOT_HZ, Fade, Partials, Pings, type Tuning, follow, tauCoef } from './dsp.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { SILENT_FEEDBACK } from './feedback-types.ts';
 import { RewardBank } from './rewards.ts';
@@ -32,13 +32,14 @@ export const FEEDBACK_LEVELS = {
 /** Provisional constants of the feedback layers (README "Feedback layers"). */
 export const FEEDBACK_PARAMS = {
   /** Body drops: rate = minPerS + rangePerS * movement^1.3. */
-  drops: { rootHz: 330, minPerS: 0.15, rangePerS: 4.5, decayS: [0.9, 0.35] as const },
+  /** Pitches here are multiples of the tuning root (the alpha rhythm x 16; dsp.ts Tuning). */
+  drops: { root: 1, minPerS: 0.15, rangePerS: 4.5, decayS: [0.9, 0.35] as const },
   /** Harmony layer: just ratios over this root. */
-  harmony: { rootHz: 130.81, ratios: [1, 1.5, 2, 3] },
+  harmony: { ratios: [1, 1.5, 2, 3] },
   /** Heart chirp: pitch, longest length, and at most this fraction of the beat interval. */
-  heartChirp: { hz: 1480, maxS: 0.18, ibiFraction: 0.35, attackS: 0.05 },
+  heartChirp: { root: 4, maxS: 0.18, ibiFraction: 0.35, attackS: 0.05 },
   /** Heart pulse: a warm low pulse, softer and rounder than the original heartbeat. */
-  heartPulse: { hz: 72, attackS: 0.06, decayS: 0.14 },
+  heartPulse: { root: 0.5, attackS: 0.06, decayS: 0.14 },
   /** Preview: raised-cosine fade in and out, seconds. */
   previewFadeS: 1.5,
 } as const;
@@ -137,6 +138,8 @@ export class FeedbackCore {
   // harmony
   private harmonyGate = new Fade();
   private harmony: Partials;
+  /** The root every pitched layer here stands on. The synth core keeps it on the measured alpha rhythm. */
+  readonly tuning: Tuning = { rootHz: DEFAULT_ROOT_HZ };
   private warmth = 0;
   private warmthTarget = 0;
 
@@ -182,18 +185,18 @@ export class FeedbackCore {
     for (const k of MASK_KEYS) this.masks[k].reset(t[k]);
     this.sleepFade.reset(1);
     this.session.reset(1);
-    this.cur = { scape: createSoundscape(this.f.soundscape, sr, this.seed), x: new Fade() };
+    this.cur = { scape: createSoundscape(this.f.soundscape, sr, this.seed, this.tuning), x: new Fade() };
     this.cur.x.reset(1);
     this.heartPings = new Pings(4, sr);
     const D = FEEDBACK_PARAMS.drops;
-    this.drops = new DropVoice(sr, (this.seed * 7919 + 17) >>> 0, D.rootHz, D.decayS);
+    this.drops = new DropVoice(sr, (this.seed * 7919 + 17) >>> 0, D.root, D.decayS, this.tuning);
     const H = FEEDBACK_PARAMS.harmony;
     this.harmony = new Partials(
-      H.ratios.map((r) => H.rootHz * r),
+      H.ratios.map((r) => this.tuning.rootHz * r),
       sr,
       0.05,
     );
-    this.bank = new RewardBank(sr, (this.seed * 104729 + 3) >>> 0);
+    this.bank = new RewardBank(sr, (this.seed * 104729 + 3) >>> 0, this.tuning);
     this.vol = { ...this.f.volumes };
     this.setSettings(s);
   }
@@ -226,7 +229,7 @@ export class FeedbackCore {
 
   private switchScape(id: SoundscapeId): void {
     if (this.scapeGate.idle) {
-      this.cur = { scape: createSoundscape(id, this.sr, this.seed), x: new Fade() };
+      this.cur = { scape: createSoundscape(id, this.sr, this.seed, this.tuning), x: new Fade() };
       this.cur.x.reset(1);
       this.old = null;
       this.pendingId = null;
@@ -244,7 +247,7 @@ export class FeedbackCore {
     x.reset(0);
     x.setDuration(this.f.crossfadeS, this.sr);
     x.setLevel(1);
-    this.cur = { scape: createSoundscape(id, this.sr, this.seed), x };
+    this.cur = { scape: createSoundscape(id, this.sr, this.seed, this.tuning), x };
     this.pendingId = null;
   }
 
@@ -319,10 +322,10 @@ export class FeedbackCore {
       const P = FEEDBACK_PARAMS.heartChirp;
       const bpm = this.c.heartBpm;
       const len = bpm !== null && bpm > 20 ? Math.min(P.maxS, (P.ibiFraction * 60) / bpm) : P.maxS;
-      this.heartPings.trigger(P.hz, FEEDBACK_LEVELS.heartChirp * 0.05 * level, Math.min(P.attackS, len * 0.4), len, 'hann', 0.97, 0.08);
+      this.heartPings.trigger(P.root * this.tuning.rootHz, FEEDBACK_LEVELS.heartChirp * 0.05 * level, Math.min(P.attackS, len * 0.4), len, 'hann', 0.97, 0.08);
     } else {
       const P = FEEDBACK_PARAMS.heartPulse;
-      this.heartPings.trigger(P.hz, FEEDBACK_LEVELS.heartPulse * level, P.attackS, P.decayS, 'exp', 0.92, 0.25);
+      this.heartPings.trigger(P.root * this.tuning.rootHz, FEEDBACK_LEVELS.heartPulse * level, P.attackS, P.decayS, 'exp', 0.92, 0.25);
     }
   }
 
@@ -369,11 +372,14 @@ export class FeedbackCore {
     this.startPreview(id, len);
   }
   private queuedPreview: { id: SoundscapeId; len: number } | null = null;
+  /** Length the calm-to-active sweep was planned over: stopping early shortens the preview, never jumps the sweep. */
+  private previewSweepN = 1;
   private startPreview(id: SoundscapeId, len: number): void {
     this.previewId = id;
-    this.previewScape = createSoundscape(id, this.sr, (this.seed + 7777) >>> 0);
+    this.previewScape = createSoundscape(id, this.sr, (this.seed + 7777) >>> 0, this.tuning);
     this.previewT = 0;
     this.previewLen = Math.round(len * this.sr);
+    this.previewSweepN = this.previewLen;
   }
 
   /** Fade the preview out over the preview fade. */
@@ -497,6 +503,8 @@ export class FeedbackCore {
       if ((this.n & 31) === 0) {
         const w = this.warmth;
         const a = this.harmony.amps;
+        const H = FEEDBACK_PARAMS.harmony;
+        for (let j = 0; j < H.ratios.length; j++) this.harmony.setFreq(j, this.tuning.rootHz * H.ratios[j], this.sr);
         a[0] = 0.6 + 0.4 * w;
         a[1] = 0.55 * w;
         a[2] = 0.35 * w;
@@ -518,7 +526,7 @@ export class FeedbackCore {
     const wakeTarget = wr !== null && Number.isFinite(wr) ? (wr < 0 ? 0 : wr > 1 ? 1 : wr) : 0;
     if (this.wakeVal !== wakeTarget) this.wakeVal = follow(this.wakeVal, wakeTarget, this.kWake, this.floorWake);
     if (this.wakeVal > 0 && mWake > 0) {
-      if (!this.wakeScape) this.wakeScape = createSoundscape(this.f.sleep.wakeSoundscape, this.sr, (this.seed + 4242) >>> 0);
+      if (!this.wakeScape) this.wakeScape = createSoundscape(this.f.sleep.wakeSoundscape, this.sr, (this.seed + 4242) >>> 0, this.tuning);
       const wv = this.wakeVal;
       const y = this.wakeScape.run(0.15 + 0.6 * wv) * FEEDBACK_LEVELS.wake * v.soundscape * mWake * this.f.sleep.wakeLevel * wv * Math.sqrt(wv);
       dry += y;
@@ -542,7 +550,7 @@ export class FeedbackCore {
       } else {
         const env = this.previewEnv(t);
         // Sweep calm -> active -> calm so both renderings are heard.
-        const a = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / this.previewLen);
+        const a = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / this.previewSweepN);
         const y = this.previewScape.run(a) * FEEDBACK_LEVELS.preview * v.soundscape * env * (0.6 + 0.4 * a);
         this.previewDry = y;
         this.previewSend = y * this.previewScape.send;

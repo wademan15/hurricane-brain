@@ -1,0 +1,528 @@
+/**
+ * Plays the library sound a person chose for each state, on the main thread with Web Audio.
+ *
+ * Nothing here plays on its own. A voice sounds only while its state is measured as held (the
+ * core reports each state's strength in its status), rises when the state arrives, and falls away
+ * when it leaves. With no state held there is silence.
+ *
+ * Music voices share one chord clock and one key, the key being the measured alpha root, so any
+ * set of states sounding together stays in harmony.
+ */
+import type { StateKey, StateSoundSetting } from '../settings.ts';
+import { LIBRARY_PARAMS as P, type ChimeSound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { chordAt, foldPitch, seeded, transposeFor, writePhrase } from './phrases.ts';
+
+export interface StateStrength {
+  /** 0..1: is there a measurement behind this state at all. */
+  presence: number;
+  /** 0..1: how far the state has formed. */
+  strength: number;
+}
+export type LibraryStates = Record<StateKey, StateStrength>;
+
+export interface LibraryPlayerOptions {
+  /** Folder the sound files are served from, ending in a slash. */
+  baseUrl: string;
+  seed?: number;
+  /** For tests: fetch and decode a file yourself. */
+  loadBuffer?: (url: string) => Promise<AudioBuffer>;
+}
+
+export interface LibraryVoiceDebug {
+  state: StateKey | 'preview';
+  sound: string;
+  held: boolean;
+  level: number;
+  loaded: boolean;
+}
+
+const KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
+
+interface Voice {
+  readonly sound: LibrarySound;
+  loaded: boolean;
+  /** Called about ten times a second while the voice is running. */
+  tick(now: number, rootHz: number, held: boolean): void;
+  /** The state arrived (again). */
+  arrive(now: number): void;
+  shutdown(): void;
+}
+
+interface Slot {
+  key: StateKey | 'preview';
+  id: string;
+  voice: Voice | null;
+  out: GainNode;
+  held: boolean;
+  level: number;
+  leftAt: number;
+  running: boolean;
+  setting: StateSoundSetting;
+}
+
+export class LibraryPlayer {
+  private ctx: BaseAudioContext;
+  private master: GainNode;
+  private room: ConvolverNode;
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private slots: Slot[] = [];
+  private preview: Slot;
+  private previewUntil = 0;
+  private t0: number;
+  private seed: number;
+  private rootHz: number = P.defaultRootHz;
+  private opts: LibraryPlayerOptions;
+  private disposed = false;
+
+  constructor(ctx: BaseAudioContext, dest: AudioNode, opts: LibraryPlayerOptions) {
+    this.ctx = ctx;
+    this.opts = opts;
+    this.seed = opts.seed ?? 1;
+    this.t0 = ctx.currentTime;
+    // A soft ceiling: many voices at once never push past it.
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -14;
+    limit.knee.value = 10;
+    limit.ratio.value = 8;
+    limit.attack.value = 0.01;
+    limit.release.value = 0.4;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(limit).connect(dest);
+    this.room = ctx.createConvolver();
+    this.room.buffer = roomImpulse(ctx, this.seed);
+    const ret = ctx.createGain();
+    ret.gain.value = P.roomLevel;
+    this.room.connect(ret).connect(this.master);
+    for (const key of KEYS) this.slots.push(this.makeSlot(key));
+    this.preview = this.makeSlot('preview');
+  }
+
+  private makeSlot(key: Slot['key']): Slot {
+    const out = this.ctx.createGain();
+    out.gain.value = 0;
+    out.connect(this.master);
+    return { key, id: 'none', voice: null, out, held: false, level: 0, leftAt: -Infinity, running: false, setting: { sound: 'none', level: 1, invert: false } };
+  }
+
+  /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
+  setSounds(s: Record<StateKey, StateSoundSetting>): void {
+    for (const slot of this.slots) {
+      if (slot.key === 'preview') continue;
+      slot.setting = s[slot.key];
+    }
+  }
+
+  /**
+   * Call on every status from the core (about ten a second). `gain` is the session's own gain
+   * (fade in, fade out, sleep, output mode), 0..1, times the master level.
+   */
+  update(states: LibraryStates | null, rootHz: number | null, gain: number): void {
+    if (this.disposed) return;
+    const now = this.ctx.currentTime;
+    if (rootHz !== null && rootHz > 20) this.rootHz = rootHz;
+    this.master.gain.setTargetAtTime(Math.max(0, gain) * P.level, now, 0.2);
+    for (const slot of this.slots) {
+      const key = slot.key as StateKey;
+      const set = slot.setting;
+      const st = states?.[key];
+      const v = st ? (set.invert ? Math.max(0, st.presence - st.strength) : st.strength) : 0;
+      this.drive(slot, set.sound, v, set.level, now);
+    }
+    if (this.preview.id !== 'none') {
+      const on = now < this.previewUntil;
+      this.drive(this.preview, this.preview.id, on ? 1 : 0, 1, now);
+      if (!on && !this.preview.running) this.preview.id = 'none';
+    }
+  }
+
+  private drive(slot: Slot, wanted: string, value: number, level: number, now: number): void {
+    // A new choice: the old sound falls away quickly, then the new one takes its place.
+    let swapping = false;
+    if (slot.id !== wanted) {
+      if (slot.voice !== null && slot.running && slot.level > 0.003) {
+        value = 0;
+        swapping = true;
+      } else {
+        slot.voice?.shutdown();
+        slot.id = wanted;
+        const sound = librarySound(wanted);
+        slot.voice = sound ? this.makeVoice(sound, slot) : null;
+        slot.running = false;
+        slot.held = false;
+        slot.level = 0;
+      }
+    }
+    const was = slot.held;
+    slot.held = slot.voice !== null && (slot.held ? value >= P.offAt : value >= P.onAt);
+    if (slot.voice === null) return;
+    const target = slot.held ? level * (P.floorLevel + (1 - P.floorLevel) * Math.min(1, value)) : 0;
+    const tau = slot.held ? P.riseTauS : swapping ? P.swapTauS : P.fallTauS;
+    slot.out.gain.setTargetAtTime(target, now, tau);
+    // Our own copy of the level, for the debug view and for knowing when the fall has finished.
+    slot.level += (target - slot.level) * (1 - Math.exp(-0.1 / tau));
+    if (slot.held && !was) {
+      slot.running = true;
+      slot.voice.arrive(now);
+    }
+    if (!slot.held && was) slot.leftAt = now;
+    if (slot.running) {
+      slot.voice.tick(now, this.rootHz, slot.held);
+      if (!slot.held && now - slot.leftAt > P.tailS) {
+        slot.voice.shutdown();
+        slot.running = false;
+        slot.level = 0;
+      }
+    }
+  }
+
+  /** Hear a sound for a few seconds (the picker's play button). Not a measurement: used only while choosing. */
+  previewSound(id: string, seconds: number = P.previewS): void {
+    const sound = librarySound(id);
+    if (!sound || this.disposed) return;
+    if (this.preview.id !== id) {
+      this.preview.voice?.shutdown();
+      this.preview.id = id;
+      this.preview.voice = this.makeVoice(sound, this.preview);
+      this.preview.running = false;
+      this.preview.held = false;
+      this.preview.level = 0;
+    }
+    this.previewUntil = this.ctx.currentTime + seconds;
+  }
+  stopPreview(): void {
+    this.previewUntil = 0;
+  }
+  previewing(): string | null {
+    return this.preview.id !== 'none' && this.ctx.currentTime < this.previewUntil ? this.preview.id : null;
+  }
+
+  debug(): LibraryVoiceDebug[] {
+    return [...this.slots, this.preview]
+      .filter((s) => s.voice !== null)
+      .map((s) => ({ state: s.key, sound: s.id, held: s.held, level: s.level, loaded: s.voice!.loaded }));
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const s of [...this.slots, this.preview]) s.voice?.shutdown();
+    try {
+      this.master.disconnect();
+    } catch {
+      // already gone with its context
+    }
+  }
+
+  // ---- loading ----
+
+  private load(file: string): Promise<AudioBuffer | null> {
+    let p = this.buffers.get(file);
+    if (!p) {
+      const url = this.opts.baseUrl + file;
+      const get = this.opts.loadBuffer ?? (async (u: string) => this.ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()));
+      p = get(url).catch(() => null);
+      this.buffers.set(file, p);
+    }
+    return p;
+  }
+
+  private makeVoice(sound: LibrarySound, slot: Slot): Voice {
+    const wet = this.ctx.createGain();
+    slot.out.connect(wet);
+    wet.connect(this.room);
+    const index = this.slots.indexOf(slot);
+    const env: VoiceEnv = { ctx: this.ctx, out: slot.out, wet, load: (f) => this.load(f), seed: this.seed + 1009 * (index + 2), clock: () => this.ctx.currentTime - this.t0, chordSeed: this.seed };
+    let v: Voice;
+    if (sound.category === 'music') v = new MusicVoice(sound, env);
+    else if (sound.category === 'tone') v = new ToneVoice(sound, env);
+    else if (sound.category === 'chime') v = new ChimeVoice(sound, env);
+    else v = new NatureVoice(sound, env);
+    const shutdown = v.shutdown.bind(v);
+    v.shutdown = () => {
+      shutdown();
+      try {
+        slot.out.disconnect(wet);
+        wet.disconnect();
+      } catch {
+        // already disconnected
+      }
+    };
+    return v;
+  }
+}
+
+interface VoiceEnv {
+  ctx: BaseAudioContext;
+  out: GainNode;
+  wet: GainNode;
+  load(file: string): Promise<AudioBuffer | null>;
+  seed: number;
+  clock(): number;
+  chordSeed: number;
+}
+
+/** Real instruments: phrases written note by note, each note the nearest recording moved to pitch. */
+class MusicVoice implements Voice {
+  loaded = false;
+  private bufs: (AudioBuffer | null)[] = [];
+  private nextAt = 0;
+  private n = 0;
+  private rnd: () => number;
+  private live = new Set<AudioBufferSourceNode>();
+  readonly sound: MusicSound;
+  private env: VoiceEnv;
+  constructor(sound: MusicSound, env: VoiceEnv) {
+    this.sound = sound;
+    this.env = env;
+    this.rnd = seeded(env.seed);
+    env.wet.gain.value = sound.wet;
+    void Promise.all(libraryFiles(sound).map((f) => env.load(f))).then((b) => {
+      this.bufs = b;
+      this.loaded = b.some((x) => x !== null);
+    });
+  }
+  arrive(now: number): void {
+    // A phrase already on its way keeps its place; otherwise the music starts with the state.
+    if (this.nextAt < now) this.nextAt = now + P.leadS;
+  }
+  tick(now: number, rootHz: number, held: boolean): void {
+    if (!held || !this.loaded) {
+      if (held) this.nextAt = Math.max(this.nextAt, now + P.leadS);
+      return;
+    }
+    while (this.nextAt - now < P.leadS + 0.15) {
+      const start = Math.max(this.nextAt, now + 0.05);
+      const s = this.sound;
+      const chord = chordAt(this.env.clock() + (start - now), P.chordS, this.env.chordSeed);
+      const ph = writePhrase(s.pattern, s.params, chord, this.n++, this.rnd);
+      const tr = transposeFor(rootHz, P.tonicHz);
+      for (const ev of ph.notes) this.play(start + ev.t, ev.midi + s.shift + tr, ev);
+      this.nextAt = start + ph.lengthS;
+    }
+  }
+  private play(at: number, pitch: number, ev: { gain: number; pan: number; dur?: number; att?: number; rel?: number }): void {
+    const s = this.sound;
+    const p = foldPitch(pitch, s.lo, s.hi);
+    let best = 0;
+    for (let i = 1; i < s.keys.length; i++) if (Math.abs(s.keys[i] - p) < Math.abs(s.keys[best] - p)) best = i;
+    const buf = this.bufs[best];
+    if (!buf) return;
+    const { ctx } = this.env;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const rate = Math.pow(2, (p - s.keys[best]) / 12);
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    const level = ev.gain * s.gain;
+    if (s.kind === 'sustain') {
+      const att = ev.att ?? 1.2;
+      const rel = ev.rel ?? 2;
+      const dur = Math.max(att, Math.min(ev.dur ?? 4, buf.duration / rate - rel - 0.3));
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(level * 0.35, at + att * 0.5);
+      g.gain.linearRampToValueAtTime(level, at + att);
+      g.gain.setValueAtTime(level, at + dur);
+      g.gain.linearRampToValueAtTime(level * 0.3, at + dur + rel * 0.5);
+      g.gain.linearRampToValueAtTime(0, at + dur + rel);
+      src.stop(at + dur + rel + 0.05);
+    } else {
+      g.gain.value = level;
+    }
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, ev.pan));
+    src.connect(g).connect(pan).connect(this.env.out);
+    this.live.add(src);
+    src.onended = () => {
+      this.live.delete(src);
+      pan.disconnect();
+    };
+    src.start(at);
+  }
+  shutdown(): void {
+    for (const s of this.live) {
+      try {
+        s.stop();
+      } catch {
+        // not started yet
+      }
+    }
+    this.live.clear();
+    this.nextAt = 0;
+  }
+}
+
+/** Pure tones on the alpha note (or a fixed pitch). The slot's own gain is the only thing that moves them. */
+class ToneVoice implements Voice {
+  loaded = true;
+  private osc: OscillatorNode[] = [];
+  private mix: GainNode | null = null;
+  readonly sound: ToneSound;
+  private env: VoiceEnv;
+  constructor(sound: ToneSound, env: VoiceEnv) {
+    this.sound = sound;
+    this.env = env;
+    env.wet.gain.value = 0.15;
+  }
+  private base(rootHz: number): number {
+    return this.sound.fixedHz ?? rootHz * 2;
+  }
+  arrive(): void {
+    // tick() starts the oscillators at the current root
+  }
+  tick(now: number, rootHz: number): void {
+    const { ctx } = this.env;
+    const f0 = this.base(rootHz);
+    if (this.mix === null) {
+      const sum = Math.sqrt(this.sound.partials.reduce((a, [, lv]) => a + lv * lv, 0));
+      this.mix = ctx.createGain();
+      this.mix.gain.value = P.toneLevel / sum;
+      this.mix.connect(this.env.out);
+      for (const [mult, lv] of this.sound.partials) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f0 * mult;
+        const g = ctx.createGain();
+        // Higher tones are turned down a little so the ear hears them as equally soft.
+        g.gain.value = lv * Math.min(1, Math.sqrt(330 / (f0 * mult)));
+        o.connect(g).connect(this.mix);
+        o.start(now);
+        this.osc.push(o);
+      }
+      return;
+    }
+    this.sound.partials.forEach(([mult], i) => this.osc[i].frequency.setTargetAtTime(f0 * mult, now, P.toneGlideTauS));
+  }
+  shutdown(): void {
+    for (const o of this.osc) {
+      try {
+        o.stop();
+        o.disconnect();
+      } catch {
+        // already stopped
+      }
+    }
+    this.osc = [];
+    this.mix?.disconnect();
+    this.mix = null;
+  }
+}
+
+/** One strike when the state arrives, and again every chimeRepeatS while it holds. */
+class ChimeVoice implements Voice {
+  loaded = false;
+  private buf: AudioBuffer | null = null;
+  private nextAt = Infinity;
+  private pending = false;
+  private live = new Set<AudioBufferSourceNode>();
+  readonly sound: ChimeSound;
+  private env: VoiceEnv;
+  constructor(sound: ChimeSound, env: VoiceEnv) {
+    this.sound = sound;
+    this.env = env;
+    env.wet.gain.value = P.chimeWet;
+    void env.load(sound.file).then((b) => {
+      this.buf = b;
+      this.loaded = b !== null;
+    });
+  }
+  arrive(now: number): void {
+    this.nextAt = now + 0.05;
+    this.pending = true;
+  }
+  tick(now: number, rootHz: number, held: boolean): void {
+    if (!held || !this.buf || now < this.nextAt - 0.1) return;
+    if (!this.pending && P.chimeRepeatS <= 0) return;
+    const src = this.env.ctx.createBufferSource();
+    src.buffer = this.buf;
+    if (this.sound.pitched) {
+      let r = rootHz / P.tonicHz;
+      while (r >= Math.SQRT2) r /= 2;
+      while (r < Math.SQRT1_2) r *= 2;
+      src.playbackRate.value = r;
+    }
+    src.connect(this.env.out);
+    src.start(Math.max(now + 0.02, this.nextAt));
+    this.live.add(src);
+    src.onended = () => this.live.delete(src);
+    this.pending = false;
+    this.nextAt = P.chimeRepeatS > 0 ? Math.max(now, this.nextAt) + Math.max(P.chimeRepeatS, this.sound.seconds + 2) : Infinity;
+  }
+  shutdown(): void {
+    for (const s of this.live) {
+      try {
+        s.stop();
+      } catch {
+        // not started yet
+      }
+    }
+    this.live.clear();
+    this.nextAt = Infinity;
+  }
+}
+
+/** A looped recording; the file's end is folded into its start, so the loop has no seam. */
+class NatureVoice implements Voice {
+  loaded = false;
+  private buf: AudioBuffer | null = null;
+  private src: AudioBufferSourceNode | null = null;
+  readonly sound: NatureSound;
+  private env: VoiceEnv;
+  constructor(sound: NatureSound, env: VoiceEnv) {
+    this.sound = sound;
+    this.env = env;
+    env.wet.gain.value = P.natureWet;
+    void env.load(sound.file).then((b) => {
+      this.buf = b;
+      this.loaded = b !== null;
+    });
+  }
+  arrive(): void {
+    // tick() starts the loop once the file is in
+  }
+  tick(now: number): void {
+    if (this.src !== null || !this.buf) return;
+    const src = this.env.ctx.createBufferSource();
+    src.buffer = this.buf;
+    src.loop = true;
+    src.connect(this.env.out);
+    src.start(now);
+    this.src = src;
+  }
+  shutdown(): void {
+    try {
+      this.src?.stop();
+      this.src?.disconnect();
+    } catch {
+      // already stopped
+    }
+    this.src = null;
+  }
+}
+
+/** A plain warm room: seeded noise that dies away, with the top and the rumble taken off. */
+function roomImpulse(ctx: BaseAudioContext, seed: number): AudioBuffer {
+  const sr = ctx.sampleRate;
+  const n = Math.floor(P.roomS * sr);
+  const buf = ctx.createBuffer(2, n, sr);
+  const k = 1 - Math.exp((-2 * Math.PI * P.roomCutHz) / sr);
+  const kh = 1 - Math.exp((-2 * Math.PI * 180) / sr);
+  for (let c = 0; c < 2; c++) {
+    const rnd = seeded(seed * 31 + c + 1);
+    const d = buf.getChannelData(c);
+    let lp = 0;
+    let lp2 = 0;
+    let low = 0;
+    let e = 0;
+    for (let i = 0; i < n; i++) {
+      const x = i < 0.004 * sr ? 0 : (rnd() * 2 - 1) * Math.exp((-6.9 * i) / n);
+      lp += (x - lp) * k;
+      lp2 += (lp - lp2) * k;
+      low += (lp2 - low) * kh;
+      d[i] = lp2 - low;
+      e += d[i] * d[i];
+    }
+    const norm = 1 / Math.sqrt(e || 1);
+    for (let i = 0; i < n; i++) d[i] *= norm;
+  }
+  return buf;
+}

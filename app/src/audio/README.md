@@ -1,5 +1,26 @@
 # Sound layer (`app/src/audio`)
 
+## State sounds from the sound library (current model)
+
+Each state (alpha, theta, golden ratio, octave, both together) plays the sound the user chose for it
+in the mixer for as long as the state is held, and fades out when it ends. With no state held the app
+is silent: no bed, no drone, no backdrop unless the user turns one on. The choices are 80 free sounds:
+23 real recorded instruments playing slow phrases in E major, 10 pure tones, 17 chimes and bells, and
+30 nature recordings. Chimes and bells are allowed because the user chooses them.
+
+- `library/catalog.ts`: the menu, and every number in `LIBRARY_PARAMS` (hold thresholds, fades, chord
+  length, levels, room). `library/catalog.gen.ts` is written by `tools/sound-library/export.py`.
+- `library/phrases.ts`: the music. Chords I, IV, vi, V on a shared 12 s chord clock so two states
+  sounding together stay in harmony; pentatonic melodies; every phrase ends in a rest. Seeded, so the
+  same session gives the same notes.
+- `library/player.ts`: `LibraryPlayer`, on the main thread. It reads `SynthStatus.states` (presence and
+  strength per state, measured) about ten times a second. Music is tuned to the measured alpha root.
+- Files are Ogg Opus in `app/public/sounds/`, loaded only for the sounds chosen. Sources and licences:
+  `tools/sound-library/SOURCES.md`. Credits are shown in Learn, About.
+- The older synth voices remain as the "Synth" category and through `synthVoices()` for the older
+  tests. The sections below describe that synth layer; where they say "no chimes" or describe a bed,
+  the model above wins.
+
 The sound of Cohereah. Most sessions are eyes closed, so the sound alone carries the state.
 It is designed to calm: a warm mid register (tones roughly 100 to 1,000 Hz, rolled off above 700 Hz),
 slow predictable change, no beeps, chimes, clicks or sudden changes, and no penalty sound. Leaving a
@@ -26,7 +47,7 @@ in frequency will beat against each other, because that is what they are).
 | `feedback-binder.ts` | `FeedbackBinder`: inputs in, mapped and de-duplicated control out, plus a trace per feedback layer. |
 | `feedback-core.ts` | `FeedbackCore` (inside SynthCore): soundscape, heart layer, drops, harmony, rewards, wake rise, previews, output-mode masks, sleep fade, session fade. |
 | `soundscapes.ts` | The eleven procedural soundscapes (`createSoundscape`, `SCAPE_PARAMS`), and `DropVoice`. |
-| `rewards.ts` | Reward sounds (birds, swell, bowl hum) and the recovery settle (`RewardBank`, `REWARD_PARAMS`). |
+| `rewards.ts` | Reward sounds (harp, swell, bowl hum) and the recovery settle (`RewardBank`, `REWARD_PARAMS`). |
 | `breath-pacer.ts` | Breath patterns, stages, the lung curve, `pacerAt`, `PacerState` (the API the paced-breath trainer uses). |
 | `dsp.ts` | Seeded noise, filters, smooth aperiodic random, ping pool, partial bank, fades. |
 | `test/` | Numeric tests (vitest) and helpers (frame builders, offline renderer, FFT). |
@@ -96,6 +117,86 @@ moves a 13 Hz tone by several Hz within a second) into level swings that are not
 | Heartbeat | `HeartFrame.beats[j].t` (and `.flagged`), `HeartFrame.source` | one low rounded pulse (58 Hz falling 20%, 40 ms raised-cosine attack, 420 ms) per beat; flagged beats at `heartFlaggedLevel` 0.5 | fixed latency `heartLatencyS` 300 ms after `Beat.t`; beats later than that by more than `heartLateToleranceS` 100 ms are dropped, never shifted |
 | Breath guide (NOT a measurement) | settings `breathGuide.enabled` (default **false**), `breathGuide.bpm` | slow swell of soft air at the pacer rate, louder and brighter on the in-breath | on/off fade `breathFadeS` 2 s |
 | Personal anchor | explicit `playAnchor(params)` only | parametric voice | its own attack and release (each >= 1 s) |
+
+## One warm chord: the sound rules and the arrangement (2026-12-02)
+
+The person rejected the sound twice. First: "horror movie sound effects" (unrelated pitches, slides, a
+bed of wind, six different roots). Then, after everything had been put on one root: "piercing, shrill",
+"follow polyvagal theory", "all the sounds are supposed to blend". The second build passed every test
+it had, because the tests measured only clashing notes. Pure tones at 800 to 1,300 Hz and energy at
+2 kHz within a decibel of the strongest partial passed. So the rules below are now tests
+(`test/warm-rules.ts`, `test/warm.test.ts`), and every sound in the app is held to them.
+
+Research and sources (polyvagal safety cues, timbre and emotion, alarm design, what Muse, Endel and
+others do): https://claude.ai/artifact/HfLJUaiGn9fGhSZ8XXGN7m
+
+### Sound rules
+
+| # | Rule | Where it is enforced |
+| --- | --- | --- |
+| 1 | One key: the major sixth chord on root = alpha peak x 16 (160 Hz for 10 Hz). The root is the median of the alpha readings in the first 30 s of alpha, then held. In silence it jumps to its value. While anything sounds the chord holds the key it started in until the root has settled; then an error under 6 cents is left alone, one under 50 cents is closed by a drift of at most 1.5 cents a second (too slow to hear as a slide), and a larger one by a single retune: everything fades out over 2.5 s, the root jumps in silence, everything fades back | `STACK.tones`, `rootSettleS`, `STACK.rootDriftCentsPerS`, `rootDeadbandCents`, `rootRetuneCents`, `rootRetuneFadeS`, `dsp.ts` `Tuning` |
+| 2 | Fundamentals 110 to 660 Hz; nothing sustained below 100 Hz (energy below 100 Hz at least 15 dB under the whole; 10 dB for nature sounds) | `STACK`, `CUE_LIMITS.minRootHz`, `minPartialHz`, `SCAPE_WARMTH.lowCutHz` |
+| 3 | Nothing bright: the strongest component above 2 kHz is at least 30 dB under the strongest partial, above 4 kHz at least 50 dB; spectral centroid 180 to 700 Hz | `WARM.capHz` 1,400 Hz (24 dB per octave above), `brightnessCap` |
+| 4 | Sharpness under 1.0 acum (after DIN 45692) | measured in `warmScore` |
+| 5 | Voice-like notes: harmonics 1 to 5, falling at least 9 dB per octave, a soft vowel formant (250 to 900 Hz, at most 6 dB). A character can be darker, never brighter | `WARM`, `harmonicLevel`, `partialGain` |
+| 6 | Roughness under 0.1; no two notes that can sound together below 400 Hz are closer than half the root (80 Hz at 160): a third voiced low (200 against 160 or 240 Hz) beats at 40 Hz and is heard as a buzz. The level of any sound may not be modulated more than 5% between 15 and 45 Hz, and a held sound not from 0.5 Hz up | `roughness.ts`, `STACK.tones`, `KIND_RATIO`, `KIND_CHORD`, cue `LADDER`, `flutter` in `test/warm-rules.ts` |
+| 7 | Sustained voices rise over 1.5 s or more; a change of note is a crossfade at equal power (never a drop to silence); rewards rise over 150 ms or more (no strike). A fall to silence is exponential, even to the ear: while within 35 dB of its loudest no sound falls faster than 3 dB per 100 ms (6 for rewards and cues) | `toneFadeS`, `bedFadeS`, `noteFadeS`, `FADE` in `dsp.ts`, `REWARD_PARAMS`, `fastestDrop` in `test/warm-rules.ts` |
+| 8 | No slides | notes are held; `stackNote` |
+| 9 | No noise inside a pitched voice. Nature sounds only as a chosen sound, and heard warm (rumble under 150 Hz and hiss above 1.5 kHz taken out; energy above 2 kHz at most 1%, above 4 kHz at most 0.03%) | `turbulence.amount` 0, `SCAPE_WARMTH`, `Warmed` |
+| 10 | Reward only: a sound arrives or grows when a state forms. Nothing sounds as a penalty | bindings |
+
+The centroid floor was first written as 250 Hz. A closed hum on 160 Hz sits near 220 Hz by nature, and
+the thing to avoid low down is rumble under 100 Hz, which rule 2 measures directly; so the floor is 180 Hz.
+
+### The arrangement (`settings.tuning = 'stack'`, the default)
+
+One master phase runs at root / 24. Every tone and every state voice reads its phase from it, so all
+of them are locked together and nothing beats. The chord's notes are harmonics of root / 24:
+24 (root, 160 Hz), 36 (fifth, 240), 48 (octave, 320 = alpha x 32), 60 (third, 400), 72 (fifth, 480),
+80 (sixth, 533), 96 (top octave, 640). Each state is a voice in that chord:
+
+| State | Voice | Why this sound for this state |
+| --- | --- | --- |
+| Theta | a deep closed hum ("mm") on the root, 160 Hz | theta is the slowest, most inward rhythm the app trains; a low hum is the sound of a person at rest, and it is the floor the chord stands on |
+| Alpha | a soft round choir ("oo") on the alpha tone itself (alpha peak x 32 = 320 Hz) with the fifth beneath; the fifth fills in as alpha rises | the alpha note is the person's own alpha peak, five octaves up; a fifth is the most stable interval after the octave, so calm sounds settled |
+| Golden ratio | warm strings ("ah") on the third and the sixth, 400 and 533 Hz | their ratios to the alpha note are 5:4 and 5:3, neighbours in the Fibonacci series that closes on the golden ratio; the golden ratio itself (833 cents) is rough when played as a pitch, these are its sweet neighbours, and the third is what makes the chord major |
+| Octave | a soft flute on the top octave, 640 Hz, over the octaves beneath | octave alignment sounded as octaves: hollow, clear, nothing added but doublings |
+| Both | the upper fifth, 480 Hz, the one note still missing, and the whole chord lifts 1 dB | the chord is only complete when both alignments hold |
+| Any other rhythm | its tone stands on the chord note nearest its frequency x 32 (brought down by octaves into the chord) | every measured rhythm is heard, and none can leave the key |
+
+Tones that share a note add as powers, and tones above the alpha note are softer (6 dB per octave), so
+the chord is always heaviest at the bottom. Each note has a fixed phase offset (`NOTE_PHASE`) so the
+chord's waveform does not pile into one peak: 3 dB more headroom, and the leveller stays idle.
+With all five states and six rhythms sounding: roughness 0.06 to 0.08, centroid 400 to 470 Hz,
+strongest component above 2 kHz at -38 dB, sharpness 0.6 acum.
+
+Other declared numbers: `bedPitchTauS` 4 s, `rootSettleS` 30 s, `STACK.hysteresisOct` 0.06,
+`noteFadeS` 0.7 s, `STACK.levels`, `STACK.toneLevel`, `STACK.toneTilt`, `STACK.bothLiftDb`.
+The heartbeat is a soft pulse of the root itself (`STACK.heart`: harmonics 1 to 3, 150 ms rise, no fall in
+pitch); a low thump reads as threat. The breath tone is the root with its fifth; the breath air is low-passed
+at 1,300 Hz (`breathAirCutHz`).
+Rewards, drops, drone, bowl, the night notes and the heart layer are notes of the same chord
+(`KIND_RATIO`, `KIND_CHORD`, `KIND_PHRASE`, `DROP_RATIOS`, `SCAPE_PARAMS`, `FEEDBACK_PARAMS`).
+Cues (`src/cues`) are notes of the open ladder root, fifth, octave, third above (160, 240, 320, 400 Hz), held
+still (`CUE_ROOT_HZ`, `LADDER`, `chordNote`).
+
+The twelve sound characters differ in register and colour, never in brightness: `sub` and `oct` double part of
+each tone on the chord note an octave below or above it (deep or tall), the harmonic balance and vowel of the
+character colour the state voices too (`stateTint`; the default character leaves them as designed), and each
+has its own room.
+Air is off by default (`turbulence.amount` 0).
+
+`settings.tuning = 'exact'` keeps the earlier behaviour (each tone at its measured frequency x 32, per-tone
+blooms, the bed of air); it has no control in the app and the older mechanics tests run in it. The warm
+voicing applies in both.
+
+State sounds (`settings.stateSounds`): each of alpha, theta, golden ratio, octave and both has `sound`
+(`default` = the voice above, `none`, or any soundscape), `level` and `invert`. A chosen soundscape is as
+loud as the state is strong (or, inverted, loud while the state is weak and quiet as it forms), smoothed
+with `stateSoundTauS` 3 s, silent without a measurement, and swapped only while silent.
+
+The measures can only say a sound is not rough, not bright and not sharp. Only the person's ears say
+it is beautiful.
 
 ## Sound characters, space and turbulence (2026-12-01)
 
@@ -309,7 +410,7 @@ digital silence (tested in every mode; breath mode's labelled pacer is the one e
 | Mode | Soundscape follows | Own layers | Original heartbeat |
 | --- | --- | --- | --- |
 | mind | 1 - mind index (active = fuller and louder); `mindInvert`: calm = fuller | | yes if `mixRhythm` |
-| heart | heart rate relative to calibration (slower, darker and softer below it) | beat-locked chirp (`heartSound: 'crickets'`) or warm 72 Hz pulse (`'pulse'`) | replaced by the heart layer |
+| heart | heart rate relative to calibration (slower, darker and softer below it) | beat-locked soft note on the top octave (`heartSound: 'crickets'`) or warm 72 Hz pulse (`'pulse'`) | replaced by the heart layer |
 | body | movement | water drops, 0.15 + 4.5 x movement^1.3 per second | yes if `mixRhythm` |
 | breath | 1 - breath harmony | pacer (always runs in this mode) and harmony chord (1, 3/2, 2, 3 over 131 Hz), fuller and warmer with harmony | yes if `mixRhythm` |
 | combined | mind | heart layer + drops (+ pacer and harmony if `combinedBreath`) | replaced |
@@ -332,7 +433,7 @@ interpolate with the position). Provisional numbers in `SCAPE_PARAMS`.
 | ocean | waves every ~11 s (jittered), dark | waves every ~7 s, brighter wash and foam |
 | stream | babbling bands 260 to 700 Hz | 380 to 1300 Hz, fuller |
 | campfire | low rumble, 1.2 soft crackles/s (8 to 25 ms windowed grains) | 9 crackles/s |
-| night crickets | dark air, 0.25 chirps/s per cricket | 1.5 chirps/s (each chirp one smooth 110 to 200 ms window, no pulse train) |
+| night (`crickets`) | 0.25 soft notes/s on each of three chord notes (480, 640, 800 Hz for a 160 Hz root) | 1.5 notes/s (each one smooth 160 to 280 ms window, never bent, no pulse train) |
 | forest | still air, faint leaf rustle | breezier rustle, more leaf drops (no birds: birds are the reward) |
 | crystal cavern | 0.25 water drops/s, long decay, in the room | 3 drops/s, shorter decay |
 | warm drone | 49/98/147/196 Hz partials, dark | upper partials (up to 392 Hz) and a soft breath |
@@ -352,11 +453,11 @@ counted (`status().feedback.rewards.suppressed`). Not played while asleep.
 
 | Sound | What it is |
 | --- | --- |
-| birds (default) | 2 to 4 distant whistles, 900 to 1,450 Hz, each a smooth glide in a raised-cosine window (attack >= 70 ms), the phrase rising over 0.8 s, lowpassed at 1.8 kHz and sent to the room |
-| swell | warm just chord (1, 3/2, 2, 5/2 over 131 Hz), rise 2.5 s, hold 0.8 s, release 5 s |
-| bowl | bowl partials over 196 Hz, rise 1.5 s, smooth 12 s decay, no strike |
+| harp (default) | three soft plucked notes rising through the chord (calm: 320, 400, 533 Hz for a 160 Hz root), each rising over 150 ms and ringing out slowly; a rising phrase reads as "yes" |
+| swell | warm chord of the root in the sound character, rise 2.5 s, hold 0.8 s, release 5 s |
+| bowl | one low note of the chord (at most 330 Hz) with its own soft harmonics, rise 1.5 s, smooth 12 s decay, no strike |
 | none | nothing |
-| recovery settle | soft air gliding 700 to 300 Hz with a low tone falling a fourth; rise 1 s, release 3 s (`recoverySound: 'none'` turns it off) |
+| recovery settle | two still chord notes, the upper handing over to the lower (a crossfade, not a slide); rise 1 s, release 3 s (`recoverySound: 'none'` turns it off) |
 
 The event kind shifts the pitch a little (calm 1, still 8/9, heart 5/6, breath 9/8, focus 6/5).
 
@@ -436,7 +537,7 @@ under the sleep fade. A new session returns the sleep fade to awake over `return
 | `mode` | `'mind'` | mind, heart, body, breath, combined, rhythm |
 | `mixRhythm`, `combinedBreath`, `mindInvert` | true, false, false | |
 | `heartSound` | `'crickets'` | crickets, pulse |
-| `rewardSound`, `recoverySound` | `'birds'`, `'settle'` | |
+| `rewardSound`, `recoverySound` | `'harp'`, `'settle'` | a saved `'birds'` is read as `'harp'` |
 | `outputMode` | `'full'` | full, rewards_only, tracking_only, rhythm_only |
 | `volumes.*` | 1 | 0..2 |
 | `sessionFadeInS`, `sessionFadeOutS` | 8, 10 s | 1..120 |

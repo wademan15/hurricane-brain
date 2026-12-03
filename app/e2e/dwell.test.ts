@@ -8,6 +8,7 @@ import { it } from 'vitest';
 import { ReplaySource } from '../src/device/recording/replay';
 import { FrameBinder } from '../src/audio/bindings';
 import { SynthCore } from '../src/audio/synth-core';
+import { synthVoices } from '../src/audio/settings';
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..', 'src', 'wasm', 'pkg');
 async function frames(file: string) {
@@ -25,7 +26,7 @@ it('dwell', async () => {
   for (const n of ['both_phi_octave_12db', 'phi5_15db', 'octave3_10db', 'phi3_10db', 'form_dissolve_120s']) {
     const fr = await frames(join(here, 'out', 'recordings', n + '.hbraw'));
     const settings = { gains: { tones: 1, bed: 1, bloom: 1, heart: 1, breath: 1, anchor: 1 } } as any;
-    const binder = new FrameBinder(settings); const core = new SynthCore(48000, settings);
+    const binder = new FrameBinder(synthVoices(settings)); const core = new SynthCore(48000, synthVoices(settings));
     const res: any = {}; let sample: any = null; const trace: any[] = [];
     const runs: Record<string, any[]> = { phi: [], octave: [], both: [] }; const open: Record<string, any> = {};
     for (const f of fr) {

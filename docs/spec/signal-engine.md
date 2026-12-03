@@ -512,7 +512,7 @@ Sound:
 
 | Sound element | Field |
 | --- | --- |
-| Tracking tone pitch | Fast frame instantaneous frequency × 32 |
+| Tracking tone pitch | Fast frame instantaneous frequency × 32, brought down by octaves and sounded on the nearest note of the major sixth chord (root to two octaves above it) whose root is the alpha track's frequency × 16 as measured over the first 30 s of alpha in the session (stack tuning, the default), or exactly (exact tuning, tests only). Every pitched sound keeps the warm voicing and the sound rules in `app/src/audio/README.md` |
 | Tracking tone loudness | Fast frame height above background, with a loudness ceiling |
 | Tone present or absent | Track state and lock |
 | Warmth and steadiness of the alpha tone | Alpha power above background relative to the person's baseline, and how long it has held |

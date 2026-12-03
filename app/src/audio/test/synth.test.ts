@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Frame } from '../../engine/frames.ts';
 import { anchorFromSeed, neutralControlFor } from '../anchors.ts';
-import { DEFAULT_AUDIO_SETTINGS } from '../settings.ts';
+import { DEFAULT_AUDIO_SETTINGS, synthVoices } from '../settings.ts';
 import { FrameBinder } from '../bindings.ts';
 import { SynthCore, softClip } from '../synth-core.ts';
 import {
@@ -128,12 +128,13 @@ describe('null, gating and silence', () => {
   });
 
   it('on return the tone fades in at the new measured pitch, without a glide from the old one', () => {
-    const r = renderSession(session((t) => [{ id: 1, freq: t < 1 ? 10 : t < 4 ? null : 13, height: 15 }]), 7);
-    const onset = firstNonZero(slice(r.left, 3, 7));
+    // The gap is long enough for the tone and its slow presence follower to reach exact silence.
+    const r = renderSession(session((t) => [{ id: 1, freq: t < 1 ? 10 : t < 9 ? null : 13, height: 15 }]), 12);
+    const onset = firstNonZero(slice(r.left, 4.2, 12));
     expect(onset).toBeGreaterThan(0);
-    const start = 3 + onset / SR;
+    const start = 4.2 + onset / SR;
     expect(Math.abs(cents(zeroCrossFreq(slice(r.left, start, start + 0.3)), 13 * 32))).toBeLessThan(1);
-    expect(maxAbs(slice(r.left, start, start + 0.05))).toBeLessThan(0.01 * maxAbs(slice(r.left, 6, 7)) + 1e-9);
+    expect(maxAbs(slice(r.left, start, start + 0.05))).toBeLessThan(0.01 * maxAbs(slice(r.left, 10.5, 11.5)) + 1e-9);
   });
 
   it('all-null frames from the start: exact silence', () => {
@@ -399,7 +400,7 @@ describe('anchors', () => {
     expect(allZero(slice(r.left, 9, 10))).toBe(true);
   });
   it('stopAnchor releases smoothly', () => {
-    const core = new SynthCore(SR, DRY);
+    const core = new SynthCore(SR, synthVoices(DRY));
     core.playAnchor({ ...anchorFromSeed(2), sustainS: 30, releaseS: 2 });
     const a = new Float32Array(SR * 11);
     core.render(a, null, 0, SR * 4);
@@ -485,7 +486,7 @@ describe('noise-only input is silent (fake test failure 4)', () => {
 describe('consecutive sessions in one page load (fake test failure 5)', () => {
   /** Session A for 6 s (10 Hz), then session B whose clock restarts at 0 (12 Hz, same track id). */
   function twoSessions(explicit: boolean) {
-    const core = new SynthCore(SR, DRY);
+    const core = new SynthCore(SR, synthVoices(DRY));
     const binder = new FrameBinder();
     const total = 16 * SR;
     const left = new Float32Array(total);

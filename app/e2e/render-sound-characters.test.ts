@@ -16,7 +16,7 @@ import type { Frame } from '../src/engine/frames.ts';
 import { FrameBinder } from '../src/audio/bindings.ts';
 import { SILENT_FEEDBACK } from '../src/audio/feedback-types.ts';
 import { levelSwing, loudnessLufs, phoneSpeaker } from '../src/audio/loudness.ts';
-import type { AudioSettingsPatch } from '../src/audio/settings.ts';
+import { type AudioSettingsPatch, synthVoices } from '../src/audio/settings.ts';
 import { SynthCore } from '../src/audio/synth-core.ts';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../src/audio/timbre.ts';
 
@@ -81,8 +81,8 @@ function fades(left: Float32Array, right: Float32Array, fadeS: number): void {
 }
 
 function renderSession(frames: Frame[], settings: AudioSettingsPatch): { left: Float32Array; right: Float32Array } {
-  const core = new SynthCore(SR, settings);
-  const binder = new FrameBinder(settings);
+  const core = new SynthCore(SR, synthVoices(settings));
+  const binder = new FrameBinder(synthVoices(settings));
   const total = Math.round(WINDOW.to * SR);
   const L = new Float32Array(total);
   const R = new Float32Array(total);
@@ -106,7 +106,7 @@ function renderSession(frames: Frame[], settings: AudioSettingsPatch): { left: F
 
 function renderBody(settings: AudioSettingsPatch): { left: Float32Array; right: Float32Array } {
   const s: AudioSettingsPatch = { ...settings, breathGuide: { enabled: true, bpm: 6, voice: 'both' }, feedback: { mode: 'rhythm', rewardSound: 'swell' } };
-  const core = new SynthCore(SR, s);
+  const core = new SynthCore(SR, synthVoices(s));
   const total = Math.round(18 * SR);
   const left = new Float32Array(total);
   const right = new Float32Array(total);
