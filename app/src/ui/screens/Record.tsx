@@ -51,9 +51,9 @@ function useRun(): { run: CalibrationRun | null; view: RunView | null } {
   return { run: active, view: active?.view() ?? null };
 }
 
-/** Test hook: #/record?scale=0.05 runs every protocol 20 times faster (for checking the flow). */
+/** Test hook: #/record/scale/0.05 runs every protocol 20 times faster (for checking the flow). */
 function timeScale(): number {
-  const m = /[?&]scale=([0-9.]+)/.exec(location.hash);
+  const m = /\/scale\/([0-9.]+)/.exec(location.hash);
   const v = m ? Number(m[1]) : 1;
   return Number.isFinite(v) && v > 0 && v <= 1 ? v : 1;
 }

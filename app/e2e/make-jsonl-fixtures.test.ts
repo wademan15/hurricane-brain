@@ -3,7 +3,7 @@
  * in-app simulator's Bluetooth byte stream, for crates/hb-replay's fixtures. Runs only when
  * HB_SIM_FIXTURE_DIR is set:
  *
- *   HB_SIM_FIXTURE_DIR=../crates/hb-replay/tests/fixtures/sim HB_SIM_FIXTURE_S=40 pnpm exec vitest run src/device/test/jsonlSimFixture.test.ts
+ *   HB_SIM_FIXTURE_DIR=../crates/hb-replay/tests/fixtures/sim HB_SIM_FIXTURE_S=40 pnpm exec vitest run e2e/make-jsonl-fixtures.test.ts
  *
  * Protocol schedules are scaled to HB_SIM_FIXTURE_S seconds (default 40). Deterministic: the
  * simulator is seeded and its link timer is a fixed 47 ms step here.
@@ -11,14 +11,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { protocolById, scaleProtocol, type CalibrationProtocol } from '../jsonl/protocols';
-import { CalibrationRun } from '../jsonl/run';
-import { JsonlStore, MemoryBackend } from '../jsonl/store';
-import { CLASSIC_EEG_CHARS, CLASSIC_PPG_CHARS, MuseChar } from '../muse/constants';
-import { encodeCommand } from '../muse/control';
-import { createHeadset } from '../sim/headset';
-import type { DeviceInput } from '../types';
-import { DeviceSlot } from '../types';
+import { protocolById, scaleProtocol, type CalibrationProtocol } from '../src/device/jsonl/protocols';
+import { CalibrationRun } from '../src/device/jsonl/run';
+import { JsonlStore, MemoryBackend } from '../src/device/jsonl/store';
+import { CLASSIC_EEG_CHARS, CLASSIC_PPG_CHARS, MuseChar } from '../src/device/muse/constants';
+import { encodeCommand } from '../src/device/muse/control';
+import { createHeadset } from '../src/device/sim/headset';
+import type { DeviceInput } from '../src/device/types';
+import { DeviceSlot } from '../src/device/types';
 
 const DIR = process.env.HB_SIM_FIXTURE_DIR;
 const SECONDS = Number(process.env.HB_SIM_FIXTURE_S ?? 40);
