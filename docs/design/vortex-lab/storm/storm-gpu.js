@@ -229,6 +229,12 @@ void main(){
     #define SP(q) length(texelFetch(T0, clamp(q, ivec2(0), hi), 0).rg)
     float wind = mix(mix(SP(p), SP(p + ivec2(1, 0)), f.x), mix(SP(p + ivec2(0, 1)), SP(p + ivec2(1, 1)), f.x), f.y);
     col = mix(col, cSheen, 0.55 * pow(clamp(wind / 60.0, 0.0, 1.0), 0.8));
+    // The sea shows the model's wind: a fixed ruffle pattern, carried by the model's low wind (the same record that
+    // carries the cloud grain) and as bright as the wind there is strong. Still air draws nothing.
+    vec4 sa = texture(D0, uv), sb = texture(D1, uv);
+    float s0 = 1.0 - abs(2.0 * ph0 - 1.0), s1 = 1.0 - s0, sn = inversesqrt(s0 * s0 + s1 * s1);
+    float ruf = 0.5 + (s0 * (grain(2.6 * (uv + sa.xy) + 0.23) - 0.5) + s1 * (grain(2.6 * (uv + sb.xy) + 0.71) - 0.5)) * sn;
+    col = mix(col, cSheen, (1.0 - exp(-wind * wind / 30.0)) * (0.08 + 0.42 * smoothstep(0.34, 0.74, ruf)));
     vec2 c = Dn(uv);
     float e = 1.2 * view / (2.0 * radius);
     vec2 grad = vec2(Hc(Dn(uv + vec2(e, 0.0))), Hc(Dn(uv + vec2(0.0, e)))) - Hc(c);

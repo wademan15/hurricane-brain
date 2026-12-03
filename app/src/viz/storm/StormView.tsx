@@ -92,7 +92,7 @@ export function StormView({
   const glRef = useRef<HTMLDivElement>(null);
   const pictureRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<StormTimeline | null>(null);
-  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, floor: minStepsPerDraw, view: VIZ_STORM.VIEW_START as number, dirty: true });
+  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, floor: minStepsPerDraw, view: VIZ_STORM.VIEW_START as number, dirty: true, scale: 1 });
   const [unsupported, setUnsupported] = useState(false);
   const [lost, setLost] = useState(false);
   const [stale, setStale] = useState(false);
@@ -171,6 +171,7 @@ export function StormView({
       const q = VIZ_QUALITY[live.quality];
       let dpr = Math.min(device, q.maxDpr, cssW < VIZ_VORTEX.NARROW_BELOW_PX ? VIZ_VORTEX.DPR_CAP_NARROW : VIZ_VORTEX.DPR_CAP_WIDE);
       if (cssW * cssH * dpr * dpr > q.maxPixels) dpr = Math.sqrt(q.maxPixels / Math.max(1, cssW * cssH));
+      dpr *= live.scale;
       if (canvas) {
         const w = Math.max(1, Math.round(cssW * dpr));
         const h = Math.max(1, Math.round(cssH * dpr));
@@ -212,6 +213,13 @@ export function StormView({
       try {
         const gl = c.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
         if (!gl) throw new Error('no WebGL 2');
+        // No graphics chip (the browser is drawing in software): the model cannot keep up with the session, so
+        // the fallback is shown from the start instead of a picture that stays dark.
+        if (live.slowGuard) {
+          const info = gl.getExtension('WEBGL_debug_renderer_info');
+          const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+          if (/swiftshader|llvmpipe|software/i.test(name)) throw new Error('software graphics');
+        }
         sim = Storm.gpu(gl, Storm.create({ n: VIZ_STORM.N, rest: true }));
       } catch {
         sim = null;
@@ -248,6 +256,9 @@ export function StormView({
     let lastTick: number | null = null;
     let lastStepTick: number | null = null;
     let slowSince: number | null = null;
+    /** Falling behind: session time skipped (timeline steps dropped) since the window opened. */
+    let lagAt = performance.now();
+    let lagDropped = 0;
     let lastRead = -Infinity;
     let shown: Texts = EMPTY_TEXTS;
     let shownStale = false;
@@ -305,6 +316,22 @@ export function StormView({
         }
       } else if (stepped) slowSince = null;
       lastStepTick = stepped ? now : null;
+      // The storm must keep up with the session. If more than LAG_SHARE of a window of session time had to be
+      // skipped, the picture is first drawn coarser; if that is not enough, the fallback takes over.
+      if (now - lagAt > VIZ_STORM.LAG_WINDOW_S * 1000) {
+        const lost = (tl.dropped - lagDropped) * tl.h;
+        const behind = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
+        lagAt = now;
+        lagDropped = tl.dropped;
+        if (behind && live.scale > VIZ_STORM.LAG_SCALE) {
+          live.scale = VIZ_STORM.LAG_SCALE;
+          size();
+        } else if (behind && live.slowGuard) {
+          dispose();
+          setUnsupported(true);
+          return;
+        }
+      }
       if (stepped || live.dirty) {
         draw();
         live.dirty = false;
