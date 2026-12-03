@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
-import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type StateKey, type StateSoundId } from '../../audio/settings';
+import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type SoundStateKey, type StateSoundId } from '../../audio/settings';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
@@ -24,12 +24,15 @@ const REWARDS: { value: RewardSound; label: string }[] = [
   { value: 'none', label: 'None' },
 ];
 
-const STATES: { k: StateKey; label: string; cls: string; hold: HoldingState | null; info: string }[] = [
+const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState | null; info: string }[] = [
   { k: 'alpha', label: 'Alpha', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
   { k: 'theta', label: 'Theta', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
   { k: 'phi', label: 'Golden ratio', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
   { k: 'octave', label: 'Octave', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
   { k: 'both', label: 'Both together', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
+  { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
+  { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
+  { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
 ];
 
 type PickTab = LibraryCategory | 'more';
@@ -142,7 +145,7 @@ export function SoundMixer(p: SoundMixerProps) {
     return () => window.removeEventListener('keydown', on);
   }, [p]);
 
-  const [open, setOpen] = useState<StateKey | null>(null);
+  const [open, setOpen] = useState<SoundStateKey | null>(null);
   const { controller } = useServices();
   // Samples play through the session's own sound, so they are heard at the level the session will use.
   const preview = useRef((id: StateSoundId | null) => {
@@ -180,7 +183,7 @@ export function SoundMixer(p: SoundMixerProps) {
             <Level label="Volume" value={volPos} max={1} onChange={(v) => settings.updateAudio({ masterDb: Math.round(v * 46 - 40) })} />
           </div>
 
-          <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence.">
+          <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence. A weather journey is the exception: rough weather while the state is away, clearing as you reach it.">
             {STATES.map((c) => {
               const set = audio.stateSounds[c.k];
               const live = c.hold !== null && p.holding === c.hold;

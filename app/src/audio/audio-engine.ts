@@ -82,6 +82,7 @@ export class AudioEngine {
   private createContext: () => AudioContext;
   private starting: Promise<void> | null = null;
   private library: LibraryPlayer | null = null;
+  private bands: NonNullable<SynthControl['bands']> | null = null;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -102,6 +103,7 @@ export class AudioEngine {
    */
   reset(): void {
     this.binder.reset();
+    this.bands = null;
     this.feedbackBinder.reset();
     this.post({ type: 'reset' });
   }
@@ -163,7 +165,11 @@ export class AudioEngine {
     const f = status.feedback;
     const open = f.outputMode === 'full' && !status.watchdog ? 1 : 0;
     const gain = open * f.sessionGain * f.sleep.gain * Math.pow(10, this.settings.masterDb / 20);
-    lib.update(status.states ?? null, status.bed.rootHz, gain);
+    // Delta, beta and gamma come straight from the binder; the watchdog (no fresh frames) closes `gain`, so a stale value is never heard.
+    const b = this.bands;
+    const band = (v: number | null | undefined) => (v === null || v === undefined ? { presence: 0, strength: 0 } : { presence: 1, strength: v });
+    const states = status.states ? { ...status.states, delta: band(b?.delta), beta: band(b?.beta), gamma: band(b?.gamma) } : null;
+    lib.update(states, status.bed.rootHz, gain, open === 1);
   }
 
   /** Hear a library sound for a few seconds while choosing it. Needs a running engine. */
@@ -207,6 +213,7 @@ export class AudioEngine {
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
     const out = this.binder.handleFrame(frame, this.coreNow());
+    this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
     if (out.reset) this.post({ type: 'reset' });
     this.post({ type: 'control', control: out.control });
@@ -310,6 +317,7 @@ export class AudioEngine {
     const node = this.node;
     const ctx = this.ctx;
     this.binder.reset();
+    this.bands = null;
     this.node = null;
     this.ctx = null;
     this.status = null;

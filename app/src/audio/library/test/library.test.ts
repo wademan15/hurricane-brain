@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_AUDIO_SETTINGS, DEFAULT_STATE_SOUNDS, STATE_KEYS, STATE_SOUND_NAMES, synthVoices } from '../../settings.ts';
 import { SynthCore } from '../../synth-core.ts';
+import { FrameBinder } from '../../bindings.ts';
+import { slowFrame } from '../../test/helpers.ts';
 import { LIBRARY, LIBRARY_PARAMS, isLibraryId, libraryByCategory, libraryFiles, librarySound } from '../catalog.ts';
+import { journeyMix } from '../player.ts';
 import { CHORDS, LINES, MELODIES, PROGRESSIONS, chordAt, foldPitch, seeded, transposeFor, writePhrase, type ChordName } from '../phrases.ts';
 
 const FILES = new Set(Object.keys(import.meta.glob('../../../../public/sounds/**/*.ogg')).map((k) => k.split('/public/sounds/')[1]));
@@ -136,5 +139,57 @@ describe('the core reports each state for the library to follow', () => {
     // The old synth voice is still there for anyone who asks for it.
     const synth = new SynthCore(48000, synthVoices({}));
     expect(run(synth, 12, true)).toBeGreaterThan(0.001);
+  });
+});
+
+describe('weather journeys', () => {
+  it('there are at least eight, each made of three nature recordings that exist', () => {
+    const js = libraryByCategory('journey');
+    expect(js.length).toBeGreaterThanOrEqual(8);
+    for (const s of js) {
+      if (s.category !== 'journey') continue;
+      for (const id of [s.away, s.near, s.home]) expect(librarySound(id)?.category, `${s.id} ${id}`).toBe('nature');
+      expect(new Set([s.away, s.near, s.home]).size).toBe(3);
+      expect(libraryFiles(s).length).toBe(3);
+    }
+  });
+  it('the weather is rough with the state away, calm with it held, and crosses at even loudness', () => {
+    expect(journeyMix(0)).toEqual([1, 0, 0]);
+    const full = journeyMix(1);
+    expect(full[0]).toBe(0);
+    expect(full[1]).toBeCloseTo(0, 9);
+    expect(full[2]).toBeCloseTo(1, 9);
+    let prevHome = -1;
+    let prevAway = 2;
+    for (let d = 0; d <= 1.0001; d += 0.01) {
+      const m = journeyMix(d);
+      expect(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).toBeCloseTo(1, 9);
+      expect(m[2]).toBeGreaterThanOrEqual(prevHome);
+      expect(m[0]).toBeLessThanOrEqual(prevAway);
+      prevHome = m[2];
+      prevAway = m[0];
+    }
+    // Out of range is held at the ends, never extrapolated.
+    expect(journeyMix(-1)).toEqual(journeyMix(0));
+    expect(journeyMix(2)).toEqual(journeyMix(1));
+  });
+});
+
+describe('delta, beta and gamma states', () => {
+  const bandsOf = (spec: Parameters<typeof slowFrame>[1]) => new FrameBinder(DEFAULT_AUDIO_SETTINGS).handleFrame(slowFrame(1, spec), 1).control.bands;
+  it('a band has a value only with power above background AND a confirmed rhythm in that band', () => {
+    const power = { delta: 4, beta: 3, gamma: 6 };
+    // Power but no rhythm: nothing.
+    expect(bandsOf({ alphaDb: 0, bandDb: power, tracks: [{ id: 1, freq: 10 }] })).toEqual({ delta: null, beta: null, gamma: null });
+    const b = bandsOf({ alphaDb: 0, bandDb: power, tracks: [{ id: 1, freq: 3 }, { id: 2, freq: 20 }, { id: 3, freq: 38 }] });
+    const range = DEFAULT_AUDIO_SETTINGS.warmthRangeDb;
+    expect(b?.delta).toBeCloseTo(4 / range, 9);
+    expect(b?.beta).toBeCloseTo(3 / range, 9);
+    expect(b?.gamma).toBeCloseTo(Math.min(1, 6 / range), 9);
+    // A rhythm but no measurable power: nothing.
+    expect(bandsOf({ alphaDb: 0, bandDb: { beta: null }, tracks: [{ id: 2, freq: 20 }] })?.beta).toBeNull();
+  });
+  it('are silent until the person gives them a sound', () => {
+    for (const k of ['delta', 'beta', 'gamma'] as const) expect(DEFAULT_AUDIO_SETTINGS.stateSounds[k].sound).toBe('none');
   });
 });
