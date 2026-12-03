@@ -277,13 +277,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <PictureLine />
             <SimScenePicker />
             <div className="inst-more-looks">
               <div className="deck-h">Vortex look</div>
               <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
             </div>
             {p.more}
-            <PictureLine />
             <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
         </>
@@ -522,6 +522,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <PictureLine />
             <SimScenePicker />
             {p.more}
           </div>
