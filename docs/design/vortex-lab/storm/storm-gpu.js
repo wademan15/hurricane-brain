@@ -171,9 +171,16 @@ void main(){
   // Cloud: two tracers carried by the model's own winds (semi-Lagrangian). Rain makes cloud; low cloud
   // rides the lower layer's wind, high cloud the upper layer's outflow; both thin out with time.
   // It is a picture of where the model's rain has been carried, and feeds nothing back.
+  // Two more tracers hold fine grain (blue for low cloud, alpha for high): a fixed pattern that the
+  // same winds carry and stretch into streaks, pulled slowly back toward the pattern. The grain is
+  // an approximation of detail finer than the model's cells; where it shows, and how it is drawn out,
+  // is the model's rain and wind.
   const FS_CLOUD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D Cl, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi; out vec4 o;
+uniform sampler2D Cl, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi, tauGrain; out vec4 o;
+float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
+float grain(vec2 uv){ return smoothstep(0.28, 0.72, 0.45 * vn(uv * 22.0) + 0.33 * vn(uv * 53.0 + 7.1) + 0.22 * vn(uv * 131.0 + 3.7)); }
 vec4 F(sampler2D T, vec2 g){ vec2 b = floor(g), f = g - b; ivec2 p = ivec2(b), hi = ivec2(n - 1);
   return mix(mix(texelFetch(T, clamp(p, ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 0), ivec2(0), hi), 0), f.x),
              mix(texelFetch(T, clamp(p + ivec2(0, 1), ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 1), ivec2(0), hi), 0), f.x), f.y); }
@@ -184,17 +191,20 @@ void main(){
   vec4 bx = F(T1, g - vec2(0.0, 0.5)), by = F(T1, g - vec2(0.5, 0.0));
   vec2 lo = vec2(ax.b, ay.a), hi = vec2(bx.r, by.g) + shear;
   float L = float(n) * dx;
-  float cl = texture(Cl, uv - lo * dtT / L).r, ch = texture(Cl, uv - hi * dtT / L).g;
+  vec4 pl = texture(Cl, uv - lo * dtT / L), ph = texture(Cl, uv - hi * dtT / L);
+  float cl = pl.r, ch = ph.g, kg = 1.0 - exp(-dtT / tauGrain);
   float rain = max(0.0, F(T2, g - 0.5).g);
   float edge = 1.0 - smoothstep(0.84, 0.98, 2.0 * length(uv - 0.5));
-  o = vec4((cl * exp(-dtT / tauLo) + dtT * kLo * rain) * edge, (ch * exp(-dtT / tauHi) + dtT * kHi * rain) * edge, 0.0, 1.0);
+  o = vec4((cl * exp(-dtT / tauLo) + dtT * kLo * rain) * edge, (ch * exp(-dtT / tauHi) + dtT * kHi * rain) * edge,
+           mix(pl.b, grain(uv), kg), mix(ph.a, grain(uv.yx + 0.37), kg));
 }`;
 
   // The picture, as from above: sea, wind sheen on it, low cloud, high cloud lit from one side.
   const FS_DRAW = `#version 300 es
 precision highp float; precision highp sampler2D;
 uniform sampler2D Cl, T0; uniform int n; uniform vec2 res, off; uniform float view, radius; uniform vec3 cSea, cCloud, cSheen; out vec4 o;
-float Hc(vec2 uv){ vec4 c = texture(Cl, uv); return c.r + 1.6 * c.g; }
+vec2 Dn(vec2 uv){ vec4 c = texture(Cl, uv); return vec2(c.r * (0.3 + 1.4 * c.b), c.g * (0.45 + 1.1 * c.a)); }
+float Hc(vec2 uv){ vec2 d = Dn(uv); return d.x + 1.6 * d.y; }
 void main(){
   vec2 uv = 0.5 + (gl_FragCoord.xy - 0.5 * res - off) / (2.0 * radius) * view;
   vec3 col = cSea;
@@ -203,11 +213,11 @@ void main(){
     #define SP(q) length(texelFetch(T0, clamp(q, ivec2(0), hi), 0).rg)
     float wind = mix(mix(SP(p), SP(p + ivec2(1, 0)), f.x), mix(SP(p + ivec2(0, 1)), SP(p + ivec2(1, 1)), f.x), f.y);
     col = mix(col, cSheen, 0.55 * pow(clamp(wind / 60.0, 0.0, 1.0), 0.8));
-    vec4 c = texture(Cl, uv);
+    vec2 c = Dn(uv);
     float e = 1.5 / float(textureSize(Cl, 0).x);
     vec2 grad = vec2(Hc(uv + vec2(e, 0.0)) - Hc(uv - vec2(e, 0.0)), Hc(uv + vec2(0.0, e)) - Hc(uv - vec2(0.0, e)));
     float light = clamp(0.78 + 0.9 * dot(grad, normalize(vec2(-1.0, 1.0))), 0.45, 1.0);
-    float lo = 1.0 - exp(-1.3 * c.r), hc = 1.0 - exp(-1.8 * c.g);
+    float lo = 1.0 - exp(-1.3 * c.x), hc = 1.0 - exp(-1.8 * c.y);
     col = mix(col, cCloud * 0.80 * light, 0.9 * lo);
     col = mix(col, cCloud * light, hc);
   }
@@ -241,10 +251,10 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // Cloud tracers: a finer half-float texture, advanced every CLOUD_EVERY steps.
-    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 3);
+    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 4);
     const ctex = () => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, m, m, 0, gl.RGBA, gl.HALF_FLOAT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return x; };
     let cl = { t: ctex() }, cl2 = { t: ctex() }; cl.f = fbo([cl.t]); cl2.f = fbo([cl2.t]);
-    for (const c of [cl, cl2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    for (const c of [cl, cl2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0.5, 0.5); gl.clear(gl.COLOR_BUFFER_BIT); }
     const pCloud = prog(FS_CLOUD), pDraw = prog(FS_DRAW);
     let count = 0;
     let t = S.t || 0;
@@ -285,7 +295,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       stage(0, 1, sea); stage(0.75, 0.25, sea); stage(1 / 3, 2 / 3, sea);
       t += P.dt;
       if (++count % CLOUD_EVERY === 0) {
-        run(pCloud, cl2.f, { Cl: cl.t, T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 36000, kLo: P.kLo || 5e-5, kHi: P.kHi || 2e-5 }, sea, m, m);
+        run(pCloud, cl2.f, { Cl: cl.t, T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 36000, kLo: P.kLo || 5e-5, kHi: P.kHi || 2e-5, tauGrain: P.tauGrain || 21600 }, sea, m, m);
         const x = cl; cl = cl2; cl2 = x;
       }
     }

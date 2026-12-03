@@ -1,0 +1,15 @@
+/* Storm view: shares the vortex view's frame (vortex.css). The storm's own numbers sit top right. */
+.hb-storm-readout {
+  position: absolute; right: var(--hb-gutter); top: var(--hbv-top); margin: 0;
+  display: grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 2px; align-items: baseline;
+  padding: 8px 12px; border-radius: var(--hb-radius);
+  background: var(--hbv-glass); border: 1px solid var(--hbv-line);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  font-size: var(--hb-font-size-small); font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.hb-storm-readout > div { display: contents; }
+.hb-storm-readout dt { color: var(--hb-ink-dim); letter-spacing: 0.02em; }
+.hb-storm-readout dd { margin: 0; color: var(--hb-ink); text-align: right; }
+.hb-storm-readout dd span { color: var(--hb-ink-dim); font-size: var(--hb-font-size-tiny); }
+.hb-storm-readout .stage dd { color: var(--hb-gold); }
+.hb-storm .hb-vortex-picture { cursor: default; }

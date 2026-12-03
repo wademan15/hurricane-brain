@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView, VIZ_VORTEX, VortexView } from '../../viz';
+import { HurricaneView, SpectrumView, StormView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -183,7 +183,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const live = useLive();
   const liveSig = useLiveSignal();
-  const couplingReading = useCoupling();
+  // Kept mounted: the coupling service runs while the session screen is open.
+  useCoupling();
   const ap = useAppearance();
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
@@ -259,8 +260,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const sig = summarizeSignal(live.slow);
   const motion = settings.reducedMotion === 'on' ? 'reduced' : settings.reducedMotion === 'off' ? 'full' : 'auto';
-  // The vortex fluid is the live picture. The earlier procedural hurricane is kept only as the
-  // fallback for a device that cannot run the simulation.
+  // The storm model is the live picture. The earlier procedural hurricane is kept only as the
+  // fallback for a device that cannot run the model.
   const hurricane = useMemo(
     () => <HurricaneView source={view} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} showFieldNames={ap.technicalNames} />,
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
@@ -272,20 +273,18 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' && !phone ? 'data' : 'balanced';
   const picture = useMemo(
     () => (
-      <VortexView
+      <StormView
         source={view}
         depth={view}
-        coupling={couplingReading}
         density={vortexDensity}
         quality={settings.vizQuality}
         chance={settings.chanceDriver}
         motion={motion}
         fallback={hurricane}
         fallbackWhenSlow={!forceVortex}
-        defaultTake={lookOf(ap.look).light ? VIZ_VORTEX.TAKE_LIGHT : undefined}
       />
     ),
-    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, ap.look],
+    [view, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.

@@ -8,6 +8,7 @@
     "build": "node scripts/build-wasm.mjs && tsc -b && vite build",
     "build:wasm": "node scripts/build-wasm.mjs",
     "sync-vortex": "node scripts/sync-vortex.mjs",
+    "sync-storm": "node scripts/sync-storm.mjs",
     "test": "vitest run src",
     "test:engine": "vitest run src/engine/test",
     "test:engine:e2e": "node src/engine/test/e2e.mjs",
