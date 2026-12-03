@@ -37,6 +37,7 @@ const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState
   { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
 ];
 
+const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
 const REINFORCE_STYLES: { value: ReinforceSettings['method']; label: string }[] = [
   { value: 'binaural', label: 'Headphones' },
   { value: 'monaural', label: 'Speakers' },
@@ -212,7 +213,7 @@ export function SoundMixer(p: SoundMixerProps) {
     const id = setInterval(read, 500);
     return () => clearInterval(id);
   }, [reinforceOn, controller]);
-  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${beat.state === 'theta' ? 'Theta' : 'Alpha'} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
+  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${BEAT_NAMES[beat.state ?? ''] ?? ''} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
   // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
   const [eyeSample, setEyeSample] = useState(false);
   const sampleEye = () => {
@@ -286,7 +287,7 @@ export function SoundMixer(p: SoundMixerProps) {
             </div>
           </Group>
 
-          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding alpha or theta in quiet, a soft beat at your own measured rhythm joins that state's sound. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding a state in quiet (alpha, theta, beta or delta), a soft beat at your own measured rhythm joins that state's sound. The state you are training goes first. Fast rhythms are always played light, and nothing faster than 20 Hz is played, so gamma has no beat. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
             <div className="mix-row toggle">
               <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
               <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />

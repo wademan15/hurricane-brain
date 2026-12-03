@@ -100,7 +100,11 @@ function interaural(cap, rate) {
   await page.waitForFunction(() => !document.querySelector('[data-testid=home-train-again]')?.disabled, null, { timeout: 90000 });
   console.log('starting:', (await go.textContent()).trim());
   await shot('0-home');
-  await go.click();
+  // STATE=theta|beta|delta trains that state from the Train page instead.
+  if (process.env.STATE) {
+    await page.evaluate(() => { location.hash = 'train'; });
+    await page.locator(`[data-testid=train-${process.env.STATE}]`).first().click({ timeout: 30000 });
+  } else await go.click();
   const start = page.getByRole('button', { name: 'Start session' });
   await Promise.race([page.waitForSelector('.inst-sound', { timeout: 60000 }), start.waitFor({ timeout: 60000 }).then(() => start.click())]);
   await page.waitForSelector('.inst-sound', { timeout: 60000 });
@@ -122,11 +126,20 @@ function interaural(cap, rate) {
   await page.waitForFunction(() => /Hz/.test(document.querySelector('[data-testid=reinforce-now]')?.textContent ?? ''), null, { timeout: 240000 });
   const text = await row.textContent();
   const rate = Number(/([\d.]+) Hz/.exec(text)[1]);
+  process.env.RATE_OUT && fs.writeFileSync(process.env.RATE_OUT, String(rate));
   console.log(`beat shown after ${((Date.now() - t0) / 1000).toFixed(0)} s:`, text);
-  await page.waitForTimeout(17000);
-  await page.getByRole('radiogroup', { name: 'Reinforce strength' }).scrollIntoViewIfNeeded();
-  await shot('4-mixer-beat-playing');
-  const during = await page.evaluate(() => window.__grab());
+  // Catch a beat that is still playing 13 s in (a state that leaves fades its beat out early: wait for the next one).
+  const playing = () => page.evaluate(() => /Hz/.test(document.querySelector('[data-testid=reinforce-now]')?.textContent ?? ''));
+  let during = null;
+  for (let tries = 0; tries < 6 && !during; tries++) {
+    await page.waitForFunction(() => /Hz/.test(document.querySelector('[data-testid=reinforce-now]')?.textContent ?? ''), null, { timeout: 240000 });
+    await page.waitForTimeout(13000);
+    if (!(await playing())) { console.log('state left early, waiting for the next beat'); continue; }
+    await page.getByRole('radiogroup', { name: 'Reinforce strength' }).scrollIntoViewIfNeeded();
+    await shot('4-mixer-beat-playing');
+    during = await page.evaluate(() => window.__grab());
+    console.log('captured during:', await row.textContent());
+  }
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.waitForTimeout(500);
   await shot('5-session-beat-playing');
