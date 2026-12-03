@@ -1,0 +1,168 @@
+<title>Storm Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: the storm seen from above on the left, the forecaster's instruments on the right; one column on a phone. */
+:root {
+  color-scheme: dark;
+  --sea: #071523; --panel: #0d2033; --line: #1d3a55; --ink: #e6eef5; --dim: #8ea6ba; --heat: #f0a04b; --cloud: #f4f8fb;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: Inter, "Segoe UI", system-ui, sans-serif;
+}
+html, body { background: var(--sea); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 28px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 24px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: 1.9rem; margin: 0; letter-spacing: -0.01em; }
+h2 { font-family: var(--display); font-weight: 500; font-size: 1.1rem; margin: 0 0 8px; }
+p { margin: 0; max-width: 65ch; color: var(--dim); }
+.stage { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 760px) { .stage { grid-template-columns: minmax(0, 1fr); } }
+canvas#view { width: 100%; aspect-ratio: 1; display: block; background: var(--sea); border: 1px solid var(--line); border-radius: 6px; }
+.side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.read { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+.read div { min-width: 0; }
+.lab { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.val { font-family: var(--display); font-size: 1.55rem; font-variant-numeric: tabular-nums; }
+.val small { font-size: 0.8rem; color: var(--dim); font-family: var(--body); }
+#stage { font-family: var(--display); font-size: 1.15rem; color: var(--heat); }
+.ctl { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 16px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+input[type=range] { width: 100%; accent-color: var(--heat); }
+button, select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--dim); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--heat); outline-offset: 2px; }
+canvas#hist { width: 100%; height: 110px; display: block; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; border-top: 1px solid var(--line); padding-top: 24px; }
+.notes ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.notes li + li { margin-top: 6px; }
+#err { color: var(--heat); }
+</style>
+<div class="wrap">
+  <div>
+    <h1>Storm Lab</h1>
+    <p>A weak swirl of wind over a warm sea. Everything after the first frame is worked out by the storm model as you watch: nothing in the picture is drawn, placed or timed by hand.</p>
+  </div>
+  <div class="stage">
+    <div><canvas id="view" width="768" height="768"></canvas><p id="err" hidden></p></div>
+    <div class="side">
+      <div><div class="lab">Stage</div><div id="stage">Starting</div></div>
+      <div class="read">
+        <div><div class="lab">Storm time</div><div class="val"><span id="r-h">0</span> <small>h</small></div></div>
+        <div><div class="lab">Strongest wind</div><div class="val"><span id="r-v">0</span> <small>m/s</small></div></div>
+        <div><div class="lab">Pressure fall</div><div class="val"><span id="r-p">0</span> <small>hPa</small></div></div>
+        <div><div class="lab">Radius of strongest wind</div><div class="val"><span id="r-r">0</span> <small>km</small></div></div>
+      </div>
+      <div><div class="lab">Strongest wind so far</div><canvas id="hist" width="600" height="220"></canvas></div>
+      <div class="ctl">
+        <label class="lab" for="sea">Sea heat <span id="sea-v"></span></label>
+        <input id="sea" type="range" min="352" max="378" step="1" value="372">
+        <div class="row">
+          <button id="pause" type="button">Pause</button>
+          <button id="restart" type="button">Start again</button>
+          <label class="lab" for="speed">Speed</label>
+          <select id="speed"><option value="2">Slow</option><option value="6" selected>Normal</option><option value="14">Fast</option></select>
+        </div>
+        <p>Cool the sea and the storm loses its fuel and fades. Warm it again and it comes back.</p>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <div><h2>What the picture shows</h2><ul>
+      <li>White is rain: air rising out of the lowest kilometre and condensing.</li>
+      <li>The blue-green sheen is wind speed near the sea.</li>
+      <li>The dark hole that opens in the middle is the eye: calm air that is not rising.</li>
+    </ul></div>
+    <div><h2>What comes out on its own</h2><ul>
+      <li>Whether a storm forms at all, and how long it takes.</li>
+      <li>How strong the wind gets and how far the pressure falls.</li>
+      <li>The ring of rain around the centre, its size, and the eye inside it.</li>
+      <li>The eye's drift and the lopsided outer rain.</li>
+    </ul></div>
+    <div><h2>What is set by rule</h2><ul>
+      <li>The starting swirl (8 m/s) and a small warm patch to one side of it.</li>
+      <li>The sea's heat, which you control, and the usual constants of a three-layer hurricane model (Ooyama 1969).</li>
+      <li>Grid: 6 km squares, 768 km across. Too coarse for the many fine rain bands of a satellite photo.</li>
+    </ul></div>
+  </div>
+</div>
+<script>
+const mods = {}; function require(p){ return mods[p]; }
+{ const module = { exports: {} }; /*STORM1D*/; mods['./storm.js'] = module.exports; }
+{ const module = { exports: {} }; /*STORM2D*/; mods['./storm2d.js'] = module.exports; }
+</script>
+<script>/*STORMGPU*/</script>
+<script>
+(function () {
+  const M = mods['./storm2d.js'], $ = (id) => document.getElementById(id);
+  const cv = $('view'), gl = cv.getContext('webgl2', { antialias: false, alpha: false });
+  const fail = (m) => { $('err').hidden = false; $('err').textContent = m; };
+  if (!gl) return fail('This browser cannot run the storm (WebGL 2 is needed).');
+  let G, hist = [], paused = false, frame = 0;
+  const N = 128;
+  // The picture: rain and wind read straight from the model's own fields, smoothed between grid cells.
+  const FS = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D T0, T2; uniform int n; uniform vec2 res; out vec4 o;
+vec2 S(vec2 g){ ivec2 p = clamp(ivec2(g), ivec2(0), ivec2(n - 1)); vec4 a = texelFetch(T0, p, 0); return vec2(max(0.0, texelFetch(T2, p, 0).g), length(a.rg)); }
+vec2 bil(vec2 uv){ vec2 g = uv * float(n) - 0.5, f = fract(g), b = floor(g);
+  return mix(mix(S(b), S(b + vec2(1, 0)), f.x), mix(S(b + vec2(0, 1)), S(b + vec2(1, 1)), f.x), f.y); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / res; uv = 0.5 + (uv - 0.5) * 0.78;
+  vec2 s = bil(uv);
+  float rain = smoothstep(0.0, 1.0, sqrt(s.x / 3.0)), wind = clamp(s.y / 55.0, 0.0, 1.0);
+  vec3 sea = vec3(0.027, 0.082, 0.137), sheen = vec3(0.10, 0.42, 0.50), cloud = vec3(0.957, 0.973, 0.984);
+  vec3 c = mix(sea, sheen, pow(wind, 0.8) * 0.85);
+  c = mix(c, cloud, rain);
+  o = vec4(c, 1.0);
+}`;
+  let prog, vao;
+  function setup() {
+    try { G = StormGPU.create(gl, M.create({ n: N })); } catch (e) { fail('This device cannot run the storm: ' + e.message); return false; }
+    if (!prog) {
+      const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+      prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog);
+      vao = gl.createVertexArray(); gl.bindVertexArray(vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    }
+    hist = []; return true;
+  }
+  function draw() {
+    const t = G.tex(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(prog);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t[0]); gl.uniform1i(gl.getUniformLocation(prog, 'T0'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t[2]); gl.uniform1i(gl.getUniformLocation(prog, 'T2'), 1);
+    gl.uniform1i(gl.getUniformLocation(prog, 'n'), N); gl.uniform2f(gl.getUniformLocation(prog, 'res'), cv.width, cv.height);
+    gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // Names a forecaster would use, from the strongest wind (Saffir-Simpson scale, approximate here
+  // because the model's wind is an average over the lowest kilometre).
+  function stage(v, w) {
+    if (v < 10) return 'Weak swirl'; if (v < 17) return 'Tropical depression'; if (v < 33) return 'Tropical storm';
+    const c = v < 43 ? 1 : v < 50 ? 2 : v < 58 ? 3 : v < 70 ? 4 : 5; return 'Hurricane, category ' + c;
+  }
+  function readout() {
+    const d = M.diagnose(G.read());
+    $('r-h').textContent = d.hours.toFixed(0); $('r-v').textContent = d.vmax.toFixed(1); $('r-p').textContent = Math.abs(d.dp).toFixed(1); $('r-r').textContent = d.rmw.toFixed(0);
+    $('stage').textContent = stage(d.vmax, d.wmax);
+    if (!hist.length || d.hours - hist[hist.length - 1][0] >= 0.5) hist.push([d.hours, d.vmax]);
+    const h = $('hist'), c = h.getContext('2d'), W = h.width, H = h.height, st = getComputedStyle(document.documentElement);
+    const tmax = Math.max(60, d.hours), x = (t) => 44 + (W - 56) * t / tmax, y = (v) => H - 30 - (H - 44) * v / 70;
+    c.clearRect(0, 0, W, H); c.font = '20px Inter, sans-serif'; c.fillStyle = st.getPropertyValue('--dim'); c.strokeStyle = st.getPropertyValue('--line'); c.lineWidth = 1;
+    for (const v of [0, 33, 70]) { c.beginPath(); c.moveTo(x(0), y(v)); c.lineTo(x(tmax), y(v)); c.stroke(); c.fillText(String(v), 6, y(v) + 7); }
+    c.fillText('0 h', x(0), H - 4); c.fillText(tmax.toFixed(0) + ' h', x(tmax) - 56, H - 4);
+    c.strokeStyle = st.getPropertyValue('--heat'); c.lineWidth = 3; c.beginPath(); hist.forEach((p, i) => (i ? c.lineTo(x(p[0]), y(p[1])) : c.moveTo(x(p[0]), y(p[1])))); c.stroke();
+  }
+  function tick() {
+    if (!paused && G) {
+      const k = +$('speed').value, sea = +$('sea').value;
+      for (let i = 0; i < k; i++) G.step(sea);
+      draw(); if (frame++ % 20 === 0) readout();
+    }
+    requestAnimationFrame(tick);
+  }
+  const seaLabel = () => { const v = +$('sea').value; $('sea-v').textContent = '· ' + (v >= 368 ? 'warm' : v >= 360 ? 'mild' : 'cool') + ' (' + v + ' K)'; };
+  $('sea').addEventListener('input', seaLabel); seaLabel();
+  $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; });
+  $('restart').addEventListener('click', () => { if (setup()) { draw(); readout(); } });
+  window.__lab = { get G() { return G; }, readout };
+  if (setup()) { draw(); readout(); requestAnimationFrame(tick); }
+})();
+</script>
