@@ -40,6 +40,7 @@ const DEFAULTS = {
   tauC: 2400,                  // time convection takes to answer the inflow, s (Emanuel 1993); it also keeps
                                // heating from feeding grid-scale gravity waves
   nuB: 4000,                   // lateral mixing in the boundary layer, m2/s
+  seedS: 0, tauSeed: 43200,    // strength (0..1) and time scale (s) of the push toward the seed swirl; 0: off
   open: false,                 // true: hold the far field at rest (see step)
   vSeed: 8, rSeed: 80000,      // the initial swirl: peak wind (m/s) and its radius (m)
 };
@@ -132,9 +133,12 @@ function step(S, sea) {
     const ubc = 0.5 * (nub[i] + nub[i + 1]), u1c = 0.5 * (nu1[i] + nu1[i + 1]), u2c = 0.5 * (nu2[i] + nu2[i + 1]);
     const wdn = Math.max(0, -w[i]), wup = Math.max(0, w[i]);
     const spd = Math.hypot(ubc, vb[i]);
-    nvb[i] = vb[i] + dt * (-ubc * (upw(ubc, vb, i) + vb[i] / r + P.f) - P.cd * spd * vb[i] / P.h0
+    // The disturbance (optional): a push toward the weak seed swirl, only where the wind is below it.
+    const xs = r / P.rSeed, vs = P.seedS * P.vSeed * 2 * xs / (1 + xs * xs) * Math.exp(-Math.pow(r / (6 * P.rSeed), 2));
+    const pushB = P.seedS > 0 ? Math.max(0, vs - vb[i]) / P.tauSeed : 0, push1 = P.seedS > 0 ? Math.max(0, vs - v1[i]) / P.tauSeed : 0;
+    nvb[i] = vb[i] + dt * (pushB + -ubc * (upw(ubc, vb, i) + vb[i] / r + P.f) - P.cd * spd * vb[i] / P.h0
       + wdn * (v1[i] - vb[i]) / P.h0 + P.nuB * lap(vb, i));
-    nv1[i] = v1[i] + dt * (-u1c * (upw(u1c, v1, i) + v1[i] / r + P.f) + P.mu * (v2[i] - v1[i]) / h1[i] + P.nu * lap(v1, i));
+    nv1[i] = v1[i] + dt * (push1 + -u1c * (upw(u1c, v1, i) + v1[i] / r + P.f) + P.mu * (v2[i] - v1[i]) / h1[i] + P.nu * lap(v1, i));
     nv2[i] = v2[i] + dt * (-u2c * (upw(u2c, v2, i) + v2[i] / r + P.f)
       + (Math.min(wup, Q[i]) * (vb[i] - v2[i]) + Math.max(0, Q[i] - wup) * (v1[i] - v2[i])) / (P.eps * h2[i])
       + P.mu * (v1[i] - v2[i]) / (P.eps * h2[i]) + P.nu * lap(v2, i));

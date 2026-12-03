@@ -3,7 +3,7 @@
  * reference storm2d.js, so the two can be compared number for number (see gpu-check.cjs).
  *
  * State lives in three float textures, one texel per grid cell:
- *   T0 = (ub, vb, u1, v1)   T1 = (u2, v2, h1 - H1, h2 - H2)   T2 = (thB - thB0, Q, w, eta)
+ *   T0 = (ub, vb, u1, v1)   T1 = (u2, v2, h1 - H1, h2 - H2)   T2 = (thB - thB0, Q, w, sea cooling)
  * Depths and heat are stored as departures from rest so that single precision is enough.
  */
 (function (root, factory) {
@@ -18,7 +18,10 @@ in vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }`;
   const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
 uniform int n;
-uniform float dx, dt, g, eps, f, h0, H1, H2, cd, ce, mu, nu, nuB, thE1, thE2, thB0, dThS, beta, tauRad, tauC, nu4, thS0, open_;
+uniform float dx, dt, g, eps, f, h0, H1, H2, cd, ce, mu, nu, nuB, thE1, thE2, thB0, dThS, beta, tauRad, tauC, nu4, thS0, open_, seedS, tauSeed, vSeed, rSeed, mld, cw, tauSea, patchR;
+uniform vec2 shear, steer;
+uniform vec3 pt[16];
+float seedWind(float r){ float x = r / rSeed, e = r / (6.0 * rSeed); return vSeed * 2.0 * x / (1.0 + x * x) * exp(-e * e); }
 ivec2 cl(ivec2 p){ return clamp(p, ivec2(0), ivec2(n - 1)); }
 float sponge(ivec2 p){
   float c = float(n) / 2.0, half_ = 0.5 * float(n) * dx;
@@ -71,6 +74,8 @@ vec2 mom(int l, ivec2 p, float visc){
     float zeta = 0.5 * (Z(l, p) + Z(l, cl(p + ivec2(0, 1)))), uu = U(l, p);
     float lap = U(l, cl(p + ivec2(1, 0))) + U(l, w_) + U(l, cl(p + ivec2(0, 1))) + U(l, cl(p - ivec2(0, 1))) - 4.0 * uu;
     o.x = uu + dt * ((f + zeta) * vbar - (PHI(l, p) + KE(l, p) - PHI(l, w_) - KE(l, w_)) / dx + visc * lap / (dx * dx) + EX(l, 0, p, w_, uu, vbar));
+    if (l == 2 && shear != vec2(0.0)) o.x -= dt * (shear.x * (U(l, cl(p + ivec2(1, 0))) - U(l, w_)) + shear.y * (U(l, cl(p + ivec2(0, 1))) - U(l, cl(p - ivec2(0, 1))))) / (2.0 * dx);
+    if (l < 2 && seedS > 0.0) { float c = float(n) / 2.0; vec2 X = vec2((float(p.x) - c) * dx, (float(p.y) + 0.5 - c) * dx); float r = length(X) + 1.0; vec2 t = vec2(-X.y, X.x) / r; o.x += dt * max(0.0, seedS * seedWind(r) - (uu * t.x + vbar * t.y)) / tauSeed * t.x; }
   }
   if (p.y > 0) {
     ivec2 s_ = p - ivec2(0, 1);
@@ -78,6 +83,8 @@ vec2 mom(int l, ivec2 p, float visc){
     float zeta = 0.5 * (Z(l, p) + Z(l, cl(p + ivec2(1, 0)))), vv = V(l, p);
     float lap = V(l, cl(p + ivec2(1, 0))) + V(l, cl(p - ivec2(1, 0))) + V(l, cl(p + ivec2(0, 1))) + V(l, s_) - 4.0 * vv;
     o.y = vv + dt * (-(f + zeta) * ubar - (PHI(l, p) + KE(l, p) - PHI(l, s_) - KE(l, s_)) / dx + visc * lap / (dx * dx) + EX(l, 1, p, s_, vv, ubar));
+    if (l == 2 && shear != vec2(0.0)) o.y -= dt * (shear.x * (V(l, cl(p + ivec2(1, 0))) - V(l, cl(p - ivec2(1, 0)))) + shear.y * (V(l, cl(p + ivec2(0, 1))) - V(l, s_))) / (2.0 * dx);
+    if (l < 2 && seedS > 0.0) { float c = float(n) / 2.0; vec2 X = vec2((float(p.x) + 0.5 - c) * dx, (float(p.y) - c) * dx); float r = length(X) + 1.0; vec2 t = vec2(-X.y, X.x) / r; o.y += dt * max(0.0, seedS * seedWind(r) - (ubar * t.x + vv * t.y)) / tauSeed * t.y; }
   }
   return o * sponge(p);
 }
@@ -124,16 +131,20 @@ void main(){
   vec4 t1 = texelFetch(T1, p, 0), b = texelFetch(B, p, 0), a0 = texelFetch(A0, p, 0);
   float w = b.r, Q = b.g, wup = max(0.0, w), wdn = max(0.0, -w);
   float a1 = t1.b + dt * (-flux(1, p) - (Q - wup) - wdn - t1.b / tauRad);
-  float a2 = t1.a + dt * (-flux(2, p) + Q / eps - t1.a / tauRad);
+  float a2 = t1.a + dt * (-flux(2, p) - (shear.x * (texelFetch(T1, cl(p + ivec2(1, 0)), 0).a - texelFetch(T1, cl(p - ivec2(1, 0)), 0).a) + shear.y * (texelFetch(T1, cl(p + ivec2(0, 1)), 0).a - texelFetch(T1, cl(p - ivec2(0, 1)), 0).a)) / (2.0 * dx) + Q / eps - t1.a / tauRad);
   float uc = 0.5 * (a0.r + (p.x < n - 1 ? texelFetch(A0, p + ivec2(1, 0), 0).r : 0.0));
   float vc = 0.5 * (a0.g + (p.y < n - 1 ? texelFetch(A0, p + ivec2(0, 1), 0).g : 0.0));
   float spd = length(vec2(uc, vc));
   float t0 = TH(p), dtx = 0.5 * (TH(p + ivec2(1, 0)) - TH(p - ivec2(1, 0))), dty = 0.5 * (TH(p + ivec2(0, 1)) - TH(p - ivec2(0, 1)));
   float lap = TH(p + ivec2(1, 0)) + TH(p - ivec2(1, 0)) + TH(p + ivec2(0, 1)) + TH(p - ivec2(0, 1)) - 4.0 * t0;
-  float phi1 = g * (t1.b + eps * t1.a), full = thB0 + t0;
-  float th = t0 + dt * (-(uc * dtx + vc * dty) / dx + wdn * (thE1 - full) / h0 + ce * (spd + 1.0) * (thS0 - dThS * phi1 - full) / h0 + nuB * lap / (dx * dx));
+  float phi1 = g * (t1.b + eps * t1.a), full = thB0 + t0, sst = texelFetch(T2, p, 0).a;
+  float th = t0 + dt * (-(uc * dtx + vc * dty) / dx + wdn * (thE1 - full) / h0 + ce * (spd + 1.0) * (thS0 + sst - dThS * phi1 - full) / h0 + nuB * lap / (dx * dx));
+  #define SS(q) texelFetch(T2, cl(q), 0).a
+  float nsst = sst + dt * (-cw * spd * spd * spd / mld - sst / tauSea
+    + (steer.x > 0.0 ? steer.x * (SS(p + ivec2(1, 0)) - sst) : steer.x * (sst - SS(p - ivec2(1, 0)))) / dx + (steer.y > 0.0 ? steer.y * (SS(p + ivec2(0, 1)) - sst) : steer.y * (sst - SS(p - ivec2(0, 1)))) / dx);
+  { float c = float(n) / 2.0; vec2 X = vec2((float(p.x) + 0.5 - c) * dx, (float(p.y) + 0.5 - c) * dx); for (int k = 0; k < 16; k++) { if (pt[k].z != 0.0) { vec2 d = X - pt[k].xy; th += dt * pt[k].z * exp(-dot(d, d) / (patchR * patchR)); } } }
   if (open_ > 0.5) { float k = sponge(p); a1 *= k; a2 *= k; }
-  o = vec4(a1, a2, th, 0.0);
+  o = vec4(a1, a2, th, nsst);
 }`;
 
   // Pass D: remove two-grid-point ripple (del-4) from the new winds and heat, then blend with the
@@ -154,10 +165,56 @@ void main(){
   vec4 s0 = texelFetch(S0, p, 0), s1 = texelFetch(S1, p, 0), s2 = texelFetch(S2, p, 0);
   o0 = wa * s0 + wb * a0;
   o1 = wa * s1 + wb * vec4(a1.rg, c.rg);
-  o2 = vec4(wa * s2.r + wb * c.b, wa * s2.g + wb * b.g, b.r, b.b);
+  o2 = vec4(wa * s2.r + wb * c.b, wa * s2.g + wb * b.g, b.r, wa * s2.a + wb * c.a);
 }`;
 
-  const PARAMS = ['dx', 'dt', 'g', 'eps', 'f', 'h0', 'H1', 'H2', 'cd', 'ce', 'mu', 'nu', 'nuB', 'thE1', 'thE2', 'thB0', 'dThS', 'beta', 'tauRad', 'tauC', 'nu4'];
+  // Cloud: two tracers carried by the model's own winds (semi-Lagrangian). Rain makes cloud; low cloud
+  // rides the lower layer's wind, high cloud the upper layer's outflow; both thin out with time.
+  // It is a picture of where the model's rain has been carried, and feeds nothing back.
+  const FS_CLOUD = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D Cl, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi; out vec4 o;
+vec4 F(sampler2D T, vec2 g){ vec2 b = floor(g), f = g - b; ivec2 p = ivec2(b), hi = ivec2(n - 1);
+  return mix(mix(texelFetch(T, clamp(p, ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 0), ivec2(0), hi), 0), f.x),
+             mix(texelFetch(T, clamp(p + ivec2(0, 1), ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 1), ivec2(0), hi), 0), f.x), f.y); }
+void main(){
+  vec2 m = vec2(textureSize(Cl, 0)), uv = gl_FragCoord.xy / m, g = uv * float(n);
+  // Winds sit on cell faces: x winds at (i, j + 1/2), y winds at (i + 1/2, j).
+  vec4 ax = F(T0, g - vec2(0.0, 0.5)), ay = F(T0, g - vec2(0.5, 0.0));
+  vec4 bx = F(T1, g - vec2(0.0, 0.5)), by = F(T1, g - vec2(0.5, 0.0));
+  vec2 lo = vec2(ax.b, ay.a), hi = vec2(bx.r, by.g) + shear;
+  float L = float(n) * dx;
+  float cl = texture(Cl, uv - lo * dtT / L).r, ch = texture(Cl, uv - hi * dtT / L).g;
+  float rain = max(0.0, F(T2, g - 0.5).g);
+  float edge = 1.0 - smoothstep(0.84, 0.98, 2.0 * length(uv - 0.5));
+  o = vec4((cl * exp(-dtT / tauLo) + dtT * kLo * rain) * edge, (ch * exp(-dtT / tauHi) + dtT * kHi * rain) * edge, 0.0, 1.0);
+}`;
+
+  // The picture, as from above: sea, wind sheen on it, low cloud, high cloud lit from one side.
+  const FS_DRAW = `#version 300 es
+precision highp float; precision highp sampler2D;
+uniform sampler2D Cl, T0; uniform int n; uniform vec2 res, off; uniform float view, radius; uniform vec3 cSea, cCloud, cSheen; out vec4 o;
+float Hc(vec2 uv){ vec4 c = texture(Cl, uv); return c.r + 1.6 * c.g; }
+void main(){
+  vec2 uv = 0.5 + (gl_FragCoord.xy - 0.5 * res - off) / (2.0 * radius) * view;
+  vec3 col = cSea;
+  if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
+    vec2 g = uv * float(n) - 0.5, b = floor(g), f = g - b; ivec2 p = ivec2(b), hi = ivec2(n - 1);
+    #define SP(q) length(texelFetch(T0, clamp(q, ivec2(0), hi), 0).rg)
+    float wind = mix(mix(SP(p), SP(p + ivec2(1, 0)), f.x), mix(SP(p + ivec2(0, 1)), SP(p + ivec2(1, 1)), f.x), f.y);
+    col = mix(col, cSheen, 0.55 * pow(clamp(wind / 60.0, 0.0, 1.0), 0.8));
+    vec4 c = texture(Cl, uv);
+    float e = 1.5 / float(textureSize(Cl, 0).x);
+    vec2 grad = vec2(Hc(uv + vec2(e, 0.0)) - Hc(uv - vec2(e, 0.0)), Hc(uv + vec2(0.0, e)) - Hc(uv - vec2(0.0, e)));
+    float light = clamp(0.78 + 0.9 * dot(grad, normalize(vec2(-1.0, 1.0))), 0.45, 1.0);
+    float lo = 1.0 - exp(-1.3 * c.r), hc = 1.0 - exp(-1.8 * c.g);
+    col = mix(col, cCloud * 0.80 * light, 0.9 * lo);
+    col = mix(col, cCloud * light, hc);
+  }
+  o = vec4(col, 1.0);
+}`;
+
+  const PARAMS = ['dx', 'dt', 'g', 'eps', 'f', 'h0', 'H1', 'H2', 'cd', 'ce', 'mu', 'nu', 'nuB', 'thE1', 'thE2', 'thB0', 'dThS', 'beta', 'tauRad', 'tauC', 'nu4', 'tauSeed', 'vSeed', 'rSeed', 'cw', 'tauSea', 'patchR', 'thS0', 'seedS', 'mld'];
 
   /**
    * gl: a WebGL2 context. S: a state made by storm2d.create (its P and its arrays are the start).
@@ -173,7 +230,7 @@ void main(){
     const fbo = (ts) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); ts.forEach((t, k) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + k, gl.TEXTURE_2D, t, 0)); gl.drawBuffers(ts.map((_, k) => gl.COLOR_ATTACHMENT0 + k)); return f; };
     const pack = (a, b, c, d, off) => { const o = new Float32Array(4 * N); for (let q = 0; q < N; q++) { o[4 * q] = a[q] - off[0]; o[4 * q + 1] = b[q] - off[1]; o[4 * q + 2] = c[q] - off[2]; o[4 * q + 3] = d[q] - off[3]; } return o; };
     const set = (d) => { const t = d ? d.map(tex) : [tex(), tex(), tex()]; return { t, f: fbo(t) }; };
-    let cur = set([pack(S.ub, S.vb, S.u1, S.v1, [0, 0, 0, 0]), pack(S.u2, S.v2, S.h1, S.h2, [0, 0, P.H1, P.H2]), pack(S.thB, S.Q, S.w, S.eta, [P.thB0, 0, 0, 0])]);
+    let cur = set([pack(S.ub, S.vb, S.u1, S.v1, [0, 0, 0, 0]), pack(S.u2, S.v2, S.h1, S.h2, [0, 0, P.H1, P.H2]), pack(S.thB, S.Q, S.w, S.sst, [P.thB0, 0, 0, 0])]);
     let alt = set(), start = set();
     const A = [tex(), tex()], fA = fbo(A), B = tex(), fB = fbo([B]), C = tex(), fC = fbo([C]);
     const pMom = prog(FS_MOM), pRain = prog(FS_RAIN), pMass = prog(FS_MASS), pFilt = prog(FS_FILT), pCopy = prog(`#version 300 es
@@ -183,16 +240,28 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    // Cloud tracers: a finer half-float texture, advanced every CLOUD_EVERY steps.
+    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 3);
+    const ctex = () => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, m, m, 0, gl.RGBA, gl.HALF_FLOAT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return x; };
+    let cl = { t: ctex() }, cl2 = { t: ctex() }; cl.f = fbo([cl.t]); cl2.f = fbo([cl2.t]);
+    for (const c of [cl, cl2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    const pCloud = prog(FS_CLOUD), pDraw = prog(FS_DRAW);
+    let count = 0;
     let t = S.t || 0;
-    function run(p, target, texs, extra, sea) {
-      gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, n, n);
-      gl.uniform1i(gl.getUniformLocation(p, 'n'), n);
-      for (const k of PARAMS) gl.uniform1f(gl.getUniformLocation(p, k), P[k] || 0);
-      gl.uniform1f(gl.getUniformLocation(p, 'thS0'), sea == null ? P.thS0 : sea);
-      gl.uniform1f(gl.getUniformLocation(p, 'open_'), P.open ? 1 : 0);
-      for (const k in (extra || {})) gl.uniform1f(gl.getUniformLocation(p, k), extra[k]);
+    const locs = new Map();
+    const loc = (p, k) => { let m = locs.get(p); if (!m) locs.set(p, (m = {})); return k in m ? m[k] : (m[k] = gl.getUniformLocation(p, k)); };
+    const ptBuf = new Float32Array(48), ZERO = [0, 0], vec = { shear: ZERO, steer: ZERO };
+    function run(p, target, texs, extra, V, w, h) {
+      gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w || n, h || n);
+      gl.uniform1i(loc(p, 'n'), n);
+      for (const k of PARAMS) gl.uniform1f(loc(p, k), (V || P)[k] || 0);
+      gl.uniform1f(loc(p, 'open_'), P.open ? 1 : 0);
+      if (loc(p, 'pt[0]')) gl.uniform3fv(loc(p, 'pt[0]'), ptBuf);
+      if (loc(p, 'shear')) gl.uniform2f(loc(p, 'shear'), vec.shear[0], vec.shear[1]);
+      if (loc(p, 'steer')) gl.uniform2f(loc(p, 'steer'), vec.steer[0], vec.steer[1]);
+      for (const k in (extra || {})) gl.uniform1f(loc(p, k), extra[k]);
       let u = 0;
-      for (const k in texs) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, texs[k]); gl.uniform1i(gl.getUniformLocation(p, k), u); u++; }
+      for (const k in texs) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, texs[k]); gl.uniform1i(loc(p, k), u); u++; }
       gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     // One forward step from `cur` into `alt`, blended with `start` by (wa, wb); then swap.
@@ -204,14 +273,41 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       run(pFilt, alt.f, { A0: A[0], A1: A[1], C, B, S0: start.t[0], S1: start.t[1], S2: start.t[2] }, { wa, wb }, sea);
       const s = cur; cur = alt; alt = s;
     }
-    function step(sea) {
+    /** `drive`: the sea's heat (K) or the same object storm2d.step takes. */
+    function step(drive) {
+      const D = drive == null ? {} : typeof drive === 'number' ? { sea: drive } : drive;
+      const sea = Object.assign({}, P, { thS0: D.sea == null ? P.thS0 : D.sea, seedS: D.seed || 0 });
+      for (const k in D) if (typeof D[k] === 'number' && k in P && k !== 'n' && k !== 'dx' && k !== 'dt') sea[k] = D[k];
+      vec.shear = D.shear || ZERO; vec.steer = D.steer || ZERO;
+      ptBuf.fill(0); (D.patches || []).slice(0, 16).forEach((q, k) => { ptBuf[3 * k] = q.x; ptBuf[3 * k + 1] = q.y; ptBuf[3 * k + 2] = q.a; });
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       run(pCopy, start.f, { S0: cur.t[0], S1: cur.t[1], S2: cur.t[2] });
       stage(0, 1, sea); stage(0.75, 0.25, sea); stage(1 / 3, 2 / 3, sea);
       t += P.dt;
+      if (++count % CLOUD_EVERY === 0) {
+        run(pCloud, cl2.f, { Cl: cl.t, T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 36000, kLo: P.kLo || 5e-5, kHi: P.kHi || 2e-5 }, sea, m, m);
+        const x = cl; cl = cl2; cl2 = x;
+      }
     }
+    /**
+     * Draw the storm to the canvas. o.view: share of the model's width shown across the circle of
+     * `radius` pixels (1 = all of it); o.off: pixel offset; colours are linear-ish sRGB 0..1 triples.
+     */
+    function draw(o) {
+      o = o || {};
+      const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+      gl.useProgram(pDraw); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
+      gl.uniform1i(loc(pDraw, 'n'), n); gl.uniform2f(loc(pDraw, 'res'), W, H);
+      gl.uniform2f(loc(pDraw, 'off'), (o.off || [0, 0])[0], (o.off || [0, 0])[1]);
+      gl.uniform1f(loc(pDraw, 'view'), o.view || 0.8); gl.uniform1f(loc(pDraw, 'radius'), o.radius || Math.min(W, H) / 2);
+      gl.uniform3fv(loc(pDraw, 'cSea'), o.sea || [0.027, 0.082, 0.137]); gl.uniform3fv(loc(pDraw, 'cCloud'), o.cloud || [0.96, 0.975, 0.985]); gl.uniform3fv(loc(pDraw, 'cSheen'), o.sheen || [0.10, 0.42, 0.50]);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cl.t); gl.uniform1i(loc(pDraw, 'Cl'), 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cur.t[0]); gl.uniform1i(loc(pDraw, 'T0'), 1);
+      gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    function destroy() { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }
     function read() {
-      const out = { t, P }, names = [['ub', 'vb', 'u1', 'v1'], ['u2', 'v2', 'h1', 'h2'], ['thB', 'Q', 'w', 'eta']], off = [[0, 0, 0, 0], [0, 0, P.H1, P.H2], [P.thB0, 0, 0, 0]];
+      const out = { t, P }, names = [['ub', 'vb', 'u1', 'v1'], ['u2', 'v2', 'h1', 'h2'], ['thB', 'Q', 'w', 'sst']], off = [[0, 0, 0, 0], [0, 0, P.H1, P.H2], [P.thB0, 0, 0, 0]];
       gl.bindFramebuffer(gl.FRAMEBUFFER, cur.f);
       for (let k = 0; k < 3; k++) {
         const px = new Float32Array(4 * N); gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.readPixels(0, 0, n, n, gl.RGBA, gl.FLOAT, px);
@@ -219,7 +315,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       }
       return out;
     }
-    return { P, step, read, tex: () => cur.t, time: () => t };
+    return { P, step, draw, read, destroy, tex: () => cur.t, time: () => t };
   }
 
   return { create };
