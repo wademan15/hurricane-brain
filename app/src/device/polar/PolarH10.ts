@@ -8,6 +8,7 @@ import type { DeviceInput } from '../types';
 import { DeviceSlot } from '../types';
 import { BATTERY_LEVEL, BATTERY_SERVICE, HEART_RATE_MEASUREMENT, HEART_RATE_SERVICE } from './hrm';
 import { ChestStrapPipeline } from './pipeline';
+import { PMD_CONTROL_UUID, PMD_DATA_UUID, PMD_SERVICE, PMD_START_ECG } from './pmd';
 
 export interface PolarH10Options extends BleSourceOptions {
   /** Only list devices whose name starts with "Polar". Default false (any heart rate strap). */
@@ -23,7 +24,7 @@ export class PolarH10 extends BleSource {
   static requestOptions(polarOnly = false): RequestDeviceOptions {
     return {
       filters: polarOnly ? [{ namePrefix: 'Polar', services: [HEART_RATE_SERVICE] }] : [{ services: [HEART_RATE_SERVICE] }],
-      optionalServices: [BATTERY_SERVICE],
+      optionalServices: [BATTERY_SERVICE, PMD_SERVICE],
     };
   }
 
@@ -55,5 +56,24 @@ export class PolarH10 extends BleSource {
       // battery service is optional
     }
     await this.subscribe(hrm, true);
+    await this.startEcg(server);
+  }
+
+  /**
+   * Polar straps only: start the raw ECG stream (PMD service) for the calibration recorder.
+   * Optional: any failure (another strap, an older firmware, the stream already taken by
+   * another app) leaves the heart rate link as it is.
+   */
+  private async startEcg(server: BluetoothRemoteGATTServer): Promise<void> {
+    try {
+      const pmd = await server.getPrimaryService(PMD_SERVICE);
+      const cp = await pmd.getCharacteristic(PMD_CONTROL_UUID);
+      const data = await pmd.getCharacteristic(PMD_DATA_UUID);
+      await this.subscribe(cp, false);
+      await this.subscribe(data, false);
+      await cp.writeValueWithResponse(PMD_START_ECG);
+    } catch (e) {
+      console.info('Chest strap ECG stream not started:', String(e));
+    }
   }
 }

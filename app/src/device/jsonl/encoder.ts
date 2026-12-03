@@ -33,6 +33,7 @@ import {
 import { athenaEegNames, athenaOpticsNames, CLASSIC_EEG_CHARS, CLASSIC_EEG_NAMES, MuseChar } from '../muse/constants';
 import { ControlAccumulator, decodeResponseFragment } from '../muse/control';
 import { HEART_RATE_MEASUREMENT, parseHeartRateMeasurement } from '../polar/hrm';
+import { ECG_RATE_HZ, PMD_CONTROL, PMD_DATA, parseEcgFrame } from '../polar/pmd';
 
 /**
  * Recorder derived contact thresholds (spec section 14, "Recorder derived contact"). Provisional;
@@ -197,6 +198,15 @@ export class MuseJsonlEncoder {
     const tMs = this.tMs(input.tUs);
     if (input.type === 'link') {
       this.out({ type: 'ble', t_ms: tMs, device: 'strap', event: input.state === 'connected' ? 'connect' : 'disconnect', detail: input.config?.name ?? 'chest strap' });
+      return;
+    }
+    if (input.char === PMD_DATA) {
+      const e = parseEcgFrame(input.bytes);
+      if (e) this.out({ type: 'ecg', t_ms: tMs, fs_hz: ECG_RATE_HZ, sensor_ns: e.sensorNs, uv: e.uv });
+      return;
+    }
+    if (input.char === PMD_CONTROL) {
+      this.out({ type: 'control', t_ms: tMs, device: 'strap', hex: Array.from(input.bytes, (b) => b.toString(16).padStart(2, '0')).join('') });
       return;
     }
     if (input.char !== HEART_RATE_MEASUREMENT) return;

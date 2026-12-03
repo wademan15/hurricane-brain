@@ -106,6 +106,23 @@ describe('muse.jsonl encoder', () => {
     expect(recs[0]).toMatchObject({ device: 'strap', event: 'connect', detail: 'Polar H10 1234' });
     expect(recs[1]).toEqual({ type: 'rr', t_ms: 2000, hr_bpm: 64, contact: true, rr_raw: [958, 1000], rr_ms: [935.547, 976.563] });
   });
+
+  it('writes the Polar ECG stream as ecg lines in microvolts', () => {
+    // type 0 (ECG), timestamp 2^60 + 5 ns, frame type 0, samples 100, -2, 8388607
+    const ts = (1n << 60n) + 5n;
+    const head = [0x00, ...Array.from({ length: 8 }, (_, i) => Number((ts >> BigInt(8 * i)) & 0xffn)), 0x00];
+    const s24 = (v: number) => { const u = v < 0 ? v + 0x1000000 : v; return [u & 0xff, (u >> 8) & 0xff, (u >> 16) & 0xff]; };
+    const bytes = new Uint8Array([...head, ...s24(100), ...s24(-2), ...s24(8388607)]);
+    const recs = encodeAll([
+      { type: 'raw', slot: DeviceSlot.CHEST_STRAP, char: 0x5c81, tUs: 500_000, bytes: new Uint8Array([0xf0, 0x02, 0x00, 0x00, 0x00]) },
+      { type: 'raw', slot: DeviceSlot.CHEST_STRAP, char: 0x5c82, tUs: 3_000_000, bytes },
+      { type: 'raw', slot: DeviceSlot.CHEST_STRAP, char: 0x5c82, tUs: 3_100_000, bytes: new Uint8Array([0x02, ...head.slice(1)]) },
+    ]);
+    expect(recs).toEqual([
+      { type: 'control', t_ms: 500, device: 'strap', hex: 'f002000000' },
+      { type: 'ecg', t_ms: 3000, fs_hz: 130, sensor_ns: ts.toString(), uv: [100, -2, 8388607] },
+    ]);
+  });
 });
 
 describe('calibration protocols', () => {

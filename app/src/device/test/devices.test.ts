@@ -147,7 +147,7 @@ describe('PolarH10 over a fake Web Bluetooth stack', () => {
     const dev = new PolarH10({ clock, bluetooth: bt, timers, now: () => timers.now });
     const got = collect(dev);
     await dev.start();
-    expect(bt.requests[0]).toEqual({ filters: [{ services: [0x180d] }], optionalServices: [0x180f] });
+    expect(bt.requests[0]).toEqual({ filters: [{ services: [0x180d] }], optionalServices: [0x180f, 'fb005c80-02e7-f387-1cad-8acd2d8df0c8'] });
     expect(got.battery[0]).toMatchObject({ percent: 88 });
     await timers.advance(2000);
     s.hrm.notify(encodeHrm({ bpm: 60, contact: true, rrRaw: [1024] }));
