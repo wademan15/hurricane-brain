@@ -137,7 +137,6 @@ export const BRAIN_HEART: Program = program({
   evidence: { grade: 'B-C', summary: 'Each part is established on its own (alpha Grade B, resonance breathing Grade A). Whether training them together adds anything, and brain-heart coupling, are research questions (Grade C).', sources: ['Zaccaro et al. 2018', 'Lehrer and Gevirtz 2014', 'Klimesch 2018'] },
   experimental: false,
   requires: { eeg: true, heart: 'required', signature: false, anchor: false, recommendedHeadsets: ['polar_h10'] },
-  unlock: { afterProgram: 'hrv_resonance_breathing', level: 2 },
   targets: [
     { id: 'alpha', label: 'Alpha', source: 'field', field: F.alphaT, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } },
     { id: 'resonance', label: 'Heart resonance', source: 'field', field: F.resStrength, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.4 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } },
