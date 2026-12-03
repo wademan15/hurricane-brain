@@ -39,7 +39,7 @@ pub fn params_json() -> Value {
 
 const HEART_FIELDS: [&str; 13] = ["hr_bpm", "rmssd_ms", "sdnn_ms", "lf_power", "hf_power", "resonance_hz", "resonance_strength", "coherence.score", "coherence.peak_hz", "breath_bpm", "pacer_adherence", "rsa_bpm", "hrv_clean_s"];
 
-/// Link metrics looked up by name tokens in `heart.link` (all tokens must appear in the path).
+/// Link metrics looked up by name tokens in link frames (all tokens must appear in the path).
 const LINK_NAMED: [(&str, &[&str]); 10] = [
     ("Mayer 0.1 Hz concentration", &["mayer"]),
     ("LF/HF golden score", &["golden"]),
@@ -360,11 +360,13 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
     j.insert("coupling".into(), json!({ "source": "engine heart.coupling", "entries": cj }));
 
     // ---- link block (engine, when present) ----
-    md.push_str("\n### Brain-heart link measures (engine `heart.link`)\n\n");
-    let has_link = heart_all.iter().any(|f| f.get("link").is_some());
+    md.push_str("\n### Brain-heart link measures (engine link frames)\n\n");
+    let link_all = frames::link_sources(&s.main.frames);
+    let link_block = |b: &Block| -> Vec<&Value> { link_all.iter().copied().filter(|f| frames::t(f) >= b.t0 && frames::t(f) < b.t1).collect() };
+    let has_link = link_all.iter().any(|f| f.get("link").is_some());
     let mut lj = Map::new();
     if !has_link {
-        let why = frames::absent("heart.link");
+        let why = frames::absent("link frames");
         let _ = writeln!(md, "{why}: Mayer concentration, LF/HF golden score, ULF direct and envelope, PLV, power factor, coherence, g_IMU, combined index and SST are reported here once it does. The existing equivalents are the coherence, resonance and coupling rows above.\n");
         for (name, _) in LINK_NAMED {
             lj.insert(name.into(), json!({ "why": why }));
@@ -377,7 +379,7 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
         md.push('\n');
         // All leaf paths seen.
         let mut paths: Vec<String> = Vec::new();
-        for f in &heart_all {
+        for f in &link_all {
             if let Some(l) = f.get("link") {
                 let mut lv = Vec::new();
                 leaves(l, "link", &mut lv);
@@ -391,7 +393,7 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
         paths.sort();
         for (name, toks) in LINK_NAMED {
             let Some(path) = paths.iter().find(|pth| toks.iter().all(|t| pth.to_ascii_lowercase().contains(t))) else {
-                let why = frames::absent(&format!("heart.link.{}", toks.join("_")));
+                let why = frames::absent(&format!("link.{}", toks.join("_")));
                 let _ = writeln!(md, "| {name} | {why} | {} |", vec![""; blocks.len()].join(" | "));
                 lj.insert(name.into(), json!({ "why": why }));
                 continue;
@@ -399,19 +401,19 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
             let mut per = Map::new();
             let mut cells = Vec::new();
             for b in &blocks {
-                let v: Vec<f64> = block_frames(s, b).iter().filter_map(|f| get(f, path).and_then(measured)).collect();
+                let v: Vec<f64> = link_block(b).iter().filter_map(|f| get(f, path).and_then(measured)).collect();
                 cells.push(fmt(median(&v)));
                 per.insert(b.name.clone(), num(median(&v)));
             }
-            let _ = writeln!(md, "| {name} | `heart.{path}` | {} |", cells.join(" | "));
-            lj.insert(name.into(), json!({ "path": format!("heart.{path}"), "median_by_block": per }));
+            let _ = writeln!(md, "| {name} | `{path}` | {} |", cells.join(" | "));
+            lj.insert(name.into(), json!({ "path": format!("{path}"), "median_by_block": per }));
         }
         // Everything else under link, for completeness.
         let mut all = Map::new();
         for pth in &paths {
             let mut per = Map::new();
             for b in &blocks {
-                let v: Vec<f64> = block_frames(s, b).iter().filter_map(|f| get(f, pth).and_then(measured)).collect();
+                let v: Vec<f64> = link_block(b).iter().filter_map(|f| get(f, pth).and_then(measured)).collect();
                 per.insert(b.name.clone(), num(median(&v)));
             }
             all.insert(pth.clone(), Value::Object(per));
@@ -450,7 +452,8 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
     // ---- SST ----
     md.push_str("### SST thermal inertia trace\n\n");
     let mut sst_path: Option<String> = None;
-    'outer: for f in &heart_all {
+    let sst_src = frames::link_sources(&s.main.frames);
+    'outer: for f in &sst_src {
         let mut lv = Vec::new();
         leaves(f, "", &mut lv);
         for (pth, _) in lv {
@@ -462,12 +465,12 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
     }
     match sst_path {
         None => {
-            let why = frames::absent("heart.link SST value");
+            let why = frames::absent("link SST value");
             let _ = writeln!(md, "{why}.\n");
             j.insert("sst".into(), json!({ "why": why }));
         }
         Some(path) => {
-            let pts: Vec<(f64, f64)> = heart_all.iter().filter_map(|f| get(f, &path).and_then(measured).map(|v| (frames::t(f), v))).collect();
+            let pts: Vec<(f64, f64)> = sst_src.iter().filter_map(|f| get(f, &path).and_then(measured).map(|v| (frames::t(f), v))).collect();
             let mut trace = Vec::new();
             let mut next = f64::NEG_INFINITY;
             for (t, v) in &pts {
@@ -478,8 +481,8 @@ pub fn run(s: Option<&Session>) -> (Value, String) {
             }
             let t: Vec<f64> = pts.iter().map(|x| x.0 / 60.0).collect();
             let v: Vec<f64> = pts.iter().map(|x| x.1).collect();
-            let _ = writeln!(md, "`heart.{path}` (engine), every {SST_TRACE_EVERY_S} s: {}. Slope {} per min.\n", trace.iter().map(|x| format!("{}: {}", fmtv(&x[0]), fmtv(&x[1]))).collect::<Vec<_>>().join(", "), fmt(slope(&t, &v)));
-            j.insert("sst".into(), json!({ "source": format!("engine heart.{path}"), "trace": trace, "slope_per_min": num(slope(&t, &v)) }));
+            let _ = writeln!(md, "`{path}` (engine), every {SST_TRACE_EVERY_S} s: {}. Slope {} per min.\n", trace.iter().map(|x| format!("{}: {}", fmtv(&x[0]), fmtv(&x[1]))).collect::<Vec<_>>().join(", "), fmt(slope(&t, &v)));
+            j.insert("sst".into(), json!({ "source": format!("engine {path}"), "trace": trace, "slope_per_min": num(slope(&t, &v)) }));
         }
     }
     (Value::Object(j), md)
