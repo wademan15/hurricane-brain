@@ -6,7 +6,7 @@ import type { DepthResults } from '../depth/session';
 import type { Frame } from '../engine/frames';
 import { heartExtras, mv, type MindSummary, type SessionType } from '../mind';
 import type { CascadeEvent } from '../storage/types';
-import { RESULTS_SCHEMA, type AlignmentResults, type BodyResults, type BreathResults, type FocusResults, type HeartResults, type MindResults, type ProgressTotals, type Reflection, type SessionResults, type Spo2Results } from './types';
+import { RESULTS_SCHEMA, type AlignmentResults, type BodyResults, type BreathResults, type FocusResults, type HeartResults, type MindResults, type ProgressTotals, type Reflection, type SessionResults, type Spo2Results, type TargetResults } from './types';
 
 /** Breath harmony band edges (Muse's published bands). */
 export const HARMONY_BANDS = { medium: 0.5, high: 0.9 } as const;
@@ -229,6 +229,7 @@ export function buildSessionResults(args: {
   collector: ResultsCollector | null;
   cascadeEvents?: readonly CascadeEvent[] | null;
   depth?: DepthResults | null;
+  target?: TargetResults | null;
 }): SessionResults {
   const { meta } = args;
   const secs = args.collector ? args.collector.samples(meta.tEnd) : [];
@@ -246,6 +247,7 @@ export function buildSessionResults(args: {
     focus: focusResults(secs, args.collector?.counts),
     spo2: spo2Results(secs),
     depth: args.depth ?? null,
+    target: args.target ?? null,
   };
   return { ...base, totals: totalsOf(base) };
 }
@@ -282,6 +284,6 @@ export function makeReflection(feeling: number | null, writtenAt: string): Refle
 
 /** Defaults for records written by an older schema (none yet). Safe to run twice. */
 export function normalizeResults(r: SessionResults): SessionResults {
-  const base = { ...r, reflection: r.reflection ?? null, alignment: r.alignment ?? null, mind: r.mind ?? null, heart: r.heart ?? null, body: r.body ?? null, breath: r.breath ?? null, focus: r.focus ?? null, spo2: r.spo2 ?? null, depth: r.depth ?? null };
+  const base = { ...r, reflection: r.reflection ?? null, alignment: r.alignment ?? null, mind: r.mind ?? null, heart: r.heart ?? null, body: r.body ?? null, breath: r.breath ?? null, focus: r.focus ?? null, spo2: r.spo2 ?? null, depth: r.depth ?? null, target: r.target ?? null };
   return { ...base, totals: r.totals ?? totalsOf(base) };
 }

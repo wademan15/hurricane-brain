@@ -21,7 +21,8 @@ import { Ready } from './ui/screens/Ready';
 import { Results } from './ui/screens/Results';
 import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
-import { Sessions } from './ui/screens/Sessions';
+import { Train } from './ui/screens/Train';
+import { Lab } from './ui/screens/Lab';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
@@ -34,19 +35,30 @@ import { Coupling } from './ui/screens/Coupling';
 import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
-/** Five destinations on every screen size; each opens its first place, and the others sit in a tab row on top. */
-const NAV: { to: string; label: string; icon: string; places: { to: string; label: string }[] }[] = [
-  { to: 'home', label: 'Home', icon: 'home', places: [] },
-  { to: 'sessions', label: 'Train', icon: 'sessions', places: [{ to: 'sessions', label: 'Sessions' }, { to: 'programs', label: 'Programs' }, { to: 'sleep', label: 'Sleep' }, { to: 'sounds', label: 'Night sounds' }] },
-  { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'History' }] },
-  { to: 'discover', label: 'Explore', icon: 'discover', places: [{ to: 'discover', label: 'Discover' }, { to: 'heart', label: 'Heart' }, { to: 'coupling', label: 'Coupling' }, { to: 'signal', label: 'Signal' }, { to: 'depths', label: 'Depths' }, { to: 'signatures', label: 'Signatures' }, { to: 'sentic', label: 'Sentic' }] },
-  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }] },
+/**
+ * Four destinations on every screen size. Home: connect and go. Train: every way to practise,
+ * starting with one tile per state. Journey: progress and past sessions. You: settings, sounds,
+ * people, the lab instruments and Learn. Screens reached from inside a destination keep it lit
+ * and show a way back; only You and Journey have a tab row, because their places are peers.
+ */
+type NavItem = { to: string; label: string; icon: string; places: { to: string; label: string }[]; members: string[] };
+const NAV: NavItem[] = [
+  { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
+  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling'] },
+  { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'depths', 'heart', 'first-contact', 'fit'] },
 ];
-const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section)) ?? null;
+const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
+/** Where the back link of a screen inside a destination leads. */
+const BACK: Record<string, { to: string; label: string }> = {
+  sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
+  discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' }, coupling: { to: 'train', label: 'Train' },
+  signal: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' },
+};
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Sessions', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -136,8 +148,12 @@ export function App() {
     case 'session':
       screen = <Session navigate={navigate} />;
       break;
+    case 'train':
     case 'sessions':
-      screen = <Sessions navigate={navigate} />;
+      screen = <Train navigate={navigate} />;
+      break;
+    case 'lab':
+      screen = <Lab navigate={navigate} />;
       break;
     case 'ready':
       screen = <Ready navigate={navigate} />;
@@ -226,7 +242,10 @@ export function App() {
                 </div>
               </div>
             ) : null}
-            {!live && (groupOf(section)?.places.length ?? 0) > 1 ? (
+            {!live && BACK[section] && !(section === 'programs' && path[1]) && !(section === 'sleep' && path[1]) ? (
+              <a className="back-link" href={`#/${BACK[section].to}`}><span aria-hidden="true">‹</span> {BACK[section].label}</a>
+            ) : null}
+            {!live && (groupOf(section)?.places.length ?? 0) > 1 && groupOf(section)!.places.some((p) => p.to === section) ? (
               <nav className="place-tabs" aria-label={groupOf(section)!.label}>
                 {groupOf(section)!.places.map((p) => (
                   <a key={p.to} href={`#/${p.to}`} aria-current={section === p.to ? 'page' : undefined}>{p.label}</a>

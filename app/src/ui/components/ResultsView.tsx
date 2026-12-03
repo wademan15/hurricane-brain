@@ -4,6 +4,8 @@
  * "how refreshed" reflection. Pure layout over a SessionResults record. Every part that was not
  * measured says so; nothing is shown as zero in its place.
  */
+import { TRAIN_STATE_BY_KEY } from '../train/states';
+import type { SoundStateKey } from '../../audio/settings';
 import type { KeyRow } from '../../storage';
 import { AlignmentChart, hasAlignmentRows } from './AlignmentChart';
 import { useState, type ReactNode } from 'react';
@@ -94,6 +96,24 @@ function chanceOf(rows: KeyRow[] | null, col: 'phi_chance_a' | 'oct_chance_a'): 
   return a === null ? null : <small className="gem-ch">chance {a.toFixed(2)}</small>;
 }
 
+/** A training session's headline: how long the trained state held, and the longest unbroken stretch. */
+function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
+  const name = TRAIN_STATE_BY_KEY[t.state as SoundStateKey]?.name ?? t.state;
+  return (
+    <div className="target-hero" data-testid="target-result" data-info={`Time ${name.toLowerCase()} was measured as held: the same time its sound played. Longest is the longest unbroken stretch.`}>
+      <span className="target-name">{name}</span>
+      {t.measuredS > 0 ? (
+        <>
+          <strong className="target-held">{fmtDuration(t.heldS)}</strong>
+          <span className="target-sub">held · longest {fmtDuration(t.longestS)}</span>
+        </>
+      ) : (
+        <span className="target-sub">Not measured: the signal was not clear enough to read it.</span>
+      )}
+    </div>
+  );
+}
+
 export function SessionResultsView({ results: r, onReflect, rows = null }: { results: SessionResults; onReflect?: (v: number | null) => void; rows?: KeyRow[] | null }) {
   const m = r.mind;
   const cal = m?.calibration ?? null;
@@ -112,6 +132,7 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
       <section className="reward-hero" aria-labelledby="reward-title">
         <span className="eyebrow gold">{r.completed ? 'Session complete' : 'Session saved'}</span>
         <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
+        {r.target ? <TargetHero t={r.target} /> : null}
         {hasAlignmentRows(rows) ? <AlignmentChart rows={rows} /> : null}
         <dl className="reward-gems">
           {r.alignment ? (

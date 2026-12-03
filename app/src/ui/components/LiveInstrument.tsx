@@ -59,6 +59,8 @@ export interface LiveInstrumentProps {
   name: ReactNode;
   /** The elapsed time line, e.g. "2:31 of 10:00". */
   time: string;
+  /** A training session's target: its name leads the readout, with how long it has held (measured). */
+  target?: { name: string; holding: boolean; heldS: number; measured: boolean } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -158,7 +160,9 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
   const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
-  const st = stateOf(sig, p.tStart);
+  const st = p.target
+    ? { word: p.target.name, cls: p.target.holding ? 'target on' : 'target', sub: !p.target.measured ? 'Not measured yet' : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}` }
+    : stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   // The stage shows the vortex or the look's own picture; the choice is kept on this device.
   const [stage, setStageState] = useState<'vortex' | 'own'>(() => {
