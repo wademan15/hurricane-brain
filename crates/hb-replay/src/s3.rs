@@ -454,7 +454,7 @@ pub fn run(s: Option<&Session>, recs: &mut Vec<Value>) -> (Value, String) {
         if let Some(l) = f.get("link") {
             let mut lv = Vec::new();
             leaves(l, "link", &mut lv);
-            if let Some((pth, _)) = lv.into_iter().find(|(pth, _)| pth.to_ascii_lowercase().contains("g_imu")) {
+            if let Some((pth, _)) = lv.into_iter().find(|(pth, _)| { let l = pth.to_ascii_lowercase(); l.contains("imu_gate") || l.contains("g_imu") }) {
                 gimu_path = Some(pth);
                 break;
             }
