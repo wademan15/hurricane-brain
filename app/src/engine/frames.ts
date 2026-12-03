@@ -938,6 +938,10 @@ export interface CascadeFrame {
   emg_gate: Measured;
   aperiodic_exponent: Measured;
   aperiodic_offset: Measured;
+  /** Knee of the Lorentzian background (cascade_aperiodic "knee"); null for the straight line. */
+  aperiodic_knee_hz: Measured;
+  /** RMS of the background about the fit, dB. */
+  aperiodic_rms_db: Measured;
   peaks: CascadePeak[];
   iaf: Measured;
   golden: ChainScore;

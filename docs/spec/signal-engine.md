@@ -1027,6 +1027,9 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Cascade ladders, `cascade_ladder_a_hz`, `cascade_ladder_b_hz` | live alpha first; 7.29 Hz, 7.83 Hz | 9.2 |
 | Cascade chance: surrogates, redraw interval, `cascade_surrogates`, `cascade_chance_every` | 200; every 8 frames or when the peak count changes | 9.2 |
 | Cascade octave tiers: cycles for phase and amplitude, window, surrogates, `cascade_pac_cycles`, `cascade_pac_amp_cycles`, `cascade_pac_window_s`, `cascade_pac_surrogates` | 6, 1.5, 2 s, 40 | 9.2 |
+| Cascade 2nd-order spectrum chance placements, `cascade_ceps_lin_surrogates` | 64 (of `cascade_surrogates`) | 9.2 |
+| Cascade spectrum channels, `cascade_spectrum` | "all" (option "ears": TP9 and TP10 only, as FlameInMind's help describes) | 9.2 |
+| Cascade 1/f background model, `cascade_aperiodic`; knee full regrid every `cascade_knee_regrid` frames | "linear" (option "knee": Lorentzian, log10 P = a - log10(fk^chi + f^chi)); 16 | 9.2 |
 | Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
 | Brain-heart link window, `heart.link_window_s`; bands `link_lo_hz`..`link_hi_hz`, LF `link_lf_lo_hz`..`link_lf_hi_hz`, HF from `link_hf_lo_hz` | 64 s; 0.04 to 0.40, 0.07 to 0.13, 0.15 Hz | 13.1 |
 | Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |

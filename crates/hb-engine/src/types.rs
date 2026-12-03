@@ -917,6 +917,10 @@ pub struct CascadeFrame {
     /// 1/f fit: log10 power = offset - exponent log10 f.
     pub aperiodic_exponent: Measured,
     pub aperiodic_offset: Measured,
+    /// Knee frequency of the Lorentzian background (`cascade_aperiodic` = "knee"); null for the line.
+    pub aperiodic_knee_hz: Measured,
+    /// Weighted RMS of the background points about the fit, dB.
+    pub aperiodic_rms_db: Measured,
     pub peaks: Vec<CascadePeak>,
     pub iaf: Measured,
     pub golden: ChainScore,
