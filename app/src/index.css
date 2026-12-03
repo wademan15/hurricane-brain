@@ -133,7 +133,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .state-strip { display: flex; gap: 6px; flex-wrap: wrap; }
 .state-badge { flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--radius-md); border: 2px solid; font-size: 0.8rem; line-height: 1.2; }
 .state-badge .state-icon { width: 1.4em; height: 1.4em; margin: 0; }
-.state-badge.phi { --c: var(--gold); } .state-badge.oct { --c: var(--octave); } .state-badge.both { --c: var(--both); border-style: double; border-width: 4px; padding: 3px 8px; }
+.state-badge.phi { --c: var(--gold); } .state-badge.harm { --c: var(--gold); border-style: dashed; } .state-badge.oct { --c: var(--octave); } .state-badge.both { --c: var(--both); border-style: double; border-width: 4px; padding: 3px 8px; }
 .state-badge { border-color: var(--c); color: var(--c); background: transparent; }
 .state-badge.off { color: var(--live-dim); border-color: color-mix(in srgb, var(--c) 45%, transparent); }
 .state-badge.off .state-icon { color: var(--c); }

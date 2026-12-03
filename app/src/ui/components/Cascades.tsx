@@ -36,16 +36,40 @@ function StateBadge({ kind, status, forS, live }: { kind: Kind; status: StateSta
   );
 }
 
+/** Harmony beside the three states: lit while a golden triplet is measured as phase locked (spec 8.7). */
+function HarmonyBadge({ live, tStart }: { live: Live; tStart: number | null }) {
+  const f = live.slow;
+  const h = f?.harmony;
+  if (!f || !h) {
+    return (
+      <span className="state-badge harm off" data-testid="state-harm">
+        <StateIcon kind="harmony" />
+        <span><strong>Harmony</strong> <span className="nm">not measured<small>{live.slowStale ? reasonPlain('stale') : reasonPlain('no_frame')}</small></span></span>
+      </span>
+    );
+  }
+  const row = h.middle.locked ? h.middle : h.lower;
+  const since = row.locked && row.locked_since !== null ? (tStart !== null ? Math.max(row.locked_since, tStart) : row.locked_since) : null;
+  const building = !row.locked && (h.lower.state === 'building' || h.middle.state === 'building');
+  return (
+    <span className={`state-badge harm ${row.locked ? 'on' : 'off'}`} data-testid="state-harm">
+      <StateIcon kind="harmony" />
+      <span><strong>Harmony</strong> {row.locked ? `Locked ${fmtDuration(since !== null ? Math.max(0, f.t - since) : null)}` : building ? 'Building' : 'Not locked'}</span>
+    </span>
+  );
+}
+
 /** The pinned strip: the three states, each with its own icon and a filled badge while holding. */
 export function StateStrip({ live, tStart = null }: { live: Live; tStart?: number | null }) {
   const st = live.slow?.states;
   const sx = st ? statusesOf(st) : null;
   const ft = live.slow ? live.slow.t : null;
   return (
-    <div className="state-strip" role="group" aria-label="Golden ratio, octave, and both at once: holding or not">
+    <div className="state-strip" role="group" aria-label="Golden ratio, octave, both at once, and harmony: holding or not">
       <StateBadge kind="phi" status={sx ? sx.phi : null} forS={st ? holdInSession(st.phi.for_s, ft, tStart) : null} live={live} />
       <StateBadge kind="octave" status={sx ? sx.octave : null} forS={st ? holdInSession(st.octave.for_s, ft, tStart) : null} live={live} />
       <StateBadge kind="both" status={sx ? sx.both : null} forS={st ? holdInSession(st.both.for_s, ft, tStart) : null} live={live} />
+      <HarmonyBadge live={live} tStart={tStart} />
     </div>
   );
 }

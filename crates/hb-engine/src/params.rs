@@ -342,6 +342,57 @@ params! {
     /// Harmonics: the test's clock is set again (and its data dropped) only when the lower
     /// rhythm has moved further than this from it, Hz.
     harmonic_reclock_hz: f64 = 2.0,
+    /// Harmony (spec 8.7): phase lock of three bands whose clocks sum, set from the confirmed
+    /// alpha frequency. Off: no slots are taken and every triplet is null (`not_available`).
+    harmony_enabled: bool = true,
+    /// Harmony: clean slots are kept for this long, s; the numbers are over the clean seconds
+    /// inside it. No level under `harmony_min_span_s` of clean slots: with 30 to 60 s behind
+    /// it the level of unrelated rhythms reached 0.44, with 60 s or more 0.16.
+    harmony_span_s: f64 = 120.0,
+    harmony_min_span_s: f64 = 60.0,
+    /// Harmony: spectral standard deviation of the parent bands, Hz (the top band is wider by
+    /// the square root of two, or twice as wide when the two parents are one band), and where
+    /// the Gaussian window is cut, in its standard deviations in time. A slot needs that much
+    /// clean signal on both sides: 1.0 s at 0.4 Hz and 2.5.
+    harmony_band_sd_hz: f64 = 0.4,
+    harmony_window_sds: f64 = 2.5,
+    /// Harmony: smallest shift of the top band against its parents, and the step, s.
+    harmony_shift_min_s: f64 = 2.0,
+    harmony_shift_step_s: f64 = 1.0,
+    /// Harmony: the statistics are recomputed this often, s.
+    harmony_refresh_s: f64 = 1.0,
+    /// Harmony: the marked state is judged on the lock in multiples of the chance level (the
+    /// mean shifted lock), and only while the lock is above every shifted copy and at least
+    /// `harmony_lock_min_span_s` of clean slots are behind it. Entered when that has been at
+    /// or over `harmony_enter` for `harmony_dwell_s`; left when it has been under
+    /// `harmony_exit`, or not measurable, for `harmony_exit_dwell_s`.
+    harmony_lock_min_span_s: f64 = 60.0,
+    harmony_enter: f64 = 4.0,
+    harmony_exit: f64 = 3.0,
+    harmony_dwell_s: f64 = 5.0,
+    harmony_exit_dwell_s: f64 = 5.0,
+    /// Harmony: "steady", not locked, when the shifted copies' own lock (each side of the
+    /// wrap apart, averaged over the shifts) is at least this.
+    harmony_steady: f64 = 0.5,
+    /// Harmony: the slots are dropped and the clocks set again when alpha has moved further
+    /// than this from where they were set, Hz. Inside it the clocks follow alpha every update.
+    harmony_reclock_hz: f64 = 0.5,
+    /// Harmony: a triplet whose top clock is above `harmony_muscle_above_hz` takes a slot only
+    /// when the muscle band (5.3), averaged over the slot's stretch, is within
+    /// `harmony_muscle_db` of the channel's resting level, on the channel read and on every
+    /// frontal channel.
+    harmony_muscle_above_hz: f64 = 13.0,
+    harmony_muscle_db: f64 = 2.0,
+    /// Harmony: a golden triplet that would be locked reads "broadband" once a locked control's
+    /// lock is at least `harmony_broadband_enter` of its own, until that falls under
+    /// `harmony_broadband_exit` or no control is locked. A rhythm about 1 Hz wide that is
+    /// coupled across its width shows in the neighbouring control at a third to a half of the
+    /// golden lock; a transient or a combination tone shows in all of them alike.
+    harmony_broadband_enter: f64 = 0.75,
+    harmony_broadband_exit: f64 = 0.6,
+    /// Harmony: the frontal channels gate the slots (blink, eye movement, muscle, movement).
+    /// Off only in tests that measure what the gate is worth.
+    harmony_watchdog: bool = true,
     /// Phase comparisons between sites: smallest shift of the chance level, s.
     compare_min_shift_s: f64 = 1.0,
     /// Confidence that a surrogate-derived aligned-state threshold is not below the true one
@@ -469,6 +520,12 @@ impl Params {
             ("wave_lowpass_hz", self.wave_lowpass_hz),
             ("wave_fir_half_s", self.wave_fir_half_s),
             ("compare_wpli_seg_s", self.compare_wpli_seg_s),
+            ("harmony_span_s", self.harmony_span_s),
+            ("harmony_band_sd_hz", self.harmony_band_sd_hz),
+            ("harmony_window_sds", self.harmony_window_sds),
+            ("harmony_shift_min_s", self.harmony_shift_min_s),
+            ("harmony_shift_step_s", self.harmony_shift_step_s),
+            ("harmony_refresh_s", self.harmony_refresh_s),
         ];
         for (n, v) in pos {
             if !(v > 0.0) {

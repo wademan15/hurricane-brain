@@ -336,6 +336,123 @@ export interface SlowFrame {
    * in `EngineClient.info().params`.
    */
   param_id?: string;
+  /**
+   * Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum. A separate
+   * indicator from the cascades ("rhythm"): the cascades say where confirmed peaks sit, harmony
+   * says whether the phases of three bands move as one. The engine always sends it; optional and
+   * nullable here only so that hand-built test frames and frames recorded before it existed
+   * still type-check.
+   */
+  harmony?: Harmony | null;
+}
+
+/**
+ * Where a harmony triplet stands.
+ * 'null': not measurable, `why` says why ('not_confirmed': no confirmed alpha; 'bad_contact': no
+ * usable temporal channel, or a frontal channel that cannot watch for blinks; 'not_available':
+ * the headset has no such channels, or harmony is switched off).
+ * 'building': measured, with less clean time behind it than the minimum span (60 s). No level yet.
+ * 'not_locked': measured and not locked. `level` may be above 0.
+ * 'steady': the time-shifted copies are locked too. Three steady clocks cannot be told from a
+ * lock, so this is never shown as one.
+ * 'locked': the lock stands above every time-shifted copy, at 4 times its chance level or more,
+ * and has for 5 s, with at least 60 clean seconds behind it.
+ * 'broadband': it would be locked, but a control triplet is locked about as well (its lock is
+ * at least 0.75 of this one's). Something that locks every spacing alike (a transient, a
+ * combination tone made in the signal path) is not this spacing. A control locked more weakly
+ * beside a golden lock is the tail of a broad rhythm, and does not change the golden state.
+ */
+export type HarmonyState = 'null' | 'building' | 'not_locked' | 'steady' | 'locked' | 'broadband';
+
+export type HarmonyKind = 'golden_lower' | 'golden_middle' | 'octave_lower' | 'octave_middle' | 'control';
+
+/** One band of a harmony triplet. */
+export interface HarmonyMember {
+  /** The band's clock, Hz: fixed by the alpha frequency. Not a measured peak. */
+  f: number;
+  /** A confirmed track whose integrated frequency sits inside the band, or null. */
+  track: number | null;
+  /** That track's integrated frequency; null ('not_confirmed') without a track. */
+  track_f: Measured;
+}
+
+/**
+ * One harmony triplet: three bands whose clocks sum exactly, f1 + f2 = f3. What is measured is
+ * whether the phase of the top band stays at the sum of the two lower bands' phases. The bands are
+ * about 1 Hz wide, so a triplet says "these three bands", not "this exact ratio".
+ */
+export interface HarmonyTriplet {
+  kind: HarmonyKind;
+  /** The ratio of the two upper clocks (f3 / f2): 1.618, 2, or a control ratio (1.5, 1.8). */
+  ratio: number;
+  /** The three clocks, Hz, lowest first. Null without a confirmed alpha. */
+  clocks: [number, number, number] | null;
+  /** The three bands in the same order. Empty without a confirmed alpha. */
+  members: HarmonyMember[];
+  state: HarmonyState;
+  /** 'ok', or why the state is 'null' or 'building'. */
+  why: Reason;
+  /**
+   * The marked state, for sound and picture: entered and left with dwell and hysteresis, held
+   * through a loss of measurement of up to 5 s. False for a golden triplet while its state is
+   * 'broadband'. Bind events to this, not to `state`.
+   */
+  locked: boolean;
+  /** Session time at which `locked` last became true; null while it is false. */
+  locked_since: number | null;
+  /**
+   * The graded level, 0 to 1: how far the lock stands above every time-shifted copy of itself.
+   * 0 at or below chance. Null ('warming_up') under the minimum clean span of 60 s, and null
+   * ('unresolved') while the state is 'steady'. It builds as clean
+   * seconds of lock accumulate, because the shifted copies' lock falls as the span grows.
+   */
+  level: Measured;
+  /** Phase-only lock over the span, pooled over the channels, 0 to 1. */
+  lock: Measured;
+  /** The largest lock with the top band shifted in time by 2 s or more. */
+  lock_shifted: Measured;
+  /** `lock - lock_shifted`. Negative when a shifted copy locks better. */
+  excess: Measured;
+  /** The mean lock of the shifted copies: the chance level, by the same procedure. */
+  chance: Measured;
+  /**
+   * `lock / chance`: the lock in multiples of its chance level. The marked state is judged on
+   * this: entered at 4 or more held for 5 s with at least 60 clean seconds behind it, left under 3.
+   */
+  times_chance: Measured;
+  /**
+   * Share of the shifted copies (the real pairing counted in) that lock at least as well as the
+   * real pairing. Never under 1 / (1 + number of shifts): about 0.01 with two minutes behind it.
+   */
+  percentile: Measured;
+  /** Clean seconds behind the numbers, within the last two minutes. */
+  span_s: number;
+  /** The channels pooled ('TP9', 'TP10'). */
+  channels: string[];
+  /** True when the harmonic test (6.6) marks this triplet's member tracks as one waveform. */
+  one_waveform: boolean;
+}
+
+export interface Harmony {
+  /** The alpha frequency the clocks are set from. Null ('not_confirmed') without a confirmed alpha track. */
+  alpha: Measured;
+  alpha_track: number | null;
+  /** Golden triplet with alpha on top: alpha / 2.618, alpha / 1.618, alpha. */
+  lower: HarmonyTriplet;
+  /** Golden triplet with alpha in the middle: alpha / 1.618, alpha, alpha x 1.618. */
+  middle: HarmonyTriplet;
+  /**
+   * The octave counterparts, always shown beside the golden ones: lower is (alpha / 2, alpha / 2,
+   * alpha), middle is (alpha, alpha, alpha x 2). A lock here is what the harmonic test calls one
+   * waveform.
+   */
+  octave: { lower: HarmonyTriplet; middle: HarmonyTriplet };
+  /**
+   * Control triplets with alpha in the middle and a control ratio above it: (alpha x 0.5, alpha,
+   * alpha x 1.5) and (alpha x 0.8, alpha, alpha x 1.8). A method that lights for these has found
+   * nothing golden.
+   */
+  controls: HarmonyTriplet[];
 }
 
 // ---------------------------------------------------------------------------

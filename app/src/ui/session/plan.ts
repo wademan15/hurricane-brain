@@ -8,7 +8,7 @@ import {
   type BaselineSummary, type CheckIn, type InstantiateOptions, type Posture, type RunnerOptions, type UserProfile, type VarValue,
 } from '../../training';
 import type { MindConfig, SessionType } from '../../mind';
-import type { BreathCustomTiming, BreathPatternId } from '../../audio/settings';
+import type { BreathCustomTiming, BreathPatternId, SoundStateKey } from '../../audio/settings';
 
 export interface ProgramRequest {
   programId: string;
@@ -41,6 +41,22 @@ export interface SessionSpec {
   mode?: ModeSpec | null;
   /** The first session after the first run: no calibration minute, a fixed length, and guided cues. */
   firstRun?: boolean;
+  /** A training session from the Train screen: the state it targets and its length. */
+  train?: TrainSpec | null;
+}
+
+/** One tap on a Train tile: the state to train and how long (null runs until stopped). */
+export interface TrainRequest {
+  target: SoundStateKey;
+  durationS: number | null;
+}
+export type TrainSpec = TrainRequest;
+
+/** A training session: a free session whose sound plays only the target state, for a set length. */
+export function trainSessionSpec(req: TrainRequest): SessionSpec {
+  const lim = MODE_DURATION_LIMITS_MIN;
+  const durationS = req.durationS === null || !Number.isFinite(req.durationS) ? null : Math.round(Math.min(lim[1] * 60, Math.max(lim[0] * 60, req.durationS)));
+  return { kind: 'free', programId: null, instantiate: null, runner: null, train: { target: req.target, durationS } };
 }
 
 /** The headset session modes started from the Sessions screen. */

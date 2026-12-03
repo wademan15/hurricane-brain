@@ -1,3 +1,6 @@
+import { TRAIN_STATE_BY_KEY } from '../train/states';
+import { useTrainStart } from './Train';
+import type { SoundStateKey } from '../../audio/settings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HurricaneView, SpectrumView, StormView } from '../../viz';
 import type { RatingKey } from '../../training';
@@ -145,8 +148,11 @@ function useWakeLock(on: boolean) {
 function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
   const { controller } = useServices();
   const st = useController();
+  const train = useTrainStart(navigate);
   const f = st.finished;
   if (!f) return null;
+  const target = f.results?.target?.state as SoundStateKey | undefined;
+  const again = target && TRAIN_STATE_BY_KEY[target] ? target : null;
   return (
     <div className="stack">
       <PageHeader title="Session finished" />
@@ -167,8 +173,11 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
         <Card><p className="dim">Journal saved with the session.</p></Card>
       ) : null}
       <div className="row">
+        {again ? (
+          <Button variant="primary" onClick={() => { controller.dismissFinished(); train.start(again); }} data-testid="train-again">Train {TRAIN_STATE_BY_KEY[again].name} again</Button>
+        ) : null}
         {f.stored ? (
-          <Button variant="primary" onClick={() => { controller.dismissFinished(); navigate(`history/${f.sessionId}`); }}>Open in History</Button>
+          <Button variant={again ? undefined : 'primary'} onClick={() => { controller.dismissFinished(); navigate(`history/${f.sessionId}`); }}>Open in Journey</Button>
         ) : null}
         <Button onClick={() => { controller.dismissFinished(); navigate('home'); }}>Done</Button>
       </div>
@@ -481,6 +490,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             sig={liveSig}
             name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
             time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}`}
+            target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, measured: !!s.targetMeasured } : null}
             titleRef={titleRef}
             view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
             layout={look.layout}

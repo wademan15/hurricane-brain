@@ -13,7 +13,11 @@
  * natural blinks and an occasional jaw burst. The engine should, and does, read "not holding"
  * there. "alpha" is alpha alone (one rhythm, no pair). "golden" is alpha with partners planted at
  * alpha / 1.618 and alpha x 1.618 (6.18, 10, 16.18 Hz). "octave" is alpha with partners planted at
- * alpha / 2 and alpha x 2 (5, 10, 20 Hz). Each planted cascade has two steps (three peaks), which
+ * alpha / 2 and alpha x 2 (5, 10, 20 Hz). "harmony" has the golden scene's three peaks, but the
+ * one at alpha x 1.618 is made from the other two, so its phase is the sum of theirs: the scene
+ * in which the harmony indicator has something to find, and the golden scene is its control (the
+ * same peaks, three independent phases). It is an eyes-closed scene: no blinks, because harmony
+ * takes no data within a second of one. Each planted cascade has two steps (three peaks), which
  * is what the live screen calls a cascade. "tour" is a slow 300 s story (SIM.tour): no rhythm, alpha alone, an octave
  * partner, a golden ratio partner, both, and back. The scene can be changed while streaming
  * (setScene): the same head carries on, with the new scene's rhythms. In every scene the rhythms have real widths and wax and wane; whether the app shows
@@ -59,13 +63,14 @@ class Char extends EventTarget {
   }
 }
 
-export type SimScene = 'realistic' | 'alpha' | 'golden' | 'octave' | 'tour';
+export type SimScene = 'realistic' | 'alpha' | 'golden' | 'harmony' | 'octave' | 'tour';
 
 /** The simulator's scenes, default first. */
 export const SIM_SCENES: readonly { id: SimScene; label: string }[] = [
   { id: 'realistic', label: 'Realistic' },
   { id: 'alpha', label: 'Alpha only' },
   { id: 'golden', label: 'Golden ratio' },
+  { id: 'harmony', label: 'Harmony' },
   { id: 'octave', label: 'Octave' },
   { id: 'tour', label: 'Tour' },
 ];
@@ -86,7 +91,7 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
     name: SIM_DEVICE_NAME,
     seed: SIM_SEED,
     persona: personaOf(scene),
-    blinks: scene !== 'tour', // the tour blinks by itself while the "eyes are open" (no alpha)
+    blinks: scene !== 'tour' && scene !== 'harmony', // the tour blinks by itself while the "eyes are open" (no alpha); harmony is eyes closed
     muscle: true,
     shuffle: SIM_LINK.shuffle,
     lossRate: SIM_LINK.lossRate,
@@ -176,7 +181,7 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
       scene = next;
       const s = headset.signal;
       s.persona = personaOf(next);
-      s.blinks = next !== 'tour';
+      s.blinks = next !== 'tour' && next !== 'harmony';
       s.tourFrom = s.t;
     },
     stop() {

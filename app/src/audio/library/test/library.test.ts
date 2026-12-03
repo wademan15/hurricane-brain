@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_AUDIO_SETTINGS, DEFAULT_STATE_SOUNDS, STATE_KEYS, STATE_SOUND_NAMES, synthVoices } from '../../settings.ts';
+import { DEFAULT_AUDIO_SETTINGS, DEFAULT_STATE_SOUNDS, STATE_KEYS, STATE_SOUND_NAMES, mergeSettings, synthVoices } from '../../settings.ts';
 import { SynthCore } from '../../synth-core.ts';
 import { FrameBinder } from '../../bindings.ts';
 import { slowFrame } from '../../test/helpers.ts';
-import { LIBRARY, LIBRARY_PARAMS, isLibraryId, libraryByCategory, libraryFiles, librarySound } from '../catalog.ts';
+import { EYE_PARAMS, LIBRARY, LIBRARY_PARAMS, isLibraryId, libraryByCategory, libraryFiles, librarySound } from '../catalog.ts';
 import { journeyMix } from '../player.ts';
+import { HeadYaw, bandHz, breathSwell, eyeCalm, eyeInput, eyeMix, orbitRate } from '../eye.ts';
 import { CHORDS, LINES, MELODIES, PROGRESSIONS, chordAt, foldPitch, seeded, transposeFor, writePhrase, type ChordName } from '../phrases.ts';
 
 const FILES = new Set(Object.keys(import.meta.glob('../../../../public/sounds/**/*.ogg')).map((k) => k.split('/public/sounds/')[1]));
@@ -191,5 +192,117 @@ describe('delta, beta and gamma states', () => {
   });
   it('are silent until the person gives them a sound', () => {
     for (const k of ['delta', 'beta', 'gamma'] as const) expect(DEFAULT_AUDIO_SETTINGS.stateSounds[k].sound).toBe('none');
+  });
+});
+
+describe('eye of the storm', () => {
+  const st = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { presence: 1, strength: v }]));
+  it('is off by default, and its setting survives a merge and clamps', () => {
+    expect(DEFAULT_AUDIO_SETTINGS.eye).toEqual({ on: false, output: 'headphones', level: 0.8, headTracking: true });
+    const m = mergeSettings(DEFAULT_AUDIO_SETTINGS, { eye: { on: true, level: 7 } });
+    expect(m.eye).toEqual({ on: true, output: 'headphones', level: 1, headTracking: true });
+    expect(mergeSettings(m, { eye: { output: 'speakers', headTracking: false } }).eye).toEqual({ on: true, output: 'speakers', level: 1, headTracking: false });
+    expect(mergeSettings(m, { masterDb: -10 }).eye.on).toBe(true);
+  });
+  it('every recording it needs is in the app, and none is a chime', () => {
+    for (const f of [EYE_PARAMS.wallFile, EYE_PARAMS.windFile, EYE_PARAMS.floorFile, EYE_PARAMS.canopyFile, ...EYE_PARAMS.rainFiles]) {
+      expect(FILES.has(f), f).toBe(true);
+      expect(f.startsWith('nature/')).toBe(true);
+    }
+  });
+  it('the eye opens only with a measured lock, and beta closes it again', () => {
+    expect(eyeCalm(eyeInput({}))).toBe(0);
+    expect(eyeCalm(eyeInput(st({ alpha: 0, phi: 0, octave: 0 })))).toBe(0);
+    expect(eyeCalm(eyeInput(st({ phi: EYE_PARAMS.fullAt })))).toBe(1);
+    expect(eyeCalm(eyeInput(st({ octave: 1 })))).toBe(1);
+    expect(eyeCalm(eyeInput(st({ alpha: 1 })))).toBeCloseTo(EYE_PARAMS.alphaShare);
+    const sheared = eyeCalm(eyeInput(st({ phi: 1, beta: 1 })));
+    expect(sheared).toBeCloseTo(1 - EYE_PARAMS.shearShare);
+    // More lock never closes the eye.
+    let last = -1;
+    for (let v = 0; v <= 1; v += 0.05) {
+      const c = eyeCalm(eyeInput(st({ phi: v })));
+      expect(c).toBeGreaterThanOrEqual(last);
+      last = c;
+    }
+  });
+  it('the tuning follows which cascade locked: golden ratio steps, or whole-number harmony for octave', () => {
+    expect(eyeInput(st({ phi: 0.5 })).octave).toBe(0);
+    expect(eyeInput(st({ octave: 0.5 })).octave).toBe(1);
+    const phi = (1 + Math.sqrt(5)) / 2;
+    for (let i = 0; i < 5; i++) {
+      expect(bandHz(i, 160, 0)).toBeCloseTo(160 * phi ** i, 6);
+      expect(bandHz(i, 160, 1)).toBeCloseTo(160 * EYE_PARAMS.justRatios[i], 6);
+      // Every note stays in the warm range.
+      expect(bandHz(i, 176, 0)).toBeLessThan(1500);
+    }
+  });
+  it('as the eye opens the storm falls back and darkens, the bands move out, and the rain sings only with a lock', () => {
+    const shut = eyeMix(0, 0, 0);
+    const open = eyeMix(1, 0, 0);
+    expect(shut.singGain).toBe(0);
+    expect(shut.canopyGain).toBe(0);
+    expect(shut.floorGain).toBe(0);
+    expect(open.singGain).toBeGreaterThan(1);
+    expect(open.wallGain).toBeLessThan(shut.wallGain * 0.2);
+    expect(open.wallCutHz).toBeLessThan(shut.wallCutHz);
+    expect(open.radius).toBeGreaterThan(shut.radius * 3);
+    expect(open.airCutHz).toBeLessThan(shut.airCutHz);
+    let last = eyeMix(0, 0, 0);
+    for (let c = 0.05; c <= 1.001; c += 0.05) {
+      const m = eyeMix(c, 0, 0);
+      expect(m.wallGain).toBeLessThanOrEqual(last.wallGain);
+      expect(m.singGain).toBeGreaterThanOrEqual(last.singGain);
+      expect(m.radius).toBeGreaterThanOrEqual(last.radius);
+      // Never a bright filter anywhere in the scene.
+      expect(Math.max(m.wallCutHz, m.airCutHz)).toBeLessThanOrEqual(2600);
+      last = m;
+    }
+  });
+  it('the canopy needs a gamma rhythm inside an open eye, and the sea floor follows delta', () => {
+    expect(eyeMix(0, 0, 1).canopyGain).toBe(0);
+    expect(eyeMix(1, 0, 0).canopyGain).toBe(0);
+    expect(eyeMix(1, 0, 1).canopyGain).toBeGreaterThan(0);
+    expect(eyeMix(0, 1, 0).floorGain).toBeGreaterThan(eyeMix(0, 0.3, 0).floorGain);
+  });
+  it('the circle turns only while an alpha rhythm is measured, at a pace set by its frequency', () => {
+    expect(orbitRate(10, 0)).toBe(0);
+    expect(orbitRate(10, 1)).toBeCloseTo((2 * Math.PI) / EYE_PARAMS.orbitS);
+    expect(orbitRate(12, 1)).toBeGreaterThan(orbitRate(9, 1));
+  });
+  it('the breath moves the circle only when a breath is measured', () => {
+    expect(breathSwell(null, 6)).toBe(0);
+    expect(breathSwell(0, 0)).toBe(0);
+    expect(breathSwell(0, EYE_PARAMS.breathFullBpm)).toBe(1);
+    expect(breathSwell(Math.PI, 100)).toBe(-1);
+    expect(breathSwell(0, null)).toBe(EYE_PARAMS.breathPhaseOnlyDepth);
+  });
+  it('head tracking follows a real turn about the vertical, ignores drift and tilt, and re-centres', () => {
+    const n = EYE_PARAMS.motionRateHz;
+    const rep = (v: number[], k: number) => Array.from({ length: 3 * k }, (_, i) => v[i % 3]);
+    // One second turning left at 30 degrees a second, headset upright (gravity on z).
+    const h = new HeadYaw();
+    h.push(rep([0, 0, 1], n), rep([0, 0, 30], n));
+    expect((h.yaw * 180) / Math.PI).toBeGreaterThan(27);
+    expect((h.yaw * 180) / Math.PI).toBeLessThan(30.01);
+    // The same turn with the headset sitting on its side reads the same.
+    const side = new HeadYaw();
+    side.push(rep([1, 0, 0], n), rep([30, 0, 0], n));
+    expect(side.yaw).toBeCloseTo(h.yaw, 6);
+    // A nod (rotation about a level axis) and slow sensor drift do not turn the scene.
+    const nod = new HeadYaw();
+    nod.push(rep([0, 0, 1], n), rep([40, 0, 0], n));
+    nod.push(rep([0, 0, 1], 60 * n), rep([0, 0, 1], 60 * n));
+    expect(nod.yaw).toBe(0);
+    // Holding still, the scene comes back to centre.
+    h.push(rep([0, 0, 1], 120 * n), rep([0, 0, 0], 120 * n));
+    expect(Math.abs(h.yaw)).toBeLessThan(0.01);
+    // Never past the cap, and the same samples always give the same turn.
+    const far = new HeadYaw();
+    far.push(rep([0, 0, 1], 20 * n), rep([0, 0, 200], 20 * n));
+    expect((far.yaw * 180) / Math.PI).toBeLessThanOrEqual(EYE_PARAMS.headMaxDeg);
+    const again = new HeadYaw();
+    again.push(rep([0, 0, 1], n), rep([0, 0, 30], n));
+    expect(again.yaw).toBeGreaterThan(0);
   });
 });

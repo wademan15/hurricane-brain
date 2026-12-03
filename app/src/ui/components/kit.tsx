@@ -173,6 +173,7 @@ const STATE_ICONS = {
   phi: 'M12 12a1.2 1.2 0 012.4 0 3 3 0 01-6 0 5 5 0 0110 0 8 8 0 01-16 0',
   octave: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8z',
   both: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 12a1 1 0 012 0 2.5 2.5 0 01-5 0 4 4 0 018 0',
+  harmony: 'M5 16a3 3 0 106 0 3 3 0 00-6 0zM13 16a3 3 0 106 0 3 3 0 00-6 0zM9 7a3 3 0 106 0 3 3 0 00-6 0zM8 13.5l2.5-4M16 13.5l-2.5-4M11 16h2',
 } as const;
 
 export function StateIcon({ kind }: { kind: keyof typeof STATE_ICONS }) {

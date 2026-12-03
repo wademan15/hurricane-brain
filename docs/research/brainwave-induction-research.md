@@ -429,6 +429,19 @@ this section supplies the scientific grounding and the training implications.
   (2:1, 3:1) can phase-lock, which **couples** them for communication. (Calling
   this "multiplexing" is our gloss.) The paper is a mathematical, theoretical
   argument with no new EEG data analysis. Grade C.
+- **Kramer (2022)**, "Golden rhythms as a theoretical framework for
+  cross-frequency organization", turned the argument around for groups of
+  three. In models of damped, coupled oscillators a rhythm is driven when its
+  frequency is the sum or difference of two others. With rhythms spaced by phi
+  those sums land on other members of the set, because phi squared is phi plus
+  one: f, 1.618 f and 2.618 f satisfy f1 + f2 = f3. With 2:1 spacing they do
+  not. So the same spacing that keeps **pairs** from locking lets **triplets**
+  lock. The paper is theory and simulation, and says itself that it offers no
+  direct test in recordings, that bands are too broad to tell phi from 1.6,
+  and that the test needed is three-wave phase coupling (bicoherence or
+  better). Grade C. No study has tested golden-triplet phase locking in human
+  EEG. (Title and journal recalled, not re-read for this edit; the text is at
+  the links in the references.)
 - **Klimesch (2013)**, a speculative opinion paper, proposed a "binary
   hierarchy": band centre frequencies double from band to band (2.5, 5, 10,
   20, 40 Hz), with golden-mean values marking band boundaries, extending to
@@ -470,7 +483,20 @@ this section supplies the scientific grounding and the training implications.
    tested directly). A "golden ratio alignment" practice is therefore
    scientifically coherent and testable with our own data across users, and it
    should be described to users as emerging research, not established fact.
-4. Peak-frequency estimation needs care: theta often has no clear peak in
+4. **Pairs segregate, triplets integrate.** Pletzer's argument and Kramer's
+   are about different things and can both hold. Two rhythms at a phi ratio
+   do not lock to each other (segregation). Three rhythms at phi spacing can
+   lock as a set, the top one's phase sitting at the sum of the two below
+   (integration). The app therefore has two indicators. **Rhythm** is the
+   cascade score: where the confirmed peaks sit. **Harmony** is the measured
+   three-band phase lock, anchored on the person's own alpha peak, shown
+   beside its octave counterpart, its controls and its chance level
+   (signal-engine spec 8.7). Harmony is a reading, not a target: nobody has
+   measured it in people before, and most sessions are expected to show
+   none. The evidence review behind it is the research report "Golden
+   triplet phase coupling in EEG" (project files,
+   `research/triplet-lock/reports/`), with its addendum of 2 December 2026.
+5. Peak-frequency estimation needs care: theta often has no clear peak in
    waking EEG, and the 1/f background (6.3) biases naive peak picking.
    Use a periodic/aperiodic decomposition before computing ratios.
 
@@ -486,6 +512,21 @@ this section supplies the scientific grounding and the training implications.
   (Staresina et al. 2015). Grade A.
 - **Phase-phase (n:m) coupling:** rhythms at integer ratios can phase-lock;
   this is the mechanism the golden-mean argument says is avoided at phi ratios.
+- **Three-wave (sum) coupling:** three rhythms with f1 + f2 = f3 whose
+  phases satisfy phase3 = phase1 + phase2. Bicoherence measures it. It is
+  real in animal tissue (rat neocortex slices, where gamma and beta2 combine
+  into beta1, Roopun et al. 2008; theta, its harmonics and gamma in running
+  rats' hippocampus) and in human scalp and intracranial EEG, but on the
+  scalp most high bicoherence comes from waveform shape, eye movements and
+  muscle, not from three separate rhythms. Golden triplets (Kramer 2022, 6.1)
+  are the special case where all three frequencies belong to one phi-spaced
+  set. Phase-amplitude coupling is a smoothed form of the same quantity
+  (Kovach et al. 2018), so a slow rhythm that modulates alpha's amplitude
+  also shows as a three-band lock. Grade B in animals, C on the human scalp,
+  no study on a consumer headset. The engine's harmony indicator (spec 8.7)
+  is this measurement with the protections the literature asks for: phase
+  only, time-shifted surrogates, an octave counterpart and control spacings.
+  Details and sources: the research report named in 6.1.
 - **Muse feasibility:** theta-gamma PAC on Muse is **not trustworthy** (gamma is
   muscle). Delta/theta phase to alpha amplitude is possible but vulnerable to
   eye artifacts at AF7/AF8; use TP9/TP10 only. Slow-oscillation and spindle
@@ -838,6 +879,8 @@ these can be added without rework:
 - Jensen O, Mazaheri A (2010). Shaping functional architecture by oscillatory alpha activity: gating by inhibition. *Frontiers in Human Neuroscience*.
 - Klimesch W (2013). An algorithm for the EEG frequency architecture of consciousness and brain body coupling. *Frontiers in Human Neuroscience* 7:766. doi:10.3389/fnhum.2013.00766
 - Klimesch W (2018). The frequency architecture of brain and brain body oscillations: an analysis. *European Journal of Neuroscience*.
+- Kramer MA (2022). Golden rhythms as a theoretical framework for cross-frequency organization. *Neurons, Behavior, Data analysis, and Theory*. arXiv:2111.09953; https://pmc.ncbi.nlm.nih.gov/articles/PMC10181851/ (title and journal recalled; links from the research report "Golden triplet phase coupling in EEG").
+- Kovach CK, Oya H, Kawasaki H (2018). The bispectrum and its relationship to phase-amplitude coupling. *NeuroImage*. arXiv:1705.10435 (as cited in the same report; not re-read).
 - Lakatos P et al. (2005). An oscillatory hierarchy controlling neuronal excitability and stimulus processing in the auditory cortex. *Journal of Neurophysiology*.
 - Linkenkaer-Hansen K et al. (2001). Long-range temporal correlations and scaling behavior in human brain oscillations. *Journal of Neuroscience*.
 - Lisman JE, Jensen O (2013). The theta-gamma neural code. *Neuron*.
