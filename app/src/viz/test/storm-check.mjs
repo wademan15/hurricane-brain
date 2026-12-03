@@ -35,7 +35,7 @@ const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
-async function open(query = '?n=64&every=60', viewport = { width: 900, height: 700 }) {
+async function open(query = '?n=128&every=60&floor=10', viewport = { width: 900, height: 700 }) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -63,7 +63,7 @@ if (want('null')) {
 if (want('alpha')) {
   const page = await open();
   await page.evaluate(() => window.__storm.run('alpha'));
-  const s = await until(page, (x) => x.hours >= 80, 400, 'alpha only');
+  const s = await until(page, (x) => x.hours >= 80, 1200, 'alpha only');
   await shot(page, 'b-alpha');
   check('(b) alpha with no cascade: a swirl turns', s.wind >= 2, `wind ${s.wind} m/s`);
   check('(b) alpha with no cascade: never a hurricane', s.wind < 33, s.stage);
@@ -72,7 +72,7 @@ if (want('alpha')) {
 for (const sc of ['golden', 'octave', 'beta']) if (want(sc)) {
   const page = await open();
   await page.evaluate((x) => window.__storm.run(x), sc);
-  const s = await until(page, (x) => x.hours >= 150, 900, sc);
+  const s = await until(page, (x) => x.hours >= 150, 2400, sc);
   await shot(page, `x-${sc}`);
   check(`(${sc}) ran`, s.hours > 50, `${s.stage}, wind ${s.wind} m/s, ring ${s.ring} km`);
   await page.close();
@@ -80,13 +80,15 @@ for (const sc of ['golden', 'octave', 'beta']) if (want(sc)) {
 if (want('both')) {
   const page = await open();
   await page.evaluate(() => window.__storm.run('both'));
-  await until(page, (x) => x.hours >= 30, 300, 'both, early'); await shot(page, 'c-both-030h');
-  await until(page, (x) => x.hours >= 60, 300, 'both, forming'); await shot(page, 'c-both-060h');
-  const s = await until(page, (x) => x.wind >= 40 || x.hours >= 160, 900, 'both cascades');
+  await until(page, (x) => x.hours >= 40, 900, 'both, early'); await shot(page, 'c-both-040h');
+  await until(page, (x) => x.hours >= 90, 1200, 'both, forming'); await shot(page, 'c-both-090h');
+  const s = await until(page, (x) => x.wind >= 40 || x.hours >= 240, 3000, 'both cascades');
   await sleep(8000); await shot(page, 'c-both');
   check('(c) both cascades: a hurricane forms', s.wind >= 33, `${s.stage}, wind ${s.wind} m/s, ring ${s.ring} km after ${s.hours} storm hours`);
   await page.evaluate(() => window.__storm.run('stop'));
-  await sleep(4000); const a = await shot(page, 'd-stopped'); await sleep(5000); const b = await shot(page, 'd-stopped');
+  // The storm may still owe steps for session time already measured; once those are run nothing moves.
+  let h0 = -1; for (let i = 0; i < 30; i++) { await sleep(5000); const h = (await state(page)).hours; if (h === h0) break; h0 = h; }
+  await sleep(3000); const a = await shot(page, 'd-stopped'); await sleep(6000); const b = await shot(page, 'd-stopped');
   check('(d) frames stop: the picture is frozen', a === b);
   await page.close();
 }

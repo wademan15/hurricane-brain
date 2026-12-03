@@ -37,6 +37,8 @@ export interface StormViewProps {
   /** Shown instead when this device cannot run the model, or cannot run it smoothly. */
   fallback?: ReactNode;
   fallbackWhenSlow?: boolean;
+  /** Storm steps per drawn frame never go below this. For the test harness on slow software graphics; leave unset in the app. */
+  minStepsPerDraw?: number;
   className?: string;
   style?: CSSProperties;
 }
@@ -79,6 +81,7 @@ export function StormView({
   quality = 'medium',
   fallback = null,
   fallbackWhenSlow = true,
+  minStepsPerDraw = 1,
   className,
   style,
 }: StormViewProps) {
@@ -86,7 +89,7 @@ export function StormView({
   const glRef = useRef<HTMLDivElement>(null);
   const pictureRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<StormTimeline | null>(null);
-  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, view: VIZ_STORM.VIEW_START as number, dirty: true });
+  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, floor: minStepsPerDraw, view: VIZ_STORM.VIEW_START as number, dirty: true });
   const [unsupported, setUnsupported] = useState(false);
   const [lost, setLost] = useState(false);
   const [stale, setStale] = useState(false);
@@ -263,7 +266,7 @@ export function StormView({
       }
       if (lastTick !== null) {
         const gap = now - lastTick;
-        if (gap > 40 && cap > 1) cap--;
+        if (gap > 40 && cap > live.floor) cap--;
         else if (gap < 22 && cap < VIZ_STORM.MAX_STEPS_PER_DRAW) cap++;
       }
       lastTick = now;

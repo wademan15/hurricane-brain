@@ -168,19 +168,19 @@ void main(){
   o2 = vec4(wa * s2.r + wb * c.b, wa * s2.g + wb * b.g, b.r, wa * s2.a + wb * c.a);
 }`;
 
-  // Cloud: two tracers carried by the model's own winds (semi-Lagrangian). Rain makes cloud; low cloud
-  // rides the lower layer's wind, high cloud the upper layer's outflow; both thin out with time.
-  // It is a picture of where the model's rain has been carried, and feeds nothing back.
-  // Two more tracers hold fine grain (blue for low cloud, alpha for high): a fixed pattern that the
-  // same winds carry and stretch into streaks, pulled slowly back toward the pattern. The grain is
-  // an approximation of detail finer than the model's cells; where it shows, and how it is drawn out,
-  // is the model's rain and wind.
+  // Cloud: two tracers carried by the model's own winds (semi-Lagrangian). Rain makes cloud, and warm
+  // moist surface air makes thin low cloud; low cloud rides the lower layer's wind, high cloud the
+  // upper layer's outflow; both thin out with time. It is a picture of where the model's rain and
+  // moist air have been carried, and feeds nothing back.
+  // Fine grain: detail smaller than a cell is a fixed pattern looked up at where the air came from.
+  // D0 and D1 hold how far the air at each point has been carried (low wind in xy, high wind in zw)
+  // since that record was last cleared; the two are cleared in turn and cross-faded, so the pattern
+  // flows with the wind without being wound up for ever. The grain is an approximation; where it
+  // shows and how it is drawn out are the model's rain and wind.
   const FS_CLOUD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D Cl, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi, tauGrain; out vec4 o;
-float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
-float grain(vec2 uv){ return smoothstep(0.28, 0.72, 0.45 * vn(uv * 22.0) + 0.33 * vn(uv * 53.0 + 7.1) + 0.22 * vn(uv * 131.0 + 3.7)); }
+uniform sampler2D Cl, D0, D1, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi, kB, cMax, r0, r1;
+layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 vec4 F(sampler2D T, vec2 g){ vec2 b = floor(g), f = g - b; ivec2 p = ivec2(b), hi = ivec2(n - 1);
   return mix(mix(texelFetch(T, clamp(p, ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 0), ivec2(0), hi), 0), f.x),
              mix(texelFetch(T, clamp(p + ivec2(0, 1), ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 1), ivec2(0), hi), 0), f.x), f.y); }
@@ -189,22 +189,35 @@ void main(){
   // Winds sit on cell faces: x winds at (i, j + 1/2), y winds at (i + 1/2, j).
   vec4 ax = F(T0, g - vec2(0.0, 0.5)), ay = F(T0, g - vec2(0.5, 0.0));
   vec4 bx = F(T1, g - vec2(0.0, 0.5)), by = F(T1, g - vec2(0.5, 0.0));
-  vec2 lo = vec2(ax.b, ay.a), hi = vec2(bx.r, by.g) + shear;
   float L = float(n) * dx;
-  vec4 pl = texture(Cl, uv - lo * dtT / L), ph = texture(Cl, uv - hi * dtT / L);
-  float cl = pl.r, ch = ph.g, kg = 1.0 - exp(-dtT / tauGrain);
-  float rain = max(0.0, F(T2, g - 0.5).g);
-  float edge = 1.0 - smoothstep(0.84, 0.98, 2.0 * length(uv - 0.5));
-  o = vec4((cl * exp(-dtT / tauLo) + dtT * kLo * rain) * edge, (ch * exp(-dtT / tauHi) + dtT * kHi * rain) * edge,
-           mix(pl.b, grain(uv), kg), mix(ph.a, grain(uv.yx + 0.37), kg));
+  vec2 lo = vec2(ax.b, ay.a) * dtT / L, hi = (vec2(bx.r, by.g) + shear) * dtT / L;
+  float cl = texture(Cl, uv - lo).r, ch = texture(Cl, uv - hi).g;
+  vec4 t2 = F(T2, g - 0.5);
+  float rain = max(0.0, t2.g), moist = max(0.0, t2.r);
+  float edge = 1.0 - smoothstep(0.62, 0.96, 2.0 * length(uv - 0.5));
+  // Cloud water saturates: heavy rain cannot pile cloud up without limit.
+  o0 = vec4(mix(cl * exp(-dtT / tauLo) + dtT * (kLo * rain + kB * moist) * max(0.0, 1.0 - cl / cMax), 0.0, 1.0 - edge), mix(ch * exp(-dtT / tauHi) + dtT * kHi * rain * max(0.0, 1.0 - ch / cMax), 0.0, 1.0 - edge), 0.0, 1.0);
+  o1 = r0 > 0.5 ? vec4(0.0) : vec4(texture(D0, uv - lo).xy - lo, texture(D0, uv - hi).zw - hi);
+  o2 = r1 > 0.5 ? vec4(0.0) : vec4(texture(D1, uv - lo).xy - lo, texture(D1, uv - hi).zw - hi);
 }`;
 
   // The picture, as from above: sea, wind sheen on it, low cloud, high cloud lit from one side.
   const FS_DRAW = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D Cl, T0; uniform int n; uniform vec2 res, off; uniform float view, radius; uniform vec3 cSea, cCloud, cSheen; out vec4 o;
-vec2 Dn(vec2 uv){ vec4 c = texture(Cl, uv); return vec2(c.r * (0.3 + 1.4 * c.b), c.g * (0.45 + 1.1 * c.a)); }
-float Hc(vec2 uv){ vec2 d = Dn(uv); return d.x + 1.6 * d.y; }
+uniform sampler2D Cl, D0, D1, T0; uniform int n; uniform vec2 res, off; uniform float view, radius, ph0, ph1; uniform vec3 cSea, cCloud, cSheen; out vec4 o;
+float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y); }
+float grain(vec2 p){ return 0.42 * vn(p * 14.0) + 0.30 * vn(p * 33.0 + 7.1) + 0.18 * vn(p * 79.0 + 3.7) + 0.10 * vn(p * 190.0 + 1.3); }
+// Cover: thin cloud shows only where the grain is high (broken cloud), thick cloud is overcast.
+float cov(float amt, float k, float g){ float a = 1.0 - exp(-k * amt), t = 0.95 - 1.2 * a; return a * smoothstep(t - 0.16, t + 0.16, g) * (0.78 + 0.22 * g); }
+vec2 Dn(vec2 uv){
+  vec4 c = texture(Cl, uv), a = texture(D0, uv), b = texture(D1, uv);
+  float w0 = 1.0 - abs(2.0 * ph0 - 1.0), w1 = 1.0 - w0, nrm = inversesqrt(w0 * w0 + w1 * w1);
+  float gl = 0.5 + (w0 * (grain(uv + a.xy) - 0.5) + w1 * (grain(uv + b.xy + 0.37) - 0.5)) * nrm;
+  float gh = 0.5 + (w0 * (grain(1.7 * (uv + a.zw) + 0.61) - 0.5) + w1 * (grain(1.7 * (uv + b.zw) + 0.13) - 0.5)) * nrm;
+  return vec2(cov(c.r, 1.3, clamp(0.5 + 2.2 * (gl - 0.5), 0.0, 1.0)), cov(c.g, 1.8, clamp(0.5 + 2.2 * (gh - 0.5), 0.0, 1.0)));
+}
+float Hc(vec2 d){ return d.x + 1.6 * d.y; }
 void main(){
   vec2 uv = 0.5 + (gl_FragCoord.xy - 0.5 * res - off) / (2.0 * radius) * view;
   vec3 col = cSea;
@@ -214,12 +227,11 @@ void main(){
     float wind = mix(mix(SP(p), SP(p + ivec2(1, 0)), f.x), mix(SP(p + ivec2(0, 1)), SP(p + ivec2(1, 1)), f.x), f.y);
     col = mix(col, cSheen, 0.55 * pow(clamp(wind / 60.0, 0.0, 1.0), 0.8));
     vec2 c = Dn(uv);
-    float e = 1.5 / float(textureSize(Cl, 0).x);
-    vec2 grad = vec2(Hc(uv + vec2(e, 0.0)) - Hc(uv - vec2(e, 0.0)), Hc(uv + vec2(0.0, e)) - Hc(uv - vec2(0.0, e)));
-    float light = clamp(0.78 + 0.9 * dot(grad, normalize(vec2(-1.0, 1.0))), 0.45, 1.0);
-    float lo = 1.0 - exp(-1.3 * c.x), hc = 1.0 - exp(-1.8 * c.y);
-    col = mix(col, cCloud * 0.80 * light, 0.9 * lo);
-    col = mix(col, cCloud * light, hc);
+    float e = 1.2 * view / (2.0 * radius);
+    vec2 grad = vec2(Hc(Dn(uv + vec2(e, 0.0))), Hc(Dn(uv + vec2(0.0, e)))) - Hc(c);
+    float light = clamp(0.82 + 0.6 * dot(grad, normalize(vec2(-1.0, 1.0))), 0.5, 1.0);
+    col = mix(col, cCloud * 0.80 * light, 0.9 * c.x);
+    col = mix(col, cCloud * light, c.y);
   }
   o = vec4(col, 1.0);
 }`;
@@ -251,10 +263,14 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // Cloud tracers: a finer half-float texture, advanced every CLOUD_EVERY steps.
-    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 4);
+    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 3);
     const ctex = () => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, m, m, 0, gl.RGBA, gl.HALF_FLOAT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return x; };
-    let cl = { t: ctex() }, cl2 = { t: ctex() }; cl.f = fbo([cl.t]); cl2.f = fbo([cl2.t]);
-    for (const c of [cl, cl2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0.5, 0.5); gl.clear(gl.COLOR_BUFFER_BIT); }
+    const cset = () => { const t = [ctex(), ctex(), ctex()]; return { t, f: fbo(t) }; };
+    let cl = cset(), cl2 = cset();
+    for (const c of [cl, cl2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.f); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+    // The grain's two records are cleared in turn, each once per GRAIN_PASSES cloud passes, half a period apart.
+    const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 5400) / (2 * CLOUD_EVERY * P.dt)));
+    let cpass = 0;
     const pCloud = prog(FS_CLOUD), pDraw = prog(FS_DRAW);
     let count = 0;
     let t = S.t || 0;
@@ -295,7 +311,8 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       stage(0, 1, sea); stage(0.75, 0.25, sea); stage(1 / 3, 2 / 3, sea);
       t += P.dt;
       if (++count % CLOUD_EVERY === 0) {
-        run(pCloud, cl2.f, { Cl: cl.t, T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 36000, kLo: P.kLo || 5e-5, kHi: P.kHi || 2e-5, tauGrain: P.tauGrain || 21600 }, sea, m, m);
+        cpass++;
+        run(pCloud, cl2.f, { Cl: cl.t[0], D0: cl.t[1], D1: cl.t[2], T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 72000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.7e-4, kB: P.kB || 5e-6, cMax: P.cMax || 1.6, r0: cpass % GRAIN_PASSES === 0 ? 1 : 0, r1: (cpass + GRAIN_PASSES / 2) % GRAIN_PASSES === 0 ? 1 : 0 }, sea, m, m);
         const x = cl; cl = cl2; cl2 = x;
       }
     }
@@ -311,8 +328,11 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       gl.uniform2f(loc(pDraw, 'off'), (o.off || [0, 0])[0], (o.off || [0, 0])[1]);
       gl.uniform1f(loc(pDraw, 'view'), o.view || 0.8); gl.uniform1f(loc(pDraw, 'radius'), o.radius || Math.min(W, H) / 2);
       gl.uniform3fv(loc(pDraw, 'cSea'), o.sea || [0.027, 0.082, 0.137]); gl.uniform3fv(loc(pDraw, 'cCloud'), o.cloud || [0.96, 0.975, 0.985]); gl.uniform3fv(loc(pDraw, 'cSheen'), o.sheen || [0.10, 0.42, 0.50]);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cl.t); gl.uniform1i(loc(pDraw, 'Cl'), 0);
+      gl.uniform1f(loc(pDraw, 'ph0'), (cpass % GRAIN_PASSES) / GRAIN_PASSES); gl.uniform1f(loc(pDraw, 'ph1'), ((cpass + GRAIN_PASSES / 2) % GRAIN_PASSES) / GRAIN_PASSES);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cl.t[0]); gl.uniform1i(loc(pDraw, 'Cl'), 0);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cur.t[0]); gl.uniform1i(loc(pDraw, 'T0'), 1);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, cl.t[1]); gl.uniform1i(loc(pDraw, 'D0'), 2);
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, cl.t[2]); gl.uniform1i(loc(pDraw, 'D1'), 3);
       gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function destroy() { const e = gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }

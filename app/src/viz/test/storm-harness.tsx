@@ -43,7 +43,7 @@ function withBands(f: SlowFrame, db: Db): SlowFrame {
     }),
   };
 }
-const QUIET: Db = { delta: 2, theta: 5, alpha: 4, beta: 0, gamma: 2 };
+const QUIET: Db = { delta: 2, theta: 6, alpha: 4, beta: 0, gamma: 2 };
 
 function frameFor(s: Scenario, t: number): SlowFrame {
   const five = [track(1, 3.82, 8, 'delta'), track(2, 6.18, 10, 'theta'), track(3, 10, 13), track(4, 16.18, 9, 'beta'), track(5, 5, 8, 'theta'), track(6, 20, 8, 'beta')];
@@ -73,5 +73,5 @@ setInterval(() => {
 };
 
 createRoot(document.getElementById('root') as HTMLElement).render(
-  <StormView source={source} density={(q.get('density') ?? 'data') as StormDensity} fallbackWhenSlow={false} fallback={<p id="fallback">fallback visualizer</p>} />,
+  <StormView source={source} density={(q.get('density') ?? 'data') as StormDensity} fallbackWhenSlow={false} minStepsPerDraw={Number(q.get('floor') ?? 1)} fallback={<p id="fallback">fallback visualizer</p>} />,
 );

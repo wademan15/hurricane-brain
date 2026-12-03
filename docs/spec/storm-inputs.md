@@ -33,11 +33,16 @@ Not emergent, stated plainly:
 - **The first swirl is pushed in.** Any confirmed rhythm pushes the wind toward a weak broad swirl (at most
   a few m/s, and only where the wind is weaker than that). Real storms also start from an existing
   disturbance. Without fuel this swirl stays a weak swirl.
-- **Cloud is a picture of the model's rain, not part of the physics.** Rain makes cloud tracers that the
-  model's own winds carry (low cloud on the low wind, high cloud on the outflow). They feed nothing back.
-- **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is a fixed pattern that the
-  model's winds carry and stretch. Where cloud is, and how it is drawn out, is the model's; the grain itself
-  is not resolved convection.
+- **Cloud is a picture of the model's rain and moist air, not part of the physics.** Rain makes cloud
+  tracers that the model's own winds carry (low cloud on the low wind, high cloud on the outflow); warm
+  moist surface air makes thin low cloud. Cloud amounts are limited so heavy rain does not pile up without
+  end. They feed nothing back.
+- **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is a fixed pattern, looked up
+  at the place the model's wind carried the air from, so it flows and stretches with the wind. Thin cloud
+  shows as broken cloud, thick cloud as overcast. Where cloud is, and how it is drawn out, is the model's;
+  the grain itself is not resolved convection.
+- **The eye is small and not strongly sinking.** The model's eye is calm and rain-free, but a three-layer
+  model has no strong sinking air there, so the eye is clear only because cloud is not carried into it.
 - **Three layers, not a full atmosphere.** No ice, no separate rainbands microphysics, no land. Bands are
   coarser than in a satellite picture.
 - **The mapping from brain to storm is a design choice.** Section 3 is a metaphor made consistent, not a

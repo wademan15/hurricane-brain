@@ -307,10 +307,10 @@ export const VIZ_STORM = {
   /** Sea heat with nothing aligned (K): equal to the resting air, so there is no fuel. */
   SEA_REST_K: 352,
   /** Sea heat added by full fuel (brain-heart link, heart coherence, slow rhythms), K. The cascades add none. */
-  SEA_FUEL_K: 20,
+  SEA_FUEL_K: 24,
   /** Share of full fuel that full heart coherence alone gives, and that full delta or theta alone gives. The brain-heart link alone gives all of it. */
-  FUEL_HEART: 0.6,
-  FUEL_SLOW: 0.6,
+  FUEL_HEART: 0.85,
+  FUEL_SLOW: 0.85,
   /** A brain-heart coupling counts toward the link only when at most this share of its time-shifted surrogates reach it. */
   LINK_P_MAX: 0.05,
   /** The sea's inertia: smoothing of the fuel, session seconds. */
@@ -370,7 +370,7 @@ export const VIZ_STORM = {
   PATCH_MAX: 3e-4,
   PATCH_RADII_M: [240000, 180000, 120000, 70000] as number[],
   /** Share of the model's width shown across the picture, and the zoom limits. */
-  VIEW_START: 0.72,
+  VIEW_START: 0.5,
   VIEW_MIN: 0.25,
   VIEW_MAX: 1,
 } as const;
