@@ -5,7 +5,7 @@
  * Frames are delivered in time order. There is no simulated or demo implementation of
  * this interface: when no device or replay is feeding the engine, no frames arrive.
  */
-import type { DepthFrame, EngineConfig, Frame, Marker, WaveFrame } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, WaveFrame } from './frames';
 
 export interface EngineClient {
   /** Start a fresh engine for a session. Resolves when the WebAssembly module is ready. */
@@ -15,6 +15,8 @@ export interface EngineClient {
   pushPpg(t: number, samples: Float32Array): void;
   pushRr(t: number, rrMs: Float32Array): void;
   pushMarker(marker: Marker): void;
+  /** Report a change of the reinforcement beat (spec 16.3). Send it before the samples of its time. */
+  pushStimulus(record: StimulusRecord): void;
   setPacer(breathsPerMinute: number | null): void;
   setIaf(hz: number | null): void;
   /** Mark a baseline window for the heart measures (session seconds). */

@@ -138,6 +138,42 @@ export interface Track {
    * the estimator and the high-pass, and on a Muse the signal is mostly eyes. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
    */
   low_confidence?: boolean;
+  /**
+   * True in a frame tagged by a reinforcement beat when this track lies on the beat rate or on
+   * twice it (spec 16.3). It may be the echo of the app's own sound: never count it as evidence.
+   */
+  at_stimulus?: boolean;
+}
+
+/** How a reinforcement beat is made (spec 16.1). */
+export type StimulusMethod = 'binaural' | 'monaural' | 'isochronic';
+
+/**
+ * One change of the reinforcement beat, sent to the engine by the sound layer before the
+ * samples of its time, and stored with the session. `depth` 0 means the beat is off from `t` on.
+ */
+export interface StimulusRecord {
+  t: number;
+  method: StimulusMethod;
+  /** At most `reinforce_max_rate_hz`. */
+  rate_hz: number;
+  /** 0 to 1. */
+  depth: number;
+  /** Which state's sound carries the beat. */
+  state?: string;
+}
+
+/**
+ * Present on a frame while a beat plays and until the analysis behind the frame holds no
+ * beat-on sample. A frame that carries it is "tagged": show it, but keep it out of state
+ * entry, scores, bests, baselines and profiling (spec 16.3).
+ */
+export interface StimulusTag {
+  method: StimulusMethod;
+  rate_hz: number;
+  /** 0 in the tail after the beat has stopped. */
+  depth: number;
+  tail: boolean;
 }
 
 export interface PairScore {
@@ -336,6 +372,8 @@ export interface SlowFrame {
    * in `EngineClient.info().params`.
    */
   param_id?: string;
+  /** Reinforcement beat in force, absent otherwise (spec 16.3). */
+  stimulus?: StimulusTag;
 }
 
 // ---------------------------------------------------------------------------
@@ -371,6 +409,8 @@ export interface FastFrame {
   tracks: FastTrack[];
   /** True when the current moment is gated on the sites the tracks are followed on. */
   artifact: boolean;
+  /** Reinforcement beat in force, absent otherwise (spec 16.3). */
+  stimulus?: StimulusTag;
 }
 
 // ---------------------------------------------------------------------------

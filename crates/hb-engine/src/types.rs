@@ -257,6 +257,50 @@ pub struct Track {
     /// shape the background, and on a Muse the signal is mostly eyes (spec 5.3).
     #[serde(default)]
     pub low_confidence: bool,
+    /// True in a frame tagged by a reinforcement beat (spec 16.3) when this track lies within
+    /// `reinforce_at_stimulus_hz` of the beat rate or of twice the beat rate. Such a track
+    /// may be the echo of the app's own sound and is no evidence for its state.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub at_stimulus: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// How a reinforcement beat is made (spec 16.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StimulusMethod {
+    Binaural,
+    Monaural,
+    Isochronic,
+}
+
+/// One change of the reinforcement beat, reported by the sound layer (spec 16.3) and stored
+/// with the session. `depth` 0 means the beat is off from `t` on. A fade is a run of records.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StimulusRecord {
+    pub t: f64,
+    pub method: StimulusMethod,
+    pub rate_hz: f64,
+    /// 0 to 1.
+    pub depth: f64,
+    /// Which state's sound carries the beat ("alpha", "theta", ...). Not used by the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+}
+
+/// `stimulus` of a frame: present while a beat plays and until the analysis behind the
+/// frame no longer holds beat-on samples (spec 16.3). A frame that carries it is "tagged".
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StimulusTag {
+    pub method: StimulusMethod,
+    pub rate_hz: f64,
+    /// Depth in force at the frame's time; 0 in the tail after the beat has stopped.
+    pub depth: f64,
+    /// True when the beat is off and only the tail keeps the frame tagged.
+    pub tail: bool,
 }
 
 /// One site's height of a track (`Track.heights`).
@@ -464,6 +508,9 @@ pub struct SlowFrame {
     /// name and value (`Params::id`). Two sessions with the same id ran the same numbers.
     #[serde(default)]
     pub param_id: String,
+    /// Reinforcement beat in force, or absent (spec 16.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stimulus: Option<StimulusTag>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -489,6 +536,9 @@ pub struct FastFrame {
     pub t: f64,
     pub tracks: Vec<FastTrack>,
     pub artifact: bool,
+    /// Reinforcement beat in force, or absent (spec 16.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stimulus: Option<StimulusTag>,
 }
 
 /// The constant `kind` tag of a depth frame.

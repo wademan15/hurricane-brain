@@ -842,7 +842,10 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | Beat on, `reinforce_on_s` | 40 s | 16.2 | engine |
 | Silent check, `reinforce_rest_s` | 20 s | 16.2 | engine |
 | Beat depth fade in and out, `reinforce_fade_s` | 8 s | 16.2 | engine |
-| Frames still tagged after the beat depth reaches zero, `reinforce_tail_s` | 2 s plus the longest analysis window that still holds beat-on samples | 16.3 | engine |
+| Slow frames still tagged after the beat stops, `reinforce_tail_s` | the slow window plus `reinforce_echo_decay_s` (1 s): 9 s | 16.3 | engine |
+| Fast frames still tagged after the beat stops, `reinforce_fast_tail_s` | 2 s | 16.3 | engine |
+| No aligned state may start within this long of a beat, `reinforce_entry_block_s` | the integration time plus the slow tail: 39 s | 16.3 | engine |
+| A track this close to the beat rate, or twice it, is `at_stimulus`, `reinforce_at_stimulus_hz` | 0.5 Hz | 16.3 | engine |
 | Highest beat rate played, `reinforce_max_rate_hz` | 20 Hz | 16.1 | engine |
 | Rate change that restarts the silent check, `reinforce_rate_step_hz` | 0.3 Hz | 16.2 | engine |
 | Largest loudness swing of the monaural and isochronic methods, `reinforce_am_max_db` | 3 dB, sine shape only | 16.1 | audio |
@@ -898,11 +901,17 @@ If the measured rate has moved by more than `reinforce_rate_step_hz` when a sile
 
 ### 16.3 What the engine does while a beat plays
 
-- The sound layer reports each beat to the engine as a stimulus record: start time, method, rate, depth over time, which state it belongs to. The records are stored in the session beside the raw samples.
-- Every slow and fast frame carries `stimulus`: null, or the method, rate and depth in force. A frame is tagged while depth is above zero and for `reinforce_tail_s` after, because an analysis window that still contains beat-on samples is not clean.
-- Tagged frames are still measured and shown. They are excluded from: state entry, the aligned-state statistics and time in state, cascade scores kept for the session, personal bests, baselines, profiling blocks and every chance estimate that feeds a threshold.
-- A track whose frequency lies within the analysis resolution of a playing beat rate is marked `at_stimulus` in tagged frames. Such a track cannot be the evidence that keeps its own beat alive: only the silent check can.
-- Chance levels shown beside a tagged measurement are computed by the same procedure with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
+Built in the engine (`Engine::push_stimulus`, `tests/reinforce.rs`):
+
+- The sound layer reports every change of a beat as a stimulus record: time on the session clock, method, rate, depth from 0 to 1, and the state whose sound carries it. Depth 0 means off; a fade is a run of records. Records arrive in time order, before the samples of their time. A rate above `reinforce_max_rate_hz`, a depth outside 0 to 1 or a record out of order is refused. The accepted records are kept (`stimulus_log`) and stored in the session beside the raw samples.
+- Every slow and fast frame carries `stimulus` while it is tagged, and no such field otherwise, so a session with no beat serializes exactly as before. The tag holds the method, the rate, the depth in force and `tail`. A slow frame is tagged while the beat plays and for `reinforce_tail_s` after (by default the slow window plus `reinforce_echo_decay_s`, 9 s), which is when its spectrum first holds no beat-on sample. A fast frame is tagged for `reinforce_fast_tail_s` after.
+- A tag never changes a measurement. Tracks, spectra and pairs are identical with and without it.
+- In a tagged slow frame, a track within `reinforce_at_stimulus_hz` of the beat rate or of twice it is marked `at_stimulus`. It cannot be the evidence that keeps its own beat alive: only the silent check can.
+- Aligned states (8.4): in a tagged frame the state machines are not updated, so a state neither starts nor ends on beat-on data. The hold is bounded by the beat length plus the tail. After the tag ends, the integrated statistic still holds beat-on data for an integration time; until `reinforce_entry_block_s` has passed (by default the integration time plus the slow tail, 39 s) a state may continue or end but may not start. Data touched by a beat can end a state and can never start one.
+
+Consequence to weigh: with the default cycle (40 s on, 20 s rest) a beat is never more than 39 s in the past, so while Reinforce cycles no aligned state can newly start. A golden ratio or octave state that is already on continues and can end. This is the conservative rule until the echo is measured (16.5). If the echo at a strong track's own frequency proves negligible, the block can be limited to cascades whose member at the beat rate is weaker than a measured ceiling.
+
+For the app layer, from the tag (not built yet): tagged frames stay out of cascade scores kept for the session, personal bests, baselines and profiling blocks. Still to build in the engine: chance levels with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
 
 ### 16.4 Subtracting the echo (only if 16.5 calls for it)
 

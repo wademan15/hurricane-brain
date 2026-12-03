@@ -213,5 +213,7 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0xd1dfb76c8435ae9d
-- digest(7, 150) = 0x360b66d5d292d1d7
+- digest(7, 45) = 0x4d62da1c056108f9
+- digest(7, 150) = 0xdd696c148740539b
+
+Regenerated 3 December 2026 after the Reinforce parameters were added (spec 16). Only `param_id` changed: `hb-run` on `both_phi_octave_12db` and `artifact_blinks` gives byte-identical output before and after once `param_id` is removed.

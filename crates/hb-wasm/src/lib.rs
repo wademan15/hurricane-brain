@@ -199,6 +199,15 @@ impl Core {
         Ok(())
     }
 
+    /// A `StimulusRecord` (frames.ts) as JSON: one change of the reinforcement beat.
+    pub fn push_stimulus(&mut self, json: &str) -> Result<(), String> {
+        let rec: hb_engine::StimulusRecord = serde_json::from_str(json).map_err(|e| format!("stimulus: {e}"))?;
+        match self.eeg.as_mut() {
+            Some(e) => e.push_stimulus(rec).map_err(|e| e.to_string()),
+            None => Ok(()),
+        }
+    }
+
     pub fn set_pacer(&mut self, bpm: Option<f64>) {
         self.heart.set_pacer(bpm);
     }
@@ -357,6 +366,12 @@ impl Session {
     #[wasm_bindgen(js_name = pushMarker)]
     pub fn push_marker(&mut self, json: &str) -> Result<(), JsError> {
         self.0.push_marker(json).map_err(js_err)
+    }
+
+    /// A `StimulusRecord` (frames.ts) as JSON: one change of the reinforcement beat (spec 16.3).
+    #[wasm_bindgen(js_name = pushStimulus)]
+    pub fn push_stimulus(&mut self, json: &str) -> Result<(), JsError> {
+        self.0.push_stimulus(json).map_err(js_err)
     }
 
     #[wasm_bindgen(js_name = setPacer)]
