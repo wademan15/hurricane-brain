@@ -1030,6 +1030,10 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Cascade 2nd-order spectrum chance placements, `cascade_ceps_lin_surrogates` | 64 (of `cascade_surrogates`) | 9.2 |
 | Cascade spectrum channels, `cascade_spectrum` | "all" (option "ears": TP9 and TP10 only, as FlameInMind's help describes) | 9.2 |
 | Cascade 1/f background model, `cascade_aperiodic`; knee full regrid every `cascade_knee_regrid` frames | "linear" (option "knee": Lorentzian, log10 P = a - log10(fk^chi + f^chi)); 16 | 9.2 |
+| FlameInMind alpha-anchored series (your alpha peak first); fixed 7.29 / 7.83 Hz ladders, `cascade_landmark_ladders` | always on; off (landmarks optional) | 9.2 |
+| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 1 s, 2.0, 0.25 Hz | 9.2 |
+| IN THE FLOW: theta peak band `cascade_theta_lo_hz`..`cascade_theta_hi_hz`; back-over-front bar scale `cascade_flow_size_scale_db` | 4-8 Hz; 3 dB | 9.2 |
+| Contact noise %: band from `cascade_noise_lo_hz` (mains excluded); good below `cascade_noise_ok_pct` | 55 Hz; 10 % (FlameInMind's figure; formula ours) | 9.2 |
 | Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
 | Brain-heart link window, `heart.link_window_s`; bands `link_lo_hz`..`link_hi_hz`, LF `link_lf_lo_hz`..`link_lf_hi_hz`, HF from `link_hf_lo_hz` | 64 s; 0.04 to 0.40, 0.07 to 0.13, 0.15 Hz | 13.1 |
 | Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |
@@ -1037,6 +1041,9 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Link widths: Mayer `link_mayer_half_hz`, coupling band `link_band_half_hz`, golden `link_sigma_phi`, bridge `link_sigma_bridge` | 0.015 Hz, 0.02 Hz, 0.1 and 0.25 golden steps | 13.1 |
 | Link chance: `link_surrogates`, `link_phase_surrogates`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 8 s; 0.8 | 13.1 |
 | Link smoothing: `link_tau_sst_s`, `link_tau_pf_s`, `link_tau_bridge_s`, `link_tau_imu_s`; restart `link_ema_reset_s` | 15, 4, 6, 0.5 s; 2 s | 13.1 |
+| Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
+| FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
+| Heart second-order spectrum (ours): window `ceps_window_s`, beat train `ceps_fs_hz`, first band `ceps_spec_lo_hz`..`ceps_spec_hi_hz`, pad `ceps_pad`, peak range `ceps_peak_lo`..`ceps_peak_hi`, at least `ceps_min_beats` beats and `ceps_min_clean` clean | 16 s, 64 Hz, 0.4-10 Hz, 8, 0.4-1.2, 10, 0.8 | 13 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 

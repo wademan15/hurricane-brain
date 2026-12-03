@@ -598,6 +598,11 @@ export interface HeartFrame {
   pulse_leak?: PulseLeak[];
   /** Respiratory sinus arrhythmia amplitude, peak to trough, bpm (exploratory measure). */
   rsa_bpm?: Measured;
+  /**
+   * FlameInMind second-order spectrum of the beat train (our reading of itHRVe's cepstrum):
+   * peak position on a 0-2 axis (1.0 "in your head", toward 0.618 "in the heart"), quefrency, size.
+   */
+  second_order?: { position: Measured; quefrency_s: Measured; size: Measured };
   /** Vagal tone readouts (hb-heart vagal.rs). Null with a reason until the window is clean. Optional: absent in frames from engines before this field. */
   vagal?: HeartVagal;
   /** Heart rhythm coherence (hb-heart coherence.rs): the published coherence ratio, scored ln(1 + ratio). */
@@ -852,6 +857,39 @@ export interface EmgChannel {
   sfm: Measured;
   /** Soft muscle gate, 1 clean to 0 muscle. */
   gate: Measured;
+  /**
+   * Contact noise, percent: power 55 Hz and up (mains excluded) over 1 Hz and up. FlameInMind
+   * asks for under 10 % on a good fit; their formula is not published, this one is ours.
+   * Optional only for frames recorded before December 2026.
+   */
+  noise_pct?: Measured;
+  /** noise_pct under cascade_noise_ok_pct (10). */
+  noise_ok?: boolean;
+}
+
+/** FlameInMind left/right readouts: TP9 left, TP10 right. */
+export interface Hemispheres {
+  alpha_left_hz: Measured;
+  alpha_right_hz: Measured;
+  /** 1 when both dominant alpha peaks fall on the same frequency (within cascade_sync_tol_hz). */
+  alpha_sync: Measured;
+  /** (left - right) / (left + right) alpha power: positive = left dominant. */
+  alpha_dominance: Measured;
+  /** "% of symmetry in spectrum" from the left and right second-order spectra. */
+  spectrum_symmetry_pct: Measured;
+}
+
+/** FlameInMind's IN THE FLOW dashboard: back (TP9, TP10) against front (AF7, AF8). */
+export interface InTheFlow {
+  /** Back over front spectrum size, dB, and as a 0 to 1 bar. */
+  size_ratio_db: Measured;
+  size_bar: Measured;
+  alpha_hz: Measured;
+  theta_hz: Measured;
+  /** Back-brain cascade bar: larger of the alpha golden and alpha octave indices. */
+  cascade: Measured;
+  /** Mean of the size bar, alpha present, theta present and the cascade bar (ours). */
+  summary: Measured;
 }
 
 export interface CascadePeak {
@@ -946,11 +984,16 @@ export interface CascadeFrame {
   iaf: Measured;
   golden: ChainScore;
   octave: ChainScore;
+  /** Golden and octave series stepped from your own alpha peak (FlameInMind's anchor). Optional only for older recordings. */
+  alpha_golden?: ChainScore;
+  alpha_octave?: ChainScore;
   ladders: LadderScore[];
   cepstrum_golden: CepstrumScore;
   cepstrum_octave: CepstrumScore;
   cepstrum_primary: CepstrumScore;
   flow: FlowReadout;
+  hemispheres?: Hemispheres;
+  in_the_flow?: InTheFlow;
   pac: PacTier[];
   octave_cascade: Measured;
   raw: CascadeUniforms;
@@ -1183,4 +1226,24 @@ export interface LinkFrame {
   power_factor_smooth: Measured;
   bridge_smooth: Measured;
   imu_gate_smooth: Measured;
+  /** Peak of the brain infra-wave spectrum in the LF band, Hz. */
+  brain_f_lf?: Measured;
+  /** FlameInMind display arrays, once a second. */
+  display?: LinkDisplay;
+}
+
+/**
+ * FlameInMind's brain-heart display: heart-rate infrasound (FFT, band, inverse FFT) and the
+ * back-brain infra-wave drawn 180 degrees opposite, plus the two low-frequency spectra.
+ */
+export interface LinkDisplay {
+  trace_hz: number;
+  /** Heart-rate deviation, up = faster, unit RMS. The last sample is at the frame time. */
+  hrv_trace: number[];
+  /** Brain infra-wave x -1, unit RMS; null where the EEG was not usable. */
+  brain_trace: (number | null)[];
+  spectrum_df_hz: number;
+  /** 0 to 0.167 Hz, each scaled to max 1. */
+  hrv_spectrum: number[];
+  brain_spectrum: number[];
 }

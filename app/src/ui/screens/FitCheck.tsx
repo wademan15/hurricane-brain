@@ -1,6 +1,7 @@
 import { TRAINING_PARAMS } from '../../training';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
+import { useCascade } from './CascadeCard';
 import { FIT_STEPS } from '../copy';
 import { useFitHold } from '../state/fit';
 import { useController, useProfileInfo, useSettings } from '../state/app';
@@ -10,6 +11,7 @@ export function FitCheck({ navigate }: { navigate: (to: string) => void }) {
   const settings = useSettings();
   const info = useProfileInfo();
   const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb, TRAINING_PARAMS.fitHoldToleranceS * (settings.fitHoldS / 10));
+  const cascade = useCascade();
   const live = st.link !== null;
   return (
     <div>
@@ -20,7 +22,7 @@ export function FitCheck({ navigate }: { navigate: (to: string) => void }) {
           <Button size="small" onClick={() => navigate('home')}>Go to Home</Button>
         </Note>
       ) : null}
-      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} />
+      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} noise={cascade?.emg ?? []} />
       <Card>
         <h2>Fitting the headband</h2>
         <ol className="steps">

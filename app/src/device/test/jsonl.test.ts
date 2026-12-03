@@ -93,6 +93,19 @@ describe('muse.jsonl encoder', () => {
     const ble = recs.filter((r) => r.type === 'ble');
     expect(ble.map((r) => r.event)).toEqual(['connect', 'disconnect', 'reconnect']);
   });
+
+  it('writes chest strap beats as rr lines, intervals exactly as sent', () => {
+    // flags 0x16: 8-bit bpm, contact supported and detected, RR present; 64 bpm, RR 958 and 1000 (1/1024 s)
+    const bytes = new Uint8Array([0x16, 64, 958 & 0xff, 958 >> 8, 1000 & 0xff, 1000 >> 8]);
+    const recs = encodeAll([
+      { type: 'link', slot: DeviceSlot.CHEST_STRAP, tUs: 1_000_000, state: 'connected', config: { ...CLASSIC_CFG, name: 'Polar H10 1234' } },
+      { type: 'raw', slot: DeviceSlot.CHEST_STRAP, char: 0x2a37, tUs: 2_000_000, bytes },
+      { type: 'raw', slot: DeviceSlot.CHEST_STRAP, char: 0x2a19, tUs: 2_100_000, bytes: new Uint8Array([90]) },
+    ]);
+    expect(recs.map((r) => r.type)).toEqual(['ble', 'rr']);
+    expect(recs[0]).toMatchObject({ device: 'strap', event: 'connect', detail: 'Polar H10 1234' });
+    expect(recs[1]).toEqual({ type: 'rr', t_ms: 2000, hr_bpm: 64, contact: true, rr_raw: [958, 1000], rr_ms: [935.547, 976.563] });
+  });
 });
 
 describe('calibration protocols', () => {

@@ -34,6 +34,7 @@ pub mod position;
 pub mod pulse_artifact;
 pub mod vagal;
 pub mod link;
+pub mod ceps;
 
 pub use params::{HeartParams, ParamValue};
 pub use optics::{Optics, OpticsEngine};
@@ -342,7 +343,7 @@ impl HeartEngine {
     pub fn set_eeg_layout(&mut self, channels: Vec<String>, rate_hz: f64) {
         self.link_nch = channels.len();
         self.link = (self.p.link_enabled != 0.0 && rate_hz > 0.0 && !channels.is_empty())
-            .then(|| link::LinkEeg::new(rate_hz, &self.p));
+            .then(|| link::LinkEeg::with_layout(rate_hz, &self.p, &channels));
         self.leak.set_layout(channels, rate_hz);
     }
 
@@ -543,6 +544,10 @@ impl HeartEngine {
             }
         };
 
+        let second_order = match series {
+            None => ceps::SecondOrder::null(none_why),
+            Some(s) => ceps::compute(&p, &s.beats, s.first_t, t),
+        };
         let (vag, coh) = match series {
             None => (vagal::Vagal::null(none_why), coherence::Coherence::null(none_why)),
             Some(s) => (vagal::compute(&p, &s.beats, s.first_t, t, td.rmssd), coherence::compute(&p, &s.beats, s.first_t, t)),
@@ -604,6 +609,7 @@ impl HeartEngine {
             rsa_bpm: ext.rsa_bpm,
             vagal: vag,
             coherence: coh,
+            second_order,
         }
     }
 

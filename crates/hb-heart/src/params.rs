@@ -499,6 +499,30 @@ heart_params! {
     link_tau_imu_s: 0.5,
     /// Smoothing restarts after a null lasting longer than this, s.
     link_ema_reset_s: 2.0,
+    /// 1 takes the brain infra-wave from the back channels only (TP9, TP10) when the layout has
+    /// them, as FlameInMind's two-channel recording mode does; 0 uses the mean of all channels.
+    link_back_only: 1.0,
+    /// FlameInMind display (V2 0:11:43-0:13:35): band of the HRV and brain infra traces after
+    /// FFT -> band -> inverse FFT, Hz (0.167 Hz = 10 cycles a minute), and how often the arrays
+    /// are sent, in link frames (4 = once a second).
+    link_display_lo_hz: 0.02,
+    link_display_hi_hz: 0.167,
+    link_display_every: 4.0,
+
+    // ---- heart second-order spectrum (ceps.rs), our reading of itHRVe's "cepstrum" ----
+    /// Window of beats, s; beat train rate, Hz; first spectrum band, Hz.
+    ceps_window_s: 16.0,
+    ceps_fs_hz: 64.0,
+    ceps_spec_lo_hz: 0.4,
+    ceps_spec_hi_hz: 10.0,
+    /// Zero padding of the second FFT (times its input length).
+    ceps_pad: 8.0,
+    /// Primary peak range on the 0-2 axis (Dan Winter: 0.4 to 1.2).
+    ceps_peak_lo: 0.4,
+    ceps_peak_hi: 1.2,
+    /// At least this many clean beats, and this share of the window's beats clean.
+    ceps_min_beats: 10.0,
+    ceps_min_clean: 0.8,
 }
 
 impl HeartParams {

@@ -505,11 +505,11 @@ fn json_shape_matches_contract() {
     for k in [
         "kind", "schema", "t", "source", "beats", "hr_bpm", "rmssd_ms", "hrv_clean_s", "sdnn_ms", "lf_power", "hf_power", "resonance_hz",
         "resonance_strength", "breath_bpm", "breath_phase", "pacer_adherence", "corrected_fraction", "high_hrv", "coupling",
-        "vagal", "coherence",
+        "vagal", "coherence", "second_order",
     ] {
         assert!(keys.contains(&k), "missing {k}");
     }
-    assert_eq!(keys.len(), 30);
+    assert_eq!(keys.len(), 31);
     assert_eq!(o["kind"], "heart");
     assert_eq!(o["schema"], 1);
     assert_eq!(o["source"], "chest_strap");

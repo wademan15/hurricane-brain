@@ -84,3 +84,20 @@ Quoted from the manuals (through a fetch tool, so close extracts, not byte-exact
 - Octave-tier amplitude coupling (dPAC) is reported with its chance level, but the octave drive
   rests on 1:2 phase locking: an envelope at 2f cannot follow f's cycle without a band that
   contains f itself.
+
+## Alignment with the video audit (3 December 2026, evening)
+
+Following `flameinmind-video-audit.md`, which is now the source of truth:
+
+| Audit point | Where in our code | Theirs or ours |
+| --- | --- | --- |
+| Golden and octave series stepped from the live alpha peak, peak-frequency ratios, 3 to 5 in series | `cascade.rs` `series`, frame `alpha_golden`, `alpha_octave`; drive the Eye and Octave uniforms | Method theirs; tolerance, scoring and chance ours |
+| 7.29 and 7.83 Hz as landmarks only | `cascade_landmark_ladders` (off by default) | Theirs |
+| EEG second-order spectrum, "% of symmetry in spectrum" | `cascade.rs` `second_order`, `hemispheres.spectrum_symmetry_pct` | Recipe theirs (power spectrum of the power spectrum); symmetry formula ours |
+| Symmetry in alpha peaks and dominance | `hemispheres.alpha_sync`, `alpha_dominance` | Theirs; tolerance ours |
+| IN THE FLOW: back over front size, alpha, theta, back cascade, summary | `in_the_flow`; the Shear uniform now follows the size ratio | Parts theirs; summary formula ours |
+| Contact noise per sensor, under 10 % green | `emg[].noise_pct`, `noise_ok`; shown on the fit screens | Threshold theirs; formula ours |
+| Log-phi cepstrum | Still computed, reported only, labelled ours on Depths; no longer drives anything | Ours (not FlameInMind) |
+| Heart second-order peak, 1.0 head vs 0.6 heart, and its size | `hb-heart` `ceps.rs`, heart frame `second_order`; Heart lab "Head or heart" | Reading theirs; input signal and axis unit ours (not published) |
+| Brain-heart display: HRV infrasound by FFT and inverse FFT, back-brain infra-wave at 180°, dual LF spectra | `link.rs` `display`, `brain_f_lf`; `link_back_only`; drawn on the Depths link card | Theirs; the Muse pulse path, envelope blend and movement gate stay ours |
+| Power factor as phase alignment near 0.1 Hz | `power_factor` = PLV cos(phase), `link_phase_opt_rad` 0 (the inverted brain plot means raw in-phase) | Theirs; chance level ours |

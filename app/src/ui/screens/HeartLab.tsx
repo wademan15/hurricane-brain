@@ -61,6 +61,13 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
         <p className="small dim">Your challenge level is {hs.coherenceLevel}: the sound warms in Heart Coherence when the score is at least {thresholdFor(hs.coherenceLevel).toFixed(2)}. Change it in Settings.</p>
         <Button onClick={() => navigate('programs/coherence_training')}>Start Heart Coherence</Button>
       </Card>
+      <Card>
+        <div className="row split"><h2 className="h-sm" data-info="FlameInMind's second look at the heart spectrum: a spectrum of the beat spectrum. Its strongest peak near 1.0 reads as 'in your head'; moving toward 0.62 (one over the golden ratio) reads as 'in the heart'. The size of the peak is the internal coherence. How FlameInMind computes it is not published; this is our reading, still being checked against real sessions.">Head or heart</h2></div>
+        <dl className="kv" data-testid="heart-second-order">
+          <dt>Second-order peak<div className="small dim">1.0 head, toward 0.62 heart</div></dt><dd>{show(h?.second_order?.position)}</dd>
+          <dt>Peak size<div className="small dim">Internal coherence</div></dt><dd>{show(h?.second_order?.size)}</dd>
+        </dl>
+      </Card>
       {hs.showFrontier ? (
         <>
           <Card>

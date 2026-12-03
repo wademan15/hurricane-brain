@@ -2,6 +2,7 @@ import { TRAINING_PARAMS } from '../../training';
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
+import { useCascade } from './CascadeCard';
 import { batteryLevel, useFitHold } from '../state/fit';
 import { FIT_COPY, CALIBRATION_COPY } from '../copy';
 import { usesHeadset, useStarter } from '../state/start';
@@ -20,6 +21,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
   const p = pending.get();
   const { startNow } = useStarter(navigate);
   const { slow, hold, good, pulse, lost } = useFitHold(settings.fitHoldS, settings.fitCheck.maxEmgDb, TRAINING_PARAMS.fitHoldToleranceS * (settings.fitHoldS / 10));
+  const cascade = useCascade();
   const required = settings.fitCheck.required;
   const battery = batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       {noHeadset ? <Note tone="warn">No headset is connected, so there is no signal to check.</Note> : null}
       {battery && st.muse.battery !== null ? <Note tone="warn">{battery === 'critical' ? FIT_COPY.batteryCritical(st.muse.battery) : FIT_COPY.batteryLow(st.muse.battery)}</Note> : null}
       {calibrates ? <Note>{CALIBRATION_COPY.title}: the session starts with {settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.</Note> : null}
-      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} required={required && !noHeadset} />
+      <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} noise={cascade?.emg ?? []} required={required && !noHeadset} />
       <div className="row" style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: 'var(--bg)' }}>
         <Button variant="primary" size="big" disabled={!good || busy} onClick={() => void go()}>Start session</Button>
         {required && !noHeadset ? null : <Button disabled={busy} onClick={() => void go()}>Skip the check and start</Button>}
