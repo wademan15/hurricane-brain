@@ -41,8 +41,10 @@ Not emergent, stated plainly:
   at the place the model's wind carried the air from, so it flows and stretches with the wind. Thin cloud
   shows as broken cloud, thick cloud as overcast. Where cloud is, and how it is drawn out, is the model's;
   the grain itself is not resolved convection.
-- **The eye is small and not strongly sinking.** The model's eye is calm and rain-free, but a three-layer
-  model has no strong sinking air there, so the eye is clear only because cloud is not carried into it.
+- **The eye clears by a rule about warm air.** The model's eye is calm and rain-free on its own. In the
+  picture, cloud evaporates where the model's lower layer is pressed thin (its warm core), fast in the
+  centre of a strong storm and hardly at all in a weak one. The warm core is the model's; the evaporation
+  rate is a chosen number. A three-layer model has no sinking air in the eye to do this itself.
 - **Three layers, not a full atmosphere.** No ice, no separate rainbands microphysics, no land. Bands are
   coarser than in a satellite picture.
 - **The mapping from brain to storm is a design choice.** Section 3 is a metaphor made consistent, not a

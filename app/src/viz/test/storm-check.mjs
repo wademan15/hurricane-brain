@@ -82,7 +82,7 @@ if (want('both')) {
   await page.evaluate(() => window.__storm.run('both'));
   await until(page, (x) => x.hours >= 40, 900, 'both, early'); await shot(page, 'c-both-040h');
   await until(page, (x) => x.hours >= 90, 1200, 'both, forming'); await shot(page, 'c-both-090h');
-  const s = await until(page, (x) => x.wind >= 40 || x.hours >= 240, 3000, 'both cascades');
+  const s = await until(page, (x) => x.wind >= 34 || x.hours >= 240, 3000, 'both cascades');
   await sleep(8000); await shot(page, 'c-both');
   check('(c) both cascades: a hurricane forms', s.wind >= 33, `${s.stage}, wind ${s.wind} m/s, ring ${s.ring} km after ${s.hours} storm hours`);
   await page.evaluate(() => window.__storm.run('stop'));

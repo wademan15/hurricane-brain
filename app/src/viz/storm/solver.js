@@ -1,6 +1,6 @@
 // GENERATED FILE. DO NOT EDIT.
 // Copied from docs/design/vortex-lab/storm/ by `pnpm sync-storm` (app/scripts/sync-storm.mjs).
-// Source sha256 (first 16 hex digits): 6605c668d70a0500
+// Source sha256 (first 16 hex digits): 1c56acadc9064a8f
 // Change the model in the lab files and run the script again.
 /* eslint-disable */
 const mods = {};
@@ -566,7 +566,7 @@ void main(){
   // shows and how it is drawn out are the model's rain and wind.
   const FS_CLOUD = `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform sampler2D Cl, D0, D1, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi, kB, cMax, r0, r1;
+uniform sampler2D Cl, D0, D1, T0, T1, T2; uniform int n; uniform vec2 shear; uniform float dx, dtT, tauLo, tauHi, kLo, kHi, kB, cMax, dWarm, tauWarm, r0, r1;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 vec4 F(sampler2D T, vec2 g){ vec2 b = floor(g), f = g - b; ivec2 p = ivec2(b), hi = ivec2(n - 1);
   return mix(mix(texelFetch(T, clamp(p, ivec2(0), hi), 0), texelFetch(T, clamp(p + ivec2(1, 0), ivec2(0), hi), 0), f.x),
@@ -583,7 +583,10 @@ void main(){
   float rain = max(0.0, t2.g), moist = max(0.0, t2.r);
   float edge = 1.0 - smoothstep(0.62, 0.96, 2.0 * length(uv - 0.5));
   // Cloud water saturates: heavy rain cannot pile cloud up without limit.
-  o0 = vec4(mix(cl * exp(-dtT / tauLo) + dtT * (kLo * rain + kB * moist) * max(0.0, 1.0 - cl / cMax), 0.0, 1.0 - edge), mix(ch * exp(-dtT / tauHi) + dtT * kHi * rain * max(0.0, 1.0 - ch / cMax), 0.0, 1.0 - edge), 0.0, 1.0);
+  // The warm core: where the lower layer is pressed thin the column is warm and dry, and cloud evaporates
+  // (fast in the centre of a strong storm, hardly at all in a weak one or far out).
+  float warm = max(0.0, -F(T1, g - 0.5).b) / dWarm, ev = exp(-dtT / tauWarm * warm * warm * warm * warm);
+  o0 = vec4(mix(cl * exp(-dtT / tauLo) * ev + dtT * (kLo * rain + kB * moist) * max(0.0, 1.0 - cl / cMax), 0.0, 1.0 - edge), mix(ch * exp(-dtT / tauHi) * ev + dtT * kHi * rain * max(0.0, 1.0 - ch / cMax), 0.0, 1.0 - edge), 0.0, 1.0);
   o1 = r0 > 0.5 ? vec4(0.0) : vec4(texture(D0, uv - lo).xy - lo, texture(D0, uv - hi).zw - hi);
   o2 = r1 > 0.5 ? vec4(0.0) : vec4(texture(D1, uv - lo).xy - lo, texture(D1, uv - hi).zw - hi);
 }`;
@@ -650,7 +653,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     // Cloud tracers: a finer half-float texture, advanced every CLOUD_EVERY steps.
-    const CLOUD_EVERY = 4, m = n * (P.cloudScale || 3);
+    const CLOUD_EVERY = 12, m = n * (P.cloudScale || 4);
     const ctex = () => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, m, m, 0, gl.RGBA, gl.HALF_FLOAT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return x; };
     const cset = () => { const t = [ctex(), ctex(), ctex()]; return { t, f: fbo(t) }; };
     let cl = cset(), cl2 = cset();
@@ -699,7 +702,7 @@ void main(){ ivec2 p = ivec2(gl_FragCoord.xy); o0 = texelFetch(S0, p, 0); o1 = t
       t += P.dt;
       if (++count % CLOUD_EVERY === 0) {
         cpass++;
-        run(pCloud, cl2.f, { Cl: cl.t[0], D0: cl.t[1], D1: cl.t[2], T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 72000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.7e-4, kB: P.kB || 5e-6, cMax: P.cMax || 1.6, r0: cpass % GRAIN_PASSES === 0 ? 1 : 0, r1: (cpass + GRAIN_PASSES / 2) % GRAIN_PASSES === 0 ? 1 : 0 }, sea, m, m);
+        run(pCloud, cl2.f, { Cl: cl.t[0], D0: cl.t[1], D1: cl.t[2], T0: cur.t[0], T1: cur.t[1], T2: cur.t[2] }, { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 43200, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 3e-4, kB: P.kB || 5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600, r0: cpass % GRAIN_PASSES === 0 ? 1 : 0, r1: (cpass + GRAIN_PASSES / 2) % GRAIN_PASSES === 0 ? 1 : 0 }, sea, m, m);
         const x = cl; cl = cl2; cl2 = x;
       }
     }
