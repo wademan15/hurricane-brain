@@ -26,14 +26,8 @@ const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] 
 export function lockedReason(p: Program, profile: UserProfile | null, ageGroup: AgeGroup | null = null): string | null {
   if (!profile) return 'Set up a profile first.';
   if (availablePrograms(profile).includes(p.id)) return needsIaf(p, ageGroup, profile) ? NEEDS_IAF_TEXT : null;
-  if ((p.unlock?.excludeIf ?? []).some((f) => profile.safety[f])) return 'Not offered, because of the safety answers you gave.';
-  if (p.unlock?.afterProgram) {
-    const prev = getProgram(p.unlock.afterProgram);
-    const lvl = profile.programs[p.unlock.afterProgram]?.level ?? 0;
-    if (lvl < (p.unlock.level ?? 1)) return `Unlocks after ${prev?.name ?? p.unlock.afterProgram} (level ${p.unlock.level ?? 1}).`;
-  }
-  if (p.requires.signature && !profile.signatures.some((s) => s.status === 'reliable')) return 'Needs a reliable personal signature first (see Anchors).';
-  if (p.requires.anchor && !profile.anchors.some((a) => !a.retired)) return 'Needs a sound anchor first (see Anchors).';
+  if (p.requires.signature && !profile.signatures.some((s) => s.status === 'reliable')) return 'Works on your personal signature: make one in Personal anchors first.';
+  if (p.requires.anchor && !profile.anchors.some((a) => !a.retired)) return 'Works on your sound anchor: make one in Personal anchors first.';
   if (needsIaf(p, ageGroup, profile)) return NEEDS_IAF_TEXT;
   return 'Not available yet.';
 }

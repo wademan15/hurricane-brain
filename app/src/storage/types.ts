@@ -485,7 +485,7 @@ export interface HeartTrainingSettings {
 }
 
 export const DEFAULT_HEART_TRAINING: HeartTrainingSettings = {
-  allowBreathHolds: false,
+  allowBreathHolds: true,
   breathPattern: 'coherent_6',
   coherenceLevel: 2,
   autoCoherenceLevel: true,
