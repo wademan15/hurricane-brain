@@ -61,6 +61,15 @@ createServices().then(
 
 // Offline support: a small service worker, registered only in the built app.
 if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureContext) {
+  // When a newer worker takes over a page that an older one served, that page may be an old build:
+  // load it again, once.
+  const hadWorker = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadWorker || reloaded) return;
+    reloaded = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register('./sw.js')

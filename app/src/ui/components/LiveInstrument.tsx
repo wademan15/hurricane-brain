@@ -264,6 +264,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
               <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
             </div>
             {p.more}
+            <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
         </>
       ) : null}
@@ -360,9 +361,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         }}
         onTouchCancel={() => { touchingRef.current = false; }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
+            {/* Page one is the picture and one line of fixed height under it. Nothing here changes size while the
+                session runs, so the picture never moves or rescales; every number is on the next pages. */}
             <div className="inst-page-pic">{p.picture}</div>
-            {calm ? <div className="inst-page-read inst-page-calm">{word}</div> : readout}
-            {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+            <div className="inst-page-line" role="status">
+              <span className={`w ${st.cls}`}>{st.word}</span>
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+            </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
             <div className="inst-page-pic inst-page-own">{ownView}</div>

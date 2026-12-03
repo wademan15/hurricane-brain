@@ -230,6 +230,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           </div>
         </Card>
       ) : null}
+      <p className="small dim build-stamp" data-testid="build-stamp">Build {__BUILD_STAMP__}</p>
     </div>
   );
 }
