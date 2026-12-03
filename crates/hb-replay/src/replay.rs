@@ -417,6 +417,13 @@ pub fn replay(p: &Prepared, params: &Map<String, Value>, opts: &ReplayOpts) -> R
                         continue;
                     }
                     slim(&mut fr);
+                    // Brain-heart link frames (kind "link", their own frame kind) are also offered
+                    // under kind "heart_link" as `{t, link: <frame>}`, the shape the link sections
+                    // read, so a `link` block inside heart frames and a separate link frame both work.
+                    if fr.get("kind").and_then(Value::as_str) == Some("link") {
+                        let t = fr.get("t").cloned().unwrap_or(Value::Null);
+                        out.frames.push(json!({ "kind": "heart_link", "t": t, "link": fr.clone() }));
+                    }
                     out.frames.push(fr);
                 }
             }

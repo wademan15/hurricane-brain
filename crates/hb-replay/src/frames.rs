@@ -88,6 +88,20 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn link_sources_take_heart_and_wrapped_link_frames() {
+        let fr = vec![
+            json!({"kind":"link","t":2.0,"mayer":{"v":0.4}}),
+            json!({"kind":"heart_link","t":2.0,"link":{"kind":"link","t":2.0,"mayer":{"v":0.4}}}),
+            json!({"kind":"heart","t":1.0}),
+            json!({"kind":"slow","t":1.5}),
+        ];
+        let v = link_sources(&fr);
+        assert_eq!(v.len(), 2);
+        assert_eq!(t(v[0]), 1.0);
+        assert_eq!(get(v[1], "link.mayer").and_then(measured), Some(0.4));
+    }
+
+    #[test]
     fn paths_and_measured() {
         let f = json!({"kind":"slow","t":1.0,"a":{"b":[{"v":2.5,"why":"ok"},{"v":null,"why":"weak"}]}});
         assert_eq!(get(&f, "a.b.0").and_then(measured), Some(2.5));
@@ -99,4 +113,12 @@ mod tests {
         leaves(&f["a"], "a", &mut l);
         assert_eq!(l, vec![("a.b.0".to_string(), Some(2.5)), ("a.b.1".to_string(), None)]);
     }
+}
+
+/// Frames that can carry the brain-heart `link` block: heart frames (a `link` field) and the
+/// wrapped top-level link frames (kind `heart_link`, see replay.rs). Time order is kept per kind.
+pub fn link_sources(frames: &[Value]) -> Vec<&Value> {
+    let mut v: Vec<&Value> = frames.iter().filter(|f| matches!(kind(f), "heart" | "heart_link")).collect();
+    v.sort_by(|a, b| t(a).total_cmp(&t(b)));
+    v
 }
