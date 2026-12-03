@@ -916,3 +916,8 @@ input.mix-level:disabled { opacity: 0.4; }
 .train-tile strong { padding-right: 2.4rem; }
 .train-list { max-width: 640px; }
 .train-list > div, .train-list > .train-row, .train-list .train-row { width: 100%; }
+/* phone, first session: the guide sits in one short row under the picture (small rings beside the cue), so the picture keeps the page */
+.inst-page-cue .first-guide { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.inst-page-cue .cr { flex: none; }
+.inst-page-cue .cr-svg { width: 64px; }
+.inst-page-cue .cr-read { display: none; }
