@@ -789,6 +789,7 @@ export class SessionController {
     this.hub.emit(f);
     if (this.audioActive && this.audio) {
       // No beat while the session takes its own reference (spec 16.2).
+      if (f.kind === 'slow') this.audio.setReinforcePrefer?.(a && !a.finishing ? (a.spec.train?.target ?? null) : null);
       if (f.kind === 'slow') this.audio.setReinforceHold?.(!!a && (a.mind?.view().phase === 'calibrating' || a.runner?.output().block?.kind === 'baseline'));
       this.audio.handleFrame(f);
     }
@@ -1097,6 +1098,7 @@ export class SessionController {
         : null,
     );
     au.setReinforceParams?.(reinforceParams(this.state.engineInfo?.params));
+    au.setReinforcePrefer?.(a && !a.finishing ? (a.spec.train?.target ?? null) : null);
     await this.audio.start();
   }
 

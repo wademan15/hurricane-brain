@@ -20,7 +20,7 @@ import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
-import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState } from './library/beat-cycle.ts';
+import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
@@ -96,7 +96,8 @@ export class AudioEngine {
   /** From the newest slow frame: its time, whether a beat touched it, and each state's own rhythm from untouched frames. */
   private slowT: number | null = null;
   private slowTagged = false;
-  private cleanRate: Record<ReinforceState, number | null> = { alpha: null, theta: null };
+  private cleanRate: Record<ReinforceState, number | null> = perState(() => null);
+  private reinforcePrefer: ReinforceState | null = null;
   private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
   private reinforceHold = false;
 
@@ -122,7 +123,7 @@ export class AudioEngine {
     this.cycle.reset();
     this.slowT = null;
     this.slowTagged = false;
-    this.cleanRate = { alpha: null, theta: null };
+    this.cleanRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
     this.feedbackBinder.reset();
@@ -212,10 +213,11 @@ export class AudioEngine {
       tagged: this.slowTagged,
       live: live && this.stimulusSink !== null,
       settings: { ...rf, enabled: rf.enabled && !this.reinforceHold, method: rf.method === 'binaural' && twoEarsLost ? 'monaural' : rf.method },
-      states: { alpha: st('alpha'), theta: st('theta') },
+      states: perState(st),
+      prefer: this.reinforcePrefer,
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
-    lib.setBeat(out.beat);
+    lib.setBeat(out.beat, rf.enabled ? REINFORCE_STATES : []);
     this.reinforceNow = { phase: out.phase, beat: out.beat };
   }
 
@@ -248,6 +250,11 @@ export class AudioEngine {
     this.reinforceHold = hold;
   }
 
+  /** The state this session trains: it gets the beat before any other held state. */
+  setReinforcePrefer(state: string | null): void {
+    this.reinforcePrefer = isReinforceState(state) ? state : null;
+  }
+
   /** The cycle's numbers from the engine's parameter table (spec 14). */
   setReinforceParams(p: ReinforceParams): void {
     this.cycle.setParams(p);
@@ -257,8 +264,14 @@ export class AudioEngine {
     this.slowT = f.t;
     this.slowTagged = f.stimulus !== undefined && f.stimulus !== null;
     if (this.slowTagged) return;
+    const good = (t: SlowFrame['tracks'][number]) => (t.state === 'confirmed' || t.state === 'fading') && !t.at_stimulus && !t.low_confidence;
+    const height = (t: SlowFrame['tracks'][number]) => t.height_db.v ?? -Infinity;
+    const max = this.cycle.maxRateHz;
     for (const k of REINFORCE_STATES) {
-      const tr = f.tracks.find((t) => t.band === k && (t.state === 'confirmed' || t.state === 'fading') && !t.at_stimulus);
+      // A band's beat follows its strongest confirmed rhythm. A cascade's follows its strongest member
+      // slow enough to play: one beat at a time, and it is that member's own measured rate.
+      const pool = k === 'phi' || k === 'octave' ? f.tracks.filter((t) => f.cascades[k].tracks.includes(t.id)) : f.tracks.filter((t) => t.band === k);
+      const tr = pool.filter((t) => good(t) && (t.freq_integrated.v ?? t.freq.v ?? Infinity) <= max).sort((a, b) => height(b) - height(a))[0];
       const v = tr ? (tr.freq_integrated.v ?? tr.freq.v) : null;
       this.cleanRate[k] = v !== null && Number.isFinite(v) ? v : null;
     }

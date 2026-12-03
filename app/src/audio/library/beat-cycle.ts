@@ -12,9 +12,20 @@
 import type { StimulusMethod, StimulusRecord } from '../../engine/frames.ts';
 import { BEAT_PARAMS, type BeatStrength } from './beat-stage.ts';
 
-/** The states that can carry a beat, in order of preference. */
-export const REINFORCE_STATES = ['alpha', 'theta'] as const;
+/**
+ * The states that can carry a beat, in order of preference (the state being trained goes first).
+ * Gamma is absent on purpose: its rhythm is above `maxRateHz`, in the range the ear hears as roughness.
+ * The two cascades are built and stay switched off (`ReinforceParams.cascades`) until the echo of a
+ * beat has been measured on a real headset (spec 16.5).
+ */
+export const REINFORCE_STATES = ['alpha', 'theta', 'beta', 'delta', 'phi', 'octave'] as const;
 export type ReinforceState = (typeof REINFORCE_STATES)[number];
+const CASCADES: readonly ReinforceState[] = ['phi', 'octave'];
+export const isReinforceState = (k: string | null | undefined): k is ReinforceState => (REINFORCE_STATES as readonly string[]).includes(k ?? '');
+/** One value per state. */
+export function perState<T>(f: (s: ReinforceState) => T): Record<ReinforceState, T> {
+  return Object.fromEntries(REINFORCE_STATES.map((s) => [s, f(s)])) as Record<ReinforceState, T>;
+}
 
 export interface ReinforceSettings {
   /** Off by default (rule 6). */
@@ -40,8 +51,12 @@ export interface ReinforceParams {
    * the headphones (wireless delay both ways), and the last of the beat must stay inside the tag.
    */
   offGuardS: number;
+  /** A beat faster than this is always played at light strength, whatever was chosen: fast swells turn rough. */
+  gentleAboveHz: number;
+  /** Golden ratio and octave beats. Off until spec 16.5 passes on a real headset. */
+  cascades: boolean;
 }
-export const DEFAULT_REINFORCE_PARAMS: ReinforceParams = { dwellS: 20, onS: 40, restS: 20, fadeS: 8, maxRateHz: 20, minCleanS: 3, offGuardS: 1.5 };
+export const DEFAULT_REINFORCE_PARAMS: ReinforceParams = { dwellS: 20, onS: 40, restS: 20, fadeS: 8, maxRateHz: 20, minCleanS: 3, offGuardS: 1.5, gentleAboveHz: 13, cascades: false };
 
 /** Read the cycle's numbers out of the engine's parameter table. */
 export function reinforceParams(engine: Record<string, unknown> | null | undefined): ReinforceParams {
@@ -70,6 +85,8 @@ export interface CycleInput {
   live: boolean;
   settings: ReinforceSettings;
   states: Record<ReinforceState, StateInput>;
+  /** The state this session trains, if any: it gets the beat before the others. */
+  prefer?: ReinforceState | null;
 }
 
 export interface CycleBeat {
@@ -93,7 +110,7 @@ export class ReinforceCycle {
   private phase: 'idle' | 'on' | 'rest' = 'idle';
   private last: number | null = null;
   /** Seconds each state has been held with no beat in the measurement. */
-  private clean: Record<ReinforceState, number> = { alpha: 0, theta: 0 };
+  private clean: Record<ReinforceState, number> = perState(() => 0);
   private cur: Omit<CycleBeat, 'env'> | null = null;
   private onAt = 0;
   /** Seconds into the beat at which it must be silent again. */
@@ -110,13 +127,17 @@ export class ReinforceCycle {
     this.p = params;
   }
 
+  get maxRateHz(): number {
+    return this.p.maxRateHz;
+  }
+
   step(i: CycleInput): CycleOutput {
     const p = this.p;
     const dt = this.last === null ? 0 : Math.min(1, Math.max(0, i.now - this.last));
     this.last = i.now;
     if (i.frameT !== null) this.lastT = Math.max(this.lastT, i.frameT);
     const records: StimulusRecord[] = [];
-    const usable = (s: ReinforceState) => i.live && i.states[s].held;
+    const usable = (s: ReinforceState) => i.live && i.states[s].held && (p.cascades || !CASCADES.includes(s));
     for (const s of REINFORCE_STATES) {
       if (!usable(s)) this.clean[s] = 0;
       else if (!i.tagged && this.phase !== 'on') this.clean[s] += dt;
@@ -156,7 +177,8 @@ export class ReinforceCycle {
     }
 
     if (i.settings.enabled && !i.tagged) {
-      for (const s of REINFORCE_STATES) {
+      const order = i.prefer ? [i.prefer, ...REINFORCE_STATES.filter((s) => s !== i.prefer)] : REINFORCE_STATES;
+      for (const s of order) {
         if (this.clean[s] >= p.dwellS && this.start(s, i, records)) return { beat: { ...this.cur!, env: 0 }, records, phase: 'on' };
       }
     }
@@ -169,7 +191,7 @@ export class ReinforceCycle {
     this.phase = 'idle';
     this.cur = null;
     this.last = null;
-    this.clean = { alpha: 0, theta: 0 };
+    this.clean = perState(() => 0);
     return rec;
   }
 
@@ -186,12 +208,13 @@ export class ReinforceCycle {
     const method: StimulusMethod = st.swellOnly ? 'isochronic' : i.settings.method;
     // The rate is the measured one to the hundredth, and stays put for this beat.
     const rateHz = Math.round(rate * 100) / 100;
-    this.cur = { state: s, method, rateHz, strength: i.settings.strength };
+    const strength = rateHz > this.p.gentleAboveHz ? 'light' : i.settings.strength;
+    this.cur = { state: s, method, rateHz, strength };
     this.phase = 'on';
     this.onAt = i.now;
     this.endAt = this.p.onS;
     this.kept = true;
-    records.push({ t: this.lastT, method, rate_hz: rateHz, depth: BEAT_PARAMS.strength[i.settings.strength], state: s });
+    records.push({ t: this.lastT, method, rate_hz: rateHz, depth: BEAT_PARAMS.strength[strength], state: s });
     return true;
   }
 

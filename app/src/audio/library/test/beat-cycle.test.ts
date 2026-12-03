@@ -3,20 +3,20 @@ import type { FastFrame, Frame, SlowFrame } from '../../../engine/frames.ts';
 import { forScoring } from '../../../ui/session/controller.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../settings.ts';
 import { BEAT_PARAMS } from '../beat-stage.ts';
-import { type CycleInput, DEFAULT_REINFORCE_PARAMS as P, ReinforceCycle, type ReinforceSettings, reinforceParams } from '../beat-cycle.ts';
+import { type CycleInput, DEFAULT_REINFORCE_PARAMS as P, ReinforceCycle, type ReinforceParams, type ReinforceSettings, type ReinforceState, perState, reinforceParams } from '../beat-cycle.ts';
 
 const ON: ReinforceSettings = { enabled: true, method: 'binaural', strength: 'light' };
 
 /** Run the cycle at ten steps a second. `at(t)` gives what is measured at second t. */
-function run(seconds: number, at: (t: number) => Partial<CycleInput> & { alpha?: boolean; theta?: boolean; rate?: number | null; swellOnly?: boolean }, settings: ReinforceSettings = ON) {
-  const c = new ReinforceCycle();
+function run(seconds: number, at: (t: number) => Partial<CycleInput> & Partial<Record<ReinforceState, boolean>> & { rate?: number | null; swellOnly?: boolean }, settings: ReinforceSettings = ON, params: ReinforceParams = P) {
+  const c = new ReinforceCycle(params);
   const log: { t: number; phase: string; env: number; rate: number | null; method: string | null }[] = [];
   const records: { at: number; t: number; depth: number; rate: number; method: string; state?: string }[] = [];
   for (let k = 0; k <= seconds * 10; k++) {
     const t = k / 10;
     const m = at(t);
     const st = (held: boolean | undefined) => ({ held: held === true, rateHz: m.rate === undefined ? 10.04 : m.rate, swellOnly: m.swellOnly === true });
-    const out = c.step({ now: 100 + t, frameT: Math.floor(t * 4) / 4, tagged: false, live: true, settings, states: { alpha: st(m.alpha), theta: st(m.theta) }, ...m });
+    const out = c.step({ now: 100 + t, frameT: Math.floor(t * 4) / 4, tagged: m.tagged === true, live: m.live !== false, settings, states: perState((s) => st(m[s])), prefer: m.prefer });
     for (const r of out.records) records.push({ at: t, t: r.t, depth: r.depth, rate: r.rate_hz, method: r.method, state: r.state });
     log.push({ t, phase: out.phase, env: out.beat?.env ?? 0, rate: out.beat?.rateHz ?? null, method: out.beat?.method ?? null });
   }
@@ -133,9 +133,32 @@ describe('the cycle: confirmed in quiet first, then beat, then rest', () => {
   });
 });
 
+describe('more states: delta and beta, the trained state first, cascades held back', () => {
+  it('delta and beta carry a beat at their own measured rate', () => {
+    expect(run(30, () => ({ delta: true, rate: 2.6 })).records[0]).toMatchObject({ state: 'delta', rate: 2.6, method: 'binaural' });
+    expect(run(30, () => ({ beta: true, rate: 12.5 })).records[0]).toMatchObject({ state: 'beta', rate: 12.5 });
+  });
+  it('a fast beat is always light, whatever strength was chosen, and nothing above 20 Hz ever plays', () => {
+    const full = { ...ON, strength: 'full' as const };
+    expect(run(30, () => ({ beta: true, rate: 17 }), full).records[0]).toMatchObject({ state: 'beta', depth: BEAT_PARAMS.strength.light });
+    expect(run(30, () => ({ alpha: true, rate: 10 }), full).records[0]).toMatchObject({ depth: BEAT_PARAMS.strength.full });
+    expect(run(200, () => ({ beta: true, rate: 24 }), full).records).toEqual([]);
+    expect(P.maxRateHz).toBeLessThanOrEqual(20);
+  });
+  it('the state being trained gets the beat before the others', () => {
+    expect(run(30, () => ({ alpha: true, theta: true, beta: true })).records[0].state).toBe('alpha');
+    expect(run(30, () => ({ alpha: true, theta: true, beta: true, prefer: 'theta' as const })).records[0].state).toBe('theta');
+  });
+  it('golden ratio and octave beats stay off until they are switched on in the parameters', () => {
+    expect(P.cascades).toBe(false);
+    expect(run(200, () => ({ phi: true, octave: true, rate: 10 })).records).toEqual([]);
+    expect(run(30, () => ({ phi: true, rate: 10 }), ON, { ...P, cascades: true }).records[0]).toMatchObject({ state: 'phi', rate: 10 });
+  });
+});
+
 describe('the beat itself stays gentle', () => {
   it('moves only the low band, and the swell is never deeper than 3 dB', () => {
-    expect(Math.max(...Object.values(BEAT_PARAMS.bandHz), BEAT_PARAMS.monauralCutHz)).toBeLessThanOrEqual(700);
+    expect(Math.max(...Object.values(BEAT_PARAMS.bandHz), BEAT_PARAMS.monauralCutHz, BEAT_PARAMS.bandMaxHz)).toBeLessThanOrEqual(700);
     expect(BEAT_PARAMS.amMaxDb).toBeLessThanOrEqual(3);
     expect(BEAT_PARAMS.strength.light).toBeLessThan(BEAT_PARAMS.strength.medium);
   });

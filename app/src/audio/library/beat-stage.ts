@@ -22,8 +22,18 @@ export type BeatStrength = 'light' | 'medium' | 'full';
 export const BEAT_PARAMS = {
   /** Strength as a number (also the depth written into the stimulus record). */
   strength: { light: 0.35, medium: 0.65, full: 1 } as Record<BeatStrength, number>,
-  /** Binaural: the band under this is moved, Hz. */
+  /**
+   * Binaural: the band under this is moved, Hz, for a sound the stage has not yet listened to.
+   * Once it has, strength means the same for every sound: the cutoff is put where `share` of the
+   * sound's own energy lies under it (a low piano and a high harp both get a light beat).
+   */
   bandHz: { light: 250, medium: 450, full: 700 } as Record<BeatStrength, number>,
+  share: { light: 0.35, medium: 0.65, full: 1 } as Record<BeatStrength, number>,
+  /** The cutoff never leaves this range, Hz. Nothing above the top is ever moved. */
+  bandMinHz: 150,
+  bandMaxHz: 700,
+  /** How long the stage's picture of the sound's spectrum takes to settle, seconds. */
+  listenTauS: 8,
   /** Monaural: the band under this swells, Hz. */
   monauralCutHz: 700,
   /** The cutoff rests here, under hearing, when no beat plays, Hz. */
@@ -65,6 +75,12 @@ export class BeatStage {
   private nodes: AudioNode[] = [];
   private drivers: AudioScheduledSourceNode[] = [];
   private playing: { method: BeatMethod; rateHz: number } | null = null;
+  private ear: AnalyserNode;
+  private bins: Float32Array<ArrayBuffer>;
+  /** Slow average of the sound's power in each bin; null until something has been heard. */
+  private heard: Float64Array | null = null;
+  private heardAt: number | null = null;
+  private bandHz = 0;
 
   constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -88,6 +104,11 @@ export class BeatStage {
       });
     const row = (from: AudioNode, fs: BiquadFilterNode[]): AudioNode => fs.reduce<AudioNode>((n, f) => n.connect(f), from);
     this.input = g();
+    this.ear = ctx.createAnalyser();
+    this.ear.fftSize = 4096;
+    this.ear.smoothingTimeConstant = 0;
+    this.bins = new Float32Array(this.ear.frequencyBinCount);
+    this.nodes.push(this.ear);
     this.output = g();
     this.swellAm = g();
     this.swellAm.connect(this.output);
@@ -95,6 +116,7 @@ export class BeatStage {
     this.lp = filt('lowpass');
     row(this.input, this.hp).connect(this.swellAm);
     const low = row(this.input, this.lp);
+    this.input.connect(this.ear);
 
     // The plain low band (and the monaural swell on it).
     this.lowAm = g();
@@ -145,6 +167,43 @@ export class BeatStage {
     merge.connect(this.swellAm);
   }
 
+  /** Listen to the sound passing through (call about ten times a second while it plays). */
+  listen(now: number): void {
+    const dt = this.heardAt === null ? 0 : Math.min(1, Math.max(0, now - this.heardAt));
+    this.heardAt = now;
+    this.ear.getFloatFrequencyData(this.bins);
+    let any = false;
+    const k = 1 - Math.exp(-dt / BEAT_PARAMS.listenTauS);
+    const h = (this.heard ??= new Float64Array(this.bins.length));
+    for (let i = 0; i < h.length; i++) {
+      const p = Number.isFinite(this.bins[i]) ? Math.pow(10, this.bins[i] / 10) : 0;
+      if (p > 1e-9) any = true;
+      h[i] += (p - h[i]) * (this.heardAny ? k : 1);
+    }
+    if (any) this.heardAny = true;
+  }
+  private heardAny = false;
+
+  /** The cutoff under which `strength` of this sound's energy lies, Hz. */
+  bandFor(strength: BeatStrength): number {
+    const P = BEAT_PARAMS;
+    if (strength === 'full') return P.bandMaxHz;
+    const h = this.heard;
+    if (!h || !this.heardAny) return P.bandHz[strength];
+    const hz = this.ctx.sampleRate / this.ear.fftSize;
+    const from = Math.ceil(40 / hz);
+    const to = Math.min(h.length, Math.floor(4000 / hz));
+    let total = 0;
+    for (let i = from; i < to; i++) total += h[i];
+    if (!(total > 0)) return P.bandHz[strength];
+    let run = 0;
+    for (let i = from; i < to; i++) {
+      run += h[i];
+      if (run >= total * P.share[strength]) return Math.min(P.bandMaxHz, Math.max(P.bandMinHz, (i + 1) * hz * 1.12));
+    }
+    return P.bandMaxHz;
+  }
+
   /** Call about ten times a second. `null` (or env 0) is no beat: the sound passes through as it is. */
   drive(now: number, d: BeatDrive | null): void {
     const P = BEAT_PARAMS;
@@ -163,7 +222,7 @@ export class BeatStage {
     let low = 0;
     let swell = 0;
     if (d.method === 'binaural') {
-      const band = d.toneHz ? Math.max(P.bandHz[d.strength], d.toneHz * 1.5) : P.bandHz[d.strength];
+      const band = d.toneHz ? Math.min(P.bandMaxHz, Math.max(this.bandHz, d.toneHz * 1.5)) : this.bandHz;
       cut = P.restHz * Math.pow(band / P.restHz, env);
     } else if (d.method === 'monaural') {
       cut = P.monauralCutHz;
@@ -183,6 +242,8 @@ export class BeatStage {
 
   private begin(now: number, d: BeatDrive): void {
     const ctx = this.ctx;
+    // The cutoff is chosen once, when the beat starts, from what the stage has heard of this sound.
+    this.bandHz = this.bandFor(d.strength);
     if (d.method === 'binaural') {
       // A sine and a cosine at the rate, started together, keep the quarter turn between them.
       const sin = ctx.createOscillator();
