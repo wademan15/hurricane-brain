@@ -74,6 +74,15 @@ export const SOUNDSCAPE_IDS: readonly SoundscapeId[] = ['rain', 'wind', 'ocean',
  */
 export type StateKey = 'alpha' | 'theta' | 'phi' | 'octave' | 'both';
 export const STATE_KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
+/**
+ * Every state a sound can be put on: the five above (the synth core knows these) plus three more
+ * rhythms that only the library player follows. Each is that rhythm's power above background, and
+ * only while a rhythm is confirmed in that band (rule 2).
+ */
+export type BandStateKey = 'delta' | 'beta' | 'gamma';
+export const BAND_STATE_KEYS: readonly BandStateKey[] = ['delta', 'beta', 'gamma'];
+export type SoundStateKey = StateKey | BandStateKey;
+export const SOUND_STATE_KEYS: readonly SoundStateKey[] = [...STATE_KEYS, ...BAND_STATE_KEYS];
 export type BuiltinStateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
 /** A library sound (recorded instruments, pure tones, chimes, nature: see library/catalog.ts) or one of the engine's own. */
 export type StateSoundId = BuiltinStateSoundId | LibraryId;
@@ -85,7 +94,7 @@ const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
 };
 export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
 /** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
-export const DEFAULT_STATE_SOUNDS: Record<StateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none' };
+export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none', delta: 'none', beta: 'none', gamma: 'none' };
 export interface StateSoundSetting {
   sound: StateSoundId;
   /** 0..1 of the sound's design level. */
@@ -299,7 +308,7 @@ export interface AudioSettings {
   /** stack tuning: a tone moving to another note crossfades at equal power over twice this, seconds (>= 0.3). */
   noteFadeS: number;
   /** The sound each measured state plays (see StateSoundSetting). */
-  stateSounds: Record<StateKey, StateSoundSetting>;
+  stateSounds: Record<SoundStateKey, StateSoundSetting>;
   /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
   stateSoundTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
@@ -390,7 +399,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   steadyTauS: 8,
   bedPitchTauS: 4,
   rootSettleS: 30,
-  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false } },
+  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false } },
   stateSoundTauS: 3,
   tuning: 'stack',
   noteFadeS: 0.7,
@@ -430,7 +439,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
 export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds'>> & {
-  stateSounds?: { [K in StateKey]?: Partial<StateSoundSetting> };
+  stateSounds?: { [K in SoundStateKey]?: Partial<StateSoundSetting> };
   space?: Partial<SpaceSettings>;
   turbulence?: Partial<TurbulenceSettings>;
   gains?: Partial<LayerGains>;
@@ -611,10 +620,10 @@ export function headsetFeedbackToAudioPatch(h: Partial<HeadsetFeedbackSettings> 
   return { feedback, breathGuide: { pattern: breath.pattern, custom: breath.custom, voice: breath.voice } };
 }
 
-function mergeStateSounds(m: unknown, d: Record<StateKey, StateSoundSetting>): Record<StateKey, StateSoundSetting> {
-  const src = (m && typeof m === 'object' ? m : {}) as Partial<Record<StateKey, Partial<StateSoundSetting>>>;
-  const out = {} as Record<StateKey, StateSoundSetting>;
-  for (const k of STATE_KEYS) {
+function mergeStateSounds(m: unknown, d: Record<SoundStateKey, StateSoundSetting>): Record<SoundStateKey, StateSoundSetting> {
+  const src = (m && typeof m === 'object' ? m : {}) as Partial<Record<SoundStateKey, Partial<StateSoundSetting>>>;
+  const out = {} as Record<SoundStateKey, StateSoundSetting>;
+  for (const k of SOUND_STATE_KEYS) {
     const v = src[k] ?? {};
     const level = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.min(1, Math.max(0, v.level)) : d[k].level;
     out[k] = { sound: STATE_SOUND_IDS.includes(v.sound as StateSoundId) ? (v.sound as StateSoundId) : d[k].sound, level, invert: v.invert === true };

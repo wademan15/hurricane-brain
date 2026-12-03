@@ -8,8 +8,8 @@
  * Music voices share one chord clock and one key, the key being the measured alpha root, so any
  * set of states sounding together stays in harmony.
  */
-import type { StateKey, StateSoundSetting } from '../settings.ts';
-import { LIBRARY_PARAMS as P, type ChimeSound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
+import { LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
 import { chordAt, foldPitch, seeded, transposeFor, writePhrase } from './phrases.ts';
 
 export interface StateStrength {
@@ -18,7 +18,7 @@ export interface StateStrength {
   /** 0..1: how far the state has formed. */
   strength: number;
 }
-export type LibraryStates = Record<StateKey, StateStrength>;
+export type LibraryStates = Partial<Record<SoundStateKey, StateStrength>>;
 
 export interface LibraryPlayerOptions {
   /** Folder the sound files are served from, ending in a slash. */
@@ -29,14 +29,14 @@ export interface LibraryPlayerOptions {
 }
 
 export interface LibraryVoiceDebug {
-  state: StateKey | 'preview';
+  state: SoundStateKey | 'preview';
   sound: string;
   held: boolean;
   level: number;
   loaded: boolean;
 }
 
-const KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave', 'both'];
+const KEYS = SOUND_STATE_KEYS;
 
 interface Voice {
   readonly sound: LibrarySound;
@@ -45,11 +45,13 @@ interface Voice {
   tick(now: number, rootHz: number, held: boolean): void;
   /** The state arrived (again). */
   arrive(now: number): void;
+  /** Journeys only: how far the state has formed, 0..1. */
+  depth?(now: number, d: number): void;
   shutdown(): void;
 }
 
 interface Slot {
-  key: StateKey | 'preview';
+  key: SoundStateKey | 'preview';
   id: string;
   voice: Voice | null;
   out: GainNode;
@@ -68,6 +70,7 @@ export class LibraryPlayer {
   private slots: Slot[] = [];
   private preview: Slot;
   private previewUntil = 0;
+  private previewFrom = 0;
   private t0: number;
   private seed: number;
   private rootHz: number = P.defaultRootHz;
@@ -106,7 +109,7 @@ export class LibraryPlayer {
   }
 
   /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
-  setSounds(s: Record<StateKey, StateSoundSetting>): void {
+  setSounds(s: Record<SoundStateKey, StateSoundSetting>): void {
     for (const slot of this.slots) {
       if (slot.key === 'preview') continue;
       slot.setting = s[slot.key];
@@ -117,26 +120,31 @@ export class LibraryPlayer {
    * Call on every status from the core (about ten a second). `gain` is the session's own gain
    * (fade in, fade out, sleep, output mode), 0..1, times the master level.
    */
-  update(states: LibraryStates | null, rootHz: number | null, gain: number): void {
+  update(states: LibraryStates | null, rootHz: number | null, gain: number, live: boolean = states !== null): void {
     if (this.disposed) return;
     const now = this.ctx.currentTime;
     if (rootHz !== null && rootHz > 20) this.rootHz = rootHz;
     this.master.gain.setTargetAtTime(Math.max(0, gain) * P.level, now, 0.2);
     for (const slot of this.slots) {
-      const key = slot.key as StateKey;
+      const key = slot.key as SoundStateKey;
       const set = slot.setting;
       const st = states?.[key];
       const v = st ? (set.invert ? Math.max(0, st.presence - st.strength) : st.strength) : 0;
-      this.drive(slot, set.sound, v, set.level, now);
+      if (librarySound(set.sound)?.category === 'journey') {
+        // A journey sounds for as long as the session is measuring: rough weather is the state being away.
+        this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.min(1, v / P.journeyFullAt));
+      } else this.drive(slot, set.sound, v, set.level, now);
     }
     if (this.preview.id !== 'none') {
       const on = now < this.previewUntil;
-      this.drive(this.preview, this.preview.id, on ? 1 : 0, 1, now);
+      // A journey sample walks from rough weather to calm, so both ends are heard.
+      const walked = Math.min(1, Math.max(0, (now - this.previewFrom - 2) / (P.journeyPreviewS - 8)));
+      this.drive(this.preview, this.preview.id, on ? 1 : 0, 1, now, walked);
       if (!on && !this.preview.running) this.preview.id = 'none';
     }
   }
 
-  private drive(slot: Slot, wanted: string, value: number, level: number, now: number): void {
+  private drive(slot: Slot, wanted: string, value: number, level: number, now: number, depth: number = 0): void {
     // A new choice: the old sound falls away quickly, then the new one takes its place.
     let swapping = false;
     if (slot.id !== wanted) {
@@ -167,6 +175,7 @@ export class LibraryPlayer {
     }
     if (!slot.held && was) slot.leftAt = now;
     if (slot.running) {
+      slot.voice.depth?.(now, depth);
       slot.voice.tick(now, this.rootHz, slot.held);
       if (!slot.held && now - slot.leftAt > P.tailS) {
         slot.voice.shutdown();
@@ -177,9 +186,10 @@ export class LibraryPlayer {
   }
 
   /** Hear a sound for a few seconds (the picker's play button). Not a measurement: used only while choosing. */
-  previewSound(id: string, seconds: number = P.previewS): void {
+  previewSound(id: string, seconds?: number): void {
     const sound = librarySound(id);
     if (!sound || this.disposed) return;
+    seconds ??= sound.category === 'journey' ? P.journeyPreviewS : P.previewS;
     if (this.preview.id !== id) {
       this.preview.voice?.shutdown();
       this.preview.id = id;
@@ -188,7 +198,8 @@ export class LibraryPlayer {
       this.preview.held = false;
       this.preview.level = 0;
     }
-    this.previewUntil = this.ctx.currentTime + seconds;
+    this.previewFrom = this.ctx.currentTime;
+    this.previewUntil = this.previewFrom + seconds;
   }
   stopPreview(): void {
     this.previewUntil = 0;
@@ -236,6 +247,7 @@ export class LibraryPlayer {
     if (sound.category === 'music') v = new MusicVoice(sound, env);
     else if (sound.category === 'tone') v = new ToneVoice(sound, env);
     else if (sound.category === 'chime') v = new ChimeVoice(sound, env);
+    else if (sound.category === 'journey') v = new JourneyVoice(sound, env);
     else v = new NatureVoice(sound, env);
     const shutdown = v.shutdown.bind(v);
     v.shutdown = () => {
@@ -496,6 +508,84 @@ class NatureVoice implements Voice {
       // already stopped
     }
     this.src = null;
+  }
+}
+
+/**
+ * Weather that follows a state. Three looped recordings, each behind its own gain: `away` is loudest
+ * at depth 0, `near` around `journeyNearAt`, `home` at depth 1. Depth is the state's measured
+ * strength, so the weather moves only when the measurement moves.
+ */
+export function journeyMix(d: number): [number, number, number] {
+  const x = Math.min(1, Math.max(0, d));
+  const n = P.journeyNearAt;
+  // Equal-power crossings: away to near over 0..n, near to home over n..1.
+  if (x <= n) {
+    const a = (x / n) * (Math.PI / 2);
+    return [Math.cos(a), Math.sin(a), 0];
+  }
+  const a = ((x - n) / (1 - n)) * (Math.PI / 2);
+  return [0, Math.cos(a), Math.sin(a)];
+}
+class JourneyVoice implements Voice {
+  loaded = false;
+  private bufs: (AudioBuffer | null)[] = [];
+  private src: (AudioBufferSourceNode | null)[] = [null, null, null];
+  private gains: GainNode[] = [];
+  private d = 0;
+  private started = false;
+  readonly sound: JourneySound;
+  private env: VoiceEnv;
+  constructor(sound: JourneySound, env: VoiceEnv) {
+    this.sound = sound;
+    this.env = env;
+    env.wet.gain.value = P.natureWet;
+    void Promise.all(libraryFiles(sound).map((f) => env.load(f))).then((b) => {
+      this.bufs = b;
+      this.loaded = b.every((x) => x !== null);
+    });
+  }
+  arrive(): void {
+    // tick() starts the loops once the files are in
+  }
+  depth(now: number, d: number): void {
+    // Our own slow copy of the depth (called about ten times a second): the sky clears at one pace and
+    // closes in at a slower one, so a brief dip in the state does not bring the storm lurching back.
+    const tau = d >= this.d ? P.journeyTauS : P.journeyBackTauS;
+    this.d += (d - this.d) * (1 - Math.exp(-0.1 / tau));
+    if (!this.started) return;
+    const m = journeyMix(this.d);
+    for (let i = 0; i < 3; i++) this.gains[i].gain.setTargetAtTime(m[i] * this.sound.mix[i], now, 0.3);
+  }
+  tick(now: number): void {
+    if (this.started || !this.loaded) return;
+    const m = journeyMix(this.d);
+    for (let i = 0; i < 3; i++) {
+      const src = this.env.ctx.createBufferSource();
+      src.buffer = this.bufs[i];
+      src.loop = true;
+      const g = this.env.ctx.createGain();
+      g.gain.value = m[i] * this.sound.mix[i];
+      src.connect(g).connect(this.env.out);
+      src.start(now);
+      this.src[i] = src;
+      this.gains[i] = g;
+    }
+    this.started = true;
+  }
+  shutdown(): void {
+    for (let i = 0; i < 3; i++) {
+      try {
+        this.src[i]?.stop();
+        this.src[i]?.disconnect();
+        this.gains[i]?.disconnect();
+      } catch {
+        // already stopped
+      }
+      this.src[i] = null;
+    }
+    this.gains = [];
+    this.started = false;
   }
 }
 

@@ -352,8 +352,18 @@ export class FrameBinder {
       : undefined;
     const theta = thetaDb !== null && thetaTrack !== undefined ? clamp01(thetaDb / s.warmthRangeDb) : null;
 
+    // Delta, beta, gamma: the same procedure. A delta track the engine marks low confidence (below 2 Hz, mostly eyes on a Muse) does not count.
+    const bandState = (band: 'delta' | 'beta' | 'gamma'): number | null => {
+      const db = spec ? num(spec.bands[band].above_bg_db) : null;
+      const track = slow
+        ? slow.tracks.find((t) => t.band === band && t.low_confidence !== true && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
+        : undefined;
+      return db !== null && track !== undefined ? clamp01(db / s.warmthRangeDb) : null;
+    };
+    const bands = { delta: bandState('delta'), beta: bandState('beta'), gamma: bandState('gamma') };
+
     this.traces = traces;
-    return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null }, theta };
+    return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null }, theta, bands };
   }
 }
 
