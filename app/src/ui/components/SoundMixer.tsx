@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type SoundStateKey, type StateSoundId } from '../../audio/settings';
+import type { ReinforceSettings } from '../../audio/library/beat-cycle';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
@@ -33,6 +34,17 @@ const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState
   { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
   { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
   { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+];
+
+const REINFORCE_STYLES: { value: ReinforceSettings['method']; label: string }[] = [
+  { value: 'binaural', label: 'Binaural' },
+  { value: 'monaural', label: 'Monaural' },
+  { value: 'isochronic', label: 'Swell' },
+];
+const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'full', label: 'Full' },
 ];
 
 type PickTab = LibraryCategory | 'more';
@@ -155,6 +167,21 @@ export function SoundMixer(p: SoundMixerProps) {
     else au.stopLibraryPreview();
   }).current;
 
+  // Reinforce: what the cycle is doing now, read from the running sound (lit only while a beat really plays).
+  const [beat, setBeat] = useState<{ phase: 'idle' | 'on' | 'rest'; state: string | null; rateHz: number | null } | null>(null);
+  const reinforceOn = audio.reinforce.enabled;
+  useEffect(() => {
+    if (!reinforceOn) return;
+    const read = () => {
+      const r = controller.hasAudio() ? controller.getAudio().getReinforce?.() : null;
+      setBeat(r ? { phase: r.phase, state: r.beat && r.beat.env > 0 ? r.beat.state : null, rateHz: r.beat && r.beat.env > 0 ? r.beat.rateHz : null } : null);
+    };
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [reinforceOn, controller]);
+  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${beat.state === 'theta' ? 'Theta' : 'Alpha'} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
+
   const type = p.sessionType ?? 'free';
   // The mode this session actually plays: the session's own, else the person's choice.
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
@@ -202,6 +229,25 @@ export function SoundMixer(p: SoundMixerProps) {
                 </div>
               );
             })}
+          </Group>
+
+          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding alpha or theta in quiet, a soft beat at your own measured rhythm joins that state's sound. Binaural needs headphones; Monaural and Swell also work on speakers. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+            <div className="mix-row toggle">
+              <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
+              <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />
+            </div>
+            {audio.reinforce.enabled ? (
+              <>
+                <div className="mix-row stack">
+                  <span>Style</span>
+                  <Chips label="Reinforce style" value={audio.reinforce.method} options={REINFORCE_STYLES} onChange={(v) => settings.updateAudio({ reinforce: { method: v } })} />
+                </div>
+                <div className="mix-row stack">
+                  <span>Strength</span>
+                  <Chips label="Reinforce strength" value={audio.reinforce.strength} options={REINFORCE_LEVELS} onChange={(v) => settings.updateAudio({ reinforce: { strength: v } })} />
+                </div>
+              </>
+            ) : null}
           </Group>
 
           {hasScape ? (

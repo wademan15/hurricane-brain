@@ -849,7 +849,11 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | Highest beat rate played, `reinforce_max_rate_hz` | 20 Hz | 16.1 | engine |
 | Rate change that restarts the silent check, `reinforce_rate_step_hz` | 0.3 Hz | 16.2 | engine |
 | Largest loudness swing of the monaural and isochronic methods, `reinforce_am_max_db` | 3 dB, sine shape only | 16.1 | audio |
-| Default method | binaural with headphones, monaural with speakers | 16.1 | decision |
+| Binaural: the band under this is moved, by strength (light, medium, full) | 250, 450, 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| Monaural: the band under this swells, to a depth of 0.35, 0.65 or 1 by strength | 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| A silent check counts only with this much untagged holding in it | 3 s | 16.2 | app (`DEFAULT_REINFORCE_PARAMS`) |
+| The off record is written this far past the newest frame (wireless delay both ways) | 1.5 s | 16.3 | app (`DEFAULT_REINFORCE_PARAMS`) |
+| Default | off. When switched on: binaural, light. Style and strength are the person's choice in the mixer | 16.1 | decision |
 | States in the first build | alpha and theta. Golden ratio and octave cascades after 16.5 passes | 16.1 | decision |
 
 ## 15. User settings and things to verify
@@ -887,7 +891,11 @@ Reinforce adds a slow beat to the sound of a state the user is already in. The b
 - A beat exists only for a state the engine currently reports, and its rate is a measured value from that state: the integrated frequency of the alpha track for alpha, of the theta track for theta, and of each member track for a cascade. No rate is ever taken from a preset, a target or a table.
 - The rate is fixed when the beat starts and held. It does not glide after the track.
 - No rate above `reinforce_max_rate_hz`. Rates from 30 to 150 Hz are the roughness range and are never played.
-- Three methods. Binaural: the two ears differ by the rate, with no loudness change in either ear. Monaural: the same beat mixed in both ears. Isochronic: a loudness swell. The last two are sine-shaped and limited to `reinforce_am_max_db`.
+- Three methods, as built in `app/src/audio/library/beat-stage.ts`.
+  - Binaural: in the left ear the band under a cutoff is moved up by the rate (single sideband); the right ear is untouched, so the ears differ by exactly the rate. One ear is moved by the whole rate, not each ear by half: a note that sits on the cutoff is part moved and part plain, and with a half-rate move it would beat at half the rate inside each ear, which is not the measured rate. Strength is how much of the low band is moved. The beat fades by sweeping the cutoff up from 20 Hz and back; moved and plain sound are never blended.
+  - Monaural: the same sound in both ears, the band under 700 Hz swelling at the rate.
+  - Isochronic: the whole sound swelling at the rate, sine-shaped and limited to `reinforce_am_max_db`. Nature sounds and weather journeys always use this one.
+- Nothing above 700 Hz is ever moved, so the sound keeps its own colour (measured: level within 0.3 dB, brightness within 2 percent, no step larger than the plain sound's own).
 - The beat is a movement inside the state's own sound. It is never a separate tone and it never drives any visual.
 
 ### 16.2 The cycle
@@ -897,7 +905,7 @@ Reinforce adds a slow beat to the sound of a state the user is already in. The b
 3. **Silent check.** For `reinforce_rest_s` the sound continues with zero beat depth.
 4. **Decide.** If the state is reported from untagged frames alone during the silent check, go to step 2. If not, the beat stays off until step 1 passes again.
 
-If the measured rate has moved by more than `reinforce_rate_step_hz` when a silent check ends, the next beat uses the new rate. The cycle is a pure function of the frame stream and the parameter set, so a replay reproduces it exactly.
+As built (`app/src/audio/library/beat-cycle.ts`): every beat takes its rate afresh from untagged frames when it starts, one beat plays at a time (alpha before theta), and a state that leaves fades its beat out at once. The cycle runs on the audio clock while the session is live; its records are written into the recording, so a replay reproduces the engine's output exactly without replaying the sound.
 
 ### 16.3 What the engine does while a beat plays
 
@@ -911,7 +919,7 @@ Built in the engine (`Engine::push_stimulus`, `tests/reinforce.rs`):
 
 Consequence to weigh: with the default cycle (40 s on, 20 s rest) a beat is never more than 39 s in the past, so while Reinforce cycles no aligned state can newly start. A golden ratio or octave state that is already on continues and can end. This is the conservative rule until the echo is measured (16.5). If the echo at a strong track's own frequency proves negligible, the block can be limited to cascades whose member at the beat rate is weaker than a measured ceiling.
 
-For the app layer, from the tag (not built yet): tagged frames stay out of cascade scores kept for the session, personal bests, baselines and profiling blocks. Still to build in the engine: chance levels with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
+For the app layer, from the tag (built: `forScoring` in `app/src/ui/session/controller.ts`): everything that scores, trains or keeps a baseline (the cascade log, the mind index, training programs, the sleep run, the per-second rows) is given a tagged slow frame as a gap and a tagged fast frame as an artifact. The picture and the sound still get every frame. Not covered yet: depth frames, which the engine makes on their own channel without a tag. Still to build in the engine: chance levels with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
 
 ### 16.4 Subtracting the echo (only if 16.5 calls for it)
 

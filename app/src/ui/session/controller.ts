@@ -24,7 +24,8 @@ import {
   type BluetoothLike, type ConnectionState, type DeviceSource, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
-import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription, WaveFrame } from '../../engine/frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, StreamDescription, WaveFrame } from '../../engine/frames';
+import { reinforceParams } from '../../audio/library/beat-cycle.ts';
 import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
@@ -266,7 +267,20 @@ export type EngineCall =
   | { op: 'calibration'; t0: number; t1: number }
   | { op: 'baseline'; t0: number; t1: number }
   | { op: 'pacer_pattern'; pattern: [number, number, number, number] | null }
-  | { op: 'optics_effort'; effort: boolean | null };
+  | { op: 'optics_effort'; effort: boolean | null }
+  /** A change of the Reinforce beat (spec 16.3): the engine tags the frames it touches. */
+  | { op: 'stimulus'; record: StimulusRecord };
+
+/**
+ * The frame as scores, bests, baselines and training may see it (spec 16.3, rule 6). A frame the
+ * Reinforce beat touched is tagged by the engine: its slow frame is withheld (to every score it is
+ * a gap, like a dropped packet), and its fast frame counts as an artifact, which no reward or
+ * threshold reads. Heart frames carry no brain measure and pass.
+ */
+export function forScoring(f: Frame): Frame | null {
+  if (f.kind === 'heart' || !f.stimulus) return f;
+  return f.kind === 'fast' ? { ...f, artifact: true } : null;
+}
 
 export function applyEngineCall(en: EngineClient, c: EngineCall): void {
   switch (c.op) {
@@ -274,6 +288,7 @@ export function applyEngineCall(en: EngineClient, c: EngineCall): void {
     case 'baseline': en.markHeartBaseline(c.t0, c.t1); break;
     case 'pacer_pattern': en.setPacerPattern?.(c.pattern); break;
     case 'optics_effort': en.setOpticsEffort?.(c.effort); break;
+    case 'stimulus': en.pushStimulus?.(c.record); break;
   }
 }
 
@@ -735,13 +750,15 @@ export class SessionController {
     if (f.t > this.lastFrameT) this.lastFrameT = f.t;
     this.lastFrameWall = performance.now();
     const a = this.active;
-    if (f.kind === 'slow' && a && !a.finishing) a.cascades.push(f);
-    if (a && !a.finishing) this.pushMind(a, f);
-    if (a && !a.finishing && this.sleepRun) this.sleepRun.push(f);
+    // What the scores see (spec 16.3). The picture and the sound get every frame as it is.
+    const sf = forScoring(f);
+    if (sf?.kind === 'slow' && a && !a.finishing) a.cascades.push(sf);
+    if (sf && a && !a.finishing) this.pushMind(a, sf);
+    if (sf && a && !a.finishing && this.sleepRun) this.sleepRun.push(sf);
     if (a && !a.finishing) this.pushFeedback(a, f);
     this.stream?.handleFrame(f);
     if (a?.runner) {
-      a.runner.push(f);
+      if (sf) a.runner.push(sf);
       this.afterRunner(link, a);
     }
     if (a && !a.finishing) {
@@ -751,7 +768,7 @@ export class SessionController {
         a.sampler.block = out.block?.id ?? null;
         a.view = { ...a.view, output: out };
       }
-      a.sampler.push(f);
+      if (sf) a.sampler.push(sf);
     }
     this.hub.emit(f);
     if (this.audioActive && this.audio) {
@@ -1029,6 +1046,18 @@ export class SessionController {
     this.audio.setSettings({ breathGuide: { enabled: false } });
     const a = this.active;
     if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
+    const au = this.audio;
+    // Reinforce: every change of the beat goes to the engine and into the recording before it is heard.
+    // A replay hears no new beat: its recorded ones are already in its frames.
+    au.onStimulus?.(
+      this.link?.kind === 'live'
+        ? (record) => {
+            const link = this.link;
+            if (link) this.engineCall(link, { op: 'stimulus', record });
+          }
+        : null,
+    );
+    au.setReinforceParams?.(reinforceParams(this.state.engineInfo?.params));
     await this.audio.start();
   }
 

@@ -9,7 +9,9 @@
  * set of states sounding together stays in harmony.
  */
 import { SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
+import type { CycleBeat, ReinforceState, StateInput } from './beat-cycle.ts';
 import { LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { BeatStage } from './beat-stage.ts';
 import { chordAt, foldPitch, seeded, transposeFor, writePhrase } from './phrases.ts';
 
 export interface StateStrength {
@@ -60,6 +62,10 @@ interface Slot {
   leftAt: number;
   running: boolean;
   setting: StateSoundSetting;
+  /** The state itself is measured as there (whatever the sound does with that). */
+  stateOn: boolean;
+  /** The Reinforce beat stage, made the first time a beat is asked of this state. */
+  stage: BeatStage | null;
 }
 
 export class LibraryPlayer {
@@ -105,7 +111,7 @@ export class LibraryPlayer {
     const out = this.ctx.createGain();
     out.gain.value = 0;
     out.connect(this.master);
-    return { key, id: 'none', voice: null, out, held: false, level: 0, leftAt: -Infinity, running: false, setting: { sound: 'none', level: 1, invert: false } };
+    return { key, id: 'none', voice: null, out, held: false, level: 0, leftAt: -Infinity, running: false, setting: { sound: 'none', level: 1, invert: false }, stateOn: false, stage: null };
   }
 
   /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
@@ -130,6 +136,8 @@ export class LibraryPlayer {
       const set = slot.setting;
       const st = states?.[key];
       const v = st ? (set.invert ? Math.max(0, st.presence - st.strength) : st.strength) : 0;
+      const raw = st ? st.strength : 0;
+      slot.stateOn = slot.stateOn ? raw >= P.offAt : raw >= P.onAt;
       if (librarySound(set.sound)?.category === 'journey') {
         // A journey sounds for as long as the session is measuring: rough weather is the state being away.
         this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.min(1, v / P.journeyFullAt));
@@ -185,6 +193,41 @@ export class LibraryPlayer {
     }
   }
 
+  /**
+   * Reinforce: what the cycle needs to know about a state's sound. `held` is true only while the
+   * state is measured as there and its own chosen sound is sounding for it.
+   */
+  reinforceState(key: ReinforceState): StateInput {
+    const slot = this.slots.find((s) => s.key === key);
+    const sound = slot ? librarySound(slot.id) : null;
+    if (!slot || !sound || slot.voice === null || !slot.voice.loaded || slot.setting.invert || slot.id !== slot.setting.sound) return { held: false, rateHz: null, swellOnly: false };
+    const swellOnly = sound.category === 'nature' || sound.category === 'journey';
+    return { held: slot.stateOn && slot.held && slot.running, rateHz: null, swellOnly };
+  }
+
+  /** Reinforce: lay this beat into its state's sound now (about ten times a second), or none. */
+  setBeat(beat: CycleBeat | null): void {
+    if (this.disposed) return;
+    const now = this.ctx.currentTime;
+    for (const slot of this.slots) {
+      if (beat === null || slot.key !== beat.state) {
+        slot.stage?.drive(now, null);
+        continue;
+      }
+      if (slot.stage === null) {
+        // Below any beat the stage passes the sound through as it is, so it can be put in while the sound plays.
+        const stage = new BeatStage(this.ctx);
+        slot.out.disconnect(this.master);
+        slot.out.connect(stage.input);
+        stage.output.connect(this.master);
+        slot.stage = stage;
+      }
+      const sound = librarySound(slot.id);
+      const toneHz = sound?.category === 'tone' ? (sound.fixedHz ?? this.rootHz * 2) * Math.min(...sound.partials.map(([m]) => m)) : undefined;
+      slot.stage.drive(now, { method: beat.method, rateHz: beat.rateHz, strength: beat.strength, env: beat.env, toneHz });
+    }
+  }
+
   /** Hear a sound for a few seconds (the picker's play button). Not a measurement: used only while choosing. */
   previewSound(id: string, seconds?: number): void {
     const sound = librarySound(id);
@@ -216,7 +259,10 @@ export class LibraryPlayer {
 
   dispose(): void {
     this.disposed = true;
-    for (const s of [...this.slots, this.preview]) s.voice?.shutdown();
+    for (const s of [...this.slots, this.preview]) {
+      s.voice?.shutdown();
+      s.stage?.dispose();
+    }
     try {
       this.master.disconnect();
     } catch {
