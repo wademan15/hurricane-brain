@@ -28,7 +28,7 @@ Most sessions are eyes closed. Sound has to carry the state alone, and it has to
 - The smoothing between measurement and pitch is one declared time constant, visible in settings.
 - Total delay from scalp to ear should stay under about 350 ms. Bluetooth headphones add 100 to 300 ms, so recommend wired ones.
 - Parameter changes in the worklet must be ramped to avoid zipper noise and clicks.
-- No binaural, monaural or isochronic entrainment in this app.
+- Binaural, monaural or isochronic beats exist only inside the optional Reinforce feature (signal engine spec section 16). With Reinforce off, which is the default, both channels carry the same dry signal and nothing is modulated at a brainwave rate. The beat's rate, method, depth and on and off times are reported to the engine and stored in the session.
 
 ## Done means
 

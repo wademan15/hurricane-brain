@@ -257,6 +257,50 @@ pub struct Track {
     /// shape the background, and on a Muse the signal is mostly eyes (spec 5.3).
     #[serde(default)]
     pub low_confidence: bool,
+    /// True in a frame tagged by a reinforcement beat (spec 16.3) when this track lies within
+    /// `reinforce_at_stimulus_hz` of the beat rate or of twice the beat rate. Such a track
+    /// may be the echo of the app's own sound and is no evidence for its state.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub at_stimulus: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
+}
+
+/// How a reinforcement beat is made (spec 16.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StimulusMethod {
+    Binaural,
+    Monaural,
+    Isochronic,
+}
+
+/// One change of the reinforcement beat, reported by the sound layer (spec 16.3) and stored
+/// with the session. `depth` 0 means the beat is off from `t` on. A fade is a run of records.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StimulusRecord {
+    pub t: f64,
+    pub method: StimulusMethod,
+    pub rate_hz: f64,
+    /// 0 to 1.
+    pub depth: f64,
+    /// Which state's sound carries the beat ("alpha", "theta", ...). Not used by the engine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+}
+
+/// `stimulus` of a frame: present while a beat plays and until the analysis behind the
+/// frame no longer holds beat-on samples (spec 16.3). A frame that carries it is "tagged".
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StimulusTag {
+    pub method: StimulusMethod,
+    pub rate_hz: f64,
+    /// Depth in force at the frame's time; 0 in the tail after the beat has stopped.
+    pub depth: f64,
+    /// True when the beat is off and only the tail keeps the frame tagged.
+    pub tail: bool,
 }
 
 /// One site's height of a track (`Track.heights`).
@@ -464,6 +508,9 @@ pub struct SlowFrame {
     /// name and value (`Params::id`). Two sessions with the same id ran the same numbers.
     #[serde(default)]
     pub param_id: String,
+    /// Reinforcement beat in force, or absent (spec 16.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stimulus: Option<StimulusTag>,
     /// Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum. Null only
     /// in frames recorded before it existed; the engine always sends it.
     #[serde(default)]
@@ -602,6 +649,9 @@ pub struct FastFrame {
     pub t: f64,
     pub tracks: Vec<FastTrack>,
     pub artifact: bool,
+    /// Reinforcement beat in force, or absent (spec 16.3).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stimulus: Option<StimulusTag>,
 }
 
 /// The constant `kind` tag of a depth frame.
@@ -722,6 +772,171 @@ pub struct WaveFrame {
     pub pulse: Vec<f32>,
 }
 
+/// The constant `kind` tag of a cascade frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CascadeKind {
+    #[serde(rename = "cascade")]
+    Cascade,
+}
+
+/// Stage 1: one channel's muscle check over the last `cascade_emg_window_s` of clean data.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EmgChannel {
+    pub name: String,
+    /// High-frequency noise ratio: power 30 to 100 Hz over power 1 to 100 Hz.
+    pub rho: Measured,
+    /// Gamma spectral flatness (geometric over arithmetic mean power), 35 to 100 Hz.
+    pub sfm: Measured,
+    /// Soft gate, 1 clean to 0 muscle.
+    pub gate: Measured,
+}
+
+/// Stage 2: a confirmed peak of the fast spectrum.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CascadePeak {
+    /// Frequency refined with a parabola through the log power, Hz.
+    pub f: f64,
+    /// Power over the fitted 1/f background at the peak (a ratio, 1 is the background).
+    pub ratio: f64,
+}
+
+/// Stage 3: the longest chain of peaks each a fixed ratio above the last, with its chance level
+/// from surrogate peak sets run through the same code.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ChainScore {
+    /// Cascade index (1 - exp(-lambda (L - 1))) times the amplitude-weighted closeness of the links.
+    pub index: Measured,
+    /// Peaks in the longest chain (0 or 1: no link).
+    pub length: u32,
+    /// The chain's frequencies, Hz, low to high.
+    pub chain: Vec<f64>,
+    /// Mean index of the surrogates.
+    pub chance: Measured,
+    /// Share of surrogates at or above the index.
+    pub p: Measured,
+    /// (index - chance) / (1 - chance), floored at 0.
+    pub excess: Measured,
+}
+
+/// Stage 3: how close the peaks sit to a golden ladder f0 * phi^n.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LadderScore {
+    /// "a" (7.29 Hz), "b" (7.83 Hz) or "iaf" (the live alpha peak).
+    pub name: String,
+    pub f0: Measured,
+    /// Amplitude-weighted mean closeness of the peaks to their nearest step, 0 to 1.
+    pub score: Measured,
+    pub chance: Measured,
+    pub p: Measured,
+    pub excess: Measured,
+    /// Nearest step of each peak, in the order of `peaks`.
+    pub steps: Vec<i32>,
+}
+
+/// Stage 3: the log-golden cepstrum at one quefrency.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CepstrumScore {
+    /// Cycles per golden step: 1 for golden spacing, log2(phi) = 0.694 for octaves.
+    pub q: f64,
+    /// Normalised magnitude, 0 to 1.
+    pub value: Measured,
+    pub chance: Measured,
+    pub p: Measured,
+    pub excess: Measured,
+}
+
+/// Stage 4: hemispheres and front against back.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FlowReadout {
+    /// Theta-alpha phase locking, AF7 with AF8 and TP9 with TP10, and their mean.
+    pub plv_front: Measured,
+    pub plv_back: Measured,
+    pub plv_lr: Measured,
+    /// Mean locking of time-shifted copies, same code.
+    pub plv_chance: Measured,
+    /// Weighted phase lag index of the same pairs: blind to the zero-lag coupling the shared
+    /// reference gives every Muse channel, so this, not PLV, drives the storm.
+    pub wpli_front: Measured,
+    pub wpli_back: Measured,
+    pub wpli_lr: Measured,
+    pub wpli_chance: Measured,
+    /// 1 - |L - R| / (L + R) of theta-alpha power.
+    pub balance: Measured,
+    /// ln(wPLI back x theta-alpha share back / high beta share front).
+    pub flow: Measured,
+    /// High beta share of 1 to 45 Hz power on the frontal channels.
+    pub beta_front: Measured,
+}
+
+/// Stage 5: coupling between two neighbouring octave tiers.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PacTier {
+    pub f_lo: f64,
+    pub f_hi: f64,
+    /// Debiased direct coupling, normalised by the mean upper amplitude.
+    pub dpac: Measured,
+    pub chance: Measured,
+    pub p: Measured,
+    /// 1:2 phase-phase locking, with its chance level from time shifts.
+    pub ppl: Measured,
+    pub ppl_chance: Measured,
+    pub ppl_p: Measured,
+}
+
+/// The five drive values for the storm and the sound.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Uniforms {
+    pub eye_coherence: Measured,
+    pub octave_intensity: Measured,
+    pub wind_shear: Measured,
+    pub surface_drag: Measured,
+    pub thermal_floor: Measured,
+}
+
+impl Uniforms {
+    pub fn null(why: Reason) -> Self {
+        let m = Measured::null(why);
+        Uniforms { eye_coherence: m, octave_intensity: m, wind_shear: m, surface_drag: m, thermal_floor: m }
+    }
+}
+
+/// The five-stage cascade pipeline (`crate::cascade`), `cascade_rate_hz` times a second.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CascadeFrame {
+    pub kind: CascadeKind,
+    pub schema: u32,
+    pub t: f64,
+    /// Session time of the newest sample behind the frame (`cascade_blink_pre_s` earlier).
+    pub data_t: f64,
+    /// `ok`, or why the stages are null (warming up, artifact while the blink gate holds).
+    pub why: Reason,
+    pub blink: bool,
+    pub emg: Vec<EmgChannel>,
+    /// Lowest gate of the usable channels.
+    pub emg_gate: Measured,
+    /// 1/f fit: log10 power = offset - exponent log10 f.
+    pub aperiodic_exponent: Measured,
+    pub aperiodic_offset: Measured,
+    pub peaks: Vec<CascadePeak>,
+    pub iaf: Measured,
+    pub golden: ChainScore,
+    pub octave: ChainScore,
+    pub ladders: Vec<LadderScore>,
+    pub cepstrum_golden: CepstrumScore,
+    pub cepstrum_octave: CepstrumScore,
+    /// The 2nd-order spectrum as FlameInMind shows it: the strongest additive spacing among the
+    /// peaks. `q` here is that spacing in Hz; `value` the normalised height of the primary peak.
+    pub cepstrum_primary: CepstrumScore,
+    pub flow: FlowReadout,
+    pub pac: Vec<PacTier>,
+    /// Weighted geometric mean of the tiers' coupling above chance, times the muscle gate.
+    pub octave_cascade: Measured,
+    /// The five values before smoothing.
+    pub raw: Uniforms,
+    /// The five values after one-pole smoothing with their declared time constants.
+    pub uniforms: Uniforms,
+}
+
 /// A frame from this engine. Serializes untagged: each variant carries its own `kind`.
 /// (Heart frames come from hb-heart; a wrapper there or in the wasm crate can add them.)
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -731,6 +946,7 @@ pub enum Frame {
     Fast(FastFrame),
     Depth(Box<DepthFrame>),
     Wave(WaveFrame),
+    Cascade(Box<CascadeFrame>),
 }
 
 impl Frame {
@@ -740,6 +956,7 @@ impl Frame {
             Frame::Fast(f) => f.t,
             Frame::Depth(d) => d.t,
             Frame::Wave(w) => w.t,
+            Frame::Cascade(c) => c.t,
         }
     }
 

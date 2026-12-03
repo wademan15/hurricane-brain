@@ -669,8 +669,7 @@ export function recommendPrograms(profile: UserProfile): ProgramSuggestion[] {
   for (const a of profile.anchors) if (!a.retired && evaluateAnchor(a).needsRefresher) out.push({ programId: 'anchor_pairing', reason: `Your ${a.state} anchor would benefit from a refresher pairing session.` });
   const seen = new Set<string>();
   return out.filter((s) => (seen.has(s.programId) ? false : (seen.add(s.programId), true))).filter((s) => {
-    const prog = getProgram(s.programId);
-    return !!prog && !(prog.unlock?.excludeIf ?? []).some((f) => profile.safety[f]);
+    return !!getProgram(s.programId);
   });
 }
 
@@ -682,14 +681,13 @@ export function subjectiveVsMeasured(profile: UserProfile, state: StateId): { st
   });
 }
 
-/** Programs available to this person given safety answers and unlocks. */
+/**
+ * Programs this person can start now. Nothing is locked behind another program, a level or an
+ * answer: every program is open from the first launch. The only ones that wait are the two that
+ * work on something the person has to make first (a personal signature, a sound anchor).
+ */
 export function availablePrograms(profile: UserProfile): string[] {
   return PROGRAMS.filter((p) => {
-    if ((p.unlock?.excludeIf ?? []).some((f) => profile.safety[f])) return false;
-    if (p.unlock?.afterProgram) {
-      const lvl = profile.programs[p.unlock.afterProgram]?.level ?? 0;
-      if (lvl < (p.unlock.level ?? 1)) return false;
-    }
     if (p.requires.signature && !profile.signatures.some((s) => s.status === 'reliable')) return false;
     if (p.requires.anchor && !profile.anchors.some((a) => !a.retired)) return false;
     return true;

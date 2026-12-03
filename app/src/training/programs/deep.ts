@@ -28,7 +28,6 @@ export const THETA: Program = program({
   evidence: { grade: 'B-C', summary: 'Theta rises reliably with drowsiness and in some meditation and hypnosis (Grade A to B). Training theta for its own sake has mixed evidence, and the focus-related theta at the top of the head cannot be seen with this headset.', sources: ['Hori et al. 1994', 'Jensen et al. 2015', 'Lomas et al. 2015'] },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false, recommendedHeadsets: ['museS'] },
-  unlock: { afterProgram: 'alpha_eyes_closed', level: 2, excludeIf: ['psychosis_bipolar'] },
   targets: [{ id: 'theta', label: 'Theta', source: 'field', field: F.thetaT, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
   rewardTauS: { var: 'reward_tau_s' },
@@ -62,7 +61,6 @@ export const ALPHA_THETA: Program = program({
   evidence: { grade: 'B-C', summary: 'Alpha-theta training has positive studies in music and performance and a long clinical history under supervision; many studies are small and used combined methods. Offered here for relaxation and self-exploration only.', sources: ['Egner and Gruzelier 2003', 'Peniston and Kulkosky 1989', 'Gruzelier 2014'] },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false, recommendedHeadsets: ['museS'] },
-  unlock: { afterProgram: 'alpha_eyes_closed', level: 2, excludeIf: ['psychosis_bipolar'] },
   targets: [
     { id: 'theta', label: 'Theta', source: 'field', field: F.thetaT, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } },
     { id: 'crossover', label: 'Theta over alpha', source: 'field', field: F.thetaMinusAlpha, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } },

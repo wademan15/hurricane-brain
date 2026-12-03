@@ -55,7 +55,10 @@ slow predictable change, no beeps, chimes, clicks or sudden changes, and no pena
 state is a gentle thinning. This borrows the design instinct of the Safe and Sound Protocol without
 claiming to deliver that protocol.
 
-No binaural, monaural or isochronic entrainment. Both channels carry the same dry signal. The only
+The synth core makes no binaural, monaural or isochronic beat: both channels carry the same dry signal.
+The one place a beat can be made is Reinforce (`library/beat-stage.ts`, timed by `library/beat-cycle.ts`, spec section 16): off by
+default, laid into a held state's library sound at that state's own measured rate, and reported to the engine
+before it is heard so every frame it touches is tagged. The only
 left/right difference is the decorrelated tail of a static room on anchor sends. Nothing is
 amplitude-modulated at a brainwave rate except the measured content itself (two measured tracks close
 in frequency will beat against each other, because that is what they are).

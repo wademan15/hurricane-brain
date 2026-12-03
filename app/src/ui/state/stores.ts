@@ -31,6 +31,7 @@ export class Store<T> {
 function mergeAudio(old: AudioSettingsPatch, patch: AudioSettingsPatch): AudioSettingsPatch {
   const out: AudioSettingsPatch = { ...old, ...patch };
   if (old.gains || patch.gains) out.gains = { ...old.gains, ...patch.gains };
+  if (old.reinforce || patch.reinforce) out.reinforce = { ...old.reinforce, ...patch.reinforce };
   if (old.breathGuide || patch.breathGuide) out.breathGuide = { ...old.breathGuide, ...patch.breathGuide };
   if (old.eye || patch.eye) out.eye = { ...old.eye, ...patch.eye };
   if (old.stateSounds || patch.stateSounds) {

@@ -1,0 +1,42 @@
+/* Record calibration session. Uses the look's tokens only. */
+.rec { max-width: 640px; }
+.rec-h2 { font-size: 1rem; font-weight: 500; margin: 22px 0 8px; color: var(--dim); }
+.rec-connect { padding: 14px 16px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-edge); margin-bottom: 8px; }
+.rec-connect p { margin: 0 0 10px; }
+.rec-linked { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--dim); }
+.rec-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
+.rec-dot.ok { background: var(--ok); }
+.rec-dot.rec { background: var(--bad); }
+.rec-link { all: unset; cursor: pointer; color: var(--accent); }
+.rec-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.rec-stage { display: grid; gap: 14px; padding: 22px 18px; border-radius: var(--radius-lg); background: var(--glass); border: 1px solid var(--glass-edge); text-align: center; justify-items: center; }
+.rec-stage > .rec-actions { justify-content: center; }
+.rec-stage > button { max-width: 420px; }
+.rec-kicker { margin: 0; color: var(--dim); font-size: 0.85rem; letter-spacing: 0.04em; display: inline-flex; gap: 8px; align-items: center; }
+.rec-count { font-size: 4.5rem; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); }
+.rec-block { margin: 0; font-size: 1.7rem; font-weight: 400; line-height: 1.2; overflow-wrap: anywhere; }
+.rec-line { margin: 0; color: var(--dim); max-width: 46ch; }
+.rec-cue { margin: 0; font-size: 2.2rem; font-weight: 400; color: var(--accent); animation: rec-cue-in 600ms ease-out both; }
+@keyframes rec-cue-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .rec-cue { animation: none; } }
+.rec-left { margin: 0; color: var(--dim); font-variant-numeric: tabular-nums; }
+.rec-stats { margin: 0; font-variant-numeric: tabular-nums; }
+
+.rec-contact { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.rec-chip { font-size: 0.8rem; padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid var(--glass-edge); color: var(--dim); }
+.rec-chip b { font-weight: 600; color: var(--text); margin-right: 4px; }
+.rec-chip.q1 { border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+.rec-chip.q2 { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.rec-chip.q4 { border-color: color-mix(in srgb, var(--bad) 70%, transparent); color: var(--bad); }
+
+.rec-pacer { position: relative; width: 180px; height: 180px; display: grid; place-items: center; }
+.rec-pacer-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); transition: transform 100ms linear; }
+.rec-pacer span { position: relative; font-size: 1.3rem; color: var(--text); }
+
+.rec-saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rec-saved li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-edge); }
+.rec-saved li > span:first-child { min-width: 0; }
+.rec-saved strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.rec-saved small { display: block; color: var(--dim); font-size: 0.8rem; }

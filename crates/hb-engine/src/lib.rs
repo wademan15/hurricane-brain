@@ -28,6 +28,7 @@
 //! ```
 
 pub mod compare;
+pub mod cascade;
 pub mod depth;
 pub mod dsp;
 pub mod engine;
@@ -45,4 +46,4 @@ pub mod types;
 
 pub use engine::{Diagnostics, Engine, EngineError, TrackEvent, ENGINE_VERSION};
 pub use params::Params;
-pub use types::{EngineConfig, Frame, Marker, Measured, Reason};
+pub use types::{EngineConfig, Frame, Marker, Measured, Reason, StimulusMethod, StimulusRecord, StimulusTag};

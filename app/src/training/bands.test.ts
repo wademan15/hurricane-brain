@@ -1,3 +1,4 @@
+import { availablePrograms, createProfile } from './profile';
 import { describe, expect, it } from 'vitest';
 import type { BodyBlock, HeartFrame, Measured, SiteSpectrum } from '../engine/frames';
 import { compileField, rangeAboveBg } from './fields';
@@ -93,9 +94,10 @@ describe('band trainers', () => {
   it('gamma reads only a confirmed gamma peak', () => {
     expect(GAMMA_CLARITY.targets[0].field).toBe('track[gamma].height_db');
   });
-  it('every band trainer unlocks from a program that exists and is listed in a Programs group', () => {
-    const ids = new Set(PROGRAMS.map((p) => p.id));
-    for (const p of PROGRAMS) if (p.unlock?.afterProgram) expect(ids.has(p.unlock.afterProgram), `${p.id} unlocks after ${p.unlock.afterProgram}`).toBe(true);
+  it('every program is open from the first launch, whatever the safety answers', () => {
+    const fresh = createProfile('u', '2026-12-03T00:00:00Z', 1, { psychosis_bipolar: true, breathing_condition: true, heart_condition: true, trauma_dissociation: true });
+    const open = new Set(availablePrograms(fresh));
+    for (const p of PROGRAMS) if (!p.requires.signature && !p.requires.anchor) expect(open.has(p.id), p.id).toBe(true);
   });
   it('low beta follows the IAF and falls back to fixed edges', () => {
     const path = 'spectra[temporal].iaf_range(3,6,13,16).above_bg_db';
