@@ -21,7 +21,7 @@ import { headsetFeedbackToAudioPatch } from '../../audio/settings.ts';
 import {
   HeadsetLog, MUSE_SETTLE_SAMPLES, MuseDevice, PolarH10, ReplaySource, SessionClock, bluetoothAdapterAvailable, bluetoothAvailable,
   describeError, headsetLogBaseName, mergeStreams, readRecording, rememberedDevices,
-  type BluetoothLike, type ConnectionState, type DeviceSource, type LinkInfo, type ParsedRecording, type StatusEvent,
+  type BluetoothLike, type ConnectionState, type DeviceInput, type DeviceSource, type LinkConfig, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
 import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription, WaveFrame } from '../../engine/frames';
@@ -429,6 +429,39 @@ export class SessionController {
     }
   }
 
+  private readonly inputListeners = new Set<(i: DeviceInput) => void>();
+  /** The headset's link configuration from its latest 'connected' input (null before one). */
+  private lastMuseConfig: LinkConfig | null = null;
+  /**
+   * Every raw decoder input (notification bytes with arrival stamp, link changes) from the live
+   * devices, for the calibration recorder. Returns unsubscribe.
+   */
+  subscribeInput(fn: (i: DeviceInput) => void): () => void {
+    this.inputListeners.add(fn);
+    return () => {
+      this.inputListeners.delete(fn);
+    };
+  }
+  private tapInput(i: DeviceInput): void {
+    if (i.type === 'link' && i.slot === 0 && i.state === 'connected') this.lastMuseConfig = i.config ?? null;
+    for (const fn of this.inputListeners) {
+      try {
+        fn(i);
+      } catch (err) {
+        console.error('input listener failed', err);
+      }
+    }
+  }
+  /** The live headset's link configuration, or null when no headset link is open. */
+  museLinkConfig(): LinkConfig | null {
+    return this.link?.kind === 'live' ? this.lastMuseConfig : null;
+  }
+  /** Now as an arrival stamp on the live session clock (integer µs), or null without a live link. */
+  arrivalNowUs(): number | null {
+    const c = this.link?.kind === 'live' ? this.link.clock : null;
+    return c ? c.stampUs(performance.now()) : null;
+  }
+
   dismissNotice(): void {
     this.set({ notice: null });
   }
@@ -624,6 +657,7 @@ export class SessionController {
       src.on('error', (e) => console.warn('[device]', e.message)),
     ];
     if (link.kind === 'replay') offs.push(src.on('input', (i) => this.flushNotes(link, i.tUs)));
+    if (link.kind === 'live') offs.push(src.on('input', (i) => this.tapInput(i)));
     link.offs.push(...offs);
   }
 
@@ -689,6 +723,7 @@ export class SessionController {
     const link = this.link;
     if (!link) return;
     this.link = null;
+    this.lastMuseConfig = null;
     this.scope.clear();
     this.sim?.stop();
     this.sim = null;

@@ -23,6 +23,7 @@ import { ProgramDetail, ProgramList } from './ui/screens/Programs';
 import { Session } from './ui/screens/Session';
 import { Train } from './ui/screens/Train';
 import { Lab } from './ui/screens/Lab';
+import { RecordCalibration } from './ui/screens/Record';
 import { Settings } from './ui/screens/Settings';
 import { Signatures } from './ui/screens/Signatures';
 import { SleepHome, SleepResults } from './sleep/ui/Sleep';
@@ -46,19 +47,19 @@ const NAV: NavItem[] = [
   { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
   { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling'] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
-  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'depths', 'heart', 'first-contact', 'fit'] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'depths', 'heart', 'first-contact', 'fit', 'record'] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
 /** Where the back link of a screen inside a destination leads. */
 const BACK: Record<string, { to: string; label: string }> = {
   sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
   discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' }, coupling: { to: 'train', label: 'Train' },
-  signal: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' },
+  signal: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
 };
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -154,6 +155,9 @@ export function App() {
       break;
     case 'lab':
       screen = <Lab navigate={navigate} />;
+      break;
+    case 'record':
+      screen = <RecordCalibration navigate={navigate} />;
       break;
     case 'ready':
       screen = <Ready navigate={navigate} />;

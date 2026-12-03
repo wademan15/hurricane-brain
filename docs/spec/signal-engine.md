@@ -924,6 +924,8 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
 | Training target (Train tiles): spectrum site read; dB above background that counts as full strength; held from / released below (the state sounds' own levels); a gap between slow frames longer than this is not held time | temporal; 6 dB; 0.12 / 0.06; 2 s | 9 |
 | Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
+| Recorder derived contact: SD of the last 1 s of raw µV per channel; good up to, fair up to, flat at or below, railed at (`RECORDER_HSI`, app/src/device/jsonl/encoder.ts; diagnostic only, never an engine input; docs/spec/muse-jsonl.md) | 50 µV, 100 µV, 1 µV, ±980 µV | 3 |
+| Recorder stillness before a calibration recording: RMS head rotation over 1 s, and the settle length (`RECORDER_STILL_MAX_DPS`, `SETTLE_S`, app/src/device/jsonl/run.ts) | 5 °/s, 30 s | 3 |
 | First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
 | Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
