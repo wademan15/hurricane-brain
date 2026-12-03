@@ -4,7 +4,7 @@
  * kind (with the wall time it arrived) so a screen that mounts mid-session can show it at once.
  * It never produces, smooths or fills in a frame.
  */
-import type { CascadeFrame, DepthFrame, FastFrame, Frame, HeartFrame, LinkFrame, SlowFrame, WaveFrame } from '../../engine/frames';
+import type { CascadeFrame, DepthFrame, FastFrame, Frame, HeartFrame, LinkDisplay, LinkFrame, SlowFrame, WaveFrame } from '../../engine/frames';
 import type { FrameSource } from '../../viz';
 
 export interface LatestFrames {
@@ -27,6 +27,7 @@ export class FrameHub implements FrameSource {
   private latestCascadeFrame: { frame: CascadeFrame; at: number } | null = null;
   private readonly linkListeners = new Set<(f: LinkFrame) => void>();
   private latestLinkFrame: { frame: LinkFrame; at: number } | null = null;
+  private latestLinkDisplayFrame: { display: LinkDisplay; t: number } | null = null;
 
   constructor(clock: () => number = () => performance.now() / 1000) {
     this.clock = clock;
@@ -146,8 +147,14 @@ export class FrameHub implements FrameSource {
     return this.latestLinkFrame;
   }
 
+  /** The newest FlameInMind display arrays (sent once a second) with the frame time they belong to. */
+  latestLinkDisplay(): { display: LinkDisplay; t: number } | null {
+    return this.latestLinkDisplayFrame;
+  }
+
   emitLink(f: LinkFrame): void {
     this.latestLinkFrame = { frame: f, at: this.clock() };
+    if (f.display) this.latestLinkDisplayFrame = { display: f.display, t: f.t };
     for (const fn of [...this.linkListeners]) {
       try {
         fn(f);
@@ -164,5 +171,6 @@ export class FrameHub implements FrameSource {
     this.latestWaveFrame = null;
     this.latestCascadeFrame = null;
     this.latestLinkFrame = null;
+    this.latestLinkDisplayFrame = null;
   }
 }

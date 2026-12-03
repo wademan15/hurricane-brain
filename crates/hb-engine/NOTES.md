@@ -213,8 +213,8 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0xe10e679139193c07
-- digest(7, 150) = 0x4961aae92d2ef785
+- digest(7, 45) = 0x6c0247812d478d3b
+- digest(7, 150) = 0x2041167b1419358f
 
 Regenerated 3 December 2026 for the cascade CPU cut (2nd-order spectrum chance from 64 placements, surrogate pools kept per peak count, staggered refreshes). Before: 0xeb3a6acd51214800 / 0x94c55f989a9707f0 (knee and ears options added).
 

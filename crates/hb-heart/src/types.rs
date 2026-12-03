@@ -157,6 +157,10 @@ pub struct HeartFrame {
     pub vagal: crate::vagal::Vagal,
     /// Heart rhythm coherence (coherence.rs).
     pub coherence: crate::coherence::Coherence,
+    /// FlameInMind second-order spectrum of the beat train (ceps.rs): peak position (1.0 head,
+    /// toward 0.618 heart) and size. Our reading of an unpublished method.
+    #[serde(default)]
+    pub second_order: crate::ceps::SecondOrder,
 }
 
 /// Events carried by the frame in which they happened.

@@ -85,6 +85,30 @@ pub struct LinkFrame {
     pub power_factor_smooth: Measured,
     pub bridge_smooth: Measured,
     pub imu_gate_smooth: Measured,
+    /// Peak of the brain infra-wave spectrum in the LF band, Hz (FlameInMind's white peak, which
+    /// locks onto the heart's red peak). Null when the brain series is not usable.
+    pub brain_f_lf: Measured,
+    /// FlameInMind display arrays, once every `link_display_every` frames; absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<LinkDisplay>,
+}
+
+/// FlameInMind's brain-heart display (V2 0:11:43-0:13:35): the HRV infrasound (FFT, band
+/// `link_display_lo_hz..link_display_hi_hz`, inverse FFT), the brain infra-wave from the back
+/// channels drawn 180 degrees opposite (multiplied by -1, so its troughs meet the heart's peaks
+/// when they are in step), and the two low-frequency spectra laid over each other.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LinkDisplay {
+    /// Sample rate of the traces, Hz; the last sample is at the frame time.
+    pub trace_hz: f64,
+    /// Heart rate deviation (minus the interval deviation, so up = faster), unit RMS.
+    pub hrv_trace: Vec<f64>,
+    /// Brain infra-wave x -1, unit RMS; null where the EEG was not usable.
+    pub brain_trace: Vec<Option<f64>>,
+    /// Spectrum bin width, Hz; bins from 0 to `link_display_hi_hz`, each spectrum scaled to max 1.
+    pub spectrum_df_hz: f64,
+    pub hrv_spectrum: Vec<f64>,
+    pub brain_spectrum: Vec<f64>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -150,6 +174,7 @@ pub struct LinkState {
     carrier: Option<(f64, f64)>,
     ema: [Ema; 4],
     out: Vec<LinkFrame>,
+    frames: u64,
 }
 
 impl LinkState {
@@ -176,6 +201,7 @@ impl LinkState {
             carrier: None,
             ema: Default::default(),
             out: vec![],
+            frames: 0,
         }
     }
 
@@ -212,18 +238,31 @@ pub struct LinkEeg {
     pub st: LinkState,
     last_direct: f64,
     last_env: f64,
+    /// Channels averaged into the brain stream (empty = all).
+    pick: Vec<usize>,
 }
 
 impl LinkEeg {
     pub fn new(rate: f64, p: &HeartParams) -> LinkEeg {
-        LinkEeg { st: LinkState::new(rate, p), last_direct: 0.0, last_env: 0.0 }
+        LinkEeg { st: LinkState::new(rate, p), last_direct: 0.0, last_env: 0.0, pick: vec![] }
+    }
+
+    /// The brain stream from the back channels (TP9, TP10) when `link_back_only` and the layout
+    /// names them; otherwise every channel.
+    pub fn with_layout(rate: f64, p: &HeartParams, channels: &[String]) -> LinkEeg {
+        let mut l = LinkEeg::new(rate, p);
+        if p.link_back_only != 0.0 {
+            l.pick = channels.iter().enumerate().filter(|(_, c)| matches!(c.to_ascii_uppercase().as_str(), "TP9" | "TP10")).map(|(i, _)| i).collect();
+        }
+        l
     }
 
     /// One EEG frame at sample index `idx`. Returns the session time of a completed 4 Hz sample.
     pub fn push(&mut self, idx: u64, frame: &[f32], p: &HeartParams) -> Option<f64> {
         let s = &mut self.st;
-        let fin: Vec<f64> = frame.iter().filter(|v| v.is_finite()).map(|v| *v as f64).collect();
-        if fin.len() < frame.len() || fin.is_empty() {
+        let used: Vec<f32> = if self.pick.is_empty() { frame.to_vec() } else { self.pick.iter().filter_map(|&i| frame.get(i).copied()).collect() };
+        let fin: Vec<f64> = used.iter().filter(|v| v.is_finite()).map(|v| *v as f64).collect();
+        if fin.len() < used.len() || fin.is_empty() {
             s.primed = false;
             s.block_ok = false;
             s.settle_until = idx + (p.link_settle_s * s.rate) as u64;
@@ -285,7 +324,7 @@ fn peak(p: &[f64], df: f64, lo: f64, hi: f64) -> Option<f64> {
         }
     }
     best.map(|(k, _)| {
-        let (a, b, c) = (p[k - 1].max(1e-300).ln(), p[k].max(1e-300).ln(), p[k + 1].max(1e-300).ln());
+        let (a, b, c) = (ln(p[k - 1].max(1e-300)), ln(p[k].max(1e-300)), ln(p[k + 1].max(1e-300)));
         let den = a - 2.0 * b + c;
         let off = if den < 0.0 { (0.5 * (a - c) / den).clamp(-0.5, 0.5) } else { 0.0 };
         (k as f64 + off) * df
@@ -300,6 +339,48 @@ fn golden_close(ratio: f64, sigma: f64) -> f64 {
 fn bridge_close(carrier: f64, f_lf: f64, sigma: f64) -> (f64, f64) {
     let d = ln(carrier / f_lf) / ln(PHI) - 9.0;
     (d, exp(-d * d / (2.0 * sigma * sigma)))
+}
+
+/// Band-limit by FFT, zeroing bins outside lo..hi, and inverse FFT (FlameInMind V2 0:12:53).
+fn fft_band(x: &[f64], fs: f64, lo: f64, hi: f64) -> Vec<f64> {
+    let n = x.len();
+    let nfft = next_pow2(n);
+    let mut re = vec![0.0; nfft];
+    let mut im = vec![0.0; nfft];
+    re[..n].copy_from_slice(x);
+    fft(&mut re, &mut im, false);
+    let df = fs / nfft as f64;
+    for k in 0..nfft {
+        let f = (if k <= nfft / 2 { k } else { nfft - k }) as f64 * df;
+        if f < lo || f > hi {
+            re[k] = 0.0;
+            im[k] = 0.0;
+        }
+    }
+    fft(&mut re, &mut im, true);
+    re.truncate(n);
+    re
+}
+
+fn display(p: &HeartParams, hv: &[f64], xb: &[f64], ok: &[bool], ph: &[f64], pb: &[f64], df: f64) -> LinkDisplay {
+    let fs = p.resample_hz;
+    let (lo, hi) = (p.link_display_lo_hz, p.link_display_hi_hz);
+    let unit = |v: Vec<f64>, m: &[bool]| -> Vec<f64> {
+        let cnt = m.iter().filter(|o| **o).count().max(1) as f64;
+        let rms = (v.iter().zip(m).filter(|(_, o)| **o).map(|(x, _)| x * x).sum::<f64>() / cnt).sqrt();
+        v.into_iter().map(|x| if rms > 0.0 { x / rms } else { 0.0 }).collect()
+    };
+    let all = vec![true; hv.len()];
+    let h: Vec<f64> = detrend(hv, None).into_iter().map(|v| -v).collect();
+    let hrv_trace = unit(fft_band(&h, fs, lo, hi), &all);
+    let b = unit(fft_band(xb, fs, lo, hi), ok);
+    let brain_trace = b.iter().zip(ok).map(|(v, o)| o.then_some(-v)).collect();
+    let kmax = ((hi / df).floor() as usize).min(ph.len() - 1).min(pb.len() - 1);
+    let scale = |s: &[f64]| -> Vec<f64> {
+        let m = s[1..=kmax].iter().cloned().fold(0.0, f64::max);
+        s[..=kmax].iter().enumerate().map(|(k, v)| if k == 0 || m <= 0.0 { 0.0 } else { v / m }).collect()
+    };
+    LinkDisplay { trace_hz: fs, hrv_trace, brain_trace, spectrum_df_hz: df, hrv_spectrum: scale(ph), brain_spectrum: scale(pb) }
 }
 
 /// Inputs of one link computation.
@@ -363,7 +444,11 @@ impl LinkEeg {
             power_factor_smooth: n(Reason::NoData),
             bridge_smooth: n(Reason::NoData),
             imu_gate_smooth: n(Reason::NoData),
+            brain_f_lf: n(Reason::NoData),
+            display: None,
         };
+        s.frames += 1;
+        let show = s.frames % (p.link_display_every.max(1.0) as u64) == 0;
         let smooth = |s: &mut LinkState, fr: &mut LinkFrame| {
             fr.sst = s.ema[0].step(fr.index.v, t, p.link_tau_sst_s, p.link_ema_reset_s).map(Measured::ok).unwrap_or(n(fr.index.why));
             fr.power_factor_smooth = s.ema[1].step(fr.power_factor.v, t, p.link_tau_pf_s, p.link_ema_reset_s).map(Measured::ok).unwrap_or(n(fr.power_factor.why));
@@ -511,6 +596,11 @@ impl LinkEeg {
         let xb: Vec<f64> = (0..len)
             .map(|i| if ok[i] { w * if arms > 0.0 { ab[i] / arms } else { 0.0 } + (1.0 - w) * if brms > 0.0 { bb[i] / brms } else { 0.0 } } else { 0.0 })
             .collect();
+        let (pb, _) = spectrum(&xb, fs, p.link_pad as usize);
+        fr.brain_f_lf = peak(&pb, df, p.link_lf_lo_hz, p.link_lf_hi_hz).map(Measured::ok).unwrap_or(n(Reason::NotConfirmed));
+        if show {
+            fr.display = Some(display(p, &hv, &xb, &ok, &ph, &pb, df));
+        }
         let (hr, hi) = analytic_bandpass(&detrend(&hv, None), fs, fl - p.link_band_half_hz, fl + p.link_band_half_hz);
         let (br, bi) = analytic_bandpass(&xb, fs, fl - p.link_band_half_hz, fl + p.link_band_half_hz);
         let edge = (p.link_edge_s * fs) as usize;

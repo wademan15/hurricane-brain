@@ -196,3 +196,39 @@ fn phi9_bridge_against_chance() {
     let none = run(50, 140.0, true, None, None);
     assert!(none.frames.iter().all(|f| f.bridge.v.is_none()));
 }
+
+fn corr(a: &[f64], b: &[Option<f64>]) -> f64 {
+    let pairs: Vec<(f64, f64)> = a.iter().zip(b).filter_map(|(x, y)| y.map(|y| (*x, y))).collect();
+    let n = pairs.len() as f64;
+    let (ma, mb) = (pairs.iter().map(|p| p.0).sum::<f64>() / n, pairs.iter().map(|p| p.1).sum::<f64>() / n);
+    let (mut sab, mut saa, mut sbb) = (0.0, 0.0, 0.0);
+    for (x, y) in &pairs {
+        sab += (x - ma) * (y - mb);
+        saa += (x - ma) * (x - ma);
+        sbb += (y - mb) * (y - mb);
+    }
+    sab / (saa * sbb).sqrt()
+}
+
+/// FlameInMind display: arrays once a second; with the brain following the heart, the brain trace
+/// drawn 180 degrees opposite rides with the heart-rate trace and the two LF peaks meet.
+#[test]
+fn flameinmind_display_traces_and_spectra() {
+    let r = run(60, 200.0, true, None, None);
+    let shown: Vec<&LinkFrame> = r.frames.iter().filter(|f| f.display.is_some()).collect();
+    let after: Vec<&LinkFrame> = r.frames.iter().filter(|f| f.t >= 100.0).collect();
+    let ratio = after.iter().filter(|f| f.display.is_some()).count() as f64 / after.len() as f64;
+    assert!((ratio - 0.25).abs() < 0.02, "display share {ratio}");
+    let l: Vec<&&LinkFrame> = shown.iter().filter(|f| f.t >= 140.0).collect();
+    let cs: Vec<f64> = l.iter().map(|f| { let d = f.display.as_ref().unwrap(); corr(&d.hrv_trace, &d.brain_trace) }).collect();
+    let c = median(cs);
+    assert!(c > 0.5, "locked trace correlation {c}");
+    let d = l[0].display.as_ref().unwrap();
+    assert_eq!(d.hrv_spectrum.len(), d.brain_spectrum.len());
+    assert!(d.hrv_spectrum.iter().all(|v| (0.0..=1.0).contains(v)));
+    let gap = median(l.iter().filter_map(|f| Some((f.brain_f_lf.v? - f.f_lf.v?).abs())).collect());
+    assert!(gap < 0.01, "LF peaks apart by {gap} Hz");
+    let free = run(61, 200.0, false, None, None);
+    let cf = median(free.frames.iter().filter(|f| f.t >= 140.0).filter_map(|f| f.display.as_ref()).map(|d| corr(&d.hrv_trace, &d.brain_trace).abs()).collect());
+    assert!(cf < c, "free {cf} locked {c}");
+}

@@ -102,6 +102,20 @@ with the same `seq` and `t_ms`.
 {"type":"battery","t_ms":10230.2,"battery_pct":84.0}
 ```
 
+### rr (chest strap, optional)
+
+Written only when a chest strap (Polar H10 or any standard Bluetooth heart rate strap) is paired
+alongside the headset. One line per heart rate notification (about 1 a second), on the same clock
+as the headset. `rr_raw` are the beat intervals exactly as sent, in 1/1024 s; `rr_ms` the same in
+milliseconds. `contact` is the strap's skin contact flag (null when the strap has none). The strap's
+link changes are `ble` lines with `"device":"strap"`.
+
+```json
+{"type":"rr","t_ms":5120.4,"hr_bpm":64,"contact":true,"rr_raw":[958],"rr_ms":[935.547]}
+```
+
+The Polar ECG stream (PMD service, 130 Hz) is not recorded yet.
+
 ### hsi (derived electrode contact, 1 Hz)
 
 The Muse does not send its horseshoe indicator over Bluetooth. The recorder derives a
