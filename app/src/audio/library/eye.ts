@@ -99,6 +99,40 @@ export function orbitRate(alphaHz: number, turn: number): number {
   return ((2 * Math.PI) / E.orbitS) * (alphaHz / 10) * clamp01(turn);
 }
 
+/**
+ * How far the head has turned, from the headset's motion sensor. Only the turn about the vertical
+ * is used: the gyro's rate along measured gravity, so it does not matter how the headset sits.
+ * The scene slowly re-centres on wherever the person faces, which also absorbs sensor drift.
+ * Positive is a turn to the left, radians.
+ */
+export class HeadYaw {
+  yaw = 0;
+  /** `acc` in g and `gyro` in degrees per second, as x, y, z triples. */
+  push(acc: ArrayLike<number>, gyro: ArrayLike<number>): number {
+    const dt = 1 / E.motionRateHz;
+    const n = Math.min(acc.length, gyro.length) / 3;
+    const max = (E.headMaxDeg * Math.PI) / 180;
+    for (let i = 0; i < n; i++) {
+      const [gx, gy, gz] = [acc[3 * i], acc[3 * i + 1], acc[3 * i + 2]];
+      const g = Math.hypot(gx, gy, gz);
+      this.yaw *= Math.exp(-dt / E.headRecentreS);
+      // While the head is being jolted the accelerometer is not showing gravity: skip.
+      if (!(g > 0.8 && g < 1.2)) continue;
+      const rate = (gyro[3 * i] * gx + gyro[3 * i + 1] * gy + gyro[3 * i + 2] * gz) / g;
+      if (!Number.isFinite(rate) || Math.abs(rate) < E.headDeadDegS) continue;
+      this.yaw = Math.min(max, Math.max(-max, this.yaw + (rate * dt * Math.PI) / 180));
+    }
+    return this.yaw;
+  }
+}
+
+/** The breath's push on the circle, -1..1: the measured phase at the measured depth. Null phase gives 0. */
+export function breathSwell(phase: number | null, rsaBpm: number | null): number {
+  if (phase === null || !Number.isFinite(phase)) return 0;
+  const depth = rsaBpm === null ? E.breathPhaseOnlyDepth : clamp01(rsaBpm / E.breathFullBpm);
+  return depth * Math.cos(phase);
+}
+
 export type EyeOutput = 'headphones' | 'speakers';
 
 interface Loop {
@@ -163,6 +197,11 @@ export class EyeScene {
   private started = false;
   private running = false;
   private quietSince = -Infinity;
+  private breath = 0;
+  private breathTarget = 0;
+  private breathAt = -Infinity;
+  private head = new HeadYaw();
+  private headOn = true;
   loaded = false;
 
   constructor(env: EyeEnv) {
@@ -256,6 +295,28 @@ export class EyeScene {
     for (const p of [this.windPan, this.canopyPan, ...this.bands.map((b) => b.pan), ...[...this.seats.values()].map((s) => s.pan)]) p.panningModel = model;
   }
 
+  /** A measured breath: phase in radians and the heart rhythm's swing in bpm (null when only the phase is measured). */
+  setBreath(phase: number | null, rsaBpm: number | null): void {
+    this.breathTarget = breathSwell(phase, rsaBpm);
+    this.breathAt = this.env.ctx.currentTime;
+  }
+
+  setHeadTracking(on: boolean): void {
+    this.headOn = on;
+  }
+  /** Motion samples from the headset. The scene turns against the head, so the storm stays put in the room. */
+  headMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    const yaw = this.head.push(acc, gyro);
+    if (!this.running) return;
+    const a = this.headOn && this.output === 'headphones' ? yaw : 0;
+    const l = this.env.ctx.listener;
+    const now = this.env.ctx.currentTime;
+    if (l.forwardX) {
+      l.forwardX.setTargetAtTime(-Math.sin(a), now, 0.05);
+      l.forwardZ.setTargetAtTime(-Math.cos(a), now, 0.05);
+    } else l.setOrientation(-Math.sin(a), 0, -Math.cos(a), 0, 1, 0);
+  }
+
   /** A place in the circle for one of the chosen state sounds. Connect the sound to the returned node. */
   seat(index: number): GainNode {
     let s = this.seats.get(index);
@@ -290,6 +351,11 @@ export class EyeScene {
     this.calm += (target - this.calm) * (1 - Math.exp(-dt / tau));
     if (input.lock > 0.02) this.octave += (input.octave - this.octave) * (1 - Math.exp(-dt / E.openTauS));
     const m = eyeMix(this.calm, input.floor, input.canopy);
+    // Breathing: the circle swells and the air opens with the measured breath, and rests when none is measured.
+    const bt = now - this.breathAt < E.breathStaleS ? this.breathTarget : 0;
+    this.breath += (bt - this.breath) * (1 - Math.exp(-dt / E.breathTauS));
+    m.radius *= 1 + E.breathRadius * this.breath;
+    m.airCutHz *= Math.pow(2, E.breathCutOct * this.breath);
     const g = E.glideTauS;
     const set = (p: AudioParam, v: number) => p.setTargetAtTime(v, now, g);
     set(this.wall.gain, m.wallGain);
@@ -349,8 +415,8 @@ export class EyeScene {
     this.calm = 0;
   }
 
-  debug(): { running: boolean; loaded: boolean; calm: number; octave: number } {
-    return { running: this.running && this.started, loaded: this.loaded, calm: this.calm, octave: this.octave };
+  debug(): { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } {
+    return { running: this.running && this.started, loaded: this.loaded, calm: this.calm, octave: this.octave, breath: this.breath, headYaw: this.head.yaw };
   }
 
   dispose(): void {

@@ -222,7 +222,7 @@ export function SoundMixer(p: SoundMixerProps) {
             })}
           </Group>
 
-          <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured.">
+          <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
             <div className="mix-ch eye">
               <i className="mix-led none" aria-hidden="true" />
               <span className="mix-name">Scene</span>
@@ -233,6 +233,12 @@ export function SoundMixer(p: SoundMixerProps) {
               <span>Listening on</span>
               <Chips label="Listening on" value={audio.eye.output} options={[{ value: 'headphones', label: 'Headphones' }, { value: 'speakers', label: 'Speakers' }]} onChange={(v) => settings.updateAudio({ eye: { output: v } })} />
             </div>
+            {audio.eye.output === 'headphones' ? (
+              <div className="mix-row" data-info="The storm stays put in the room as you turn your head. Uses the headset's motion sensor.">
+                <span>Follow my head</span>
+                <Switch label="Follow my head" on={audio.eye.headTracking} onChange={(on) => settings.updateAudio({ eye: { headTracking: on } })} />
+              </div>
+            ) : null}
             <div className="mix-row">
               <span>Sample</span>
               <button type="button" className="btn small" aria-pressed={eyeSample} onClick={sampleEye}>{eyeSample ? 'Stop' : 'Hear it'}</button>

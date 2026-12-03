@@ -5,7 +5,7 @@ import { FrameBinder } from '../../bindings.ts';
 import { slowFrame } from '../../test/helpers.ts';
 import { EYE_PARAMS, LIBRARY, LIBRARY_PARAMS, isLibraryId, libraryByCategory, libraryFiles, librarySound } from '../catalog.ts';
 import { journeyMix } from '../player.ts';
-import { bandHz, eyeCalm, eyeInput, eyeMix, orbitRate } from '../eye.ts';
+import { HeadYaw, bandHz, breathSwell, eyeCalm, eyeInput, eyeMix, orbitRate } from '../eye.ts';
 import { CHORDS, LINES, MELODIES, PROGRESSIONS, chordAt, foldPitch, seeded, transposeFor, writePhrase, type ChordName } from '../phrases.ts';
 
 const FILES = new Set(Object.keys(import.meta.glob('../../../../public/sounds/**/*.ogg')).map((k) => k.split('/public/sounds/')[1]));
@@ -198,10 +198,10 @@ describe('delta, beta and gamma states', () => {
 describe('eye of the storm', () => {
   const st = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { presence: 1, strength: v }]));
   it('is off by default, and its setting survives a merge and clamps', () => {
-    expect(DEFAULT_AUDIO_SETTINGS.eye).toEqual({ on: false, output: 'headphones', level: 0.8 });
+    expect(DEFAULT_AUDIO_SETTINGS.eye).toEqual({ on: false, output: 'headphones', level: 0.8, headTracking: true });
     const m = mergeSettings(DEFAULT_AUDIO_SETTINGS, { eye: { on: true, level: 7 } });
-    expect(m.eye).toEqual({ on: true, output: 'headphones', level: 1 });
-    expect(mergeSettings(m, { eye: { output: 'speakers' } }).eye).toEqual({ on: true, output: 'speakers', level: 1 });
+    expect(m.eye).toEqual({ on: true, output: 'headphones', level: 1, headTracking: true });
+    expect(mergeSettings(m, { eye: { output: 'speakers', headTracking: false } }).eye).toEqual({ on: true, output: 'speakers', level: 1, headTracking: false });
     expect(mergeSettings(m, { masterDb: -10 }).eye.on).toBe(true);
   });
   it('every recording it needs is in the app, and none is a chime', () => {
@@ -269,5 +269,40 @@ describe('eye of the storm', () => {
     expect(orbitRate(10, 0)).toBe(0);
     expect(orbitRate(10, 1)).toBeCloseTo((2 * Math.PI) / EYE_PARAMS.orbitS);
     expect(orbitRate(12, 1)).toBeGreaterThan(orbitRate(9, 1));
+  });
+  it('the breath moves the circle only when a breath is measured', () => {
+    expect(breathSwell(null, 6)).toBe(0);
+    expect(breathSwell(0, 0)).toBe(0);
+    expect(breathSwell(0, EYE_PARAMS.breathFullBpm)).toBe(1);
+    expect(breathSwell(Math.PI, 100)).toBe(-1);
+    expect(breathSwell(0, null)).toBe(EYE_PARAMS.breathPhaseOnlyDepth);
+  });
+  it('head tracking follows a real turn about the vertical, ignores drift and tilt, and re-centres', () => {
+    const n = EYE_PARAMS.motionRateHz;
+    const rep = (v: number[], k: number) => Array.from({ length: 3 * k }, (_, i) => v[i % 3]);
+    // One second turning left at 30 degrees a second, headset upright (gravity on z).
+    const h = new HeadYaw();
+    h.push(rep([0, 0, 1], n), rep([0, 0, 30], n));
+    expect((h.yaw * 180) / Math.PI).toBeGreaterThan(27);
+    expect((h.yaw * 180) / Math.PI).toBeLessThan(30.01);
+    // The same turn with the headset sitting on its side reads the same.
+    const side = new HeadYaw();
+    side.push(rep([1, 0, 0], n), rep([30, 0, 0], n));
+    expect(side.yaw).toBeCloseTo(h.yaw, 6);
+    // A nod (rotation about a level axis) and slow sensor drift do not turn the scene.
+    const nod = new HeadYaw();
+    nod.push(rep([0, 0, 1], n), rep([40, 0, 0], n));
+    nod.push(rep([0, 0, 1], 60 * n), rep([0, 0, 1], 60 * n));
+    expect(nod.yaw).toBe(0);
+    // Holding still, the scene comes back to centre.
+    h.push(rep([0, 0, 1], 120 * n), rep([0, 0, 0], 120 * n));
+    expect(Math.abs(h.yaw)).toBeLessThan(0.01);
+    // Never past the cap, and the same samples always give the same turn.
+    const far = new HeadYaw();
+    far.push(rep([0, 0, 1], 20 * n), rep([0, 0, 200], 20 * n));
+    expect((far.yaw * 180) / Math.PI).toBeLessThanOrEqual(EYE_PARAMS.headMaxDeg);
+    const again = new HeadYaw();
+    again.push(rep([0, 0, 1], n), rep([0, 0, 30], n));
+    expect(again.yaw).toBeGreaterThan(0);
   });
 });

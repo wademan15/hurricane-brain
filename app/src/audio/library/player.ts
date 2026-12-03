@@ -82,7 +82,10 @@ export class LibraryPlayer {
   private opts: LibraryPlayerOptions;
   private disposed = false;
   private eye: EyeScene | null = null;
-  private eyeSet: EyeSetting = { on: false, output: 'headphones', level: 0.8 };
+  private eyeSet: EyeSetting = { on: false, output: 'headphones', level: 0.8, headTracking: true };
+  /** The key the recordings play in: the calibrated alpha note, else the root as it stood when the first recording sounded. Never moves within a session. */
+  private keyHz: number | null = null;
+  private heldKeyHz: number | null = null;
   private eyePreviewFrom = -Infinity;
   private eyePreviewUntil = -Infinity;
 
@@ -130,6 +133,18 @@ export class LibraryPlayer {
   setEye(e: EyeSetting): void {
     this.eyeSet = e;
     this.eye?.setOutput(e.output);
+    this.eye?.setHeadTracking(e.headTracking);
+  }
+  /** The person's calibrated alpha frequency, Hz (null when never calibrated). Recorded instruments and chimes are tuned to it once, not to the live rhythm. */
+  setKeyAlphaHz(hz: number | null): void {
+    this.keyHz = hz !== null && hz > 4 && hz < 16 ? hz * 16 : null;
+  }
+  /** Measured breath and head motion, for the Eye of the storm scene. */
+  setBreath(phase: number | null, rsaBpm: number | null): void {
+    this.eye?.setBreath(phase, rsaBpm);
+  }
+  headMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    this.eye?.headMotion(acc, gyro);
   }
   /** Hear the scene walk from storm to open eye and back (the mixer's play button). Not a measurement: used only while choosing. */
   previewEye(): void {
@@ -150,6 +165,7 @@ export class LibraryPlayer {
     if (!this.eye && (set.on || sampling)) {
       this.eye = new EyeScene({ ctx: this.ctx, out: this.master, room: this.room, load: (f) => this.load(f), seed: this.seed });
       this.eye.setOutput(set.output);
+      this.eye.setHeadTracking(set.headTracking);
     }
     if (!this.eye) return;
     let input: EyeInput | null = set.on && live && states ? eyeInput(states) : null;
@@ -233,7 +249,11 @@ export class LibraryPlayer {
     if (!slot.held && was) slot.leftAt = now;
     if (slot.running) {
       slot.voice.depth?.(now, depth);
-      slot.voice.tick(now, this.rootHz, slot.held);
+      // Pure tones glide with the live alpha root. Recordings keep one key for the whole session:
+      // moving a recording's pitch with a wandering rhythm makes it warble.
+      const live = slot.voice.sound.category === 'tone';
+      if (!live && slot.held) this.heldKeyHz ??= this.rootHz;
+      slot.voice.tick(now, live ? this.rootHz : (this.keyHz ?? this.heldKeyHz ?? this.rootHz), slot.held);
       if (!slot.held && now - slot.leftAt > P.tailS) {
         slot.voice.shutdown();
         slot.running = false;
@@ -265,7 +285,11 @@ export class LibraryPlayer {
     return this.preview.id !== 'none' && this.ctx.currentTime < this.previewUntil ? this.preview.id : null;
   }
 
-  eyeDebug(): { running: boolean; loaded: boolean; calm: number; octave: number } | null {
+  /** The key the recordings are playing in, Hz (null before any has sounded and with no calibration). */
+  recordingKeyHz(): number | null {
+    return this.keyHz ?? this.heldKeyHz;
+  }
+  eyeDebug(): ReturnType<EyeScene['debug']> | null {
     return this.eye?.debug() ?? null;
   }
 

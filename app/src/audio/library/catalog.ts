@@ -206,6 +206,20 @@ export const EYE_PARAMS = {
   windFile: 'nature/howling-wind.ogg',
   /** Share of the bands sent to the warm room: the eye is a wide, open space. */
   domeWet: [0, 0.45],
+  /** Breathing: with a measured breath the circle swells by this share of its radius, and the air opens by this many octaves, at full depth. */
+  breathRadius: 0.1,
+  breathCutOct: 0.25,
+  /** Heart rhythm swing (peak to trough, bpm) that counts as a full-depth breath; depth used when only the phase is measured. */
+  breathFullBpm: 8,
+  breathPhaseOnlyDepth: 0.5,
+  breathTauS: 0.8,
+  /** A breath reading older than this is no longer used, seconds. */
+  breathStaleS: 5,
+  /** Head tracking from the headset's motion sensor: its rate in Hz, turns slower than `headDeadDegS` are sensor drift, the scene re-centres on where you face over `headRecentreS`, and the turn is capped. */
+  motionRateHz: 52,
+  headDeadDegS: 2,
+  headRecentreS: 20,
+  headMaxDeg: 90,
   /** Make-up gain in dB, so the whole scene is as loud open as closed (measured, see README). */
   makeupDb: [2, 0],
   /** Overall level against the rest of the library. */

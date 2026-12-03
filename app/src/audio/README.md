@@ -36,8 +36,15 @@ is silent: no bed, no drone, no backdrop unless the user turns one on. The choic
   state sounds are seated in the same circle. Headphones use HRTF panning, speakers equal-power.
   Measured in the running app (simulator, 412 px, scene alone): storm about -27 dBFS RMS, open eye
   about -24, spectral centroid 530 to 600 Hz in both, energy above 2 kHz at least 16 dB down.
-  Not built: head tracking from the headset's motion sensor, and breathing of the circle with heart
-  rhythm (no heart measurement reaches the sound path while the chest strap is set aside).
+  Losing the lock never mutes the scene: the storm wall comes back in (`closeTauS`).
+  Breathing: heart frames carry the measured breath phase and the heart rhythm's swing; `breathSwell`
+  moves the circle's radius and air filter in real time, and rests when no breath is measured.
+  Head tracking (`HeadYaw`, headphones only, switch "Follow my head"): the gyro's rate along measured
+  gravity turns the listener, with a dead band for drift and a slow re-centre. Not yet tried on a
+  real headset, so the direction of the turn is unconfirmed.
+- Key of the recordings: instruments and chimes play in one key for the whole session, the person's
+  calibrated alpha frequency x 16 (`setKeyAlphaHz`), else the root as it stood when the first
+  recording sounded. Only pure tones and the Eye scene's rain resonators follow the live root.
 - The older synth voices remain as the "Synth" category and through `synthVoices()` for the older
   tests. The sections below describe that synth layer; where they say "no chimes" or describe a bed,
   the model above wins.

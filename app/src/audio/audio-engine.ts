@@ -61,7 +61,9 @@ export interface AudioDebug {
   /** Library voices (recorded instruments, tones, chimes, nature) and whether their state is held. */
   library: LibraryVoiceDebug[];
   /** The Eye of the storm scene, once it has been switched on. */
-  eye: { running: boolean; loaded: boolean; calm: number; octave: number } | null;
+  eye: { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } | null;
+  /** The key the recorded instruments are locked to, Hz. */
+  recordingKeyHz: number | null;
 }
 
 export interface AudioEngineOptions {
@@ -84,6 +86,7 @@ export class AudioEngine {
   private createContext: () => AudioContext;
   private starting: Promise<void> | null = null;
   private library: LibraryPlayer | null = null;
+  private keyAlphaHz: number | null = null;
   private bands: NonNullable<SynthControl['bands']> | null = null;
 
   constructor(opts: AudioEngineOptions = {}) {
@@ -147,6 +150,7 @@ export class AudioEngine {
       };
       node.connect(ctx.destination);
       this.library = makeLibrary(ctx, this.settings);
+      this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
@@ -177,6 +181,15 @@ export class AudioEngine {
   /** Hear a library sound for a few seconds while choosing it. Needs a running engine. */
   previewLibrarySound(id: string, seconds?: number): void {
     this.library?.previewSound(id, seconds);
+  }
+  /** The person's calibrated alpha frequency (null when never calibrated): the key of the recorded instruments. */
+  setKeyAlphaHz(hz: number | null): void {
+    this.keyAlphaHz = hz;
+    this.library?.setKeyAlphaHz(hz);
+  }
+  /** Headset motion samples (g, degrees per second), for head tracking in the Eye of the storm scene. */
+  handleMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    this.library?.headMotion(acc, gyro);
   }
   /** Hear the Eye of the storm scene walk from storm to open eye. Needs a running engine. */
   previewEye(on: boolean): void {
@@ -222,6 +235,7 @@ export class AudioEngine {
 
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
+    if (frame.kind === 'heart') this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
     const out = this.binder.handleFrame(frame, this.coreNow());
     this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
@@ -387,6 +401,7 @@ export class AudioEngine {
       skippedEvents: this.feedbackBinder.skippedEvents,
       library: this.library?.debug() ?? [],
       eye: this.library?.eyeDebug() ?? null,
+      recordingKeyHz: this.library?.recordingKeyHz() ?? null,
     };
   }
 

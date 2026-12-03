@@ -257,8 +257,10 @@ export interface EyeSetting {
   output: 'headphones' | 'speakers';
   /** 0..1. */
   level: number;
+  /** Headphones only: the scene stays put in the room as the head turns (headset motion sensor). */
+  headTracking: boolean;
 }
-export const DEFAULT_EYE: EyeSetting = { on: false, output: 'headphones', level: 0.8 };
+export const DEFAULT_EYE: EyeSetting = { on: false, output: 'headphones', level: 0.8, headTracking: true };
 
 export interface AudioSettings {
   // --- Sound character ------------------------------------------------------------------------
@@ -635,7 +637,7 @@ export function headsetFeedbackToAudioPatch(h: Partial<HeadsetFeedbackSettings> 
 }
 
 function mergeEye(e: Partial<EyeSetting>): EyeSetting {
-  return { on: e.on === true, output: e.output === 'speakers' ? 'speakers' : 'headphones', level: clamp(e.level ?? DEFAULT_EYE.level, 0, 1, DEFAULT_EYE.level) };
+  return { on: e.on === true, output: e.output === 'speakers' ? 'speakers' : 'headphones', level: clamp(e.level ?? DEFAULT_EYE.level, 0, 1, DEFAULT_EYE.level), headTracking: e.headTracking !== false };
 }
 
 function mergeStateSounds(m: unknown, d: Record<SoundStateKey, StateSoundSetting>): Record<SoundStateKey, StateSoundSetting> {
