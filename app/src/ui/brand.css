@@ -916,8 +916,19 @@ input.mix-level:disabled { opacity: 0.4; }
 .train-tile strong { padding-right: 2.4rem; }
 .train-list { max-width: 640px; }
 .train-list > div, .train-list > .train-row, .train-list .train-row { width: 100%; }
-/* phone, first session: the guide sits in one short row under the picture (small rings beside the cue), so the picture keeps the page */
-.inst-page-cue .first-guide { display: flex; align-items: center; justify-content: center; gap: 14px; }
-.inst-page-cue .cr { flex: none; }
-.inst-page-cue .cr-svg { width: 64px; }
-.inst-page-cue .cr-read { display: none; }
+/* phone: nothing on the live screen changes height while a session runs, so the picture is one fixed size.
+   The small viewport height does not change when the browser's address bar slides away. */
+.instrument.inst-phone { height: 100svh; position: relative; }
+.inst-phone > .inst-top { height: 48px; min-height: 48px; overflow: hidden; }
+.inst-phone > .inst-top .inst-title { position: relative; min-width: 0; }
+.inst-phone > .inst-top .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inst-phone > .inst-top .tuning { position: absolute; left: 0; right: 0; bottom: -4px; margin: 0; }
+/* a lost headset is said over the top of the page, not by pushing the picture down */
+.inst-phone > .inst-alerts { position: absolute; left: 0; right: 0; top: 56px; z-index: 5; }
+.inst-phone > .inst-pages, .inst-phone > .inst-bot { height: 48px; overflow: hidden; }
+.inst-page-line { flex: none; height: 2.75rem; display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow: hidden; white-space: nowrap; }
+.inst-page-line .w { font-size: 1.5rem; line-height: 1; flex: none; }
+.inst-page-line .inst-page-cue { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.inst-page-line .first-guide { position: static; inset: auto; }
+.inst-page-line .first-cue { margin: 0; text-align: right; text-shadow: none; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inst-page-line .cr { display: none; }

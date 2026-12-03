@@ -7,7 +7,7 @@
  * The page asks the worker to cache what it has already loaded (see main.tsx warm-up).
  * Nothing is sent anywhere: no analytics, no third-party requests.
  */
-const CACHE = 'cohereah-v4';
+const CACHE = 'cohereah-v5';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -47,6 +47,22 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // The page itself always comes from the network when there is one, so a new build shows on the next
+  // open, not the one after. Its scripts and styles carry a hash in their names, so they can never be stale.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        try {
+          const res = await fetch(req, { cache: 'no-store' });
+          if (res && res.ok && res.type === 'basic') cache.put('./', res.clone()).catch(() => undefined);
+          return res;
+        } catch {
+          return (await cache.match('./', { ignoreVary: true })) || new Response('Offline and not cached yet.', { status: 503, statusText: 'Offline' });
+        }
+      }),
+    );
+    return;
+  }
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = (await cache.match(req, { ignoreVary: true })) || (req.mode === 'navigate' ? await cache.match('./', { ignoreVary: true }) : undefined);
