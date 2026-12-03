@@ -180,6 +180,76 @@ pub(crate) fn ladder(peaks: &[Pk], f0: f64, sigma: f64) -> (f64, Vec<i32>) {
     (if den > 0.0 { num / den } else { 0.0 }, steps)
 }
 
+/// FlameInMind's "Show Alpha Phi Ratios" / "Show Alpha Octave Ratios": starting at the alpha
+/// peak (`anchor`), step up and down by `ratio` from peak to peak, each next peak within 2 sigma
+/// golden steps of the last one times `ratio`; the harmonics in series ("up to 3 to 5", help step 7).
+/// Returns the index (1 - exp(-lambda (L - 1))) times the amplitude-weighted mean closeness, and
+/// the peaks in series (anchor included), low to high. Ratios are of frequency, never amplitude.
+pub(crate) fn series(peaks: &[Pk], anchor: usize, ratio: f64, sigma: f64, lambda: f64) -> (f64, Vec<usize>) {
+    if anchor >= peaks.len() {
+        return (0.0, vec![]);
+    }
+    let target = m::ln(ratio) / ln_phi();
+    let kern = |d: f64| m::exp(-d * d / (2.0 * sigma * sigma));
+    let mut idx = vec![anchor];
+    let (mut wk, mut w) = (0.0, 0.0);
+    for dir in [1.0, -1.0] {
+        let mut cur = anchor;
+        loop {
+            let mut best: Option<(usize, f64)> = None;
+            for (j, q) in peaks.iter().enumerate() {
+                if idx.contains(&j) {
+                    continue;
+                }
+                let d = (m::ln(q.f / peaks[cur].f) / ln_phi() - dir * target).abs();
+                if d < 2.0 * sigma && best.is_none_or(|b| d < b.1) {
+                    best = Some((j, d));
+                }
+            }
+            let Some((j, d)) = best else { break };
+            let wt = m::sqrt(peaks[cur].a.max(0.0) * peaks[j].a.max(0.0)).max(1e-12);
+            wk += wt * kern(d);
+            w += wt;
+            idx.push(j);
+            cur = j;
+        }
+    }
+    idx.sort_by(|a, b| peaks[*a].f.total_cmp(&peaks[*b].f));
+    let len = idx.len();
+    if len < 2 || w <= 0.0 {
+        return (0.0, idx);
+    }
+    ((1.0 - m::exp(-lambda * (len as f64 - 1.0))) * (wk / w), idx)
+}
+
+/// Power spectrum of a power spectrum (FlameInMind's "Second Order Power Spectrum"; Dan Winter's
+/// recipe: the first FFT's power output is the input of a second FFT, not an inverse FFT). `x` is
+/// the first-order power over a linear frequency axis; returns the second-order power, normalised
+/// to sum 1, DC excluded.
+pub(crate) fn second_order(x: &[f64]) -> Vec<f64> {
+    let n = x.len();
+    if n < 4 {
+        return vec![];
+    }
+    let nf = crate::dsp::fft::next_pow2(n);
+    let fft = Fft::new(nf);
+    let tot: f64 = x.iter().sum();
+    let mean = tot / n as f64;
+    let mut a = vec![C::default(); nf];
+    for i in 0..n {
+        a[i].re = if tot > 0.0 { (x[i] - mean) / tot } else { 0.0 };
+    }
+    fft.forward(&mut a);
+    let mut out: Vec<f64> = (1..nf / 2).map(|k| a[k].norm_sqr()).collect();
+    let s: f64 = out.iter().sum();
+    if s > 0.0 {
+        for v in out.iter_mut() {
+            *v /= s;
+        }
+    }
+    out
+}
+
 /// A peak's profile on the log-golden axis: (offset from its centre in grid points, value).
 type Bump = Vec<(i64, f64)>;
 
@@ -251,6 +321,8 @@ struct ChanceCache {
     cg: Vec<f64>,
     co: Vec<f64>,
     cl: Vec<f64>,
+    ag: Vec<f64>,
+    ao: Vec<f64>,
 }
 
 fn stats(obs: f64, surr: &[f64]) -> (Measured, Measured, Measured) {
@@ -344,6 +416,9 @@ pub struct Cascade {
     /// Last knee fit (knee Hz, exponent): the next frame refines around it; a full grid search
     /// runs every `cascade_knee_regrid` frames.
     knee_prev: Option<(f64, f64)>,
+    /// Per-channel power spectra smoothed over `cascade_side_smooth_s`, for FlameInMind's
+    /// left/right and IN THE FLOW readouts (a single 2 s periodogram is too ragged per channel).
+    side: Vec<Vec<f64>>,
     seen: u64,
 }
 
@@ -404,6 +479,7 @@ impl Cascade {
             seed,
             frames: 0,
             knee_prev: None,
+            side: vec![],
             seen: 0,
         };
         for n in names {
@@ -585,11 +661,15 @@ impl Cascade {
             iaf: n,
             golden: null_chain(why),
             octave: null_chain(why),
+            alpha_golden: null_chain(why),
+            alpha_octave: null_chain(why),
             ladders: vec![],
             cepstrum_golden: null_ceps(1.0, why),
             cepstrum_octave: null_ceps(m::ln(PHI) / m::ln(2.0), why),
             cepstrum_primary: null_ceps(0.0, why),
             flow: null_flow(why),
+            hemispheres: Hemispheres::null(why),
+            in_the_flow: InTheFlow::null(why),
             pac: vec![],
             octave_cascade: n,
             raw: Uniforms::null(why),
@@ -622,7 +702,7 @@ impl Cascade {
         let mut buf: Vec<C> = vec![];
         for (c, ch) in self.chans.iter().enumerate() {
             if !use_ch.contains(&c) {
-                emg.push(EmgChannel { name: ch.name.clone(), rho: Measured::null(Reason::BadContact), sfm: Measured::null(Reason::BadContact), gate: Measured::null(Reason::BadContact) });
+                emg.push(EmgChannel { name: ch.name.clone(), rho: Measured::null(Reason::BadContact), sfm: Measured::null(Reason::BadContact), gate: Measured::null(Reason::BadContact), noise_pct: Measured::null(Reason::BadContact), noise_ok: false });
                 continue;
             }
             let n = ch.clean.len();
@@ -640,7 +720,7 @@ impl Cascade {
                 segs += 1.0;
                 st += ne / 2;
             }
-            let (mut hf, mut tot) = (0.0, 0.0);
+            let (mut hf, mut tot, mut nz) = (0.0, 0.0, 0.0);
             let (mut lsum, mut asum, mut cnt) = (0.0, 0.0, 0.0);
             for (k, v) in pw.iter().enumerate() {
                 let f = k as f64 * dfe;
@@ -656,6 +736,9 @@ impl Cascade {
                 if f >= p.cascade_emg_hf_lo_hz {
                     hf += v;
                 }
+                if f >= p.cascade_noise_lo_hz {
+                    nz += v;
+                }
                 if f >= p.cascade_sfm_lo_hz && v > 0.0 {
                     lsum += m::ln(v);
                     asum += v;
@@ -663,6 +746,7 @@ impl Cascade {
                 }
             }
             let rho = if tot > 0.0 { hf / tot } else { f64::NAN };
+            let noise = if tot > 0.0 { 100.0 * nz / tot } else { f64::NAN };
             let sfm = if cnt > 0.0 && asum > 0.0 { m::exp(lsum / cnt) / (asum / cnt) } else { f64::NAN };
             let g = if rho.is_finite() && sfm.is_finite() {
                 1.0 - logistic(p.cascade_kappa_rho * (rho - p.cascade_theta_rho)) * logistic(p.cascade_kappa_sfm * (sfm - p.cascade_theta_sfm))
@@ -672,7 +756,7 @@ impl Cascade {
             if g.is_finite() {
                 gate_min = Some(gate_min.map_or(g, |m0: f64| m0.min(g)));
             }
-            emg.push(EmgChannel { name: ch.name.clone(), rho: Measured::ok(rho), sfm: Measured::ok(sfm), gate: Measured::ok(g) });
+            emg.push(EmgChannel { name: ch.name.clone(), rho: Measured::ok(rho), sfm: Measured::ok(sfm), gate: Measured::ok(g), noise_pct: Measured::ok(noise), noise_ok: noise.is_finite() && noise < p.cascade_noise_ok_pct });
         }
         let g_emg = gate_min;
         let frozen = g_emg.map(|g| g < p.cascade_emg_freeze).unwrap_or(true);
@@ -832,8 +916,17 @@ impl Cascade {
         let q_oct = m::ln(PHI) / m::ln(2.0);
         let (g_idx, g_chain) = chain(&pks, PHI, sig, p.cascade_lambda);
         let (o_idx, o_chain) = chain(&pks, 2.0, sig, p.cascade_lambda);
-        let ladders_def: Vec<(&str, Option<f64>)> = vec![("iaf", iaf.or(self.profile_iaf)), ("a", Some(p.cascade_ladder_a_hz)), ("b", Some(p.cascade_ladder_b_hz))];
+        // Your own alpha ladder always; the 7.29 and 7.83 Hz ladders are landmarks (FlameInSound
+        // lattices in FlameInMind, not detector anchors), only when asked for.
+        let mut ladders_def: Vec<(&str, Option<f64>)> = vec![("iaf", iaf.or(self.profile_iaf))];
+        if p.cascade_landmark_ladders {
+            ladders_def.push(("a", Some(p.cascade_ladder_a_hz)));
+            ladders_def.push(("b", Some(p.cascade_ladder_b_hz)));
+        }
         let lad_obs: Vec<Option<(f64, Vec<i32>)>> = ladders_def.iter().map(|(_, f0)| f0.map(|f0| ladder(&pks, f0, sig))).collect();
+        let iaf_at = iaf.and_then(|f| pks.iter().position(|q| q.f == f));
+        let (ag_idx, ag_ser) = iaf_at.map(|a| series(&pks, a, PHI, sig, p.cascade_lambda)).unwrap_or((0.0, vec![]));
+        let (ao_idx, ao_ser) = iaf_at.map(|a| series(&pks, a, 2.0, sig, p.cascade_lambda)).unwrap_or((0.0, vec![]));
         let cg = ceps(&bumps, &centres, per, 1.0);
         let co = ceps(&bumps, &centres, per, q_oct);
         let cl = lin_ceps(&pks, p.cascade_ceps_lin_lo_hz, p.cascade_ceps_lin_hi_hz);
@@ -848,6 +941,8 @@ impl Cascade {
         let mut s_cg = vec![];
         let mut s_co = vec![];
         let mut s_cl = vec![];
+        let mut s_ag = vec![];
+        let mut s_ao = vec![];
         if pks.len() >= 1 && !warming && stale {
             for _ in 0..nsur {
                 // Random log-uniform placements, at least the merge distance apart.
@@ -879,6 +974,14 @@ impl Cascade {
                         }
                     }
                 }
+                if let Some(ai) = iaf_i {
+                    // Alpha stays where it is; the other peaks move.
+                    let mut kk: Vec<Pk> = sp.iter().map(|(q, i)| if *i == ai { pks[*i] } else { *q }).collect();
+                    kk.sort_by(|a, b| a.f.total_cmp(&b.f));
+                    let at = kk.iter().position(|q| q.f == pks[ai].f).unwrap_or(0);
+                    s_ag.push(series(&kk, at, PHI, sig, p.cascade_lambda).0);
+                    s_ao.push(series(&kk, at, 2.0, sig, p.cascade_lambda).0);
+                }
                 let sc: Vec<f64> = sp.iter().map(|(q, _)| m::round(m::ln(q.f) / ln_phi() * per)).collect();
                 let sb: Vec<Bump> = sp.iter().map(|(_, i)| bumps[*i].clone()).collect();
                 s_cg.push(ceps(&sb, &sc, per, 1.0));
@@ -891,11 +994,11 @@ impl Cascade {
                     }
                 }
             }
-            self.chance.insert(key, ChanceCache { at: self.frames, g: s_g, o: s_o, l: s_l, cg: s_cg, co: s_co, cl: s_cl });
+            self.chance.insert(key, ChanceCache { at: self.frames, g: s_g, o: s_o, l: s_l, cg: s_cg, co: s_co, cl: s_cl, ag: s_ag, ao: s_ao });
         }
-        let (s_g, s_o, s_l, s_cg, s_co, s_cl) = {
+        let (s_g, s_o, s_l, s_cg, s_co, s_cl, s_ag, s_ao) = {
             match self.chance.get(&key) {
-                Some(c) => (c.g.clone(), c.o.clone(), c.l.clone(), c.cg.clone(), c.co.clone(), c.cl.clone()),
+                Some(c) => (c.g.clone(), c.o.clone(), c.l.clone(), c.cg.clone(), c.co.clone(), c.cl.clone(), c.ag.clone(), c.ao.clone()),
                 None => Default::default(),
             }
         };
@@ -914,6 +1017,19 @@ impl Cascade {
         };
         let golden = chain_score(g_idx, if g_idx > 0.0 { &g_chain } else { &[] }, &s_g);
         let octave = chain_score(o_idx, if o_idx > 0.0 { &o_chain } else { &[] }, &s_o);
+        // From your alpha peak: null without one (no anchor, nothing to step from).
+        let alpha_score = |idx: f64, ser: &[usize], surr: &[f64]| -> ChainScore {
+            if warming {
+                return null_chain(Reason::WarmingUp);
+            }
+            if iaf_at.is_none() {
+                return null_chain(Reason::NotConfirmed);
+            }
+            let (c, pp, ex) = stats(idx, surr);
+            ChainScore { index: Measured::ok(idx), length: ser.len() as u32, chain: ser.iter().map(|i| pks[*i].f).collect(), chance: c, p: pp, excess: ex }
+        };
+        let alpha_golden = alpha_score(ag_idx, &ag_ser, &s_ag);
+        let alpha_octave = alpha_score(ao_idx, &ao_ser, &s_ao);
         let mut ladders = vec![];
         for (li, (name, f0)) in ladders_def.iter().enumerate() {
             let n = |w| Measured::null(w);
@@ -1073,6 +1189,123 @@ impl Cascade {
             beta_front: mo(beta_front, if frozen { Reason::Artifact } else { Reason::BadContact }),
         };
 
+        // ---- FlameInMind's left/right and IN THE FLOW readouts ----------------------------------
+        {
+            let a = 1.0 - m::exp(-1.0 / (p.cascade_side_smooth_s * p.cascade_rate_hz).max(1e-9));
+            if self.side.len() != self.chans.len() {
+                self.side = vec![vec![]; self.chans.len()];
+            }
+            for c in 0..self.chans.len() {
+                if !use_ch.contains(&c) || per_ch[c].len() != nb {
+                    self.side[c].clear();
+                    continue;
+                }
+                if self.side[c].len() != nb {
+                    self.side[c] = per_ch[c].clone();
+                } else {
+                    for k in 0..nb {
+                        self.side[c][k] += a * (per_ch[c][k] - self.side[c][k]);
+                    }
+                }
+            }
+        }
+        let per_ch = &self.side;
+        let ch_at = |n: &str| self.chans.iter().position(|c| c.name.eq_ignore_ascii_case(n)).filter(|c| use_ch.contains(c));
+        let (l_ear, r_ear) = (ch_at("TP9"), ch_at("TP10"));
+        // Dominant alpha peak of one channel: the tallest local maximum over the background in the
+        // alpha range that clears the peak ratio.
+        let alpha_of = |c: usize| -> Option<f64> {
+            let pw = &per_ch[c];
+            let mut best: Option<(f64, f64)> = None;
+            for k in 1..nb - 1 {
+                let f = k as f64 * df;
+                if f < p.cascade_iaf_lo_hz || f > p.cascade_iaf_hi_hz || !(pw[k] > pw[k - 1] && pw[k] >= pw[k + 1]) {
+                    continue;
+                }
+                let r = pw[k] / bg(f);
+                if r >= p.cascade_side_peak_ratio && best.is_none_or(|b| r > b.1) {
+                    best = Some((f, r));
+                }
+            }
+            best.map(|b| b.0)
+        };
+        let fit_bins: Vec<usize> = (0..nb).filter(|k| { let f = *k as f64 * df; f >= p.cascade_fit_lo_hz && f <= p.cascade_fit_hi_hz }).collect();
+        let hemispheres = if frozen {
+            Hemispheres::null(Reason::Artifact)
+        } else if let (Some(l), Some(r)) = (l_ear, r_ear) {
+            let (fl, fr_) = (alpha_of(l), alpha_of(r));
+            let sync = match (fl, fr_) {
+                (Some(a), Some(b)) => Measured::ok(if (a - b).abs() <= p.cascade_sync_tol_hz { 1.0 } else { 0.0 }),
+                _ => Measured::null(Reason::NotConfirmed),
+            };
+            let (al, ar) = (band(&per_ch[l], p.cascade_iaf_lo_hz, p.cascade_iaf_hi_hz), band(&per_ch[r], p.cascade_iaf_lo_hz, p.cascade_iaf_hi_hz));
+            let dom = if al + ar > 0.0 { Measured::ok((al - ar) / (al + ar)) } else { Measured::null(Reason::BadContact) };
+            let s2 = |c: usize| second_order(&fit_bins.iter().map(|k| per_ch[c][*k]).collect::<Vec<f64>>());
+            let (sl, sr) = (s2(l), s2(r));
+            let sym = if !sl.is_empty() && sl.len() == sr.len() {
+                Measured::ok(100.0 * (1.0 - 0.5 * sl.iter().zip(&sr).map(|(a, b)| (a - b).abs()).sum::<f64>()))
+            } else {
+                Measured::null(Reason::BadContact)
+            };
+            Hemispheres {
+                alpha_left_hz: fl.map(Measured::ok).unwrap_or(Measured::null(Reason::NotConfirmed)),
+                alpha_right_hz: fr_.map(Measured::ok).unwrap_or(Measured::null(Reason::NotConfirmed)),
+                alpha_sync: sync,
+                alpha_dominance: dom,
+                spectrum_symmetry_pct: sym,
+            }
+        } else {
+            Hemispheres::null(Reason::BadContact)
+        };
+        let size = |set: &[usize]| -> Option<f64> {
+            let v: Vec<f64> = set.iter().filter(|c| use_ch.contains(c)).map(|c| band(&per_ch[*c], p.cascade_fit_lo_hz, p.cascade_fit_hi_hz)).collect();
+            if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) }
+        };
+        let size_db = match (size(&self.temporal), size(&self.frontal)) {
+            (Some(b), Some(f)) if b > 0.0 && f > 0.0 => Some(10.0 * m::log10(b / f)),
+            _ => None,
+        };
+        // Theta peak on the back channels' mean spectrum.
+        let theta = {
+            let back: Vec<usize> = self.temporal.iter().copied().filter(|c| use_ch.contains(c)).collect();
+            let mut best: Option<(f64, f64)> = None;
+            if !back.is_empty() {
+                let at = |k: usize| back.iter().map(|c| per_ch[*c][k]).sum::<f64>() / back.len() as f64;
+                for k in 1..nb - 1 {
+                    let f = k as f64 * df;
+                    if f < p.cascade_theta_lo_hz || f > p.cascade_theta_hi_hz {
+                        continue;
+                    }
+                    let (y0, y1, y2) = (at(k - 1), at(k), at(k + 1));
+                    let r = y1 / bg(f);
+                    if y1 > y0 && y1 >= y2 && r >= p.cascade_peak_ratio && best.is_none_or(|b| r > b.1) {
+                        best = Some((f, r));
+                    }
+                }
+            }
+            best.map(|b| b.0)
+        };
+        let cascade_bar = match (alpha_golden.index.v, alpha_octave.index.v) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            _ => None,
+        };
+        let in_the_flow = if frozen {
+            InTheFlow::null(Reason::Artifact)
+        } else if let Some(sd) = size_db {
+            let bar = logistic(sd / p.cascade_flow_size_scale_db);
+            let parts = [bar, if iaf.is_some() { 1.0 } else { 0.0 }, if theta.is_some() { 1.0 } else { 0.0 }, cascade_bar.unwrap_or(0.0)];
+            InTheFlow {
+                size_ratio_db: Measured::ok(sd),
+                size_bar: Measured::ok(bar),
+                alpha_hz: mo(iaf, Reason::NotConfirmed),
+                theta_hz: mo(theta, Reason::NotConfirmed),
+                cascade: mo(cascade_bar, if warming { Reason::WarmingUp } else { Reason::NotConfirmed }),
+                summary: Measured::ok(parts.iter().sum::<f64>() / parts.len() as f64),
+            }
+        } else {
+            InTheFlow::null(Reason::BadContact)
+        };
+
         // ---- Stage 5: octave tiers -------------------------------------------------------------
         let alpha = iaf.or(self.profile_iaf);
         if let Some(a) = alpha {
@@ -1176,20 +1409,14 @@ impl Cascade {
         // Hemispheric synchrony is its own output (flow.wpli_lr), not a factor here: multiplying
         // by a zero-lag-blind lag index would starve the eye, and by PLV would reward the shared
         // reference.
-        let eye = match (golden.excess.v, cepstrum_golden.excess.v) {
-            (Some(a), Some(b)) => Some(a * b),
-            (Some(a), None) if pks.len() < 2 => Some(a * 0.0),
-            _ => None,
-        };
-        let oct = match (octave_cascade.v, cepstrum_octave.excess.v) {
-            (Some(a), Some(b)) => Some(a * b),
-            (Some(a), None) if pks.len() < 2 => Some(a * 0.0),
-            _ => None,
-        };
-        let shear = match (flow, beta_front) {
-            (Some(fl), Some(bf)) => Some(logistic(-fl) * (bf / p.cascade_beta_ref).min(1.0)),
-            _ => None,
-        };
+        // FlameInMind's way (docs/research/flameinmind-video-audit.md): golden and octave ratios of
+        // peak frequency, stepping from your own alpha peak, above the chance of the same peaks
+        // placed at random with alpha kept. The log-golden cepstrum and the 1:2 phase locking are
+        // reported beside them (experimental) and drive nothing.
+        let eye = alpha_golden.excess.v;
+        let oct = alpha_octave.excess.v.map(|x| x * g_emg.unwrap_or(0.0));
+        // Shear: a front spectrum as big as or bigger than the back (the opposite of IN THE FLOW).
+        let shear = if frozen { None } else { size_db.map(|sd| logistic(-sd / p.cascade_flow_size_scale_db)) };
         let drag = g_emg.map(|g| 1.0 - g);
         let tot_avg = band(&avg, p.cascade_fit_lo_hz, p.cascade_fit_hi_hz);
         let thermal = if tot_avg > 0.0 { Some(band(&avg, p.cascade_delta_lo_hz, p.cascade_delta_hi_hz) / tot_avg) } else { None };
@@ -1229,11 +1456,15 @@ impl Cascade {
             iaf: mo(iaf, Reason::NotConfirmed),
             golden,
             octave,
+            alpha_golden,
+            alpha_octave,
             ladders,
             cepstrum_golden,
             cepstrum_octave,
             cepstrum_primary,
             flow: flow_r,
+            hemispheres,
+            in_the_flow,
             pac,
             octave_cascade,
             raw: mk(raw_v),

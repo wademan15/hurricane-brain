@@ -525,6 +525,22 @@ params! {
     /// Stage 2 background model: "linear" (straight line in log-log) or "knee" (Lorentzian knee,
     /// log10 P = a - log10(fk^chi + f^chi)). See docs/research/aperiodic-fit-comparison.md.
     cascade_aperiodic: String = "linear".to_string(),
+    /// Also score the fixed 7.29 and 7.83 Hz ladders (landmarks; FlameInMind anchors on your alpha).
+    cascade_landmark_ladders: bool = false,
+    /// Left and right dominant alpha peaks count as in sync within this, Hz.
+    cascade_sync_tol_hz: f64 = 0.25,
+    /// A side's dominant alpha peak must stand this far over the background (power ratio).
+    cascade_side_peak_ratio: f64 = 2.0,
+    /// IN THE FLOW theta peak range, Hz, and the back/front size (dB) that gives a half bar.
+    cascade_theta_lo_hz: f64 = 4.0,
+    cascade_theta_hi_hz: f64 = 8.0,
+    cascade_flow_size_scale_db: f64 = 3.0,
+    /// Contact noise below this shows as good (FlameInMind's 10 %).
+    cascade_noise_ok_pct: f64 = 10.0,
+    /// Contact noise %: power from this frequency to `cascade_emg_hi_hz` over 1 Hz to it (mains out).
+    cascade_noise_lo_hz: f64 = 55.0,
+    /// Smoothing of the per-channel spectra behind the left/right and IN THE FLOW readouts, s.
+    cascade_side_smooth_s: f64 = 1.0,
     /// Stage 2 spectrum: "all" usable channels averaged, or "ears" (TP9, TP10 only, as FlameInMind's
     /// help describes its analysis).
     cascade_spectrum: String = "all".to_string(),

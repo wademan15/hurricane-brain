@@ -779,6 +779,49 @@ pub enum CascadeKind {
     Cascade,
 }
 
+/// FlameInMind's left/right readouts from the ear channels (TP9 left, TP10 right).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Hemispheres {
+    pub alpha_left_hz: Measured,
+    pub alpha_right_hz: Measured,
+    /// 1 when both dominant alpha peaks fall within `cascade_sync_tol_hz` (the green lines), else 0.
+    pub alpha_sync: Measured,
+    /// (left - right) / (left + right) alpha power: positive = left dominant.
+    pub alpha_dominance: Measured,
+    /// "% of symmetry in spectrum": 100 (1 - half the L1 distance) between the left and right
+    /// second-order power spectra.
+    pub spectrum_symmetry_pct: Measured,
+}
+
+impl Hemispheres {
+    pub fn null(why: Reason) -> Self {
+        let n = Measured::null(why);
+        Hemispheres { alpha_left_hz: n, alpha_right_hz: n, alpha_sync: n, alpha_dominance: n, spectrum_symmetry_pct: n }
+    }
+}
+
+/// FlameInMind's IN THE FLOW dashboard: back (TP9, TP10) against front (AF7, AF8).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct InTheFlow {
+    /// Back over front spectrum size (1 to 45 Hz power), dB, and as a 0 to 1 bar.
+    pub size_ratio_db: Measured,
+    pub size_bar: Measured,
+    pub alpha_hz: Measured,
+    pub theta_hz: Measured,
+    /// Back-brain cascade bar: the larger of the alpha golden and alpha octave indices.
+    pub cascade: Measured,
+    /// Mean of the size bar, alpha present, theta present and the cascade bar (ours: FlameInMind
+    /// does not publish how its summary bar is made).
+    pub summary: Measured,
+}
+
+impl InTheFlow {
+    pub fn null(why: Reason) -> Self {
+        let n = Measured::null(why);
+        InTheFlow { size_ratio_db: n, size_bar: n, alpha_hz: n, theta_hz: n, cascade: n, summary: n }
+    }
+}
+
 /// Stage 1: one channel's muscle check over the last `cascade_emg_window_s` of clean data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EmgChannel {
@@ -789,6 +832,10 @@ pub struct EmgChannel {
     pub sfm: Measured,
     /// Soft gate, 1 clean to 0 muscle.
     pub gate: Measured,
+    /// Contact noise, %: 100 rho. FlameInMind shows each channel green below 10 %
+    /// (`cascade_noise_ok_pct`); its own formula is not published, this one is ours.
+    pub noise_pct: Measured,
+    pub noise_ok: bool,
 }
 
 /// Stage 2: a confirmed peak of the fast spectrum.
@@ -923,8 +970,14 @@ pub struct CascadeFrame {
     pub aperiodic_rms_db: Measured,
     pub peaks: Vec<CascadePeak>,
     pub iaf: Measured,
+    /// Longest golden and octave chains anywhere among the peaks (ours).
     pub golden: ChainScore,
     pub octave: ChainScore,
+    /// FlameInMind's "Alpha Phi Ratios" and "Alpha Octave Ratios": harmonics in series stepping
+    /// from your alpha peak, with chance (alpha kept, other peaks placed at random). These drive
+    /// the eye and the octave uniforms.
+    pub alpha_golden: ChainScore,
+    pub alpha_octave: ChainScore,
     pub ladders: Vec<LadderScore>,
     pub cepstrum_golden: CepstrumScore,
     pub cepstrum_octave: CepstrumScore,
@@ -932,6 +985,8 @@ pub struct CascadeFrame {
     /// peaks. `q` here is that spacing in Hz; `value` the normalised height of the primary peak.
     pub cepstrum_primary: CepstrumScore,
     pub flow: FlowReadout,
+    pub hemispheres: Hemispheres,
+    pub in_the_flow: InTheFlow,
     pub pac: Vec<PacTier>,
     /// Weighted geometric mean of the tiers' coupling above chance, times the muscle gate.
     pub octave_cascade: Measured,

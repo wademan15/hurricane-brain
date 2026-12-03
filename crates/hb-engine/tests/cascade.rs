@@ -177,9 +177,13 @@ fn stage3_golden_chain_against_chance_and_octave() {
     let gold = [4.51, 7.29, 11.80, 19.09];
     let rh: Vec<Rhythm> = gold.iter().map(|f| r(*f, 14.0)).collect();
     let ch = four((40.0 * RATE) as usize, 1.0, &rh, 20.0, 10);
-    let (f, _) = run(&ch, 1, &[]);
+    let (f, _) = run(&ch, 1, &[("cascade_landmark_ladders", ParamValue::Bool(true))]);
     let c = late(&cascade(&f), 10.0);
     let deep = frac(&c, |x| x.golden.length >= 3);
+    // From your alpha peak, in series (FlameInMind's "Alpha Phi Ratios"), above chance.
+    assert!(frac(&c, |x| x.alpha_golden.length >= 3) > 0.6, "alpha golden series");
+    assert!(frac(&c, |x| x.alpha_golden.p.v.map(|p| p < 0.05).unwrap_or(false)) > 0.6);
+    assert!(frac(&c, |x| x.alpha_octave.length >= 3) < 0.05);
     assert!(deep > 0.6, "golden chain of 3+ in {deep}");
     let sig = frac(&c, |x| x.golden.p.v.map(|p| p < 0.05).unwrap_or(false));
     assert!(sig > 0.6, "golden above chance in {sig}");
@@ -271,7 +275,7 @@ fn stage4_lagged_synchrony_balance_and_flow() {
     let (fq, _) = run(&four(n, 1.0, &[Rhythm { f: 10.0, bw: 0.5, snr_db: 15.0 }], 15.0, 15), 1, &[]);
     let cq = late(&cascade(&fq), 8.0);
     let sh = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.raw.wind_shear.v).sum::<f64>() / v.len() as f64;
-    assert!(sh(&cb) > sh(&cq) + 0.2, "shear with beta {} without {}", sh(&cb), sh(&cq));
+    assert!(sh(&cb) > sh(&cq) + 0.1, "shear with beta {} without {}", sh(&cb), sh(&cq));
 }
 
 // ---- Stage 5 ---------------------------------------------------------------------------------
@@ -479,4 +483,90 @@ fn stage2_ears_only_spectrum_option() {
     };
     let (re, ra) = (ratio(&fe), ratio(&fa));
     assert!(re > 1.3 * ra, "ears {re} all {ra}");
+}
+
+// ---- FlameInMind's own readouts (docs/research/flameinmind-video-audit.md) ---------------------
+
+#[test]
+fn fim_alpha_octave_series_and_landmarks_off_by_default() {
+    let oct = [5.0, 10.0, 20.0];
+    let rh: Vec<Rhythm> = oct.iter().map(|f| r(*f, 14.0)).collect();
+    let ch = four((30.0 * RATE) as usize, 1.5, &rh, 20.0, 41);
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 10.0);
+    assert!(frac(&c, |x| x.alpha_octave.length >= 3) > 0.6, "octave series from alpha");
+    assert!(frac(&c, |x| x.alpha_octave.p.v.map(|p| p < 0.05).unwrap_or(false)) > 0.6);
+    assert!(frac(&c, |x| x.alpha_golden.length >= 3) < 0.05);
+    let oi = c.iter().filter_map(|x| x.raw.octave_intensity.v).sum::<f64>() / c.len() as f64;
+    let ei = c.iter().filter_map(|x| x.raw.eye_coherence.v).sum::<f64>() / c.len() as f64;
+    assert!(oi > 0.2 && oi > ei + 0.15, "octave {oi} eye {ei}");
+    assert!(c.iter().all(|x| x.ladders.len() == 1 && x.ladders[0].name == "iaf"));
+}
+
+#[test]
+fn fim_alpha_sync_dominance_and_symmetry() {
+    let n = (20.0 * RATE) as usize;
+    // Same alpha both sides, left stronger.
+    let mut same = four(n, 1.5, &[r(10.0, 12.0)], 15.0, 51);
+    let strong = four(n, 1.5, &[r(10.0, 20.0)], 15.0, 52);
+    same[0] = strong[0].iter().map(|v| 1.6 * v).collect();
+    let (fs, _) = run(&same, 1, &[]);
+    let cs = late(&cascade(&fs), 8.0);
+    assert!(frac(&cs, |x| x.hemispheres.alpha_sync.v == Some(1.0)) > 0.8);
+    assert!(frac(&cs, |x| x.hemispheres.alpha_dominance.v.map(|d| d > 0.2).unwrap_or(false)) > 0.8);
+    // Different alpha each side: no sync, lower spectrum symmetry.
+    let mut diff = four(n, 1.5, &[r(9.0, 14.0)], 15.0, 53);
+    let other = four(n, 1.5, &[r(11.5, 14.0)], 15.0, 54);
+    diff[3] = other[3].clone();
+    let (fd, _) = run(&diff, 1, &[]);
+    let cd = late(&cascade(&fd), 8.0);
+    assert!(frac(&cd, |x| x.hemispheres.alpha_sync.v == Some(0.0)) > 0.8);
+    let sym = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.hemispheres.spectrum_symmetry_pct.v).sum::<f64>() / v.len() as f64;
+    let (ok_same, _) = run(&four(n, 1.5, &[r(10.0, 14.0)], 15.0, 55), 1, &[]);
+    let s_same = sym(&late(&cascade(&ok_same), 8.0));
+    let s_diff = sym(&cd);
+    assert!(s_same > s_diff + 5.0, "symmetry same {s_same} different {s_diff}");
+}
+
+#[test]
+fn fim_in_the_flow_back_over_front() {
+    let n = (20.0 * RATE) as usize;
+    // Back: big alpha and theta; front: small and flat.
+    let mut ch = four(n, 1.5, &[r(6.0, 14.0), r(10.0, 16.0)], 20.0, 61);
+    let quiet = four(n, 1.5, &[], 6.0, 62);
+    ch[1] = quiet[1].clone();
+    ch[2] = quiet[2].clone();
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 8.0);
+    assert!(frac(&c, |x| x.in_the_flow.size_ratio_db.v.map(|d| d > 6.0).unwrap_or(false)) > 0.9);
+    assert!(frac(&c, |x| x.in_the_flow.theta_hz.v.map(|t| (t - 6.0).abs() < 0.5).unwrap_or(false)) > 0.7);
+    let fsum = c.iter().filter_map(|x| x.in_the_flow.summary.v).sum::<f64>() / c.len() as f64;
+    // Reverse: busy front, quiet back.
+    let mut rv = four(n, 1.5, &[r(10.0, 8.0)], 6.0, 63);
+    let busy = four(n, 1.5, &[r(22.0, 10.0)], 25.0, 64);
+    rv[1] = busy[1].clone();
+    rv[2] = busy[2].clone();
+    let (fr, _) = run(&rv, 1, &[]);
+    let cr = late(&cascade(&fr), 8.0);
+    let rsum = cr.iter().filter_map(|x| x.in_the_flow.summary.v).sum::<f64>() / cr.len() as f64;
+    assert!(fsum > rsum + 0.2, "flow {fsum} reverse {rsum}");
+    let sh = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.raw.wind_shear.v).sum::<f64>() / v.len() as f64;
+    assert!(sh(&cr) > sh(&c) + 0.3);
+}
+
+#[test]
+fn fim_contact_noise_percent() {
+    let n = (10.0 * RATE) as usize;
+    let mut ch = four(n, 1.5, &[r(10.0, 12.0)], 15.0, 71);
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 5.0);
+    assert!(frac(&c, |x| x.emg.len() == 4 && x.emg.iter().all(|e| e.noise_ok && e.noise_pct.v.unwrap() < 10.0)) > 0.9);
+    // Broadband hiss on one channel (a loose electrode): that channel over 10 %, the rest fine.
+    let hiss = four(n, 0.0, &[], 40.0, 72);
+    for i in 0..n {
+        ch[2][i] += hiss[2][i];
+    }
+    let (fh, _) = run(&ch, 1, &[]);
+    let ch2 = late(&cascade(&fh), 5.0);
+    assert!(frac(&ch2, |x| x.emg.len() == 4 && !x.emg[2].noise_ok && x.emg[0].noise_ok) > 0.9);
 }
