@@ -213,6 +213,23 @@ export function SoundMixer(p: SoundMixerProps) {
     return () => clearInterval(id);
   }, [reinforceOn, controller]);
   const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${beat.state === 'theta' ? 'Theta' : 'Alpha'} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
+  // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
+  const [eyeSample, setEyeSample] = useState(false);
+  const sampleEye = () => {
+    const au = controller.hasAudio() ? controller.getAudio() : null;
+    if (!au) return;
+    au.previewEye(!eyeSample);
+    setEyeSample(!eyeSample);
+  };
+  useEffect(() => {
+    if (!eyeSample) return;
+    const t = setInterval(() => {
+      const au = controller.hasAudio() ? controller.getAudio() : null;
+      if (!au || !au.eyePreviewing()) setEyeSample(false);
+    }, 500);
+    return () => clearInterval(t);
+  }, [eyeSample, controller]);
+  useEffect(() => () => { if (controller.hasAudio()) controller.getAudio().previewEye(false); }, [controller]);
 
   const type = p.sessionType ?? 'free';
   // The mode this session actually plays: the session's own, else the person's choice.
@@ -246,7 +263,30 @@ export function SoundMixer(p: SoundMixerProps) {
             <StateSoundList holding={p.holding} preview={preview} />
           </Group>
 
-          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding alpha or theta in quiet, a soft beat at your own measured rhythm joins that state's sound. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+          <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
+            <div className="mix-ch eye">
+              <i className="mix-led none" aria-hidden="true" />
+              <span className="mix-name">Scene</span>
+              <Level label="Eye of the storm level" value={audio.eye.level} max={1} disabled={!audio.eye.on} onChange={(v) => settings.updateAudio({ eye: { level: v } })} />
+              <Switch label="Eye of the storm" on={audio.eye.on} onChange={(on) => settings.updateAudio({ eye: { on } })} />
+            </div>
+            <div className="mix-row stack">
+              <span>Listening on</span>
+              <Chips label="Listening on" value={audio.eye.output} options={[{ value: 'headphones', label: 'Headphones' }, { value: 'speakers', label: 'Speakers' }]} onChange={(v) => settings.updateAudio({ eye: { output: v } })} />
+            </div>
+            {audio.eye.output === 'headphones' ? (
+              <div className="mix-row" data-info="The storm stays put in the room as you turn your head. Uses the headset's motion sensor.">
+                <span>Follow my head</span>
+                <Switch label="Follow my head" on={audio.eye.headTracking} onChange={(on) => settings.updateAudio({ eye: { headTracking: on } })} />
+              </div>
+            ) : null}
+            <div className="mix-row">
+              <span>Sample</span>
+              <button type="button" className="btn small" aria-pressed={eyeSample} onClick={sampleEye}>{eyeSample ? 'Stop' : 'Hear it'}</button>
+            </div>
+          </Group>
+
+          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding alpha or theta in quiet, a soft beat at your own measured rhythm joins that state's sound. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
             <div className="mix-row toggle">
               <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
               <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />

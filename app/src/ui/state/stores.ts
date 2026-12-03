@@ -32,12 +32,13 @@ function mergeAudio(old: AudioSettingsPatch, patch: AudioSettingsPatch): AudioSe
   const out: AudioSettingsPatch = { ...old, ...patch };
   if (old.gains || patch.gains) out.gains = { ...old.gains, ...patch.gains };
   if (old.reinforce || patch.reinforce) out.reinforce = { ...old.reinforce, ...patch.reinforce };
+  if (old.breathGuide || patch.breathGuide) out.breathGuide = { ...old.breathGuide, ...patch.breathGuide };
+  if (old.eye || patch.eye) out.eye = { ...old.eye, ...patch.eye };
   if (old.stateSounds || patch.stateSounds) {
     const ss: NonNullable<AudioSettingsPatch['stateSounds']> = { ...old.stateSounds };
-    for (const [k, v] of Object.entries(patch.stateSounds ?? {})) ss[k as keyof typeof ss] = { ...old.stateSounds?.[k as keyof typeof ss], ...v };
+    for (const [k, v] of Object.entries(patch.stateSounds ?? {})) ss[k as keyof typeof ss] = { ...ss[k as keyof typeof ss], ...v };
     out.stateSounds = ss;
   }
-  if (old.breathGuide || patch.breathGuide) out.breathGuide = { ...old.breathGuide, ...patch.breathGuide };
   if (old.blooms || patch.blooms) {
     out.blooms = { phi: { ...old.blooms?.phi, ...patch.blooms?.phi }, octave: { ...old.blooms?.octave, ...patch.blooms?.octave }, both: { ...old.blooms?.both, ...patch.blooms?.both } };
   }

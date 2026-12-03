@@ -1029,7 +1029,7 @@ Reinforce adds a slow beat to the sound of a state the user is already in. The b
 - No rate above `reinforce_max_rate_hz`. Rates from 30 to 150 Hz are the roughness range and are never played.
 - Three methods, as built in `app/src/audio/library/beat-stage.ts`.
   - Binaural: in the left ear the band under a cutoff is moved up by the rate (single sideband); the right ear is untouched, so the ears differ by exactly the rate. One ear is moved by the whole rate, not each ear by half: a note that sits on the cutoff is part moved and part plain, and with a half-rate move it would beat at half the rate inside each ear, which is not the measured rate. Strength is how much of the low band is moved. The beat fades by sweeping the cutoff up from 20 Hz and back; moved and plain sound are never blended.
-  - Monaural: the same sound in both ears, the band under 700 Hz swelling at the rate.
+  - Monaural: the same sound in both ears, the band under 700 Hz swelling at the rate. Binaural falls back to this whenever the person has said they listen on speakers, or the Eye of the storm scene is on (its placed seats mix the ears).
   - Isochronic: the whole sound swelling at the rate, sine-shaped and limited to `reinforce_am_max_db`. Nature sounds and weather journeys always use this one.
 - Nothing above 700 Hz is ever moved, so the sound keeps its own colour (measured: level within 0.3 dB, brightness within 2 percent, no step larger than the plain sound's own).
 - The beat is a movement inside the state's own sound. It is never a separate tone and it never drives any visual.

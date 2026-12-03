@@ -26,6 +26,25 @@ is silent: no bed, no drone, no backdrop unless the user turns one on. The choic
   Depth is the state's measured strength over `journeyFullAt`; it clears with `journeyTauS` and closes
   in with the slower `journeyBackTauS`. This is the one case where a sound plays with the state away,
   and it is the person's choice. It plays only while the session is measuring (frames fresh, output open).
+- Eye of the storm (`eye.ts`, numbers in `EYE_PARAMS`, setting `eye`, off by default): an optional
+  spatial scene made only of nature recordings. `eyeInput` reads the measured states (lock = golden
+  ratio, octave or both, a held alpha in part; beta closes the eye; delta is the sea floor; a
+  confirmed gamma rhythm is birdsong overhead). `eyeMix` turns the smoothed openness into every level
+  and filter: the storm wall falls back and darkens, five rainbands on `PannerNode`s move out, and
+  each band's rain passes a resonator on the alpha root (golden ratio steps, or whole-number harmony
+  when the lock is octave). The bands circle only while alpha is measured (`orbitRate`). The chosen
+  state sounds are seated in the same circle. Headphones use HRTF panning, speakers equal-power.
+  Measured in the running app (simulator, 412 px, scene alone): storm about -27 dBFS RMS, open eye
+  about -24, spectral centroid 530 to 600 Hz in both, energy above 2 kHz at least 16 dB down.
+  Losing the lock never mutes the scene: the storm wall comes back in (`closeTauS`).
+  Breathing: heart frames carry the measured breath phase and the heart rhythm's swing; `breathSwell`
+  moves the circle's radius and air filter in real time, and rests when no breath is measured.
+  Head tracking (`HeadYaw`, headphones only, switch "Follow my head"): the gyro's rate along measured
+  gravity turns the listener, with a dead band for drift and a slow re-centre. Not yet tried on a
+  real headset, so the direction of the turn is unconfirmed.
+- Key of the recordings: instruments and chimes play in one key for the whole session, the person's
+  calibrated alpha frequency x 16 (`setKeyAlphaHz`), else the root as it stood when the first
+  recording sounded. Only pure tones and the Eye scene's rain resonators follow the live root.
 - The older synth voices remain as the "Synth" category and through `synthVoices()` for the older
   tests. The sections below describe that synth layer; where they say "no chimes" or describe a bed,
   the model above wins.

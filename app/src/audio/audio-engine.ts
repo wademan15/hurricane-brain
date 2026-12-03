@@ -63,6 +63,10 @@ export interface AudioDebug {
   library: LibraryVoiceDebug[];
   /** The Reinforce beat (spec 16): where its cycle stands, and the beat playing now, if any. */
   reinforce: { phase: 'idle' | 'on' | 'rest'; beat: CycleBeat | null };
+  /** The Eye of the storm scene, once it has been switched on. */
+  eye: { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } | null;
+  /** The key the recorded instruments are locked to, Hz. */
+  recordingKeyHz: number | null;
 }
 
 export interface AudioEngineOptions {
@@ -85,6 +89,7 @@ export class AudioEngine {
   private createContext: () => AudioContext;
   private starting: Promise<void> | null = null;
   private library: LibraryPlayer | null = null;
+  private keyAlphaHz: number | null = null;
   private bands: NonNullable<SynthControl['bands']> | null = null;
   private cycle = new ReinforceCycle();
   private stimulusSink: ((rec: StimulusRecord) => void) | null = null;
@@ -161,6 +166,7 @@ export class AudioEngine {
       };
       node.connect(ctx.destination);
       this.library = makeLibrary(ctx, this.settings);
+      this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
@@ -196,13 +202,16 @@ export class AudioEngine {
   private driveReinforce(lib: LibraryPlayer, live: boolean): void {
     const ctx = this.ctx;
     if (!ctx) return;
+    const rf = this.settings.reinforce;
+    // A two-ear beat needs each ear to get its own channel: not on speakers, and not through the scene's placed seats.
+    const twoEarsLost = this.settings.eye.output === 'speakers' || this.settings.eye.on;
     const st = (k: ReinforceState) => ({ ...lib.reinforceState(k), rateHz: this.cleanRate[k] });
     const out = this.cycle.step({
       now: ctx.currentTime,
       frameT: this.slowT,
       tagged: this.slowTagged,
       live: live && this.stimulusSink !== null,
-      settings: this.reinforceHold ? { ...this.settings.reinforce, enabled: false } : this.settings.reinforce,
+      settings: { ...rf, enabled: rf.enabled && !this.reinforceHold, method: rf.method === 'binaural' && twoEarsLost ? 'monaural' : rf.method },
       states: { alpha: st('alpha'), theta: st('theta') },
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
@@ -259,6 +268,23 @@ export class AudioEngine {
   previewLibrarySound(id: string, seconds?: number): void {
     this.library?.previewSound(id, seconds);
   }
+  /** The person's calibrated alpha frequency (null when never calibrated): the key of the recorded instruments. */
+  setKeyAlphaHz(hz: number | null): void {
+    this.keyAlphaHz = hz;
+    this.library?.setKeyAlphaHz(hz);
+  }
+  /** Headset motion samples (g, degrees per second), for head tracking in the Eye of the storm scene. */
+  handleMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    this.library?.headMotion(acc, gyro);
+  }
+  /** Hear the Eye of the storm scene walk from storm to open eye. Needs a running engine. */
+  previewEye(on: boolean): void {
+    if (on) this.library?.previewEye();
+    else this.library?.stopEyePreview();
+  }
+  eyePreviewing(): boolean {
+    return this.library?.eyePreviewing() ?? false;
+  }
   stopLibraryPreview(): void {
     this.library?.stopPreview();
   }
@@ -296,6 +322,7 @@ export class AudioEngine {
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
     if (frame.kind === 'slow') this.noteSlow(frame);
+    if (frame.kind === 'heart') this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
     const out = this.binder.handleFrame(frame, this.coreNow());
     this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
@@ -310,6 +337,7 @@ export class AudioEngine {
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
     this.library?.setSounds(this.settings.stateSounds);
+    this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
   }
 
@@ -461,6 +489,8 @@ export class AudioEngine {
       skippedEvents: this.feedbackBinder.skippedEvents,
       library: this.library?.debug() ?? [],
       reinforce: this.reinforceNow,
+      eye: this.library?.eyeDebug() ?? null,
+      recordingKeyHz: this.library?.recordingKeyHz() ?? null,
     };
   }
 
@@ -481,6 +511,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
     lib.setSounds(settings.stateSounds);
+    lib.setEye(settings.eye);
     return lib;
   } catch {
     return null;
