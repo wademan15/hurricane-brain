@@ -22,7 +22,7 @@
  * Provisional design numbers (README "Soundscape parameters" lists them) live in SCAPE_PARAMS.
  */
 
-import { Brown, OnePole, Partials, Pings, Pink, Rng, Svf, Wander, lerp } from './dsp.ts';
+import { Brown, DEFAULT_ROOT_HZ, OnePole, Partials, Pings, Pink, Rng, Svf, type Tuning, Wander, lerp } from './dsp.ts';
 import type { SoundscapeId } from './settings.ts';
 
 export interface Soundscape {
@@ -33,6 +33,8 @@ export interface Soundscape {
   run(a: number): number;
 }
 
+const FIXED: Tuning = { rootHz: DEFAULT_ROOT_HZ };
+
 /** Control-rate interval, samples. */
 const CR = 32;
 
@@ -42,20 +44,21 @@ const CR = 32;
  * loudness (measured: README "Test results").
  */
 export const SCAPE_PARAMS = {
-  rain: { lpHz: [700, 2400], dropsPerS: [6, 40], dropHz: [500, 1700], norm: 1.467 },
-  wind: { centreHz: [220, 620], q: [2.4, 1.1], gustS: [[3, 7], [1.5, 4]], norm: 1.293 },
-  ocean: { periodS: [11, 7], cutoffHz: [[180, 700], [260, 1600]], norm: 0.62 },
-  stream: { bandHz: [[260, 700], [380, 1300]], q: [7, 5], norm: 1.409 },
-  campfire: { cracklesPerS: [1.2, 9], rumbleHz: 180, norm: 1.111 },
-  crickets: { chirpsPerS: [0.25, 1.5], pitchHz: [1250, 1480, 1720], norm: 1.9 },
-  forest: { rustleHz: 1300, leafDropsPerS: [0.1, 0.9], gustS: [[2.5, 6], [1, 3]], norm: 3.134 },
-  cavern: { dropsPerS: [0.25, 3], rootHz: 392, decayS: [1.6, 0.6], norm: 1.579 },
-  drone: { rootHz: 98, ratios: [0.5, 1, 1.5, 2, 3, 4], calm: [0.45, 1, 0.3, 0.12, 0, 0], active: [0.4, 1, 0.6, 0.45, 0.28, 0.14], norm: 0.163 },
-  bowl: { rootHz: 174, ratios: [1, 2.76, 5.4, 8.93], calm: [1, 0.22, 0.05, 0.015], active: [1, 0.55, 0.24, 0.09], norm: 0.181 },
+  rain: { lpHz: [700, 2400], dropsPerS: [6, 40], dropHz: [400, 1000], norm: 1.467 },
+  wind: { centreHz: [220, 620], q: [2.4, 1.1], gustS: [[3, 7], [1.5, 4]], norm: 2.16 },
+  ocean: { periodS: [11, 7], cutoffHz: [[180, 700], [260, 1600]], norm: 1.89 },
+  stream: { bandHz: [[240, 560], [320, 900]], q: [7, 5], norm: 1.285 },
+  campfire: { cracklesPerS: [1.2, 9], rumbleHz: 180, norm: 4.32 },
+  /** Night: soft peeps on the third, fourth and fifth harmonics of the tuning root (480, 640 and 800 Hz for a 160 Hz root). */
+  crickets: { chirpsPerS: [0.25, 1.5], notes: [3, 4, 5], norm: 1.56 },
+  forest: { rustleHz: 700, leafDropsPerS: [0.1, 0.9], gustS: [[2.5, 6], [1, 3]], norm: 4.05 },
+  cavern: { dropsPerS: [0.25, 3], root: 1, decayS: [1.6, 0.6], norm: 0.95 },
+  drone: { ratios: [0.5, 1, 1.5, 2, 3, 4], calm: [0.2, 1, 0.45, 0.25, 0.05, 0], active: [0.2, 1, 0.6, 0.45, 0.2, 0.1], norm: 0.187 },
+  bowl: { ratios: [1, 3, 5, 8], calm: [1, 0.4, 0.1, 0.03], active: [1, 0.55, 0.2, 0.06], norm: 0.213 },
 } as const;
 
-/** Pentatonic-ish just ratios for water drops (no two drops beat: they decay before overlapping much). */
-const DROP_RATIOS = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2, 3];
+/** Water drops fall on notes of the root's just major chord, so they are in tune with everything else. */
+const DROP_RATIOS = [1, 5 / 4, 3 / 2, 2, 5 / 2, 3, 4];
 
 class Rain implements Soundscape {
   readonly id = 'rain' as const;
@@ -84,7 +87,7 @@ class Rain implements Soundscape {
     const hiss = bed - this.hp.run(bed);
     if (--this.nextDrop <= 0) {
       const f = lerp(P.dropHz[0], P.dropHz[1], this.rng.next());
-      this.drops.trigger(f, this.rng.range(0.02, 0.06) * lerp(0.6, 1, a), 0.002, this.rng.range(0.012, 0.035), 'exp', 0.85);
+      this.drops.trigger(f, this.rng.range(0.02, 0.06) * lerp(0.6, 1, a), 0.006, this.rng.range(0.015, 0.04), 'exp', 1);
       this.nextDrop = this.rng.interval(lerp(P.dropsPerS[0], P.dropsPerS[1], a), this.sr);
     }
     return P.norm * (lerp(0.7, 1, a) * hiss + this.drops.run());
@@ -253,7 +256,7 @@ class Campfire implements Soundscape {
     const P = SCAPE_PARAMS.campfire;
     if (this.c++ % CR === 0) this.flicker.run(CR);
     const w = this.rng.white();
-    const rumble = this.rumble.run(this.brown.run(w)) * (0.7 + 0.3 * this.flicker.value) * 0.45;
+    const rumble = this.rumble.run(this.brown.run(w)) * (0.7 + 0.3 * this.flicker.value) * 0.2;
     const hiss = this.hiss.run(this.pink.run(w)) * lerp(0.15, 0.3, a);
     if (--this.nextCrackle <= 0) {
       // A soft crackle: a short noise grain (8 to 25 ms, raised-cosine window) through a bandpass.
@@ -284,21 +287,24 @@ class Crickets implements Soundscape {
   private next: number[];
   private soft = new OnePole();
   private sr: number;
-  constructor(sr: number, seed: number) {
+  private tuning: Tuning;
+  constructor(sr: number, seed: number, tuning: Tuning) {
     this.sr = sr;
+    this.tuning = tuning;
     this.rng = new Rng(seed);
     this.chirps = new Pings(6, sr);
     this.bed.set(300, sr);
     this.soft.set(2000, sr);
-    this.next = SCAPE_PARAMS.crickets.pitchHz.map(() => this.rng.interval(0.6, sr));
+    this.next = SCAPE_PARAMS.crickets.notes.map(() => this.rng.interval(0.6, sr));
   }
   run(a: number): number {
     const P = SCAPE_PARAMS.crickets;
     for (let j = 0; j < this.next.length; j++) {
       if (--this.next[j] <= 0) {
         // One smooth chirp: a raised-cosine window 110 to 200 ms long, no inner pulse train.
-        const f = P.pitchHz[j] * this.rng.range(0.98, 1.02);
-        this.chirps.trigger(f, this.rng.range(0.12, 0.25) * lerp(0.6, 1, a), 0.05, this.rng.range(0.11, 0.2), 'hann', 0.97, 0.08);
+        // A still note of the root's own harmonic series: in tune with everything else, never bent.
+        const f = P.notes[j] * this.tuning.rootHz;
+        this.chirps.trigger(f, this.rng.range(0.12, 0.25) * lerp(0.6, 1, a), 0.15, this.rng.range(0.5, 0.9), 'hann', 1, 0.08);
         this.next[j] = this.rng.interval(lerp(P.chirpsPerS[0], P.chirpsPerS[1], a), this.sr);
       }
     }
@@ -344,7 +350,7 @@ class Forest implements Soundscape {
     const rustle = this.rustle.bp * (lerp(0.12, 0.35, a) + lerp(0.35, 0.8, a) * g * g);
     const air = this.air.run(this.brown.run(w)) * 0.15;
     if (--this.nextLeaf <= 0) {
-      this.leaves.trigger(this.rng.range(650, 1250), this.rng.range(0.04, 0.1), 0.004, this.rng.range(0.03, 0.07), 'exp');
+      this.leaves.trigger(this.rng.range(450, 900), this.rng.range(0.04, 0.1), 0.012, this.rng.range(0.03, 0.07), 'exp');
       this.nextLeaf = this.rng.interval(lerp(P.leafDropsPerS[0], P.leafDropsPerS[1], a), this.sr);
     }
     return P.norm * this.distant.run(rustle + air + this.leaves.run());
@@ -357,11 +363,14 @@ export class DropVoice {
   private pings: Pings;
   private next: number;
   private sr: number;
-  private rootHz: number;
+  private tuning: Tuning;
+  private root: number;
   private decay: readonly [number, number];
-  constructor(sr: number, seed: number, rootHz: number, decay: readonly [number, number]) {
+  /** `root`: the drops' lowest note as a multiple of the tuning root. */
+  constructor(sr: number, seed: number, root: number, decay: readonly [number, number], tuning: Tuning = FIXED) {
     this.sr = sr;
-    this.rootHz = rootHz;
+    this.root = root;
+    this.tuning = tuning;
     this.decay = decay;
     this.rng = new Rng(seed);
     this.pings = new Pings(10, sr);
@@ -372,9 +381,9 @@ export class DropVoice {
     if (--this.next <= 0) {
       if (ratePerS > 0) {
         const r = DROP_RATIOS[Math.floor(this.rng.next() * DROP_RATIOS.length)];
-        const f = this.rootHz * r;
+        const f = this.tuning.rootHz * this.root * r;
         const roll = f > 700 ? Math.pow(700 / f, 0.5) : 1;
-        this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.005, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
+        this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.12, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
       }
       this.next = this.rng.interval(Math.max(0.02, ratePerS), this.sr);
     }
@@ -389,11 +398,11 @@ class Cavern implements Soundscape {
   private brown = new Brown();
   private air = new OnePole();
   private drops: DropVoice;
-  constructor(sr: number, seed: number) {
+  constructor(sr: number, seed: number, tuning: Tuning) {
     this.rng = new Rng(seed);
     this.air.set(140, sr);
     const P = SCAPE_PARAMS.cavern;
-    this.drops = new DropVoice(sr, seed ^ 0x51ed, P.rootHz, P.decayS);
+    this.drops = new DropVoice(sr, seed ^ 0x51ed, P.root, P.decayS, tuning);
   }
   run(a: number): number {
     const P = SCAPE_PARAMS.cavern;
@@ -412,13 +421,17 @@ class Tonal implements Soundscape {
   private breath = new Svf();
   private pink = new Pink();
   readonly id: 'drone' | 'bowl';
-  constructor(id: 'drone' | 'bowl', sr: number, seed: number) {
+  private tuning: Tuning;
+  private sr: number;
+  constructor(id: 'drone' | 'bowl', sr: number, seed: number, tuning: Tuning) {
     this.id = id;
+    this.tuning = tuning;
+    this.sr = sr;
     const P = SCAPE_PARAMS[id];
     this.send = id === 'bowl' ? 0.35 : 0.2;
     this.rng = new Rng(seed);
     this.partials = new Partials(
-      P.ratios.map((r) => P.rootHz * r),
+      P.ratios.map((r) => tuning.rootHz * r),
       sr,
       0.08,
     );
@@ -430,7 +443,8 @@ class Tonal implements Soundscape {
     const P = SCAPE_PARAMS[this.id];
     if (this.c++ % CR === 0) {
       for (let j = 0; j < P.ratios.length; j++) {
-        const f = P.rootHz * P.ratios[j];
+        const f = this.tuning.rootHz * P.ratios[j];
+        this.partials.setFreq(j, f, this.sr);
         const roll = f > 700 ? Math.pow(700 / f, 1) : 1;
         this.partials.amps[j] = lerp(P.calm[j], P.active[j], a) * roll * (0.8 + 0.4 * this.drift[j].run(CR));
       }
@@ -454,8 +468,46 @@ const SCAPE_SEED: Record<SoundscapeId, number> = {
   rain: 101, wind: 202, ocean: 303, stream: 404, campfire: 505, crickets: 606, forest: 707, cavern: 808, drone: 909, bowl: 1010, silence: 0,
 };
 
+/**
+ * Every soundscape is heard warm (sound rules 2 to 4): the rumble under `lowCutHz` is eased out
+ * (12 dB per octave), and the hiss above `highCutHz` is taken away (18 dB per octave), as if the rain
+ * or the sea were heard from a sheltered place. Level made up by `gain`.
+ */
+export const SCAPE_WARMTH = { lowCutHz: 150, highCutHz: 1500, q: 0.6, gain: 1.25 } as const;
+
+class Warmed implements Soundscape {
+  readonly id: SoundscapeId;
+  readonly send: number;
+  private inner: Soundscape;
+  private lo = new OnePole();
+  private lo2 = new OnePole();
+  private lp = new Svf();
+  private top = new OnePole();
+  constructor(inner: Soundscape, sr: number) {
+    this.inner = inner;
+    this.id = inner.id;
+    // Twice the room of the dry scene (up to 0.4): the scenes are mono, and the room is what gives them width.
+    this.send = Math.max(inner.send, Math.min(0.4, inner.send * 2));
+    this.lo.set(SCAPE_WARMTH.lowCutHz, sr);
+    this.lo2.set(SCAPE_WARMTH.lowCutHz, sr);
+    this.lp.set(SCAPE_WARMTH.highCutHz, SCAPE_WARMTH.q, sr);
+    this.top.set(SCAPE_WARMTH.highCutHz * 1.5, sr);
+  }
+  run(a: number): number {
+    const x = this.inner.run(a);
+    const h = x - this.lo.run(x);
+    this.lp.run(h - this.lo2.run(h));
+    return SCAPE_WARMTH.gain * this.top.run(this.lp.lp);
+  }
+}
+
 /** Create a soundscape renderer. Same id, sample rate and seed: same samples. */
-export function createSoundscape(id: SoundscapeId, sr: number, seed: number): Soundscape {
+export function createSoundscape(id: SoundscapeId, sr: number, seed: number, tuning: Tuning = FIXED): Soundscape {
+  const raw = rawSoundscape(id, sr, seed, tuning);
+  return raw.id === 'silence' ? raw : new Warmed(raw, sr);
+}
+
+function rawSoundscape(id: SoundscapeId, sr: number, seed: number, tuning: Tuning): Soundscape {
   const s = (seed * 2654435761 + SCAPE_SEED[id]) >>> 0;
   switch (id) {
     case 'rain':
@@ -469,14 +521,14 @@ export function createSoundscape(id: SoundscapeId, sr: number, seed: number): So
     case 'campfire':
       return new Campfire(sr, s);
     case 'crickets':
-      return new Crickets(sr, s);
+      return new Crickets(sr, s, tuning);
     case 'forest':
       return new Forest(sr, s);
     case 'cavern':
-      return new Cavern(sr, s);
+      return new Cavern(sr, s, tuning);
     case 'drone':
     case 'bowl':
-      return new Tonal(id, sr, s);
+      return new Tonal(id, sr, s, tuning);
     default:
       return new Silence();
   }

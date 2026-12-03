@@ -13,6 +13,7 @@ import { it } from 'vitest';
 import { ReplaySource } from '../src/device/recording/replay';
 import { FrameBinder } from '../src/audio/bindings';
 import { SynthCore } from '../src/audio/synth-core';
+import { synthVoices } from '../src/audio/settings.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..', 'src', 'wasm', 'pkg');
@@ -42,8 +43,8 @@ function rms(x: Float32Array, a: number, b: number) {
 
 function render(fr: any[], seconds: number, gains: Record<string, number>, probe: boolean) {
   const settings = { gains: { tones: 1, bed: 1, bloom: 1, heart: 1, breath: 1, anchor: 1, ...gains } } as any;
-  const core = new SynthCore(SR, settings);
-  const binder = new FrameBinder(settings);
+  const core = new SynthCore(SR, synthVoices(settings));
+  const binder = new FrameBinder(synthVoices(settings));
   const total = Math.round(seconds * SR);
   const L = new Float32Array(total), R = new Float32Array(total);
   const per: { t: number; maxPhi: number; maxOct: number; maxBoth: number; voices: number; bed: boolean }[] = [];

@@ -296,6 +296,8 @@ export interface RunningCheckpoint {
 
 export interface AppSettings {
   version: 1;
+  /** 2 once the stored sound settings have been moved to the sound library's defaults (see migrateSettings). */
+  soundSetup?: number;
   onboarded: boolean;
   /** Sound on or off for sessions. */
   soundOn: boolean;
@@ -544,11 +546,23 @@ export function migrateSettings<T extends Partial<AppSettings> & LegacyAppearanc
     mind: normalizeMindSettings(rest.mind),
     fitCheck: normalizeFitCheckSettings(rest.fitCheck),
   };
-  return { ...rest, appearanceBase: base, ...blocks } as Omit<T, keyof LegacyAppearanceSettings>;
+  // The sound library (soundSetup 2): silence unless a state holds. A stored soundscape and the synth
+  // tones from before it are switched off once; whatever the person chooses afterwards is kept.
+  const sound: Partial<AppSettings> = {};
+  if (rest.soundSetup !== 2) {
+    sound.soundSetup = 2;
+    if (rest.headsetFeedback) sound.headsetFeedback = { ...rest.headsetFeedback, soundscape: 'silence', mixRhythm: false };
+    if (rest.audio) {
+      const { stateSounds: _s, turbulence: _t, ...audio } = rest.audio;
+      sound.audio = audio;
+    }
+  }
+  return { ...rest, appearanceBase: base, ...blocks, ...sound } as Omit<T, keyof LegacyAppearanceSettings>;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   version: 1,
+  soundSetup: 2,
   onboarded: false,
   soundOn: true,
   audio: {},

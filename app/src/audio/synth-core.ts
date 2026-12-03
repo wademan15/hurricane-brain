@@ -35,10 +35,12 @@ import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
 import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtSeconds, pacerAt, sameTiming } from './breath-pacer.ts';
 import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
 import type { FeedbackControl } from './feedback-types.ts';
-import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
-import { Svf } from './dsp.ts';
+import { isLibraryId } from './library/catalog.ts';
+import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, STATE_KEYS, type SoundscapeId, type StateKey, type StateSoundId, mergeSettings } from './settings.ts';
+import { FADE, Fade, Svf } from './dsp.ts';
 import { Space } from './space.ts';
-import { type Shape, type SoundCharacter, TIMBRE_PARAMS, characterOf, interference, laminarTable, partialGain, toneTable } from './timbre.ts';
+import { type Soundscape, createSoundscape } from './soundscapes.ts';
+import { type Shape, type SoundCharacter, TIMBRE_PARAMS, brightnessCap, characterOf, interference, laminarTable, partialGain, stateTint, toneTable, vowel } from './timbre.ts';
 
 const TIMBRE_REF_HZ = TIMBRE_PARAMS.refHz;
 
@@ -86,6 +88,11 @@ export interface BedControl {
 export interface SynthControl {
   voices: VoiceControl[];
   bed: BedControl;
+  /**
+   * Theta power above background at the bed site, mapped 0..1 like the bed's warmth, while a theta
+   * rhythm is confirmed there. Null or absent: no value, so the theta state sound fades out.
+   */
+  theta?: number | null;
 }
 
 export const SILENT_CONTROL: SynthControl = { voices: [], bed: { on: false, warmth: 0, artifact: false } };
@@ -124,6 +131,8 @@ export interface SynthStatus {
   pacer: PacerState;
   /** Headset feedback layers (soundscape, heart layer, drops, harmony, rewards, sleep, session fade). */
   feedback: FeedbackStatus;
+  /** Every state's presence (is it measured) and strength (how far it has formed), 0..1. The library player follows these. */
+  states: Record<StateKey, { presence: number; strength: number }>;
   anchor: { playing: boolean; level: number };
   /** Peak absolute output sample since the previous status call, and the ceiling. */
   peak: number;
@@ -140,6 +149,12 @@ export interface SynthStatus {
 
 const TWO_PI = 2 * Math.PI;
 const SNAP = 1e-9;
+/**
+ * A follower's slowest step: it finishes within this many time constants from full scale. The last part of a
+ * fall is a straight line; at 32 that line starts 30 dB down, so the fall stays even to the ear (at 4 it started
+ * 12 dB down and the end was heard as a drop).
+ */
+const FOLLOW_FLOOR = 32;
 const FLUSH = 1e-12;
 
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -148,42 +163,6 @@ const dbToAmp = (db: number) => Math.pow(10, db / 20);
 const tauCoef = (tauS: number, sr: number) => 1 - Math.exp(-1 / (tauS * sr));
 /** One-pole lowpass coefficient for a cutoff in Hz. */
 const lpCoef = (hz: number, sr: number) => 1 - Math.exp((-TWO_PI * hz) / sr);
-
-/**
- * A fade that moves linearly in time over a declared duration and is shaped by a raised cosine,
- * so it starts and ends with zero slope and lands exactly on 0 or 1. Arbitrary levels supported.
- */
-class Fade {
-  pos = 0;
-  target = 0;
-  step = 0;
-  value = 0;
-  setDuration(seconds: number, sr: number): void {
-    this.step = 1 / (seconds * sr);
-  }
-  setLevel(level: number): void {
-    const l = clamp01(level);
-    this.target = l === 0 ? 0 : l === 1 ? 1 : Math.acos(1 - 2 * l) / Math.PI;
-  }
-  /** Jump (only used while silent or at construction). */
-  reset(level: number): void {
-    this.setLevel(level);
-    this.pos = this.target;
-    this.value = l2v(this.pos);
-  }
-  tick(): number {
-    if (this.pos !== this.target) {
-      if (this.pos < this.target) this.pos = Math.min(this.target, this.pos + this.step);
-      else this.pos = Math.max(this.target, this.pos - this.step);
-      this.value = l2v(this.pos);
-    }
-    return this.value;
-  }
-  get idle(): boolean {
-    return this.pos === 0 && this.target === 0;
-  }
-}
-const l2v = (pos: number) => (pos === 0 ? 0 : pos === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * pos));
 
 /** Deterministic xorshift32 white noise in [-1, 1). */
 class Noise {
@@ -247,6 +226,12 @@ interface ToneVoice {
   /** Smoothness 0..1 now, and the roughness target from the vortex model (-1: none, use the bloom amount). */
   lam: number;
   roughTarget: number;
+  /** stack tuning: the note this tone stands on, as a whole harmonic of a twenty-fourth of the root, the note it is moving to, and the dip between them. */
+  h: number;
+  hTarget: number;
+  /** The note it is leaving while `tune` runs from 0 to 1 (a crossfade). */
+  hOld: number;
+  tune: Fade;
 }
 
 interface Pulse {
@@ -283,8 +268,114 @@ export const BLOOM_PARTIALS = {
   both: bloomAmps(BLOOM_SETS.both),
 };
 
+/**
+ * Stack tuning (settings.tuning = 'stack'): one chord, and every state is a voice in it.
+ *
+ * The root is the measured alpha rhythm x 16 (the alpha tone, one octave down; 160 Hz for a 10 Hz
+ * alpha), found in the first seconds of alpha and then held. One master phase runs at a
+ * twenty-fourth of the root; every tone and every state voice reads its phase from it, so all of
+ * them are locked together and nothing can beat.
+ *
+ * The chord is the root's major sixth chord in a warm register (root to two octaves above it):
+ * `tones` lists its notes as harmonics of root / 24 (root 24, fifth 36, octave 48, third 60,
+ * fifth 72, sixth 80, top octave 96). No two notes below 400 Hz are closer than a fourth.
+ *
+ *  tones:   a measured rhythm x 32 stands on the nearest chord note (brought down by octaves).
+ *  theta:   a deep closed hum ("mm") on the root: the floor of the chord.
+ *  alpha:   a soft round choir ("oo") on the alpha tone itself (the octave) with the fifth beneath,
+ *           fuller as alpha rises.
+ *  golden ratio: warm strings ("ah") on the third and the sixth above it. Their ratios to the alpha
+ *           note are 5:4 and 5:3, neighbours in the Fibonacci series that closes on the golden ratio.
+ *  octave:  a soft flute on the top octave over the two octaves beneath it: hollow and clear.
+ *  both:    the upper fifth, the one note still missing, and the whole chord lifts a little.
+ *
+ * Each voice is a note with harmonics 1 to 5 (`h`), a soft vowel (`vowelHz`, `vowelDb`, one octave
+ * wide) and the brightness cap of timbre.ts. All of them sounding at once are one chord.
+ */
+export const STACK = {
+  tones: [24, 36, 48, 60, 72, 80, 96],
+  /** A tone leaves its note only when another is nearer by more than this, octaves. */
+  hysteresisOct: 0.06,
+  /**
+   * While anything sounds, the root moves toward the settled alpha reading no faster than this, cents per second:
+   * too slow to hear as a slide. In silence it jumps.
+   */
+  rootDriftCentsPerS: 1.5,
+  /** The root stays where it is while the settled reading is within this of it, cents (0.35%: finer than an alpha peak is known). */
+  rootDeadbandCents: 6,
+  /**
+   * A settled root further than this from the key the chord started in is reached by one retune (everything
+   * fades out and back over `rootRetuneFadeS` each way) instead of a drift, cents.
+   */
+  rootRetuneCents: 50,
+  rootRetuneFadeS: 2.5,
+  /**
+   * Tones above the alpha note are softer by this power of the pitch ratio (1 = 6 dB per octave), so
+   * the chord is always heaviest at the bottom. Tones that share a note add as powers, not as
+   * amplitudes: two rhythms on one note make it a little fuller, never twice as loud.
+   */
+  toneTilt: 1,
+  theta: { notes: [24], calm: [1], warm: [1], h: [1, 0.35, 0.19, 0.08, 0.03], vowelHz: 300, vowelDb: 4 },
+  alpha: { notes: [48, 36], calm: [1, 0.4], warm: [1, 0.8], h: [1, 0.3, 0.1, 0.04, 0.015], vowelHz: 340, vowelDb: 4 },
+  phi: { notes: [60, 80], calm: [1, 0.8], warm: [1, 0.8], h: [1, 0.35, 0.18, 0.1, 0.05], vowelHz: 700, vowelDb: 4 },
+  octave: { notes: [96, 48, 24], calm: [1, 0.3, 0.3], warm: [1, 0.3, 0.3], h: [1, 0.12, 0.04, 0.012, 0.004], vowelHz: 600, vowelDb: 2 },
+  both: { notes: [72], calm: [1], warm: [1], h: [1, 0.3, 0.12, 0.05, 0.02], vowelHz: 520, vowelDb: 3 },
+  /**
+   * The heartbeat: a soft pulse of the root itself (never a low thump, which reads as threat). Harmonics 1 to 3,
+   * rise and fall seconds, design level. The fall is exponential (FADE), so each beat swells and ebbs.
+   */
+  heart: { h: [1, 0.35, 0.19], attackS: 0.15, fallS: 1.6, level: 0.06 },
+  /** With both cascades aligned the whole chord rises by this, dB. */
+  bothLiftDb: 1,
+  /** Design levels (amplitude of the whole voice) at gain 1. */
+  levels: { alpha: 0.048, theta: 0.085, phi: 0.042, octave: 0.028, both: 0.028 },
+  /** Level of the tones in the chord, relative to their level with exact tuning. */
+  toneLevel: 0.55,
+  /** Design level of a soundscape chosen as a state's sound. */
+  scapeLevel: 0.35,
+} as const;
+
+/** Order of the chord notes in the per-sample sine bank. */
+/** The histogram the root's median is taken from: 1 cent bins from 40 Hz up, six octaves. */
+const ROOT_HIST = { lo: Math.log(40), step: Math.LN2 / 1200, bins: 7200 } as const;
+const NOTE_SLOT: Record<number, number> = { 24: 0, 36: 1, 48: 2, 60: 3, 72: 4, 80: 5, 96: 6 };
+const STACK_VOICES = ['alpha', 'theta', 'phi', 'octave', 'both'] as const;
+/** For each chord note (by slot): the slot of the chord note an octave below and above it, or -1. */
+const NOTE_BELOW = [-1, -1, 0, -1, 1, -1, 2] as const;
+const NOTE_ABOVE = [2, 4, 6, -1, -1, -1, -1] as const;
+/**
+ * A fixed phase for each chord note, in cycles. With every note starting in step the chord's
+ * waveform would pile up into one tall peak per cycle; these offsets (found by search, for the full
+ * chord) spread it, so the same loudness needs 3 dB less headroom and the peak leveller stays idle.
+ */
+const NOTE_PHASE = [0.413, 0.021, 0.794, 0.921, 0.856, 0.285, 0.832] as const;
+
+/** The note of the root's chord nearest `hz`, as a harmonic of root / 24. Keeps `current` inside the hysteresis. */
+export function stackNote(hz: number, rootHz: number, current = 0): number {
+  let x = Math.log2((24 * hz) / rootHz);
+  const top = Math.log2(STACK.tones[STACK.tones.length - 1]) + 0.13;
+  while (x > top) x -= 1;
+  let best: number = STACK.tones[0];
+  let bd = Infinity;
+  for (const h of STACK.tones) {
+    const d = Math.abs(Math.log2(h) - x);
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  if (current > 0 && best !== current && Math.abs(Math.log2(current) - x) - bd < STACK.hysteresisOct) return current;
+  return best;
+}
+
+interface StateLayer {
+  id: StateSoundId;
+  scape: Soundscape | null;
+  g: number;
+}
+
 /** How much of each layer goes to the space (the space's own return level is set by the character). */
-export const SPACE_SENDS = { tone: 0.45, bloom: 0.15, bed: 1, heart: 0.3, breath: 1 } as const;
+export const SPACE_SENDS = { tone: 0.45, bloom: 0.15, stack: 0.45, bed: 1, heart: 0.3, breath: 1 } as const;
 
 /** Provisional constants of the resonant bed, heartbeat and breath guide voices. */
 export const VOICE_PARAMS = {
@@ -316,8 +407,11 @@ export const VOICE_PARAMS = {
   /** Breath guide air: centre of the soft band at empty and full lungs, Hz, its resonance, and the upper "ah" band. */
   breathAirHz: [330, 760],
   breathAirQ: 1.3,
-  breathAir2Ratio: 2.7,
+  breathAir2Ratio: 1.7,
   breathAir2Q: 2.2,
+  breathAir2Level: 0.18,
+  /** Breath guide air is low-passed here (12 dB per octave), Hz. */
+  breathAirCutHz: 1300,
   /** Breath guide tone: root, Hz. Its fifth swells in with the breath. */
   breathToneHz: 110,
 } as const;
@@ -345,7 +439,7 @@ export const LAYER_LEVELS = {
   bloom: 0.1,
   bed: 0.32,
   heart: 0.2,
-  breath: 0.44,
+  breath: 0.52,
   breathTone: 0.042,
   anchor: 0.14,
 } as const;
@@ -383,7 +477,7 @@ export class SynthCore {
 
   // bed
   private noise: Noise;
-  private bedGate = new Fade();
+  private bedGate = new Fade(true);
   private thin = new Fade();
   private warm = 0;
   private warmTarget = 0;
@@ -406,7 +500,7 @@ export class SynthCore {
   private beatsPlayed = 0;
 
   // breath
-  private breathGate = new Fade();
+  private breathGate = new Fade(true);
   private breathPhase = 0;
   private breathTiming: BreathTiming = { inS: 5, holdInS: 0, outS: 5, holdOutS: 0 };
   private breathCycleN = 480000;
@@ -418,11 +512,54 @@ export class SynthCore {
   private fb: FeedbackCore;
   private brAir = new Svf();
   private brAir2 = new Svf();
+  private brLp = new Svf();
   private brTable = new Float64Array(8);
 
   // anchors
   private anchors: AnchorVoice[] = [];
   private bedTick = 0;
+
+  // stack tuning and state sounds
+  /** Master phase, cycles of root / 24, kept in [0, 2). */
+  private mph = 0;
+  /** sin of harmonics 1..5 of each of the seven chord notes, this sample. */
+  private sN = new Float64Array(35);
+  /** Summed power of the tones standing on each chord note this sample, and each note's harmonic levels in the character. */
+  private noteP = new Float64Array(7);
+  private noteT = new Float64Array(35);
+  private noteTick = 0;
+  private noteD = new Float64Array(7);
+  private tt8 = new Float64Array(8);
+  private stackTick = 0;
+  /** Levels of harmonics 1..5 of each note of each state voice (notes x 5), refreshed at control rate. */
+  private stLv = { alpha: new Float64Array(10), theta: new Float64Array(5), phi: new Float64Array(10), octave: new Float64Array(15), both: new Float64Array(5) };
+  private thetaGate = new Fade(true);
+  private theta = 0;
+  private thetaTarget = 0;
+  private layers: Record<StateKey, StateLayer>;
+  /** Each state's presence and strength at the last rendered sample (alpha, theta, phi, octave, both). */
+  private stPres = new Float64Array(5);
+  private stStr = new Float64Array(5);
+  private kState = 0;
+  /** Smoothed level of each state's built-in voice (0 while another sound is chosen for it). */
+  private sk = { alpha: 1, theta: 1 };
+  /** Samples of measured alpha the root has followed in this session (it holds after settings.rootSettleS). */
+  private rootSettleN = 0;
+  /** Sum and count of the log alpha readings the root's mean is taken over while it settles. */
+  private rootStep = 0;
+  private rootDead = 0;
+  private rootMoving = false;
+  private rootCount = 0;
+  private rootHist = new Uint32Array(ROOT_HIST.bins);
+  private rootHistSum = new Float64Array(ROOT_HIST.bins);
+  private rootBinLo: number = ROOT_HIST.bins;
+  private rootBinHi = -1;
+  /** The one retune of a session: everything fades out, the root takes its settled value, everything fades back. */
+  private retune = new Fade(true);
+  private retuning = false;
+  private rootJump = 0;
+  /** The stack blooms' amounts: the strongest among the tones, followed once more so a change of leader is never heard as a step. */
+  private am = { phi: 0, octave: 0, both: 0 };
 
   // mix
   private space: Space;
@@ -449,6 +586,8 @@ export class SynthCore {
     for (let j = 0; j < 6; j++) this.bedBands.push(new Svf());
     this.thin.reset(1);
     this.fb = new FeedbackCore(sampleRate, this.s);
+    this.layers = {} as Record<StateKey, StateLayer>;
+    for (const k of STATE_KEYS) this.layers[k] = { id: 'default', scape: null, g: 0 };
     this.breathTiming = breathTiming(this.s.breathGuide);
     this.breathCycleN = cycleSeconds(this.breathTiming) * sampleRate;
     this.applySettings(true);
@@ -485,13 +624,16 @@ export class SynthCore {
     // Finite-time landing: below a quarter of full scale the approach becomes linear at 1/(4 tau)
     // per second, so a bloom reaches its target (and exact zero) instead of creeping for minutes.
     // The rate never exceeds 1/tau per second of full scale.
-    this.floorUp = 1 / (4 * s.bloomTauS * sr);
-    this.floorDown = 1 / (4 * s.bloomReleaseTauS * sr);
-    this.floorBoth = 1 / (4 * s.combinedBloomTauS * sr);
-    this.floorPres = 1 / (4 * s.bloomFollowTauS * sr);
+    this.floorUp = 1 / (FOLLOW_FLOOR * s.bloomTauS * sr);
+    this.floorDown = 1 / (FOLLOW_FLOOR * s.bloomReleaseTauS * sr);
+    this.floorBoth = 1 / (FOLLOW_FLOOR * s.combinedBloomTauS * sr);
+    this.floorPres = 1 / (FOLLOW_FLOOR * s.bloomFollowTauS * sr);
     this.kGain = tauCoef(s.gainTauS, sr);
     this.rollExp = s.rolloffDbPerOctave / (20 * Math.log10(2));
     this.bedGate.setDuration(s.bedFadeS, sr);
+    this.thetaGate.setDuration(s.bedFadeS, sr);
+    this.kState = tauCoef(s.stateSoundTauS, sr);
+    for (const v of this.voices) v.tune.setDuration(2 * s.noteFadeS, sr);
     this.thin.setDuration(s.thinFadeS, sr);
     this.breathGate.setDuration(s.breathFadeS, sr);
     this.breathGate.setLevel(s.breathGuide.enabled || this.fb.pacerWanted ? 1 : 0);
@@ -503,8 +645,8 @@ export class SynthCore {
       else this.pendingTiming = timing;
     }
     while (this.voices.length < s.maxVoices) {
-      const gate = new Fade();
-      this.voices.push({ id: null, gate, logF: 0, logFTarget: 0, phase: 0, loud: 0, loudTarget: 0, phi: 0, phiTarget: 0, oct: 0, octTarget: 0, both: 0, bothTarget: 0, pres: 0, tt: new Float64Array(8), lt: new Float64Array(8), bt: new Float64Array(17), tick: 0, air: new Svf(), lam: 0, roughTarget: -1 });
+      const gate = new Fade(true);
+      this.voices.push({ id: null, gate, logF: 0, logFTarget: 0, phase: 0, loud: 0, loudTarget: 0, phi: 0, phiTarget: 0, oct: 0, octTarget: 0, both: 0, bothTarget: 0, pres: 0, tt: new Float64Array(8), lt: new Float64Array(8), bt: new Float64Array(17), tick: 0, air: new Svf(), lam: 0, roughTarget: -1, h: 48, hOld: 48, hTarget: 48, tune: new Fade() });
     }
     // Sound character: the recipe every pitched layer reads. A change is heard as the partial
     // tables refresh (within a millisecond, each partial moving a little) and the space swapping.
@@ -513,6 +655,11 @@ export class SynthCore {
     this.space.setRecipe(this.ch.space);
     for (const v of this.voices) v.tick = 0;
     this.kBedPitch = tauCoef(s.bedPitchTauS, sr);
+    this.rootStep = (STACK.rootDriftCentsPerS / 1200) * Math.LN2 / sr;
+    this.rootDead = (STACK.rootDeadbandCents / 1200) * Math.LN2;
+    this.rootJump = (STACK.rootRetuneCents / 1200) * Math.LN2;
+    this.retune.setDuration(STACK.rootRetuneFadeS, sr);
+    if (!this.retuning) this.retune.reset(1);
     this.airHpA = lpCoef(VOICE_PARAMS.airLowCutHz, sr);
     let hn = 0;
     for (let j = 0; j < 8; j++) {
@@ -536,7 +683,10 @@ export class SynthCore {
     toneTable(this.ch, VOICE_PARAMS.breathToneHz, this.shape, this.brTable);
     // Voices beyond a reduced maxVoices fade out and are not reused.
     for (let i = s.maxVoices; i < this.voices.length; i++) this.voices[i].gate.setLevel(0);
-    for (const v of this.voices) v.gate.setDuration(s.toneFadeS, sr);
+    for (const v of this.voices) {
+      v.gate.setDuration(s.toneFadeS, sr);
+      v.tune.setDuration(2 * s.noteFadeS, sr);
+    }
     this.ceiling = dbToAmp(s.ceilingDb);
     this.envAtk = tauCoef(0.002, sr);
     this.envRel = tauCoef(0.4, sr);
@@ -545,8 +695,10 @@ export class SynthCore {
       this.g = { ...g, master: dbToAmp(s.masterDb), ...bloomGains(s) };
       this.spaceAmt = s.space.amount;
       this.turb = s.turbulence.amount;
+      this.sk = builtinGains(s);
       this.brAir.set(VOICE_PARAMS.breathAirHz[0], VOICE_PARAMS.breathAirQ, sr);
       this.brAir2.set(VOICE_PARAMS.breathAirHz[0] * VOICE_PARAMS.breathAir2Ratio, VOICE_PARAMS.breathAir2Q, sr);
+      this.brLp.set(VOICE_PARAMS.breathAirCutHz, 0.6, sr);
     }
   }
 
@@ -603,6 +755,57 @@ export class SynthCore {
   }
 
   private applyControl(c: SynthControl): void {
+    // Bed
+    const b = c.bed;
+    const bedValid = b.on && Number.isFinite(b.warmth);
+    if (bedValid) {
+      const w = clamp01(b.warmth);
+      const f = b.freqHz;
+      const tuned = typeof f === 'number' && Number.isFinite(f) && f > 0;
+      // The bed is tuned to the measured alpha rhythm. Without a value it keeps its last tuning.
+      // With stack tuning it follows only while the root is settling; after that the chord holds still.
+      if (tuned && this.s.tuning !== 'stack') {
+        this.bedLogRootTarget = Math.log(((f as number) * this.s.pitchMultiplier) / VOICE_PARAMS.bedOctaveDown);
+      } else if (tuned && this.rootSettleN < this.s.rootSettleS * this.sampleRate) {
+        // The root is the median of the alpha readings while it settles: early readings that jump about (a tracker
+        // finding its peak) cannot pull the chord. Readings are counted in 1 cent bins; the median bin's mean is used.
+        const lf = Math.log(((f as number) * this.s.pitchMultiplier) / VOICE_PARAMS.bedOctaveDown);
+        const bins = this.rootHist.length;
+        const b = Math.max(0, Math.min(bins - 1, Math.round((lf - ROOT_HIST.lo) / ROOT_HIST.step)));
+        this.rootHist[b]++;
+        this.rootHistSum[b] += lf;
+        this.rootCount++;
+        if (b < this.rootBinLo) this.rootBinLo = b;
+        if (b > this.rootBinHi) this.rootBinHi = b;
+        let acc = 0;
+        let m = this.rootBinLo;
+        for (; m <= this.rootBinHi; m++) {
+          acc += this.rootHist[m];
+          if (2 * acc >= this.rootCount) break;
+        }
+        this.bedLogRootTarget = this.rootHistSum[m] / this.rootHist[m];
+      }
+      if (this.bedGate.idle) {
+        this.warm = w;
+        this.steady = 0;
+        // Silent: start exactly at the measured tuning (no glide from a stale one). With stack
+        // tuning the tones stand on the same root, so it jumps only while they are silent too.
+        if (this.s.tuning !== 'stack' || this.voices.every((x) => x.id === null)) this.bedLogRoot = this.bedLogRootTarget;
+        this.bedTick = 0;
+      }
+      this.warmTarget = w;
+      this.bedGate.setLevel(1);
+    } else {
+      this.bedGate.setLevel(0);
+    }
+    this.thin.setLevel(b.artifact ? this.s.thinLevel : 1);
+    // Theta state: its power above background, only while it has a value.
+    const th = c.theta;
+    if (typeof th === 'number' && Number.isFinite(th)) {
+      if (this.thetaGate.idle) this.theta = clamp01(th);
+      this.thetaTarget = clamp01(th);
+      this.thetaGate.setLevel(1);
+    } else this.thetaGate.setLevel(0);
     const used = new Set<ToneVoice>();
     const active = this.voices.slice(0, this.s.maxVoices);
     this.dropped = [];
@@ -620,10 +823,19 @@ export class SynthCore {
       }
       used.add(v);
       if (valid) {
-        const lf = Math.log((vc.freqHz as number) * this.s.pitchMultiplier);
-        if (v.gate.idle && v.pres === 0) {
+        const hz = (vc.freqHz as number) * this.s.pitchMultiplier;
+        const stack = this.s.tuning === 'stack';
+        const silent = v.gate.idle && v.pres === 0;
+        // The note is chosen against the root that is sounding (the key the chord is in now).
+        const rootT = Math.exp(this.bedLogRoot);
+        if (stack) v.hTarget = stackNote(hz, rootT, silent ? 0 : v.hTarget);
+        const lf = stack ? Math.log((rootT * v.hTarget) / 24) : Math.log(hz);
+        if (silent) {
           // Silent: start exactly at the measured pitch (no glide from a stale or default pitch).
           v.logF = lf;
+          v.h = v.hTarget;
+          v.hOld = v.h;
+          v.tune.reset(1);
           v.phase = 0;
           v.air.reset();
           v.tick = 0;
@@ -657,28 +869,6 @@ export class SynthCore {
         v.bothTarget = 0;
       }
     }
-    // Bed
-    const b = c.bed;
-    const bedValid = b.on && Number.isFinite(b.warmth);
-    if (bedValid) {
-      const w = clamp01(b.warmth);
-      const f = b.freqHz;
-      const tuned = typeof f === 'number' && Number.isFinite(f) && f > 0;
-      // The bed is tuned to the measured alpha rhythm. Without a value it keeps its last tuning.
-      if (tuned) this.bedLogRootTarget = Math.log(((f as number) * this.s.pitchMultiplier) / VOICE_PARAMS.bedOctaveDown);
-      if (this.bedGate.idle) {
-        this.warm = w;
-        this.steady = 0;
-        // Silent: start exactly at the measured tuning (no glide from a stale one).
-        this.bedLogRoot = this.bedLogRootTarget;
-        this.bedTick = 0;
-      }
-      this.warmTarget = w;
-      this.bedGate.setLevel(1);
-    } else {
-      this.bedGate.setLevel(0);
-    }
-    this.thin.setLevel(b.artifact ? this.s.thinLevel : 1);
   }
 
   /**
@@ -697,7 +887,15 @@ export class SynthCore {
       v.bothTarget = 0;
     }
     this.bedGate.setLevel(0);
+    this.thetaGate.setLevel(0);
     this.thin.setLevel(1);
+    this.rootSettleN = 0;
+    this.rootCount = 0;
+    this.rootHist.fill(0);
+    this.rootHistSum.fill(0);
+    this.rootBinLo = ROOT_HIST.bins;
+    this.rootBinHi = -1;
+    this.rootMoving = false;
     this.pending = [];
     this.lastControl = SILENT_CONTROL;
     this.lastControlN = this.n;
@@ -767,7 +965,7 @@ export class SynthCore {
         id: v.id,
         gate: v.gate.value,
         pitchHz: Math.exp(v.logF),
-        targetPitchHz: Math.exp(v.logFTarget),
+        targetPitchHz: this.s.tuning === 'stack' ? (Math.exp(this.bedLogRootTarget) * v.hTarget) / 24 : Math.exp(v.logFTarget),
         loudness: v.loud,
         phi: v.phi,
         octave: v.oct,
@@ -790,6 +988,7 @@ export class SynthCore {
       breath: { gate: this.breathGate.value, phase: this.breathPhase, enabled: this.s.breathGuide.enabled, bpm: this.s.breathGuide.bpm },
       pacer: this.pacer(),
       feedback: this.fb.status(),
+      states: Object.fromEntries(STATE_KEYS.map((k, i) => [k, { presence: this.stPres[i], strength: this.stStr[i] }])) as SynthStatus['states'],
       anchor: { playing: this.anchors.length > 0, level: anchorLevel },
       peak,
       ceiling: this.ceiling,
@@ -831,8 +1030,9 @@ export class SynthCore {
     const pacerOn = s.breathGuide.enabled || fb.pacerWanted;
     this.breathGate.setLevel(pacerOn ? 1 : 0);
     const voice = s.breathGuide.voice;
-    const pulseLen = s.heartPulseS * sr;
-    const pulseAtk = Math.min(VOICE_PARAMS.heartAttackS, s.heartPulseS * 0.4) * sr;
+    const settleN = s.rootSettleS * sr;
+    const pulseLen = (this.s.tuning === 'stack' ? STACK.heart.attackS + STACK.heart.fallS : s.heartPulseS) * sr;
+    const pulseAtk = (this.s.tuning === 'stack' ? STACK.heart.attackS : Math.min(VOICE_PARAMS.heartAttackS, s.heartPulseS * 0.4)) * sr;
     const hf0 = s.heartPitchHz;
     const ch = this.ch;
     const shape = this.shape;
@@ -847,6 +1047,25 @@ export class SynthCore {
     const brT = this.brTable;
     const bn = this.bloomNorm;
     const heartLv = this.heartLv;
+    const stack = s.tuning === 'stack';
+    const skT = builtinGains(s);
+    const sN = this.sN;
+    const bothLift = dbToAmp(STACK.bothLiftDb) - 1;
+    const SL = STACK.levels;
+    const lay = this.layers;
+    const stPres = this.stPres;
+    const stStr = this.stStr;
+    const ss = s.stateSounds;
+    const kState = this.kState;
+    // A state's chosen sound is swapped only while that state's layer is silent.
+    for (const k of STATE_KEYS) {
+      const L = lay[k];
+      if (L.id !== ss[k].sound && L.g === 0) {
+        L.id = ss[k].sound;
+        // Library sounds are played on the main thread (library/player.ts); here they are silence.
+        L.scape = L.id === 'default' || L.id === 'none' || isLibraryId(L.id) ? null : createSoundscape(L.id, sr, (s.seed + 101 * (STATE_KEYS.indexOf(k) + 1)) >>> 0, fb.tuning);
+      }
+    }
 
     for (let i = offset; i < end; i++) {
       // ---- gains (smoothed) ----
@@ -868,6 +1087,67 @@ export class SynthCore {
       if (this.turb < SNAP && turbT === 0) this.turb = 0;
       this.spaceAmt += (spaceT - this.spaceAmt) * kGain;
       if (this.spaceAmt < SNAP && spaceT === 0) this.spaceAmt = 0;
+      const sk = this.sk;
+      sk.alpha += (skT.alpha - sk.alpha) * kGain;
+      sk.theta += (skT.theta - sk.theta) * kGain;
+      if (sk.alpha < SNAP && skT.alpha === 0) sk.alpha = 0;
+      if (sk.theta < SNAP && skT.theta === 0) sk.theta = 0;
+      // The root: the measured alpha rhythm, followed slowly. Every stack sound stands on it.
+      let rootHz = 0;
+      let rg = 1;
+      if (stack) {
+        // While the root settles (and anything sounds) the chord holds the key it started in. Once settled:
+        // within the dead band it stays; a small error is closed by a drift far too slow to hear as a slide; a
+        // large one by a single retune, in which everything fades out, the root jumps in silence, and everything
+        // fades back in the settled key. Never a slide.
+        const dr = this.bedLogRootTarget - this.bedLogRoot;
+        if (dr !== 0 && !this.retuning && this.rootSettleN >= settleN) {
+          if (dr > this.rootJump || dr < -this.rootJump) {
+            this.retuning = true;
+            this.retune.setLevel(0);
+          } else if (this.rootMoving || dr > this.rootDead || dr < -this.rootDead) {
+            this.bedLogRoot += dr > this.rootStep ? this.rootStep : dr < -this.rootStep ? -this.rootStep : dr;
+            this.rootMoving = this.bedLogRoot !== this.bedLogRootTarget;
+          }
+        }
+        rg = this.retune.tick();
+        if (this.retuning && this.retune.pos === 0) {
+          this.bedLogRoot = this.bedLogRootTarget;
+          this.retuning = false;
+          this.rootMoving = false;
+          this.retune.setLevel(1);
+        }
+        rootHz = Math.exp(this.bedLogRoot);
+        this.mph += (rootHz * inv) / 24;
+        if (this.mph >= 2) this.mph -= 2;
+        // Soundscapes, feedback layers and rewards stand on the same root.
+        fb.tuning.rootHz = rootHz;
+      }
+      const noteP = this.noteP;
+      if (stack) {
+        // sin of harmonics 1..5 of the seven chord notes, each from the master phase by recurrence.
+        const T = STACK.tones;
+        for (let q = 0; q < 7; q++) {
+          noteP[q] = 0;
+          const th = TWO_PI * (((this.mph * T[q]) % 1) + NOTE_PHASE[q]);
+          const c2 = 2 * Math.cos(th);
+          let s0 = 0;
+          let s1 = Math.sin(th);
+          const o = 5 * q;
+          sN[o] = s1;
+          for (let k = 1; k < 5; k++) {
+            const s2 = c2 * s1 - s0;
+            s0 = s1;
+            s1 = s2;
+            sN[o + k] = s2;
+          }
+        }
+      }
+      // Strongest cascade amounts among the tones, and the strongest tone presence (for the state sounds).
+      let aPhi = 0;
+      let aOct = 0;
+      let aBoth = 0;
+      let aPres = 0;
 
       let dry = 0;
       let send = 0;
@@ -900,16 +1180,42 @@ export class SynthCore {
           v.both = 0;
           continue;
         }
-        v.logF += (v.logFTarget - v.logF) * kPitch;
+        const tv = 1;
+        // Share of the tone on its new note while it moves between chord notes (1 when it is not moving).
+        let cross = 1;
+        if (stack) {
+          // The tone stands on a note of the root's chord. Moving to another note is a crossfade at
+          // equal power: the old note thins as the new one fills. Never a slide, never a drop to silence.
+          cross = v.tune.tick();
+          if (v.h !== v.hTarget && v.tune.pos === 1) {
+            v.hOld = v.h;
+            v.h = v.hTarget;
+            v.tick = 0;
+            v.tune.reset(0);
+            v.tune.setLevel(1);
+            cross = 0;
+          }
+          v.logF = this.bedLogRoot + Math.log(v.h / 24);
+        } else v.logF += (v.logFTarget - v.logF) * kPitch;
         v.loud += (v.loudTarget - v.loud) * kLoud;
         v.phi = v.phiTarget > v.phi ? follow(v.phi, v.phiTarget, this.kBloomUp, this.floorUp) : follow(v.phi, v.phiTarget, this.kBloomDown, this.floorDown);
         v.oct = v.octTarget > v.oct ? follow(v.oct, v.octTarget, this.kBloomUp, this.floorUp) : follow(v.oct, v.octTarget, this.kBloomDown, this.floorDown);
         v.both = v.bothTarget > v.both ? follow(v.both, v.bothTarget, this.kBothUp, this.floorBoth) : follow(v.both, v.bothTarget, this.kBloomDown, this.floorDown);
         // Smoothness: from the vortex model's roughness when it is given, else the golden ratio bloom amount.
         v.lam = v.roughTarget < 0 ? v.phi : follow(v.lam, 1 - v.roughTarget, this.kBloomUp, this.floorUp);
-        const f = Math.exp(v.logF);
-        v.phase += f * inv;
-        if (v.phase >= 2) v.phase -= 2;
+        let f: number;
+        if (stack) {
+          f = (rootHz * v.h) / 24;
+          v.phase = (this.mph * v.h) % 2;
+          if (v.pres * v.phi > aPhi) aPhi = v.pres * v.phi;
+          if (v.pres * v.oct > aOct) aOct = v.pres * v.oct;
+          if (v.pres * v.both > aBoth) aBoth = v.pres * v.both;
+          if (v.pres > aPres) aPres = v.pres;
+        } else {
+          f = Math.exp(v.logF);
+          v.phase += f * inv;
+          if (v.phase >= 2) v.phase -= 2;
+        }
         if (v.tick-- <= 0) {
           // Control rate: the character's harmonic levels at the pitch now. The pitch moves slowly
           // (pitchTauS), so each refresh is a tiny step.
@@ -935,7 +1241,7 @@ export class SynthCore {
         }
         const tt = v.tt;
         const tone = tt[0] * sH[2] + tt[1] * sH[4] + tt[2] * sH[6] + tt[3] * sH[8] + tt[4] * sH[10] + tt[5] * sH[12] + tt[6] * sH[14] + tt[7] * sH[16];
-        const tb = g.tones * mR * LAYER_LEVELS.tone * gate * v.loud;
+        const tb = g.tones * mR * LAYER_LEVELS.tone * gate * v.loud * tv;
         let voiced = tone;
         if (v.lam > 0 && this.turb > 0) {
           // Golden ratio damping: the harmonics move toward the golden-damped series as this tone's
@@ -944,9 +1250,16 @@ export class SynthCore {
           const lam = lt[0] * sH[2] + lt[1] * sH[4] + lt[2] * sH[6] + lt[3] * sH[8] + lt[4] * sH[10] + lt[5] * sH[12] + lt[6] * sH[14] + lt[7] * sH[16];
           voiced += (lam - tone) * v.lam * (this.turb > 1 ? 1 : this.turb);
         }
-        const tl = tb * voiced;
-        dry += tl;
-        send += tl * SPACE_SENDS.tone;
+        if (stack) {
+          // The tone joins its chord note; the note is voiced once, below, for all the tones on it.
+          const p = gate * v.loud * gate * v.loud;
+          noteP[NOTE_SLOT[v.h]] += p * cross;
+          if (cross < 1) noteP[NOTE_SLOT[v.hOld]] += p * (1 - cross);
+        } else {
+          const tl = tb * voiced;
+          dry += tl;
+          send += tl * SPACE_SENDS.tone;
+        }
         if (this.turb > 0 && v.lam < 1) {
           // Turbulence: air around the tone, damped by the tone's own golden ratio alignment.
           v.air.run(air);
@@ -955,7 +1268,7 @@ export class SynthCore {
           dry += al;
           send += al;
         }
-        if (v.phi > 0 || v.oct > 0 || v.both > 0) {
+        if (!stack && (v.phi > 0 || v.oct > 0 || v.both > 0)) {
           const bt = v.bt;
           let bloom = 0;
           if (v.phi > 0 && g.bPhi > 0) {
@@ -976,6 +1289,50 @@ export class SynthCore {
         }
       }
 
+      if (stack && noteP[0] + noteP[1] + noteP[2] + noteP[3] + noteP[4] + noteP[5] + noteP[6] > 0) {
+        // ---- the tones, one voice per chord note ----
+        const nt = this.noteT;
+        if (this.noteTick-- <= 0) {
+          this.noteTick = 31;
+          const T = STACK.tones;
+          for (let q = 0; q < 7; q++) {
+            toneTable(ch, (rootHz * T[q]) / 24, shape, this.tt8);
+            const tilt = T[q] > 48 ? Math.pow(48 / T[q], STACK.toneTilt) : 1;
+            for (let k = 0; k < 5; k++) nt[5 * q + k] = tilt * this.tt8[k];
+          }
+        }
+        // The character's register: part of each tone doubled on the chord note an octave below and above it.
+        const sub = ch.sub ?? 0;
+        const oct = ch.oct ?? 0;
+        if (sub > 0 || oct > 0) {
+          // Each tone keeps its power: it is shared between its note and the doublings its note has in the chord.
+          const dp = this.noteD;
+          dp.fill(0);
+          for (let q = 0; q < 7; q++) {
+            const p = noteP[q];
+            if (p <= 0) continue;
+            const below = NOTE_BELOW[q];
+            const above = NOTE_ABOVE[q];
+            const ws = below >= 0 ? sub * sub : 0;
+            const wo = above >= 0 ? oct * oct : 0;
+            const n = p / (1 + ws + wo);
+            dp[q] += n;
+            if (below >= 0) dp[below] += n * ws;
+            if (above >= 0) dp[above] += n * wo;
+          }
+          for (let q = 0; q < 7; q++) noteP[q] = dp[q];
+        }
+        let y = 0;
+        for (let q = 0; q < 7; q++) {
+          if (noteP[q] <= 0) continue;
+          const o = 5 * q;
+          y += Math.sqrt(noteP[q]) * (nt[o] * sN[o] + nt[o + 1] * sN[o + 1] + nt[o + 2] * sN[o + 2] + nt[o + 3] * sN[o + 3] + nt[o + 4] * sN[o + 4]);
+        }
+        y *= g.tones * mR * LAYER_LEVELS.tone * STACK.toneLevel;
+        dry += y;
+        send += y * SPACE_SENDS.tone;
+      }
+
       // The character's loudness trim for what it voices up to here: tones, air and blooms.
       dry *= trim;
       send *= trim;
@@ -986,7 +1343,102 @@ export class SynthCore {
       if (bedG > 0) {
         this.warm += (this.warmTarget - this.warm) * this.kWarm;
         this.steady += (this.warmTarget - this.steady) * this.kSteady;
-        this.bedLogRoot += (this.bedLogRootTarget - this.bedLogRoot) * this.kBedPitch;
+        if (!stack) this.bedLogRoot += (this.bedLogRootTarget - this.bedLogRoot) * this.kBedPitch;
+        else if (this.bedGate.target > 0) this.rootSettleN++;
+      }
+      const thG = this.thetaGate.tick();
+      if (thG > 0) this.theta += (this.thetaTarget - this.theta) * this.kWarm;
+      if (stack) {
+        // ---- the stack: one chord on the root; each state is a voice in it ----
+        const pAlpha = bedG * thin * (0.55 + 0.45 * this.warm) * sk.alpha;
+        const pTheta = thG * this.theta * sk.theta;
+        const am = this.am;
+        am.phi = follow(am.phi, aPhi, this.kPres, this.floorPres);
+        am.octave = follow(am.octave, aOct, this.kPres, this.floorPres);
+        am.both = follow(am.both, aBoth, this.kPres, this.floorPres);
+        const pPhi = am.phi * g.bPhi;
+        const pOct = am.octave * g.bOct;
+        const pBoth = am.both * g.bBoth;
+        if (pAlpha > 0 || pTheta > 0 || pPhi > 0 || pOct > 0 || pBoth > 0) {
+          const lv = this.stLv;
+          if (this.stackTick-- <= 0) {
+            this.stackTick = 31;
+            // Each voice: its notes, each with harmonics 1..5 under its vowel and the brightness cap,
+            // levelled so the whole voice has amplitude 1 whatever the root.
+            for (const key of STACK_VOICES) {
+              const V = STACK[key];
+              const out = lv[key];
+              const w = key === 'alpha' ? this.warm : 0;
+              let e = 0;
+              for (let j = 0; j < V.notes.length; j++) {
+                const f = (rootHz * V.notes[j]) / 24;
+                const a = V.calm[j] + (V.warm[j] - V.calm[j]) * w;
+                for (let k = 0; k < 5; k++) {
+                  const hz = f * (k + 1);
+                  const x = a * V.h[k] * stateTint(ch, k + 1, hz) * vowel(hz, V.vowelHz, V.vowelDb, 1) * brightnessCap(hz);
+                  out[5 * j + k] = x;
+                  e += x * x;
+                }
+              }
+              const norm = e > 0 ? 1 / Math.sqrt(e) : 0;
+              for (let q = 0; q < out.length; q++) out[q] *= norm;
+            }
+          }
+          let y = 0;
+          for (let vi = 0; vi < 5; vi++) {
+            const key = STACK_VOICES[vi];
+            const p = vi === 0 ? g.bed * SL.alpha * pAlpha : vi === 1 ? g.bed * SL.theta * pTheta : vi === 2 ? g.bloom * SL.phi * pPhi : vi === 3 ? g.bloom * SL.octave * pOct : g.bloom * SL.both * pBoth;
+            if (p <= 0) continue;
+            const notes = STACK[key].notes;
+            const a = lv[key];
+            let x = 0;
+            for (let j = 0; j < notes.length; j++) {
+              const o = 5 * NOTE_SLOT[notes[j]];
+              const b = 5 * j;
+              x += a[b] * sN[o] + a[b + 1] * sN[o + 1] + a[b + 2] * sN[o + 2] + a[b + 3] * sN[o + 3] + a[b + 4] * sN[o + 4];
+            }
+            y += p * x;
+          }
+          // Both cascades aligned: the whole chord rises a little.
+          y *= mR * (1 + bothLift * pBoth);
+          dry += y;
+          // The root holds still once it has settled, so held notes can stand in the room without their level wandering.
+          send += y * SPACE_SENDS.stack;
+        }
+      }
+      // ---- state sounds the person chose (a soundscape as loud as its state is strong, or the other way round) ----
+      for (let ki = 0; ki < 5; ki++) {
+        const key = STATE_KEYS[ki];
+        const L = lay[key];
+        const set = ss[key];
+        let target = 0;
+        // Presence (is there a measurement) and strength (how far the state has formed), both 0..1.
+        let p: number;
+        let st: number;
+        if (ki === 0) {
+          p = bedG;
+          st = bedG * this.warm;
+        } else if (ki === 1) {
+          p = thG;
+          st = thG * this.theta;
+        } else {
+          p = aPres;
+          st = ki === 2 ? aPhi : ki === 3 ? aOct : aBoth;
+        }
+        stPres[ki] = p;
+        stStr[ki] = st;
+        if (L.scape !== null && L.id === set.sound) target = set.level * (set.invert ? (p > st ? p - st : 0) : st);
+        if (L.g !== target) {
+          L.g += (target - L.g) * kState;
+          if (target === 0 && L.g < 1e-5) L.g = 0;
+        }
+        if (L.g > 0 && L.scape !== null) {
+          const yy = STACK.scapeLevel * L.g * mR * L.scape.run(L.g);
+          dry += yy;
+          send += yy * L.scape.send;
+        }
+      }
+      if (bedG > 0 && (!stack || this.turb > 0)) {
         const B = ch.bed;
         if (this.bedTick-- <= 0) {
           this.bedTick = 31;
@@ -1007,7 +1459,8 @@ export class SynthCore {
           this.bedBands[j].run(air);
           y += this.bedLv[j] * this.bedBands[j].bp;
         }
-        const bd = bedTrim * g.bed * mR * LAYER_LEVELS.bed * bedG * thin * (0.55 + 0.45 * this.warm) * y;
+        // With stack tuning the alpha chord is the bed; the bed of air is only as loud as the air setting.
+        const bd = bedTrim * g.bed * sk.alpha * (stack ? Math.min(1, this.turb) : 1) * mR * LAYER_LEVELS.bed * bedG * thin * (0.55 + 0.45 * this.warm) * y;
         dry += bd;
         send += bd * SPACE_SENDS.bed;
       }
@@ -1015,10 +1468,11 @@ export class SynthCore {
       // ---- c: heartbeat (a soft felt drum: harmonics of the pulse pitch, the upper ones dying first) ----
       while (this.pending.length > 0 && this.pending[0].at <= this.n) {
         const b = this.pending.shift() as { at: number; level: number };
-        if (this.pulses.length < 3) this.pulses.push({ age: 0, phase: 0, level: b.level });
+        if (this.pulses.length < (stack ? 5 : 3)) this.pulses.push({ age: 0, phase: 0, level: b.level });
         this.beatsPlayed++;
         fb.onBeat(b.level);
       }
+      let hE1 = 0;
       for (let k = this.pulses.length - 1; k >= 0; k--) {
         const pu = this.pulses[k];
         if (pu.age >= pulseLen) {
@@ -1031,7 +1485,15 @@ export class SynthCore {
           const c = 0.5 + 0.5 * Math.cos((Math.PI * (pu.age - pulseAtk)) / (pulseLen - pulseAtk));
           e = c * c;
         }
-        const f = hf0 * (1 - 0.2 * (pu.age / pulseLen));
+        if (stack) {
+          // A soft pulse of the root, read from the master phase: no pitch of its own, no fall in pitch.
+          if (pu.age >= pulseAtk) e = (Math.exp(FADE.fallK * (1 - (pu.age - pulseAtk) / (pulseLen - pulseAtk))) - 1) / (Math.exp(FADE.fallK) - 1);
+          hE1 += pu.level * e;
+          pu.age++;
+          continue;
+        }
+        // The felt drum sits on a low fifth of the root with stack tuning (3/8 of it: 60 Hz for a 10 Hz alpha).
+        const f = (stack ? 0.375 * rootHz : hf0) * (1 - 0.2 * (pu.age / pulseLen));
         pu.phase += f * inv;
         if (pu.phase >= 1) pu.phase -= 1;
         const ph = TWO_PI * pu.phase;
@@ -1061,6 +1523,13 @@ export class SynthCore {
         pu.age++;
       }
 
+      if (hE1 > 0) {
+        const H = STACK.heart;
+        const hb = g.heart * fb.mHeartbeat * H.level * hE1 * (H.h[0] * sN[0] + H.h[1] * sN[1] + H.h[2] * sN[2]);
+        dry += hb;
+        send += hb * SPACE_SENDS.heart;
+      }
+
       // ---- d: breath guide (not a measurement) ----
       const brG = this.breathGate.tick();
       if (brG > 0) {
@@ -1087,14 +1556,17 @@ export class SynthCore {
           }
           this.brAir.run(air);
           this.brAir2.run(air);
-          y += LAYER_LEVELS.breath * (this.brAir.bp + 0.22 * a * this.brAir2.bp);
+          // Heard warm: the hiss above the warm band is taken out, like every other sound of air in the app.
+          this.brLp.run(this.brAir.bp + VOICE_PARAMS.breathAir2Level * a * this.brAir2.bp);
+          y += LAYER_LEVELS.breath * this.brLp.lp;
         }
         if (voice !== 'air') {
           // A warm low note in the sound character, with its fifth swelling in on the in-breath.
           // One phase at half the root, so the root's harmonics (even m) and the fifth (m 3, 6, 9) are locked.
+          // With stack tuning the note is the root itself, read from the master phase.
           this.brTonePh += 0.5 * VOICE_PARAMS.breathToneHz * inv;
           if (this.brTonePh >= 1) this.brTonePh -= 1;
-          const ph = TWO_PI * this.brTonePh;
+          const ph = stack ? TWO_PI * 12 * this.mph : TWO_PI * this.brTonePh;
           const c2 = 2 * Math.cos(ph);
           let s0 = 0;
           let s1 = Math.sin(ph);
@@ -1139,6 +1611,10 @@ export class SynthCore {
       if (sg !== 1) {
         dry *= sg;
         send *= sg;
+      }
+      if (rg !== 1) {
+        dry *= rg;
+        send *= rg;
       }
       dry += fb.previewDry;
       send += fb.previewSend;
@@ -1237,7 +1713,14 @@ function follow(v: number, target: number, k: number, floor: number): number {
 
 function bloomGains(s: AudioSettings): { bPhi: number; bOct: number; bBoth: number } {
   const b = s.blooms;
-  return { bPhi: b.phi.on ? b.phi.level : 0, bOct: b.octave.on ? b.octave.level : 0, bBoth: b.both.on ? b.both.level : 0 };
+  const k = (key: StateKey) => (s.stateSounds[key].sound === 'default' ? s.stateSounds[key].level : 0);
+  return { bPhi: b.phi.on ? b.phi.level * k('phi') : 0, bOct: b.octave.on ? b.octave.level * k('octave') : 0, bBoth: b.both.on ? b.both.level * k('both') : 0 };
+}
+
+/** Level of the built-in alpha and theta voices: 0 while the person has chosen another sound for that state. */
+function builtinGains(s: AudioSettings): { alpha: number; theta: number } {
+  const k = (key: StateKey) => (s.stateSounds[key].sound === 'default' ? s.stateSounds[key].level : 0);
+  return { alpha: k('alpha'), theta: k('theta') };
 }
 
 /** Linear below the knee, then a smooth tanh shoulder that approaches but never reaches the ceiling. */

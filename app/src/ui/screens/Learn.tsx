@@ -140,6 +140,7 @@ export function Learn({ path }: { path: string[] }) {
 
       <Topic id="about" open={topic === 'about'} title="About">
         <p>Cohereah {APP_VERSION}. {STORE_DESCRIPTION}</p>
+        <p className="dim">Sound credits: instruments from the Versilian Community Sample Library and VSCO 2 Community Edition (CC0). Rain by alex36917, storm by Digifish music and ocean waves by Luftrum, edited by Porrumentzio, from Freesound (CC BY). Other nature recordings are public domain or free to use.</p>
       </Topic>
     </div>
   );
