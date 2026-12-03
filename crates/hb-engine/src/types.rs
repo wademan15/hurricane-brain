@@ -464,6 +464,119 @@ pub struct SlowFrame {
     /// name and value (`Params::id`). Two sessions with the same id ran the same numbers.
     #[serde(default)]
     pub param_id: String,
+    /// Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum. Null only
+    /// in frames recorded before it existed; the engine always sends it.
+    #[serde(default)]
+    pub harmony: Option<Harmony>,
+}
+
+/// Where a harmony triplet stands (spec 8.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarmonyState {
+    /// Not measurable; `why` says why (no confirmed alpha, no usable channel, no watchdog).
+    Null,
+    /// Measured, with less clean time behind it than the minimum span: no level yet.
+    Building,
+    /// Measured over the minimum span or more, and not locked. `level` may be above 0.
+    NotLocked,
+    /// The time-shifted copies are locked too: three steady clocks. Not a lock.
+    Steady,
+    /// The lock stands above every time-shifted copy and at the entry multiple of chance, and has for the dwell.
+    Locked,
+    /// It would be locked, but a control triplet is locked about as well: something broadband, not this spacing.
+    Broadband,
+}
+
+/// Which triplet (spec 8.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HarmonyKind {
+    GoldenLower,
+    GoldenMiddle,
+    OctaveLower,
+    OctaveMiddle,
+    Control,
+}
+
+/// One band of a harmony triplet.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarmonyMember {
+    /// The band's clock, Hz: fixed by the alpha frequency. Not a measured peak.
+    pub f: f64,
+    /// A confirmed track whose integrated frequency sits inside the band, or null.
+    pub track: Option<u32>,
+    /// That track's integrated frequency; null (`not_confirmed`) without a track.
+    pub track_f: Measured,
+}
+
+/// One harmony triplet (spec 8.7): three bands whose clocks sum exactly, f1 + f2 = f3.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarmonyTriplet {
+    pub kind: HarmonyKind,
+    /// The ratio of the two upper clocks (f3 / f2): 1.618, 2, or a control ratio.
+    pub ratio: f64,
+    /// The three clocks, Hz, lowest first; `clocks[0] + clocks[1] == clocks[2]`. Null without alpha.
+    pub clocks: Option<[f64; 3]>,
+    /// The three bands in the same order; empty without alpha.
+    pub members: Vec<HarmonyMember>,
+    pub state: HarmonyState,
+    /// `ok`, or why the state is null or still building.
+    pub why: Reason,
+    /// The marked state for sound and picture: entered and left with dwell and hysteresis,
+    /// and held through a short loss of measurement. False for a golden row while it is `broadband`.
+    pub locked: bool,
+    /// Session time at which `locked` last became true; null while it is false.
+    pub locked_since: Option<f64>,
+    /// How far the lock stands above every time-shifted copy, 0..1; 0 at or below them.
+    /// Null (`warming_up`) under the minimum clean span.
+    pub level: Measured,
+    /// Phase-only lock of the biphase over the span, pooled over the channels, 0..1.
+    pub lock: Measured,
+    /// The largest lock with the top band shifted in time by 2 s or more.
+    pub lock_shifted: Measured,
+    /// `lock - lock_shifted`. Negative when a shifted copy locks better.
+    pub excess: Measured,
+    /// The mean lock of the shifted copies: the chance level, by the same procedure.
+    pub chance: Measured,
+    /// `lock / chance`: the lock in multiples of its chance level. The marked state is judged
+    /// on this (entry at 4, exit under 3).
+    pub times_chance: Measured,
+    /// Share of the shifted copies (with the real pairing counted in) that lock at least as
+    /// well as the real pairing. Never under 1 / (1 + number of shifts).
+    pub percentile: Measured,
+    /// Clean seconds behind the numbers (mean over the channels used), within the last
+    /// `harmony_span_s`.
+    pub span_s: f64,
+    /// The channels pooled.
+    pub channels: Vec<String>,
+    /// True when the harmonic test (6.6) marks this triplet's member tracks as one waveform.
+    pub one_waveform: bool,
+}
+
+/// The octave counterparts of the two golden triplets.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HarmonyOctave {
+    pub lower: HarmonyTriplet,
+    pub middle: HarmonyTriplet,
+}
+
+/// Harmony (spec 8.7).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Harmony {
+    /// The alpha frequency the clocks are set from: the integrated frequency of the confirmed
+    /// alpha track. Null (`not_confirmed`) without one.
+    pub alpha: Measured,
+    pub alpha_track: Option<u32>,
+    /// Golden triplet with alpha on top: (alpha / phi^2, alpha / phi, alpha).
+    pub lower: HarmonyTriplet,
+    /// Golden triplet with alpha in the middle: (alpha / phi, alpha, alpha phi).
+    pub middle: HarmonyTriplet,
+    /// (alpha / 2, alpha / 2, alpha) and (alpha, alpha, 2 alpha).
+    pub octave: HarmonyOctave,
+    /// Sum triplets with alpha in the middle and the control ratios above it:
+    /// (alpha (r - 1), alpha, alpha r) for r = 1.5 and 1.8.
+    pub controls: Vec<HarmonyTriplet>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
