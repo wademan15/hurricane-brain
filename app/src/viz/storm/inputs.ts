@@ -323,7 +323,7 @@ export class StormTimeline {
   /** Goes up each time the storm must start again from still air (new session clock, or an unmeasured gap). */
   epoch = 0;
   dropped = 0;
-  private readonly h: number;
+  readonly h: number;
   private heart: HeartFrame | null = null;
   private depth: DepthFrame | null = null;
   private link: LinkFrame | null = null;
