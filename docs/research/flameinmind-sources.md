@@ -1,0 +1,56 @@
+# FlameInMind: sources and how our pipeline follows them
+
+3 December 2026. What Patrick Botte and Dan Winter describe for FlameInMind (iOS, Muse), where we
+read it, and how `crates/hb-engine/src/cascade.rs` (the five-stage fast branch) follows it. Where
+their own description differs from the five-stage write-up the owner pasted, we follow Patrick.
+
+## Sources read
+
+- flameinmind.com, home page (the richest source on the method): http://www.flameinmind.com/
+- IN THE FLOW 4-channel page: http://flameinmind.com/intheflow.html
+- Life force / pyramid page (the 7.29 Hz ladder): https://www.flameinmind.com/lifeforce/
+- Outer vision page: https://www.flameinmind.com/outervision/
+- Lucid brain page: http://www.flameinmind.com/lucidbrain/
+- Brain-heart link and brain flow pages: craniosacral-app.com/flameinmind/brain-heart-link.html,
+  craniosacral-app.com/flameinmind/brain%20flow.html (linked from the home page)
+- itHRVe heart coherence (the exact 2nd-order FFT recipe, for the heart): http://hrv-app.com/coherence.html
+- Class listing: https://www.learnitlive.com/Class/FlameinMind.com-new-IN-THE-FLOW-4ch-EEG-w/-Patrick-Botte/12498
+- App Store listing (id1257645702)
+
+Quotes below came through a fetch tool that summarises pages: faithful extracts, not byte-exact.
+
+## Videos (titles confirmed; transcripts not yet read)
+
+YouTube refused transcript access from the build machine, so there are **no timestamps yet**.
+When the transcripts are pasted in or fetched from a browser, add timestamps here and check each
+"not specified" line below.
+
+- 5AhpVpXKcDQ, "Patrick Botte IN THE FLOW 4ch.Brainwave Biofeedback: flameinmind.com w/Dan Winter"
+- HDLDHkPzW1g, "Will I Get BLISS? Brainwaves vs Heart- Deep Dive, Flameinmind.com with Patrick Botte & Dan" (listed on the home page as "Patrick Botte: Focus on Brainwaves and In the Flow (front vs rear brain)")
+- W4jQqLGJAG4, linked on the home page as "FlameinMind 3 New MEASURING The Heart-Brain Connection Infrasound"
+- Also linked, unchecked: lYek5Dv5Rwk ("FLAMEINMIND session Brain waves and FLOW"), S8mLEoBBgGk ("Heart/Brain Biofeedback: Harmonic Keys with Patrick Botte"), D_pb9xD30hE ("Understanding Heart Coherence and Stress Measurement"), Kd7oIHggoeo ("How itHRVe Measures Heart COHERENCE"), Z3L3aOiyt5g ("Recording of a meditating state showing Heart-Brain link").
+
+## Point by point
+
+| Topic | What the sources say | What we do |
+| --- | --- | --- |
+| Golden ladder anchor | Home and outer vision: "the golden ratio (vs alpha frequency) harmonics have blue lines, the octave harmonics are pink"; harmonics "cascade from the alpha frequency key signature by BOTH octave and golden ratio"; "optimally the adjacent peaks will be GOLDEN RATIO in frequency". The fixed 7.29 Hz ladder ("pure phase conjugate frequency cascade 7.29 Hz times golden ratio powers", "7.83 / 7.29 Schumann actual vs theoretical") is on the pyramid page, not the app pages. | The ladder anchored on **your own alpha peak** is first (`ladders[0]`, name `iaf`). The golden chain scores the ratio between your own neighbouring peaks. The 7.29 and 7.83 Hz ladders are kept beside it (`a`, `b`). Note: Planck frequency (1/5.391e-44 s) divided by phi^203 is 6.98 Hz, not 7.29 Hz; 7.29 Hz is Dan Winter's own figure. |
+| Chain depth | "3 to 5 EEG harmonics accurate lock to golden ratio frequency signature"; "organizes up to 3 to 5 coherent harmonics in series". | Longest chain by dynamic programming; index rises with chain length (lambda 0.65). |
+| Tolerance | Not specified. | `cascade_sigma_phi` 0.05 golden steps (about 2.4 % in ratio); a link needs under 2 sigma. Chance by surrogates through the same code. |
+| 2nd-order spectrum | Home: "2nd order FFT / cepstrum internal brain COHERENCE"; "amplitude of primary peak of 2nd order spectra = INTERNAL BRAIN COHERENCE". Heart recipe (hrv-app.com): the first FFT's output is the input of a 2nd FFT; "the amplitude of the first major peak of this septrum, between .4 and 1.2 Hz is the new measure of coherence". A caption marks octave (red) and golden (green) lines on that display. | `cepstrum_primary`: the primary peak of the 2nd-order spectrum of the confirmed peaks (the strongest additive spacing, 1 to 20 Hz), with chance. Plus the pasted spec's log-golden cepstrum at q = 1 (golden) and q = 0.694 (octave). |
+| "Harmonic inclusiveness" | The phrase does not appear in anything read. | Not used as a label. |
+| IN THE FLOW | "FOUR CHANNEL EEG, Front versus Back brain Compare"; "teach the FRONT BRAIN to relax and let the BACK BRAIN drive" (transient hypofrontality); "right left hemisphere comparison of phase lock and relative amplitude". Electrodes, bands and formula not specified. | Back = TP9, TP10; front = AF7, AF8. Left-right lagged sync (wPLI, chance by time shifts; PLV reported beside it) and amplitude balance in theta-alpha; flow = ln(back wPLI x back theta-alpha share / front high-beta share). |
+| Noise check | "verify signal noise levels below 10%" after pairing; "Muse S is OK but data tests noisier". Definition not given. | Our noise figure is rho = power 30-100 Hz over 1-100 Hz per channel, with gamma flatness, combined in the soft gate. Thresholds are provisional until the recorder's real sessions. |
+| Cascades together | Golden for bliss and peak moments, octave for "telepathic / rational moments"; inner vision when "BOTH octave and golden ratio". No alert for both is described; tone cues are tied to alpha power. | Golden and octave chains are always shown together with chance (rule 3). The combined state stays on the slow path. |
+| Phase conjugate, implosion | Theory only. The one measured phase item is left-right phase lock. On the heart side, itHRVe's "Power Factor" is the phase shift "from heart voltage peak to blood pressure flow peak" read with a PPG. | No implosion score is invented. Power factor belongs to the brain-heart link (see below). |
+| Brain-heart link | "Displays in real time the coupling between HRV (Heart / Breath) and Brain Infra Waves (lowest frequency part of EEG)"; "0.1 Hz rhythm ... Mayer wave"; "Infra Slow 0.1 Hz rhythms have also been found in some states inside the brain". HRV comes from a chest strap (Polar), finger or ear clip, not stated from the Muse PPG. The coupling statistic and EEG band are not specified. | Built in `hb-heart` (link module): heart series from the strap when present, else headset pulse; infra-slow EEG; phase locking and coherence with chance. Power factor is reported in both senses where data allows. |
+
+## Where we keep our own method instead
+
+- Slow path stays the measured reference: 8 s multitaper, chi-squared peak confirmation, tracks,
+  integrated frequency, chance A and B. The cascade branch is the fast 2 s view beside it.
+- Scalp synchrony uses wPLI (the shared FPz reference inflates PLV on every Muse); PLV is shown
+  but does not drive anything.
+- Octave-tier amplitude coupling (dPAC) is reported with its chance level, but the octave drive
+  rests on 1:2 phase locking: an envelope at 2f cannot follow f's cycle without a band that
+  contains f itself.

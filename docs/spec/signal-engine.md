@@ -711,6 +711,55 @@ The display trace: what a screen may draw as "the live signal" of each sensor. B
 - `pulse`: the pulse channel in use, through a causal 0.5 to 5 Hz band-pass, at the pulse stream's rate (64 Hz, 8 samples a frame), covering the same stretch of time, in the sensor's own units (arbitrary). Empty when there is no pulse stream, when no channel passes the pulse quality, when the pulse stream has not yet reached `t`, or on a dropout. The session glue fills it from the heart engine.
 - Its own channel, like depth frames (`EngineClient.subscribeWave`). `wave_enabled` switches it off. No wave frames are produced for a stream whose rate is not a whole multiple of 128 Hz and of 8 per second.
 
+### 9.2 Cascade frame: the five-stage fast branch (December 2026)
+
+Beside the slow and fast paths, `crates/hb-engine/src/cascade.rs` runs a 2 s branch and emits a
+cascade frame 16 times a second (`kind: "cascade"`). It answers the review of 3 December: the
+8 s window is too slow for sub-second feedback, so drag, shear and quick sound swells come from
+this branch while the slow path keeps confirmation, cascade depth and the aligned states. Sources
+and the points where we follow Patrick Botte rather than the pasted write-up:
+`docs/research/flameinmind-sources.md`.
+
+1. Conditioning and gating. Its own 4th-order Butterworth band-pass (0.5 to 100 Hz), mains
+   notch at Q 35 with the second harmonic. Blink gate on AF7 and AF8: a sample over 100 uV, or a
+   swing over 150 uV within 0.25 s, freezes every accumulator from 0.1 s before to 0.3 s after
+   (the frame is null with reason `artifact`; nothing is held). Soft muscle gate per channel over
+   the last 1 s: rho = power 30 to 100 Hz over 1 to 100 Hz, gamma flatness over 35 to 100 Hz,
+   g = 1 - s(25 (rho - 0.15)) s(10 (sfm - 0.65)), s the logistic. Muscle is declared only when
+   both say so, so a narrow gamma peak keeps the gate open. The frame's gate is the lowest
+   usable channel's. Under 0.2 the upper tier (peaks over 30 Hz, the top octave pair, high beta)
+   is frozen.
+2. Spectrum. Hann 2 s window zero-padded to 0.125 Hz, divided by the conditioning response,
+   averaged over usable channels; weighted (1/f) robust linear fit of log power on log frequency
+   over 1 to 45 Hz; local maxima at least 4 times the fit, refined by a parabola through log
+   power, merged within 1 Hz, and confirmed only if the spectrum 1 s earlier had the same peak
+   within 0.5 Hz.
+3. Golden and octave chains: longest chain of peaks each phi (or 2) above the last within
+   2 sigma (sigma 0.05 golden steps), index (1 - exp(-0.65 (L - 1))) times the amplitude-weighted
+   link closeness. Ladders f0 phi^n anchored on the live alpha peak (first), 7.29 Hz and 7.83 Hz.
+   Log-golden cepstrum of the peaks' excess over the fit at q = 1 and q = log2(phi), and the
+   2nd-order spectrum's primary peak (additive spacings 1 to 20 Hz). Chance: 200 surrogate peak
+   sets placed at random on the log axis (the live ladder keeps its anchor peak), through the
+   same functions, redrawn every 8 frames or when the peak count changes; each score reports
+   its mean, its p and its excess (score - chance) / (1 - chance).
+4. Hemispheres and flow: theta-alpha analytic signals (4 to 13 Hz), PLV and wPLI for AF7-AF8
+   and TP9-TP10 with time-shift chance; balance 1 - |L - R| / (L + R); flow
+   ln(wPLI back x theta-alpha share back / high-beta share front).
+5. Octave tiers alpha/4 to 4 alpha from complex resonators (6 cycles for phase, 1.5 for
+   amplitude), dPAC and 1:2 phase locking per neighbouring pair over 2 s with time-shift chance.
+   The multi-octave index is the geometric mean of the pairs' 1:2 locking above chance, times
+   the muscle gate.
+
+The five values (raw and one-pole smoothed): eye coherence = golden chain excess x golden
+cepstrum excess (tau 1.2 s); octave intensity = multi-octave index x octave cepstrum excess
+(1.5 s); wind shear = s(-flow) x min(1, front high-beta share / 0.15) (0.8 s); surface drag =
+1 - gate (0.25 s); thermal floor = delta share of 1 to 45 Hz power (10 s). The smoothing starts
+again after 2 s without a measured input. Hemispheric sync is its own output, not a factor of
+the eye. The thermal floor carries only delta here: heart rate variability and Athena optics
+come from the brain-heart link in the heart engine.
+
+Native cost, 4 channels at 256 Hz: about 2 % of real time (tests/cascade.rs `cpu_budget`).
+
 ## 10. Choosing the methods: the bake-off
 
 No method is adopted because it is standard or because this document's author expects it to win. Each stage has candidates. All are implemented in the Python reference lab first, run on the same test battery, and the winner is implemented in Rust.
@@ -838,6 +887,43 @@ Frame fields: beat times, intervals with flags, heart rate, the variability meas
 
 The breath pacer is a guide and is labelled as the one element that is not a measurement.
 
+### 13.1 Brain-heart link (link frame)
+
+FlameInMind's brain-heart display: the heart rhythm around the 0.1 Hz Mayer wave against the brain's
+infra-slow waves (`crates/hb-heart/src/link.rs`; sources in `docs/research/flameinmind-sources.md`).
+A `link` frame comes four times a second while raw EEG arrives and a heart sensor is on.
+
+- **Heart.** The current source's intervals (chest strap when fresh, else headset pulse) resampled to
+  4 Hz by the same spline as the variability measures, over `link_window_s` (64 s).
+- **Brain, two streams from the mean of the channels.** (A) the direct infra-slow potential, low-passed
+  at `link_direct_lp_hz` and sampled at 4 Hz; (B) the theta-alpha amplitude envelope (4 to 12 Hz, RMS,
+  sampled at 4 Hz). Each is band-passed to 0.04 to 0.4 Hz and scaled by its RMS, then blended with the
+  direct weight w = 0.5 g, where g is the movement gate from the gyroscope and accelerometer
+  (1 still, 0 moving; null without a movement sensor, so w = 0). Moving the head puts all weight on the
+  envelope, which electrode drift and sway do not reach.
+- **Mayer wave.** The heart spectrum's peak in 0.07 to 0.13 Hz, and its concentration: power within
+  ±0.015 Hz of it over 0.04 to 0.4 Hz.
+- **Golden alignment of the heart.** Closeness of f_HF / f_LF to phi or phi^2, beside the chance level
+  from random peak positions in the two bands.
+- **Coupling around the Mayer peak.** Phase locking (PLV), mean phase, power factor = PLV cos(phase),
+  and magnitude-squared coherence, each beside its chance level and p from the brain series with
+  randomised Fourier phases (`link_phase_surrogates`). Circular shifts were tried and rejected: two
+  unrelated rhythms both near 0.1 Hz stay in step over a minute by themselves, and a shift kept that
+  in step, so its chance level was far too low (synthetic test: unrelated rhythms passed 4 of 4).
+  With phase randomisation the chance PLV for such rhythms is 0.6 to 0.9; a high PLV alone means
+  little, which is why the chance level is always shown.
+- **phi^9 bridge.** Distance of log_phi(alpha peak / f_LF) from 9 golden steps (carrier from the cascade
+  frame's alpha peak), with chance from a uniform f_LF in the LF band.
+- **Index and sea surface heat.** Geometric mean of PLV above chance, coherence above chance and Mayer
+  concentration; sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
+  the sound: `sst` (15 s), `power_factor_smooth` (4 s), `bridge_smooth` (6 s), `imu_gate_smooth`
+  (0.5 s), and `mayer_cos`, the heart's Mayer phase now (causal resonator). Null means fade, never hold.
+
+Honest limits: the heart series ends at the last delivered beat, so the newest second or so of brain
+signal waits for its beats; the Mayer phase "now" is at that last beat. Motion and contact gates are
+provisional until the recorder's real sessions. FlameInMind does not publish its coupling statistic or
+EEG band, so these are ours.
+
 ## 14. Provisional parameters
 
 Every number here is a starting value. Each lives in one parameter file, is recorded in every session, and is expected to move in the bake-off.
@@ -930,6 +1016,24 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
 | Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
 | Storm picture, medium quality: highest device pixel ratio drawn (display only, VIZ_QUALITY) | 2 | 8.3 |
+| Conditioning low-pass, `lowpass_hz` (4th-order Butterworth; review of 3 December) | 100 Hz | 5.1 |
+| Complexity measures on, `depth_complexity` (lab switch; measured 0.3 % of real time natively) | on | 9 |
+| Cascade branch: frames per second, window, padding, `cascade_rate_hz`, `cascade_stft_s`, `cascade_stft_pad` | 16, 2 s, 4 | 9.2 |
+| Cascade band-pass and notch, `cascade_bp_lo_hz`, `cascade_bp_hi_hz`, `cascade_notch_q` | 0.5 Hz, 100 Hz (4th order each), Q 35 with the 2nd harmonic | 9.2 |
+| Cascade blink gate, `cascade_blink_abs_uv`, `cascade_blink_p2p_uv`, `cascade_blink_p2p_s`, `cascade_blink_pre_s`, `cascade_blink_hold_s` | 100 uV, 150 uV in 0.25 s, from 0.1 s before to 0.3 s after | 9.2 |
+| Cascade muscle gate, `cascade_theta_rho`, `cascade_theta_sfm`, `cascade_kappa_rho`, `cascade_kappa_sfm`, `cascade_emg_freeze` | 0.15, 0.65, 25, 10; freeze under 0.2 (provisional until the recorder's sessions) | 9.2 |
+| Cascade peaks: ratio over the fit, persistence, merge, `cascade_peak_ratio`, `cascade_persist_s`, `cascade_persist_hz`, `cascade_peak_merge_hz` | 4, 1 s within 0.5 Hz, 1 Hz | 9.2 |
+| Cascade chains: tolerance, depth weight, `cascade_sigma_phi`, `cascade_lambda` | 0.05 golden steps (link under 2 sigma), 0.65 | 9.2 |
+| Cascade ladders, `cascade_ladder_a_hz`, `cascade_ladder_b_hz` | live alpha first; 7.29 Hz, 7.83 Hz | 9.2 |
+| Cascade chance: surrogates, redraw interval, `cascade_surrogates`, `cascade_chance_every` | 200; every 8 frames or when the peak count changes | 9.2 |
+| Cascade octave tiers: cycles for phase and amplitude, window, surrogates, `cascade_pac_cycles`, `cascade_pac_amp_cycles`, `cascade_pac_window_s`, `cascade_pac_surrogates` | 6, 1.5, 2 s, 40 | 9.2 |
+| Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
+| Brain-heart link window, `heart.link_window_s`; bands `link_lo_hz`..`link_hi_hz`, LF `link_lf_lo_hz`..`link_lf_hi_hz`, HF from `link_hf_lo_hz` | 64 s; 0.04 to 0.40, 0.07 to 0.13, 0.15 Hz | 13.1 |
+| Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |
+| Link movement gate: `link_imu_acc_weight`, `link_imu_window_s`, `link_imu_kappa`, `link_imu_theta` | 50 deg/s per g, 4 s, 2, 2 deg/s | 13.1 |
+| Link widths: Mayer `link_mayer_half_hz`, coupling band `link_band_half_hz`, golden `link_sigma_phi`, bridge `link_sigma_bridge` | 0.015 Hz, 0.02 Hz, 0.1 and 0.25 golden steps | 13.1 |
+| Link chance: `link_surrogates`, `link_phase_surrogates`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 8 s; 0.8 | 13.1 |
+| Link smoothing: `link_tau_sst_s`, `link_tau_pf_s`, `link_tau_bridge_s`, `link_tau_imu_s`; restart `link_ema_reset_s` | 15, 4, 6, 0.5 s; 2 s | 13.1 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 

@@ -28,6 +28,7 @@
 //! ```
 
 pub mod compare;
+pub mod cascade;
 pub mod depth;
 pub mod dsp;
 pub mod engine;

@@ -70,6 +70,7 @@ pub fn brain_values(s: &SlowFrame) -> [Option<f64>; 3] {
 enum Out {
     Eeg(EegFrame),
     Heart(Box<HeartFrame>),
+    Link(Box<hb_heart::link::LinkFrame>),
 }
 
 impl Out {
@@ -78,6 +79,7 @@ impl Out {
             // Production time: a wave frame stays where the engine produced it.
             Out::Eeg(f) => f.order_t(),
             Out::Heart(h) => h.t,
+            Out::Link(l) => l.t,
         }
     }
 }
@@ -153,7 +155,11 @@ impl Core {
                 heart.set_eeg_layout(names, rate);
             }
         }
-        Ok(Core { eeg, heart, heart_active: strap || ppg.is_some(), ppg_channels, pending: Vec::new() })
+        let heart_active = strap || ppg.is_some();
+        if !heart_active {
+            heart.disable_link();
+        }
+        Ok(Core { eeg, heart, heart_active, ppg_channels, pending: Vec::new() })
     }
 
     pub fn push_eeg(&mut self, first_index: u64, samples: &[f32]) {
@@ -251,6 +257,7 @@ impl Core {
             match f {
                 Out::Eeg(x) => serde_json::to_writer(&mut buf, x),
                 Out::Heart(x) => serde_json::to_writer(&mut buf, x),
+                Out::Link(x) => serde_json::to_writer(&mut buf, x),
             }
             .expect("frame serializes");
         }
@@ -294,6 +301,10 @@ impl Core {
                     w.pulse = self.heart.pulse_trace(w.t - wave_span, w.t);
                 }
             }
+            if let EegFrame::Cascade(c) = &f {
+                // The live alpha peak is the EEG carrier of the brain-heart phi^9 bridge.
+                self.heart.set_eeg_carrier(c.t, c.iaf.v);
+            }
             if self.heart_active {
                 if let EegFrame::Slow(s) = &f {
                     // The EEG engine's motion artifact gates the optics too.
@@ -312,6 +323,9 @@ impl Core {
                 self.collect_heart();
                 fed = false;
             }
+        }
+        for l in self.heart.drain_link() {
+            self.pending.push(Out::Link(Box::new(l)));
         }
     }
 

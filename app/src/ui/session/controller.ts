@@ -24,7 +24,7 @@ import {
   type BluetoothLike, type ConnectionState, type DeviceInput, type DeviceSource, type LinkConfig, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
-import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, StreamDescription, WaveFrame } from '../../engine/frames';
+import type { CascadeFrame, DepthFrame, EngineConfig, Frame, LinkFrame, Marker, StimulusRecord, StreamDescription, WaveFrame } from '../../engine/frames';
 import { reinforceParams } from '../../audio/library/beat-cycle.ts';
 import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
@@ -517,10 +517,14 @@ export class SessionController {
     const offFrames = engine.subscribe((f) => this.onFrame(link, f));
     const offDepth = engine.subscribeDepth?.((d) => this.onDepth(link, d)) ?? (() => {});
     const offWave = engine.subscribeWave?.((w) => this.onWave(link, w)) ?? (() => {});
+    const offCascade = engine.subscribeCascade?.((c) => this.onCascade(link, c)) ?? (() => {});
+    const offLink = engine.subscribeLink?.((l) => this.onLink(link, l)) ?? (() => {});
     link.unsubEngine = () => {
       offFrames();
       offDepth();
       offWave();
+      offCascade();
+      offLink();
     };
     this.link = link;
     this.hub.reset();
@@ -785,6 +789,18 @@ export class SessionController {
     const a = this.active;
     if (a && !a.finishing) a.depth.push(d);
     this.hub.emitDepth(d);
+  }
+
+  /** Cascade frames and their five uniforms: straight to the hub (storm, sound and readouts). */
+  private onCascade(link: Link, c: CascadeFrame): void {
+    if (this.link !== link || this.replayClosed === link) return;
+    this.hub.emitCascade(c);
+  }
+
+  /** Brain-heart link frames: straight to the hub (storm, sound and readouts). */
+  private onLink(link: Link, l: LinkFrame): void {
+    if (this.link !== link || this.replayClosed === link) return;
+    this.hub.emitLink(l);
   }
 
   /** The display trace: straight to the hub, for the live EEG rows (nothing else reads it). */

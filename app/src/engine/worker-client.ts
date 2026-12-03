@@ -8,7 +8,7 @@
  * - There is no simulated implementation: if nothing is pushed, no frames arrive.
  */
 import type { EngineClient } from './client';
-import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, WaveFrame } from './frames';
+import type { CascadeFrame, DepthFrame, EngineConfig, Frame, LinkFrame, Marker, StimulusRecord, WaveFrame } from './frames';
 import type { FromWorker, ToWorker } from './protocol';
 
 /** Delivery statistics, for diagnostics and the end-to-end test. Not part of EngineClient. */
@@ -50,6 +50,8 @@ export class WorkerEngineClient implements EngineClient {
   private worker: Worker | null;
   private listeners = new Set<(frame: Frame) => void>();
   private depthListeners = new Set<(frame: DepthFrame) => void>();
+  private cascadeListeners = new Set<(frame: CascadeFrame) => void>();
+  private linkListeners = new Set<(frame: LinkFrame) => void>();
   private waveListeners = new Set<(frame: WaveFrame) => void>();
   private seq = 0;
   private sentAt = new Float64Array(RING);
@@ -140,6 +142,20 @@ export class WorkerEngineClient implements EngineClient {
     };
   }
 
+  subscribeCascade(listener: (frame: CascadeFrame) => void): () => void {
+    this.cascadeListeners.add(listener);
+    return () => {
+      this.cascadeListeners.delete(listener);
+    };
+  }
+
+  subscribeLink(listener: (frame: LinkFrame) => void): () => void {
+    this.linkListeners.add(listener);
+    return () => {
+      this.linkListeners.delete(listener);
+    };
+  }
+
   subscribeWave(listener: (frame: WaveFrame) => void): () => void {
     this.waveListeners.add(listener);
     return () => {
@@ -162,6 +178,8 @@ export class WorkerEngineClient implements EngineClient {
     this.worker = null;
     this.listeners.clear();
     this.depthListeners.clear();
+    this.cascadeListeners.clear();
+    this.linkListeners.clear();
     this.waveListeners.clear();
     this.rejectAll(new Error('engine disposed'));
   }
@@ -201,12 +219,16 @@ export class WorkerEngineClient implements EngineClient {
       }
       case 'frames': {
         const t0 = performance.now();
-        const all = JSON.parse(msg.json) as (Frame | DepthFrame | WaveFrame)[];
+        const all = JSON.parse(msg.json) as (Frame | DepthFrame | WaveFrame | CascadeFrame | LinkFrame)[];
         const frames: Frame[] = [];
         const depth: DepthFrame[] = [];
         const wave: WaveFrame[] = [];
+        const cascade: CascadeFrame[] = [];
+        const linkFrames: LinkFrame[] = [];
         for (const f of all) {
           if (f.kind === 'depth') depth.push(f);
+          else if (f.kind === 'cascade') cascade.push(f);
+          else if (f.kind === 'link') linkFrames.push(f);
           else if (f.kind === 'wave') wave.push(f);
           else frames.push(f);
         }
@@ -235,6 +257,24 @@ export class WorkerEngineClient implements EngineClient {
               l(w);
             } catch (e) {
               console.error('engine wave listener failed', e);
+            }
+          }
+        }
+        for (const lf of linkFrames) {
+          for (const l of this.linkListeners) {
+            try {
+              l(lf);
+            } catch (e) {
+              console.error('engine link listener failed', e);
+            }
+          }
+        }
+        for (const c of cascade) {
+          for (const l of this.cascadeListeners) {
+            try {
+              l(c);
+            } catch (e) {
+              console.error('engine cascade listener failed', e);
             }
           }
         }
