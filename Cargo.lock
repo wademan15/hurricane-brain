@@ -33,6 +33,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hb-replay"
+version = "0.1.0"
+dependencies = [
+ "hb-engine",
+ "hb-wasm",
+ "libm",
+ "serde_json",
+]
+
+[[package]]
 name = "hb-wasm"
 version = "0.1.0"
 dependencies = [
