@@ -1,0 +1,46 @@
+/**
+ * The eight state tiles. One tap starts a session that trains that state, with the storm on screen
+ * and the person's sound for that state. Each tile names the sound it will play.
+ */
+import type { SoundStateKey } from '../../audio/settings';
+import { STATE_SOUND_NAMES } from '../../audio/settings';
+import { useSettings } from '../state/app';
+import { TRAIN_STATES, trainingSoundId, type TrainState } from './states';
+
+const GLYPH: Record<SoundStateKey, string> = { delta: 'δ', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', octave: '2:1', phi: 'φ', both: 'φ·2' };
+
+export function TrainTiles({ onStart, disabled, busy, group, compact }: {
+  onStart: (k: SoundStateKey) => void;
+  disabled?: boolean;
+  busy?: SoundStateKey | null;
+  group?: TrainState['group'];
+  compact?: boolean;
+}) {
+  const cfg = useSettings();
+  const list = TRAIN_STATES.filter((s) => !group || s.group === group);
+  return (
+    <div className={`train-tiles${compact ? ' compact' : ''}`}>
+      {list.map((s) => {
+        const sound = STATE_SOUND_NAMES[trainingSoundId(s.key, cfg.audio?.stateSounds)] ?? 'Silence';
+        return (
+          <button
+            key={s.key}
+            type="button"
+            className="train-tile"
+            style={{ ['--tile' as string]: s.tint }}
+            disabled={disabled}
+            aria-busy={busy === s.key}
+            onClick={() => onStart(s.key)}
+            data-testid={`train-${s.key}`}
+            data-info={`${s.name}: ${s.feel}. Tap to start. ${sound === 'Silence' ? 'You chose silence for it' : `The ${sound.toLowerCase()} plays while you hold ${s.name.toLowerCase()} and fades when you leave it`}.`}
+          >
+            <span className="train-glyph" aria-hidden="true">{GLYPH[s.key]}</span>
+            <strong>{s.name}</strong>
+            <span className="train-feel">{s.feel}</span>
+            {compact ? null : <span className="train-sound"><span aria-hidden="true">♪ </span>{sound}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

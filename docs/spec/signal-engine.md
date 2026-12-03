@@ -797,6 +797,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: the scale control names the level whose ring is first at or outside the view edge less | 0.6 in rho | 9.1 |
 | Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
+| Training target (Train tiles): spectrum site read; dB above background that counts as full strength; held from / released below (the state sounds' own levels); a gap between slow frames longer than this is not held time | temporal; 6 dB; 0.12 / 0.06; 2 s | 9 |
 | Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
 | First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |

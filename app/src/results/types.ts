@@ -160,4 +160,14 @@ export interface SessionResults {
   spo2?: Spo2Results | null;
   /** Additive: depth readings (absent in older records). */
   depth?: DepthResults | null;
+  /** Additive: a training session's target state and how long it was held (absent in older records). */
+  target?: TargetResults | null;
+}
+
+/** A training session's target (ui/session/target.ts): seconds held, longest hold, seconds measurable. */
+export interface TargetResults {
+  state: string;
+  heldS: number;
+  longestS: number;
+  measuredS: number;
 }
