@@ -4,7 +4,7 @@ export { VortexView, type VortexViewProps, type VortexDensity, type DepthSource 
 export { VORTEX_LOOKS, driveFromFrame, advanceStir, rampDrive, emptyDrive, EMPTY_STIR, type DriveContext, type StirState } from './vortex/drive.ts';
 export { VortexTimeline } from './vortex/timeline.ts';
 export { StormView, stormStage, type StormViewProps, type StormDensity } from './storm/StormView.tsx';
-export { stormNow, subscribeStorm, type StormNow } from './storm/state.ts';
+export { stormNow, subscribeStorm, stormPicture, subscribeStormPicture, type StormNow, type StormPicture } from './storm/state.ts';
 export { measure, advanceInputs, stormDrive, isRest, StormTimeline, REST_INPUTS, NO_MEASURES, type StormMeasures, type StormInputs } from './storm/inputs.ts';
 export { SpectrumView, type SpectrumViewProps, type SpectrumTrace } from './SpectrumView.tsx';
 export type { FrameSource } from './frameStore.ts';

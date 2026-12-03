@@ -41,3 +41,38 @@ export function publishStorm(s: StormNow | null): void {
   now = s;
   for (const cb of subs) cb(s);
 }
+
+/**
+ * Which picture this device is showing, in plain facts, so a person can tell the model from the fallback.
+ * `kept` is the share of session time the model simulated in the last check window (1 = keeping up), null
+ * before the first window.
+ */
+export interface StormPicture {
+  running: 'model' | 'fallback';
+  /** Why the fallback is showing; empty while the model runs. */
+  reason: '' | 'no WebGL 2' | 'no graphics chip (software drawing)' | 'too slow to keep up';
+  /** The graphics chip as the browser names it, or '' when it does not say. */
+  chip: string;
+  kept: number | null;
+  /** True once the picture was drawn coarser to keep up. */
+  coarse: boolean;
+}
+
+let picture: StormPicture | null = null;
+const picSubs = new Set<() => void>();
+
+export function stormPicture(): StormPicture | null {
+  return picture;
+}
+
+export function subscribeStormPicture(cb: () => void): () => void {
+  picSubs.add(cb);
+  return () => {
+    picSubs.delete(cb);
+  };
+}
+
+export function publishStormPicture(p: StormPicture | null): void {
+  picture = p;
+  for (const cb of picSubs) cb();
+}
