@@ -13,13 +13,14 @@
 import the shared core.
  */
 
-import type { Frame } from '../engine/frames.ts';
+import type { Frame, SlowFrame, StimulusRecord } from '../engine/frames.ts';
 import type { AnchorSynthParams } from './anchors.ts';
 import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.ts';
 import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
+import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
@@ -60,6 +61,12 @@ export interface AudioDebug {
   skippedEvents: number;
   /** Library voices (recorded instruments, tones, chimes, nature) and whether their state is held. */
   library: LibraryVoiceDebug[];
+  /** The Reinforce beat (spec 16): where its cycle stands, and the beat playing now, if any. */
+  reinforce: { phase: 'idle' | 'on' | 'rest'; beat: CycleBeat | null };
+  /** The Eye of the storm scene, once it has been switched on. */
+  eye: { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } | null;
+  /** The key the recorded instruments are locked to, Hz. */
+  recordingKeyHz: number | null;
 }
 
 export interface AudioEngineOptions {
@@ -82,7 +89,17 @@ export class AudioEngine {
   private createContext: () => AudioContext;
   private starting: Promise<void> | null = null;
   private library: LibraryPlayer | null = null;
+  private keyAlphaHz: number | null = null;
   private bands: NonNullable<SynthControl['bands']> | null = null;
+  private cycle = new ReinforceCycle();
+  private stimulusSink: ((rec: StimulusRecord) => void) | null = null;
+  /** From the newest slow frame: its time, whether a beat touched it, and each state's own rhythm from untouched frames. */
+  private slowT: number | null = null;
+  private slowTagged = false;
+  private cleanRate: Record<ReinforceState, number | null> = perState(() => null);
+  private reinforcePrefer: ReinforceState | null = null;
+  private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
+  private reinforceHold = false;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -102,6 +119,11 @@ export class AudioEngine {
    * in frame time also triggers it automatically (settings.sessionJumpS).
    */
   reset(): void {
+    this.closeBeat();
+    this.cycle.reset();
+    this.slowT = null;
+    this.slowTagged = false;
+    this.cleanRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
     this.feedbackBinder.reset();
@@ -145,6 +167,7 @@ export class AudioEngine {
       };
       node.connect(ctx.destination);
       this.library = makeLibrary(ctx, this.settings);
+      this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
@@ -170,11 +193,110 @@ export class AudioEngine {
     const band = (v: number | null | undefined) => (v === null || v === undefined ? { presence: 0, strength: 0 } : { presence: 1, strength: v });
     const states = status.states ? { ...status.states, delta: band(b?.delta), beta: band(b?.beta), gamma: band(b?.gamma) } : null;
     lib.update(states, status.bed.rootHz, gain, open === 1);
+    this.driveReinforce(lib, open === 1 && gain > 0 && states !== null);
+  }
+
+  /**
+   * Reinforce (spec 16): the cycle decides from what was measured; the engine and the recording are
+   * told of every change before the sound makes it.
+   */
+  private driveReinforce(lib: LibraryPlayer, live: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const rf = this.settings.reinforce;
+    // A two-ear beat needs each ear to get its own channel: not on speakers, and not through the scene's placed seats.
+    const twoEarsLost = this.settings.eye.output === 'speakers' || this.settings.eye.on;
+    const st = (k: ReinforceState) => ({ ...lib.reinforceState(k), rateHz: this.cleanRate[k] });
+    const out = this.cycle.step({
+      now: ctx.currentTime,
+      frameT: this.slowT,
+      tagged: this.slowTagged,
+      live: live && this.stimulusSink !== null,
+      settings: { ...rf, enabled: rf.enabled && !this.reinforceHold, method: rf.method === 'binaural' && twoEarsLost ? 'monaural' : rf.method },
+      states: perState(st),
+      prefer: this.reinforcePrefer,
+    });
+    for (const rec of out.records) this.stimulusSink?.(rec);
+    lib.setBeat(out.beat, rf.enabled ? REINFORCE_STATES : []);
+    this.reinforceNow = { phase: out.phase, beat: out.beat };
+  }
+
+  /** A beat still open is closed in the engine's record before the sound goes. */
+  private closeBeat(): void {
+    const rec = this.cycle.close();
+    if (rec) this.stimulusSink?.(rec);
+    this.library?.setBeat(null);
+    this.reinforceNow = { phase: 'idle', beat: null };
+  }
+
+  /**
+   * Where Reinforce records go: the engine (which tags the frames a beat touches) and the session's
+   * recording. Without a sink no beat ever plays.
+   */
+  onStimulus(sink: ((rec: StimulusRecord) => void) | null): void {
+    this.stimulusSink = sink;
+  }
+
+  /** Where the Reinforce cycle stands now, and the beat being played, if any (the mixer shows it). */
+  getReinforce(): AudioDebug['reinforce'] {
+    return this.reinforceNow;
+  }
+
+  /**
+   * No beat while a reference is being taken (the calibration minute, a baseline block): a beat there
+   * would become part of what later scores are judged against. A beat already playing fades out.
+   */
+  setReinforceHold(hold: boolean): void {
+    this.reinforceHold = hold;
+  }
+
+  /** The state this session trains: it gets the beat before any other held state. */
+  setReinforcePrefer(state: string | null): void {
+    this.reinforcePrefer = isReinforceState(state) ? state : null;
+  }
+
+  /** The cycle's numbers from the engine's parameter table (spec 14). */
+  setReinforceParams(p: ReinforceParams): void {
+    this.cycle.setParams(p);
+  }
+
+  private noteSlow(f: SlowFrame): void {
+    this.slowT = f.t;
+    this.slowTagged = f.stimulus !== undefined && f.stimulus !== null;
+    if (this.slowTagged) return;
+    const good = (t: SlowFrame['tracks'][number]) => (t.state === 'confirmed' || t.state === 'fading') && !t.at_stimulus && !t.low_confidence;
+    const height = (t: SlowFrame['tracks'][number]) => t.height_db.v ?? -Infinity;
+    const max = this.cycle.maxRateHz;
+    for (const k of REINFORCE_STATES) {
+      // A band's beat follows its strongest confirmed rhythm. A cascade's follows its strongest member
+      // slow enough to play: one beat at a time, and it is that member's own measured rate.
+      const pool = k === 'phi' || k === 'octave' ? f.tracks.filter((t) => f.cascades[k].tracks.includes(t.id)) : f.tracks.filter((t) => t.band === k);
+      const tr = pool.filter((t) => good(t) && (t.freq_integrated.v ?? t.freq.v ?? Infinity) <= max).sort((a, b) => height(b) - height(a))[0];
+      const v = tr ? (tr.freq_integrated.v ?? tr.freq.v) : null;
+      this.cleanRate[k] = v !== null && Number.isFinite(v) ? v : null;
+    }
   }
 
   /** Hear a library sound for a few seconds while choosing it. Needs a running engine. */
   previewLibrarySound(id: string, seconds?: number): void {
     this.library?.previewSound(id, seconds);
+  }
+  /** The person's calibrated alpha frequency (null when never calibrated): the key of the recorded instruments. */
+  setKeyAlphaHz(hz: number | null): void {
+    this.keyAlphaHz = hz;
+    this.library?.setKeyAlphaHz(hz);
+  }
+  /** Headset motion samples (g, degrees per second), for head tracking in the Eye of the storm scene. */
+  handleMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    this.library?.headMotion(acc, gyro);
+  }
+  /** Hear the Eye of the storm scene walk from storm to open eye. Needs a running engine. */
+  previewEye(on: boolean): void {
+    if (on) this.library?.previewEye();
+    else this.library?.stopEyePreview();
+  }
+  eyePreviewing(): boolean {
+    return this.library?.eyePreviewing() ?? false;
   }
   stopLibraryPreview(): void {
     this.library?.stopPreview();
@@ -212,6 +334,8 @@ export class AudioEngine {
 
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
+    if (frame.kind === 'slow') this.noteSlow(frame);
+    if (frame.kind === 'heart') this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
     const out = this.binder.handleFrame(frame, this.coreNow());
     this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
@@ -226,6 +350,7 @@ export class AudioEngine {
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
     this.library?.setSounds(this.settings.stateSounds);
+    this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
   }
 
@@ -322,6 +447,7 @@ export class AudioEngine {
     this.ctx = null;
     this.status = null;
     this.coreOffset = Infinity;
+    this.closeBeat();
     const lib = this.library;
     this.library = null;
     if (!node || !ctx) return;
@@ -375,6 +501,9 @@ export class AudioEngine {
       feedback: this.feedbackBinder.traceAll(),
       skippedEvents: this.feedbackBinder.skippedEvents,
       library: this.library?.debug() ?? [],
+      reinforce: this.reinforceNow,
+      eye: this.library?.eyeDebug() ?? null,
+      recordingKeyHz: this.library?.recordingKeyHz() ?? null,
     };
   }
 
@@ -395,6 +524,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
     lib.setSounds(settings.stateSounds);
+    lib.setEye(settings.eye);
     return lib;
   } catch {
     return null;

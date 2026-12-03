@@ -1,6 +1,6 @@
 export {
   RESULTS_SCHEMA,
-  type SessionResults, type Reflection, type MindResults, type HeartResults, type BodyResults, type BreathResults, type AlignmentResults, type ProgressTotals, type FocusResults, type Spo2Results,
+  type SessionResults, type Reflection, type MindResults, type HeartResults, type BodyResults, type BreathResults, type AlignmentResults, type ProgressTotals, type FocusResults, type Spo2Results, type TargetResults,
 } from './types';
 export {
   HARMONY_BANDS, ResultsCollector, buildSessionResults, withHistory, makeReflection, reflectionLabel, normalizeResults, totalsOf,

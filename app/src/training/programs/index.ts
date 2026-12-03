@@ -55,9 +55,7 @@ export function getProgram(id: string): Program | undefined {
 export const NOT_OFFERED: { target: string; reason: string }[] = [
   { target: 'frontal_midline_theta', reason: 'Focus-related theta sits at the top-centre of the forehead (Fz); the forehead sensors here mostly pick up eye movement in that range.' },
   { target: 'upper_alpha', reason: 'Calm-focus upper-alpha practice needs an upper-alpha band measurement that the engine does not provide yet.' },
-  { target: 'waking_delta', reason: 'Held until a real recording shows 2 to 4 Hz at the ear sensors does not follow slow eye rolls.' },
-  { target: 'gamma', reason: 'Held until confirmed 30 to 45 Hz peaks are seen on real heads with the jaw quiet.' },
-  { target: 'entrainment', reason: 'Binaural, monaural and isochronic stimulation are not part of this app; they arrive later with EarthSync.' },
+  { target: 'entrainment', reason: 'No program trains with binaural, monaural or isochronic stimulation. Reinforce in the sound mixer is a separate option that only joins a state you already hold.' },
 ];
 
 export { BETA_FOCUS, DELTA_DEEP_REST, GAMMA_CLARITY, LOW_BETA_FOCUS, QUICK_CALM };

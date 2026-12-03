@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  availablePrograms, getProgram, getStrategy, instantiateProgram, LADDER, planDiscoverySession, PROGRAMS, strategiesFor,
+  getProgram, getStrategy, instantiateProgram, LADDER, planDiscoverySession, PROGRAMS, strategiesFor,
   type Posture, type Program, type UserProfile, type VarValue, type VariableSpec,
 } from '../../training';
 import { Badge, Button, Card, Field, Note, PageHeader } from '../components/kit';
@@ -8,7 +8,6 @@ import { fmtDuration } from '../measured';
 import { useController, useProfile, useProfileInfo, useSettings } from '../state/app';
 import { bpmOf, getPattern, hasHold } from '../../heart-training';
 import { heartTrainingSettings } from '../../storage';
-import { NEEDS_IAF_TEXT, needsIaf } from '../session/child';
 import type { AgeGroup } from '../../storage';
 import { useStarter } from '../state/start';
 
@@ -16,26 +15,35 @@ const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] 
   { title: 'Getting started', blurb: 'Teach the app your signals and find what suits you.', families: ['calibration', 'profiling'] },
   { title: 'Calm and stillness', blurb: 'Quieten the body and raise calm alpha.', families: ['stillness', 'alpha'] },
   { title: 'Deeper states', blurb: 'Slower rhythms, drowsy and dreamlike states.', families: ['theta', 'alpha_theta', 'sleep_onset'] },
-  { title: 'Every band', blurb: 'Your own low beta and bright beta, each behind gates that keep muscle and movement out.', families: ['beta'] },
+  { title: 'Focus and gamma', blurb: 'Your own low beta, bright beta and gamma, each behind gates that keep muscle and movement out.', families: ['beta', 'gamma'] },
   { title: 'Alignment', blurb: 'Golden ratio, octave and left-right balance. Always shown with the chance level.', families: ['alignment', 'hemisphere', 'asymmetry'] },
   { title: 'Daily checks', blurb: 'Morning readiness, the vagal brake test and the heartbeat counting trainer. Measured with the headset\'s pulse sensor.', families: ['assessment'] },
   { title: 'Heart', blurb: 'Breathing rate, heart rhythm, coherence and variability.', families: ['heart', 'brain_heart'] },
   { title: 'Feelings, signatures and anchors', blurb: 'Personal states, learned from your own marked blocks.', families: ['emotion', 'signature', 'anchor'] },
 ];
 
-export function lockedReason(p: Program, profile: UserProfile | null, ageGroup: AgeGroup | null = null): string | null {
-  if (!profile) return 'Set up a profile first.';
-  if (availablePrograms(profile).includes(p.id)) return needsIaf(p, ageGroup, profile) ? NEEDS_IAF_TEXT : null;
-  if ((p.unlock?.excludeIf ?? []).some((f) => profile.safety[f])) return 'Not offered, because of the safety answers you gave.';
-  if (p.unlock?.afterProgram) {
-    const prev = getProgram(p.unlock.afterProgram);
-    const lvl = profile.programs[p.unlock.afterProgram]?.level ?? 0;
-    if (lvl < (p.unlock.level ?? 1)) return `Unlocks after ${prev?.name ?? p.unlock.afterProgram} (level ${p.unlock.level ?? 1}).`;
-  }
-  if (p.requires.signature && !profile.signatures.some((s) => s.status === 'reliable')) return 'Needs a reliable personal signature first (see Anchors).';
-  if (p.requires.anchor && !profile.anchors.some((a) => !a.retired)) return 'Needs a sound anchor first (see Anchors).';
-  if (needsIaf(p, ageGroup, profile)) return NEEDS_IAF_TEXT;
-  return 'Not available yet.';
+export function lockedReason(_p: Program, profile: UserProfile | null, _ageGroup: AgeGroup | null = null): string | null {
+  // Nothing is locked. Only a missing profile stops a start, and the first run always makes one.
+  return profile ? null : 'Set up a profile first.';
+}
+
+/**
+ * The step a program begins with when it works on something the person has not made yet: Signature
+ * Practice and the anchor programs need a personal signature (and an anchor). They open anyway; the
+ * start button runs the step that makes it, and the page shows the path.
+ */
+export function firstStep(p: Program, profile: UserProfile | null): { programId: string; label: string; path: string[] } | null {
+  if (!profile) return null;
+  const hasSig = profile.signatures.some((s) => s.status === 'reliable');
+  const hasAnchor = profile.anchors.some((a) => !a.retired);
+  const path = [
+    'Record your feeling: Emotional State Practice teaches the app what your feeling looks like in your measurements. A few sessions make the signature reliable.',
+    ...(p.requires.anchor ? ['Pick your anchor sound in Personal anchors once the signature is reliable.'] : []),
+    `Then ${p.name} runs on it.`,
+  ];
+  if (p.requires.signature && !hasSig) return { programId: 'emotional_state_practice', label: 'Start step 1: record your feeling', path };
+  if (p.requires.anchor && !hasAnchor) return { programId: '', label: 'Make your anchor sound', path: path.slice(1) };
+  return null;
 }
 
 function ProgramCard({ p, profile, ageGroup, strap }: { p: Program; profile: UserProfile | null; ageGroup: AgeGroup | null; strap: boolean }) {
@@ -51,7 +59,7 @@ function ProgramCard({ p, profile, ageGroup, strap }: { p: Program; profile: Use
       <div className="tag-row">
         {p.requires.eeg ? <Badge>Headset</Badge> : null}
         {strap && p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : null}
-        {locked ? <Badge tone="warn">{locked}</Badge> : null}
+        {locked ? <Badge tone="warn">{locked}</Badge> : firstStep(p, profile) ? <Badge>Starts by recording your feeling</Badge> : null}
       </div>
     </section>
   );
@@ -178,6 +186,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
     );
   }
   const locked = lockedReason(program, profile, info.ageGroup);
+  const step = firstStep(program, profile);
   const usesUserChoice = JSON.stringify(program.blocks).includes('"user_choice"');
   const stateId = program.state.replace(/\$\{(\w+)\}/g, (_m, n: string) => String(merged[n] ?? ''));
   const strategyOptions = strategiesFor(stateId);
@@ -197,8 +206,9 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
     setError(null);
     try {
       const sh = Number(sleepHours);
+      if (step && !step.programId) { navigate('signatures'); return; }
       await begin({ kind: 'program', req: {
-        programId: program.id,
+        programId: step?.programId || program.id,
         values,
         level: program.ladder ? currentLevel : undefined,
         userStrategy: strategy || undefined,
@@ -223,6 +233,12 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
         {plannedS !== null ? <Badge>About {fmtDuration(plannedS)}</Badge> : null}
       </div>
       {locked ? <Note tone="warn">{locked}</Note> : null}
+      {step ? (
+        <Card>
+          <h2>Your path</h2>
+          <ol className="stack">{step.path.map((x) => <li key={x}>{x}</li>)}</ol>
+        </Card>
+      ) : null}
 
       <Card>
         <h2 data-info={['Before you start:', ...program.safetyNotes, ...program.contraindications, ...cautions].join(' ')}>What it is</h2>
@@ -295,7 +311,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       {error ? <Note tone="bad">{error}</Note> : null}
       {blocker ? <p className="dim" role="status">{blocker}</p> : null}
       <Button variant="primary" size="big" block disabled={!!blocker || busy} onClick={start}>
-        {busy ? 'Starting' : 'Start this program'}
+        {busy ? 'Starting' : step ? step.label : 'Start this program'}
       </Button>
     </div>
   );

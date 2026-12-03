@@ -7,8 +7,7 @@
  *  delta      2 to 4 Hz at the ear sensors, lying down, head still, no blink or eye movement
  *  low beta   IAF+3 to IAF+6 Hz (13 to 16 Hz with no IAF), head still, muscle within 3 dB
  *  beta       15 to 20 Hz, head still, muscle within 2 dB, a silent visual task
- *  gamma      a confirmed 30 to 45 Hz peak, head still, muscle within 3 dB (held out: experimental)
- *  (delta is held out too until a recording with slow eye rolls shows it does not respond)
+ *  gamma      a confirmed 30 to 45 Hz peak, head still, muscle within 3 dB
  * The evidence notes live in each program's `evidence` (shown only in Learn).
  */
 
@@ -76,7 +75,6 @@ export const LOW_BETA_FOCUS: Program = program({
   evidence: { grade: 'B-C', summary: 'Training 12 to 15 Hz (the SMR range) is among the best-studied neurofeedback protocols, usually recorded over the motor strip at the top of the head. This headset reads the same frequencies at the ears instead.', sources: ['Sterman 2000', 'Gruzelier 2014'] },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
-  unlock: { afterProgram: 'stillness_soft_landing', level: 1 },
   targets: [{ id: 'low_beta', label: 'Low beta, alpha + 3 to + 6 Hz (13 to 16 Hz with no alpha set)', source: 'field', field: BAND_FIELDS.lowBeta, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
   rewardTauS: { var: 'reward_tau_s' },
@@ -110,7 +108,6 @@ export const BETA_FOCUS: Program = program({
   evidence: { grade: 'C', summary: 'Beta rises with alertness and mental effort. At these sensors it is easily contaminated by muscle tension, so a strict muscle gate applies.', sources: ['Research brief R2.2', 'Engel and Fries 2010'] },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
-  unlock: { afterProgram: 'stillness_soft_landing', level: 1 },
   targets: [{ id: 'beta', label: 'Beta', source: 'field', field: BAND_FIELDS.beta, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
   rewardTauS: { var: 'reward_tau_s' },
@@ -144,7 +141,6 @@ export const GAMMA_CLARITY: Program = program({
   evidence: { grade: 'C-D', summary: 'Long-term meditators show raised gamma during open, compassionate awareness. At ear and forehead sensors gamma is dominated by muscle, so only gamma with muscle held at baseline is rewarded.', sources: ['Lutz et al. 2004', 'Whitham et al. 2007'] },
   experimental: true,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
-  unlock: { afterProgram: 'stillness_soft_landing', level: 2 },
   targets: [{ id: 'gamma', label: 'Gamma', source: 'field', field: BAND_FIELDS.gamma, direction: 'up', weight: 1, threshold: { initial: { rule: 'baseline_quantile', q: 0.3 }, adapt: { enabled: true, band: 'level' }, spanSd: 1 } }],
   combine: 'all',
   rewardTauS: { var: 'reward_tau_s' },
@@ -169,8 +165,9 @@ export const GAMMA_CLARITY: Program = program({
 
 export const BAND_PROGRAMS: Program[] = [DELTA_DEEP_REST, LOW_BETA_FOCUS, BETA_FOCUS, GAMMA_CLARITY];
 /**
- * The band trainers offered now. Delta and gamma are held out until real recordings prove them
- * (signal architect, 2 Dec 2026): 2 to 4 Hz responds to slow eye rolls and the bend of the
- * background fit, and gamma needs a confirmed peak, which ear sensors rarely show.
+ * Every band trainer is offered. Delta and gamma reward only behind their gates: delta needs a
+ * still head and quiet eyes (slow eye rolls imitate 2 to 4 Hz), and gamma rewards only a
+ * confirmed 30 to 45 Hz peak with the jaw quiet, so on most heads it stays silent until one is
+ * really there (measured or null, rule 1).
  */
-export const OFFERED_BAND_PROGRAMS: Program[] = [LOW_BETA_FOCUS, BETA_FOCUS];
+export const OFFERED_BAND_PROGRAMS: Program[] = BAND_PROGRAMS;
