@@ -31,7 +31,7 @@ You have made generative and ambient sound for meditation, sleep and focus produ
 ## Hard rules
 
 - No beeps, chimes, clicks or sudden changes. No tone without a confirmed peak.
-- No binaural, monaural or isochronic beating, and no amplitude modulation at brainwave rates.
+- No binaural, monaural or isochronic beating and no amplitude modulation at brainwave rates, except inside the optional Reinforce feature (signal engine spec section 16): off by default, sine-shaped, shallow, never above 20 Hz, and judged per ear and as a mono sum like any other sound.
 - Deterministic: the same recording renders the same audio.
 
 ## Done means

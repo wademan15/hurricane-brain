@@ -213,8 +213,10 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0x1eef02b2d15d745b
-- digest(7, 150) = 0x38d57d70376ebe46
+- digest(7, 45) = 0x32720dd32868cb47
+- digest(7, 150) = 0x04d65faa256a746e
+
+Regenerated 3 December 2026 when the Reinforce parameters (spec 16) met the harmony build. Only `param_id` differs from the harmony digests below (0x1eef02b2d15d745b and 0x38d57d70376ebe46): with no stimulus record a session serializes exactly as before.
 
 Regenerated when the harmony block (spec 8.7) joined the slow frame. With `harmony` removed
 from every frame, the 150 s self-check session differs from the build before it only in

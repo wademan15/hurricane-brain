@@ -12,6 +12,7 @@ export type ToWorker =
   | { op: 'ppg'; seq: number; t: number; x: Float32Array }
   | { op: 'rr'; seq: number; t: number; x: Float32Array }
   | { op: 'marker'; seq: number; json: string }
+  | { op: 'stimulus'; seq: number; json: string }
   | { op: 'pacer'; bpm: number | null }
   | { op: 'iaf'; hz: number | null }
   | { op: 'baseline'; t0: number; t1: number }

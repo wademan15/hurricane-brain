@@ -38,6 +38,7 @@ pub enum EngineError {
     NoEeg,
     BadStream(String),
     BadParams(String),
+    BadStimulus(String),
 }
 
 impl core::fmt::Display for EngineError {
@@ -46,6 +47,7 @@ impl core::fmt::Display for EngineError {
             EngineError::NoEeg => write!(f, "no EEG stream described"),
             EngineError::BadStream(s) => write!(f, "bad stream description: {s}"),
             EngineError::BadParams(s) => write!(f, "bad parameters: {s}"),
+            EngineError::BadStimulus(s) => write!(f, "bad stimulus record: {s}"),
         }
     }
 }
@@ -382,6 +384,16 @@ pub struct Engine {
     iaf: Option<f64>,
     markers: VecDeque<Marker>,
     marker_log: Vec<Marker>,
+    /// Reinforcement beat (spec 16.3): records not yet reached, every record ever accepted,
+    /// the record in force, and when a beat last played with which method and rate.
+    stim_queue: VecDeque<StimulusRecord>,
+    stim_log: Vec<StimulusRecord>,
+    stim_now: Option<StimulusRecord>,
+    stim_last_on: Option<(f64, StimulusMethod, f64)>,
+    /// The tag of the slow frame being built.
+    stim_slow: Option<StimulusTag>,
+    /// True while the integrated statistics may still hold beat-on data: no state may start.
+    stim_entry_block: bool,
     out: Vec<Frame>,
     diag: Diagnostics,
     /// Alpha amplitude of the temporal signal, one entry per depth update (None: not clean).
@@ -549,6 +561,12 @@ impl Engine {
             iaf: None,
             markers: VecDeque::new(),
             marker_log: Vec::new(),
+            stim_queue: VecDeque::new(),
+            stim_log: Vec::new(),
+            stim_now: None,
+            stim_last_on: None,
+            stim_slow: None,
+            stim_entry_block: false,
             out: Vec::new(),
             diag: Diagnostics::default(),
             depth_env: VecDeque::new(),
@@ -601,6 +619,55 @@ impl Engine {
     pub fn push_marker(&mut self, mk: Marker) {
         self.marker_log.push(mk.clone());
         self.markers.push_back(mk);
+    }
+
+    /// Report a change of the reinforcement beat (spec 16.3). Records must arrive in time
+    /// order and before the samples of their time are pushed. A record with a rate outside
+    /// 0 to `reinforce_max_rate_hz`, a depth outside 0 to 1 or a time before the last
+    /// record's is refused and changes nothing.
+    pub fn push_stimulus(&mut self, rec: StimulusRecord) -> Result<(), EngineError> {
+        let bad = |s: &str| Err(EngineError::BadStimulus(s.to_string()));
+        if !(rec.t.is_finite() && rec.t >= 0.0) {
+            return bad("time");
+        }
+        if !(rec.depth.is_finite() && (0.0..=1.0).contains(&rec.depth)) {
+            return bad("depth outside 0 to 1");
+        }
+        if !(rec.rate_hz.is_finite() && rec.rate_hz > 0.0 && rec.rate_hz <= self.p.reinforce_max_rate_hz) {
+            return bad("rate outside the allowed range");
+        }
+        if self.stim_log.last().is_some_and(|l| rec.t < l.t) {
+            return bad("out of time order");
+        }
+        self.stim_log.push(rec.clone());
+        self.stim_queue.push_back(rec);
+        Ok(())
+    }
+
+    /// Every stimulus record accepted so far, in order (stored with the session).
+    pub fn stimulus_log(&self) -> &[StimulusRecord] {
+        &self.stim_log
+    }
+
+    /// Take in the records due by `t` and return the tag for a frame at `t` that stays
+    /// tagged `tail_s` after the beat stops.
+    fn stimulus_tag(&mut self, t: f64, tail_s: f64) -> Option<StimulusTag> {
+        while self.stim_queue.front().is_some_and(|r| r.t <= t) {
+            let r = self.stim_queue.pop_front().unwrap();
+            // The beat played up to this record's time if one was in force.
+            if let Some(prev) = &self.stim_now {
+                self.stim_last_on = Some((r.t, prev.method, prev.rate_hz));
+            }
+            self.stim_now = if r.depth > 0.0 { Some(r) } else { None };
+        }
+        if let Some(r) = &self.stim_now {
+            self.stim_last_on = Some((t, r.method, r.rate_hz));
+            return Some(StimulusTag { method: r.method, rate_hz: r.rate_hz, depth: r.depth, tail: false });
+        }
+        match self.stim_last_on {
+            Some((t_on, method, rate_hz)) if t - t_on < tail_s => Some(StimulusTag { method, rate_hz, depth: 0.0, tail: true }),
+            _ => None,
+        }
     }
 
     /// All frames produced since the last call, in the order they were produced
@@ -1281,7 +1348,8 @@ impl Engine {
         }
         let artifact = self.fast_block_gated;
         self.fast_block_gated = false;
-        self.out.push(Frame::Fast(FastFrame { kind: FastKind::Fast, schema: SCHEMA_VERSION, t, tracks, artifact }));
+        let stimulus = self.stimulus_tag(t, self.p.reinforce_fast_tail_s);
+        self.out.push(Frame::Fast(FastFrame { kind: FastKind::Fast, schema: SCHEMA_VERSION, t, tracks, artifact, stimulus }));
     }
 
     // -----------------------------------------------------------------------------
@@ -1588,6 +1656,10 @@ impl Engine {
         self.diag.slow_updates += 1;
         self.process_markers(t);
         let p = self.p.clone();
+        let slow_tail = if p.reinforce_tail_s > 0.0 { p.reinforce_tail_s } else { p.slow_window_s + p.reinforce_echo_decay_s };
+        self.stim_slow = self.stimulus_tag(t, slow_tail);
+        let block_s = if p.reinforce_entry_block_s > 0.0 { p.reinforce_entry_block_s } else { p.integration_s + slow_tail };
+        self.stim_entry_block = self.stim_last_on.is_some_and(|(t_on, _, _)| t - t_on < block_s);
         let nsites = self.sites.len();
         let mains = self.mains_list();
         let df = self.mt.df;
@@ -1805,6 +1877,7 @@ impl Engine {
             band_edges: edges,
             engine_version: ENGINE_VERSION.to_string(),
             param_id: self.param_id.clone(),
+            stimulus: self.stim_slow,
             harmony: Some(harmony_out),
         };
         let aperiodic = frame.spectra.iter().find(|s| s.site == "all").map(|s| s.bg_exponent).unwrap_or(Measured::null(Reason::NoData));
@@ -2970,7 +3043,16 @@ impl Engine {
             // start (an integrated statistic alone must not switch one on while the signal is lost),
             // and one that is on starts its exit dwell.
             let stat_now = if self.chans.iter().any(|c| c.usable) { stat.ok() } else { None };
-            self.states[ci].update_dwell(t, stat_now, enter, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
+            // A frame tagged by a reinforcement beat is no evidence for or against a state
+            // (spec 16.3): the state machine is held as it is and decides again from the
+            // first untagged frame.
+            // After the tag ends the integrated statistic still holds beat-on data for an
+            // integration time. Until that has passed a state may continue or end, but may
+            // not start: data touched by a beat can never switch a state on.
+            if self.stim_slow.is_none() {
+                let enter_now = if self.stim_entry_block { None } else { enter };
+                self.states[ci].update_dwell(t, stat_now, enter_now, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
+            }
             let sm = &self.states[ci];
             st.push(AlignedState {
                 target,
@@ -3188,6 +3270,10 @@ impl Engine {
                 })
                 .collect(),
             low_confidence: fref < p.low_confidence_below_hz,
+            at_stimulus: self.stim_slow.is_some_and(|s| {
+                let near = |f: f64| (fref - f).abs() <= p.reinforce_at_stimulus_hz;
+                near(s.rate_hz) || near(2.0 * s.rate_hz)
+            }),
         }
     }
 }

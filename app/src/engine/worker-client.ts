@@ -8,7 +8,7 @@
  * - There is no simulated implementation: if nothing is pushed, no frames arrive.
  */
 import type { EngineClient } from './client';
-import type { DepthFrame, EngineConfig, Frame, Marker, WaveFrame } from './frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, WaveFrame } from './frames';
 import type { FromWorker, ToWorker } from './protocol';
 
 /** Delivery statistics, for diagnostics and the end-to-end test. Not part of EngineClient. */
@@ -96,6 +96,10 @@ export class WorkerEngineClient implements EngineClient {
 
   pushMarker(marker: Marker): void {
     this.send({ op: 'marker', seq: this.stamp(), json: JSON.stringify(marker) });
+  }
+
+  pushStimulus(record: StimulusRecord): void {
+    this.send({ op: 'stimulus', seq: this.stamp(), json: JSON.stringify(record) });
   }
 
   setPacer(breathsPerMinute: number | null): void {

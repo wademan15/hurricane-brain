@@ -9,6 +9,7 @@ import { TRAINING_FALLBACK_SOUNDS } from '../train/states';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type SoundStateKey, type StateSoundId } from '../../audio/settings';
+import type { ReinforceSettings } from '../../audio/library/beat-cycle';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
@@ -34,6 +35,17 @@ const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState
   { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
   { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
   { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+];
+
+const REINFORCE_STYLES: { value: ReinforceSettings['method']; label: string }[] = [
+  { value: 'binaural', label: 'Headphones' },
+  { value: 'monaural', label: 'Speakers' },
+  { value: 'isochronic', label: 'Swell' },
+];
+const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'full', label: 'Full' },
 ];
 
 /** One row per state: its level and its sound, with the picker under the open row. Used in the session mixer and in Settings. */
@@ -187,6 +199,38 @@ export function SoundMixer(p: SoundMixerProps) {
     else au.stopLibraryPreview();
   }).current;
 
+  // Reinforce: what the cycle is doing now, read from the running sound (lit only while a beat really plays).
+  const [beat, setBeat] = useState<{ phase: 'idle' | 'on' | 'rest'; state: string | null; rateHz: number | null } | null>(null);
+  const reinforceOn = audio.reinforce.enabled;
+  useEffect(() => {
+    if (!reinforceOn) return;
+    const read = () => {
+      const r = controller.hasAudio() ? controller.getAudio().getReinforce?.() : null;
+      setBeat(r ? { phase: r.phase, state: r.beat && r.beat.env > 0 ? r.beat.state : null, rateHz: r.beat && r.beat.env > 0 ? r.beat.rateHz : null } : null);
+    };
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [reinforceOn, controller]);
+  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${beat.state === 'theta' ? 'Theta' : 'Alpha'} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
+  // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
+  const [eyeSample, setEyeSample] = useState(false);
+  const sampleEye = () => {
+    const au = controller.hasAudio() ? controller.getAudio() : null;
+    if (!au) return;
+    au.previewEye(!eyeSample);
+    setEyeSample(!eyeSample);
+  };
+  useEffect(() => {
+    if (!eyeSample) return;
+    const t = setInterval(() => {
+      const au = controller.hasAudio() ? controller.getAudio() : null;
+      if (!au || !au.eyePreviewing()) setEyeSample(false);
+    }, 500);
+    return () => clearInterval(t);
+  }, [eyeSample, controller]);
+  useEffect(() => () => { if (controller.hasAudio()) controller.getAudio().previewEye(false); }, [controller]);
+
   const type = p.sessionType ?? 'free';
   // The mode this session actually plays: the session's own, else the person's choice.
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
@@ -217,6 +261,48 @@ export function SoundMixer(p: SoundMixerProps) {
 
           <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence. A weather journey is the exception: rough weather while the state is away, clearing as you reach it.">
             <StateSoundList holding={p.holding} preview={preview} />
+          </Group>
+
+          <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
+            <div className="mix-ch eye">
+              <i className="mix-led none" aria-hidden="true" />
+              <span className="mix-name">Scene</span>
+              <Level label="Eye of the storm level" value={audio.eye.level} max={1} disabled={!audio.eye.on} onChange={(v) => settings.updateAudio({ eye: { level: v } })} />
+              <Switch label="Eye of the storm" on={audio.eye.on} onChange={(on) => settings.updateAudio({ eye: { on } })} />
+            </div>
+            <div className="mix-row stack">
+              <span>Listening on</span>
+              <Chips label="Listening on" value={audio.eye.output} options={[{ value: 'headphones', label: 'Headphones' }, { value: 'speakers', label: 'Speakers' }]} onChange={(v) => settings.updateAudio({ eye: { output: v } })} />
+            </div>
+            {audio.eye.output === 'headphones' ? (
+              <div className="mix-row" data-info="The storm stays put in the room as you turn your head. Uses the headset's motion sensor.">
+                <span>Follow my head</span>
+                <Switch label="Follow my head" on={audio.eye.headTracking} onChange={(on) => settings.updateAudio({ eye: { headTracking: on } })} />
+              </div>
+            ) : null}
+            <div className="mix-row">
+              <span>Sample</span>
+              <button type="button" className="btn small" aria-pressed={eyeSample} onClick={sampleEye}>{eyeSample ? 'Stop' : 'Hear it'}</button>
+            </div>
+          </Group>
+
+          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding alpha or theta in quiet, a soft beat at your own measured rhythm joins that state's sound. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+            <div className="mix-row toggle">
+              <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
+              <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />
+            </div>
+            {audio.reinforce.enabled ? (
+              <>
+                <div className="mix-row stack">
+                  <span>Style</span>
+                  <Chips label="Reinforce style" value={audio.reinforce.method} options={REINFORCE_STYLES} onChange={(v) => settings.updateAudio({ reinforce: { method: v } })} />
+                </div>
+                <div className="mix-row stack">
+                  <span>Strength</span>
+                  <Chips label="Reinforce strength" value={audio.reinforce.strength} options={REINFORCE_LEVELS} onChange={(v) => settings.updateAudio({ reinforce: { strength: v } })} />
+                </div>
+              </>
+            ) : null}
           </Group>
 
           {hasScape ? (

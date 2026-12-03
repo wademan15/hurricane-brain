@@ -8,8 +8,11 @@
  * Music voices share one chord clock and one key, the key being the measured alpha root, so any
  * set of states sounding together stays in harmony.
  */
-import { SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
-import { LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { type EyeSetting, SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
+import { EYE_PARAMS, LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { EyeScene, type EyeInput, eyeInput } from './eye.ts';
+import { BeatStage } from './beat-stage.ts';
+import type { CycleBeat, ReinforceState, StateInput } from './beat-cycle.ts';
 import { chordAt, foldPitch, seeded, transposeFor, writePhrase } from './phrases.ts';
 
 export interface StateStrength {
@@ -55,11 +58,21 @@ interface Slot {
   id: string;
   voice: Voice | null;
   out: GainNode;
+  /** The plain path to the master; closed while the sound sits in the Eye of the storm circle. */
+  direct: GainNode;
+  /** Its place in the circle, once the scene has been switched on. */
+  seat: GainNode | null;
   held: boolean;
   level: number;
   leftAt: number;
   running: boolean;
   setting: StateSoundSetting;
+  /** The state itself is measured as there (whatever the sound does with that). */
+  stateOn: boolean;
+  /** What feeds the plain path and the scene's seat: the voice's own output, or the beat stage once there is one. */
+  post: AudioNode;
+  /** The Reinforce beat stage, made the first time a beat is asked of this state. */
+  stage: BeatStage | null;
 }
 
 export class LibraryPlayer {
@@ -76,6 +89,13 @@ export class LibraryPlayer {
   private rootHz: number = P.defaultRootHz;
   private opts: LibraryPlayerOptions;
   private disposed = false;
+  private eye: EyeScene | null = null;
+  private eyeSet: EyeSetting = { on: false, output: 'headphones', level: 0.8, headTracking: true };
+  /** The key the recordings play in: the calibrated alpha note, else the root as it stood when the first recording sounded. Never moves within a session. */
+  private keyHz: number | null = null;
+  private heldKeyHz: number | null = null;
+  private eyePreviewFrom = -Infinity;
+  private eyePreviewUntil = -Infinity;
 
   constructor(ctx: BaseAudioContext, dest: AudioNode, opts: LibraryPlayerOptions) {
     this.ctx = ctx;
@@ -104,8 +124,9 @@ export class LibraryPlayer {
   private makeSlot(key: Slot['key']): Slot {
     const out = this.ctx.createGain();
     out.gain.value = 0;
-    out.connect(this.master);
-    return { key, id: 'none', voice: null, out, held: false, level: 0, leftAt: -Infinity, running: false, setting: { sound: 'none', level: 1, invert: false } };
+    const direct = this.ctx.createGain();
+    out.connect(direct).connect(this.master);
+    return { key, id: 'none', voice: null, out, post: out, direct, seat: null, held: false, level: 0, leftAt: -Infinity, running: false, setting: { sound: 'none', level: 1, invert: false }, stateOn: false, stage: null };
   }
 
   /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
@@ -114,6 +135,65 @@ export class LibraryPlayer {
       if (slot.key === 'preview') continue;
       slot.setting = s[slot.key];
     }
+  }
+
+  /** The optional Eye of the storm scene: on or off, headphones or speakers, and its level. */
+  setEye(e: EyeSetting): void {
+    this.eyeSet = e;
+    this.eye?.setOutput(e.output);
+    this.eye?.setHeadTracking(e.headTracking);
+  }
+  /** The person's calibrated alpha frequency, Hz (null when never calibrated). Recorded instruments and chimes are tuned to it once, not to the live rhythm. */
+  setKeyAlphaHz(hz: number | null): void {
+    this.keyHz = hz !== null && hz > 4 && hz < 16 ? hz * 16 : null;
+  }
+  /** Measured breath and head motion, for the Eye of the storm scene. */
+  setBreath(phase: number | null, rsaBpm: number | null): void {
+    this.eye?.setBreath(phase, rsaBpm);
+  }
+  headMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
+    this.eye?.headMotion(acc, gyro);
+  }
+  /** Hear the scene walk from storm to open eye and back (the mixer's play button). Not a measurement: used only while choosing. */
+  previewEye(): void {
+    if (this.disposed) return;
+    this.eyePreviewFrom = this.ctx.currentTime;
+    this.eyePreviewUntil = this.eyePreviewFrom + EYE_PARAMS.previewS;
+  }
+  stopEyePreview(): void {
+    this.eyePreviewUntil = -Infinity;
+  }
+  eyePreviewing(): boolean {
+    return this.ctx.currentTime < this.eyePreviewUntil;
+  }
+
+  private driveEye(states: LibraryStates | null, live: boolean, now: number): void {
+    const set = this.eyeSet;
+    const sampling = now < this.eyePreviewUntil;
+    if (!this.eye && (set.on || sampling)) {
+      this.eye = new EyeScene({ ctx: this.ctx, out: this.master, room: this.room, load: (f) => this.load(f), seed: this.seed });
+      this.eye.setOutput(set.output);
+      this.eye.setHeadTracking(set.headTracking);
+    }
+    if (!this.eye) return;
+    let input: EyeInput | null = set.on && live && states ? eyeInput(states) : null;
+    if (sampling) {
+      // The sample opens the eye over its first half, holds it, and lets the storm back in at the end.
+      const t = (now - this.eyePreviewFrom) / EYE_PARAMS.previewS;
+      const lock = t < 0.1 ? 0 : t < 0.8 ? 1 : 0;
+      input = { lock, shear: 0, octave: 0, floor: 0, canopy: lock, turn: 1 };
+    }
+    this.eye.update(now, input, this.rootHz, sampling ? Math.max(0.4, set.level) : set.on ? set.level : 0);
+    // The chosen state sounds take their places in the circle while the scene is on.
+    this.slots.forEach((slot, i) => {
+      if (set.on && !slot.seat) {
+        slot.seat = this.eye!.seat(i);
+        slot.seat.gain.value = 0;
+        slot.post.connect(slot.seat);
+      }
+      slot.direct.gain.setTargetAtTime(set.on ? 0 : 1, now, 0.4);
+      slot.seat?.gain.setTargetAtTime(set.on ? 1 : 0, now, 0.4);
+    });
   }
 
   /**
@@ -125,11 +205,14 @@ export class LibraryPlayer {
     const now = this.ctx.currentTime;
     if (rootHz !== null && rootHz > 20) this.rootHz = rootHz;
     this.master.gain.setTargetAtTime(Math.max(0, gain) * P.level, now, 0.2);
+    this.driveEye(states, live, now);
     for (const slot of this.slots) {
       const key = slot.key as SoundStateKey;
       const set = slot.setting;
       const st = states?.[key];
       const v = st ? (set.invert ? Math.max(0, st.presence - st.strength) : st.strength) : 0;
+      const raw = st ? st.strength : 0;
+      slot.stateOn = slot.stateOn ? raw >= P.offAt : raw >= P.onAt;
       if (librarySound(set.sound)?.category === 'journey') {
         // A journey sounds for as long as the session is measuring: rough weather is the state being away.
         this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.min(1, v / P.journeyFullAt));
@@ -176,12 +259,54 @@ export class LibraryPlayer {
     if (!slot.held && was) slot.leftAt = now;
     if (slot.running) {
       slot.voice.depth?.(now, depth);
-      slot.voice.tick(now, this.rootHz, slot.held);
+      // Pure tones glide with the live alpha root. Recordings keep one key for the whole session:
+      // moving a recording's pitch with a wandering rhythm makes it warble.
+      const live = slot.voice.sound.category === 'tone';
+      if (!live && slot.held) this.heldKeyHz ??= this.rootHz;
+      slot.voice.tick(now, live ? this.rootHz : (this.keyHz ?? this.heldKeyHz ?? this.rootHz), slot.held);
       if (!slot.held && now - slot.leftAt > P.tailS) {
         slot.voice.shutdown();
         slot.running = false;
         slot.level = 0;
       }
+    }
+  }
+
+  /**
+   * Reinforce: what the cycle needs to know about a state's sound. `held` is true only while the
+   * state is measured as there and its own chosen sound is sounding for it.
+   */
+  reinforceState(key: ReinforceState): StateInput {
+    const slot = this.slots.find((s) => s.key === key);
+    const sound = slot ? librarySound(slot.id) : null;
+    if (!slot || !sound || slot.voice === null || !slot.voice.loaded || slot.setting.invert || slot.id !== slot.setting.sound) return { held: false, rateHz: null, swellOnly: false };
+    const swellOnly = sound.category === 'nature' || sound.category === 'journey';
+    return { held: slot.stateOn && slot.held && slot.running, rateHz: null, swellOnly };
+  }
+
+  /** Reinforce: lay this beat into its state's sound now (about ten times a second), or none. */
+  setBeat(beat: CycleBeat | null): void {
+    if (this.disposed) return;
+    const now = this.ctx.currentTime;
+    for (const slot of this.slots) {
+      if (beat === null || slot.key !== beat.state) {
+        slot.stage?.drive(now, null);
+        continue;
+      }
+      if (slot.stage === null) {
+        // Below any beat the stage passes the sound through as it is, so it can be put in while the sound plays.
+        const stage = new BeatStage(this.ctx);
+        slot.out.disconnect(slot.direct);
+        if (slot.seat) slot.out.disconnect(slot.seat);
+        slot.out.connect(stage.input);
+        stage.output.connect(slot.direct);
+        if (slot.seat) stage.output.connect(slot.seat);
+        slot.post = stage.output;
+        slot.stage = stage;
+      }
+      const sound = librarySound(slot.id);
+      const toneHz = sound?.category === 'tone' ? (sound.fixedHz ?? this.rootHz * 2) * Math.min(...sound.partials.map(([m]) => m)) : undefined;
+      slot.stage.drive(now, { method: beat.method, rateHz: beat.rateHz, strength: beat.strength, env: beat.env, toneHz });
     }
   }
 
@@ -208,6 +333,14 @@ export class LibraryPlayer {
     return this.preview.id !== 'none' && this.ctx.currentTime < this.previewUntil ? this.preview.id : null;
   }
 
+  /** The key the recordings are playing in, Hz (null before any has sounded and with no calibration). */
+  recordingKeyHz(): number | null {
+    return this.keyHz ?? this.heldKeyHz;
+  }
+  eyeDebug(): ReturnType<EyeScene['debug']> | null {
+    return this.eye?.debug() ?? null;
+  }
+
   debug(): LibraryVoiceDebug[] {
     return [...this.slots, this.preview]
       .filter((s) => s.voice !== null)
@@ -216,7 +349,11 @@ export class LibraryPlayer {
 
   dispose(): void {
     this.disposed = true;
-    for (const s of [...this.slots, this.preview]) s.voice?.shutdown();
+    for (const s of [...this.slots, this.preview]) {
+      s.voice?.shutdown();
+      s.stage?.dispose();
+    }
+    this.eye?.dispose();
     try {
       this.master.disconnect();
     } catch {

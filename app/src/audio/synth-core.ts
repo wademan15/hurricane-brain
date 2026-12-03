@@ -26,7 +26,8 @@
  *  f. Space (space.ts): one static late tail shared by every layer, at a low level.
  *  g. Per-layer gains, master gain, a peak leveller and a soft clipper under an absolute ceiling.
  *
- * No binaural, monaural or isochronic entrainment: both output channels carry the same dry signal,
+ * No binaural, monaural or isochronic beat is made here (the optional Reinforce beat lives in
+ * library/beat-stage.ts): both output channels carry the same dry signal,
  * the only left/right difference is the decorrelated tail of the static space, and nothing is
  * amplitude-modulated at a brainwave rate.
  */

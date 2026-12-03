@@ -24,7 +24,8 @@ import {
   type BluetoothLike, type ConnectionState, type DeviceInput, type DeviceSource, type LinkConfig, type LinkInfo, type ParsedRecording, type StatusEvent,
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
-import type { DepthFrame, EngineConfig, Frame, Marker, StreamDescription, WaveFrame } from '../../engine/frames';
+import type { DepthFrame, EngineConfig, Frame, Marker, StimulusRecord, StreamDescription, WaveFrame } from '../../engine/frames';
+import { reinforceParams } from '../../audio/library/beat-cycle.ts';
 import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
@@ -251,6 +252,8 @@ interface ActiveSession {
   programName: string;
   sampler: KeyRowSampler;
   cascades: CascadeLogger;
+  /** A Reinforce beat played at some point in this session. */
+  reinforced?: boolean;
   /** Depth readings of this session (once a second, on their own channel). */
   depth: DepthSession;
   sentMarkers: Set<string>;
@@ -276,7 +279,20 @@ export type EngineCall =
   | { op: 'calibration'; t0: number; t1: number }
   | { op: 'baseline'; t0: number; t1: number }
   | { op: 'pacer_pattern'; pattern: [number, number, number, number] | null }
-  | { op: 'optics_effort'; effort: boolean | null };
+  | { op: 'optics_effort'; effort: boolean | null }
+  /** A change of the Reinforce beat (spec 16.3): the engine tags the frames it touches. */
+  | { op: 'stimulus'; record: StimulusRecord };
+
+/**
+ * The frame as scores, bests, baselines and training may see it (spec 16.3, rule 6). A frame the
+ * Reinforce beat touched is tagged by the engine: its slow frame is withheld (to every score it is
+ * a gap, like a dropped packet), and its fast frame counts as an artifact, which no reward or
+ * threshold reads. Heart frames carry no brain measure and pass.
+ */
+export function forScoring(f: Frame): Frame | null {
+  if (f.kind === 'heart' || !f.stimulus) return f;
+  return f.kind === 'fast' ? { ...f, artifact: true } : null;
+}
 
 export function applyEngineCall(en: EngineClient, c: EngineCall): void {
   switch (c.op) {
@@ -284,6 +300,7 @@ export function applyEngineCall(en: EngineClient, c: EngineCall): void {
     case 'baseline': en.markHeartBaseline(c.t0, c.t1); break;
     case 'pacer_pattern': en.setPacerPattern?.(c.pattern); break;
     case 'optics_effort': en.setOpticsEffort?.(c.effort); break;
+    case 'stimulus': en.pushStimulus?.(c.record); break;
   }
 }
 
@@ -633,6 +650,7 @@ export class SessionController {
       src.on('motion', (e) => {
         if (this.streamRaw()) this.stream?.handleMotion(e.t, e.acc, e.gyro);
         this.push(link, (en) => en.pushMotion(e.t, e.acc, e.gyro));
+        if (this.audioActive) this.audio?.handleMotion?.(e.acc, e.gyro);
         this.tapRaw({ kind: 'motion', link: link.kind, t: e.t, acc: e.acc, gyro: e.gyro });
       }),
       src.on('rr', (e) => {
@@ -780,16 +798,18 @@ export class SessionController {
     if (f.t > this.lastFrameT) this.lastFrameT = f.t;
     this.lastFrameWall = performance.now();
     const a = this.active;
-    if (f.kind === 'slow' && a && !a.finishing) {
-      a.cascades.push(f);
-      a.target?.push(f);
+    // What the scores see (spec 16.3). The picture and the sound get every frame as it is.
+    const sf = forScoring(f);
+    if (sf?.kind === 'slow' && a && !a.finishing) {
+      a.cascades.push(sf);
+      a.target?.push(sf);
     }
-    if (a && !a.finishing) this.pushMind(a, f);
-    if (a && !a.finishing && this.sleepRun) this.sleepRun.push(f);
+    if (sf && a && !a.finishing) this.pushMind(a, sf);
+    if (sf && a && !a.finishing && this.sleepRun) this.sleepRun.push(sf);
     if (a && !a.finishing) this.pushFeedback(a, f);
     this.stream?.handleFrame(f);
     if (a?.runner) {
-      a.runner.push(f);
+      if (sf) a.runner.push(sf);
       this.afterRunner(link, a);
     }
     if (a && !a.finishing) {
@@ -799,10 +819,12 @@ export class SessionController {
         a.sampler.block = out.block?.id ?? null;
         a.view = { ...a.view, output: out };
       }
-      a.sampler.push(f);
+      if (sf) a.sampler.push(sf);
     }
     this.hub.emit(f);
     if (this.audioActive && this.audio) {
+      // No beat while the session takes its own reference (spec 16.2).
+      if (f.kind === 'slow') this.audio.setReinforceHold?.(!!a && (a.mind?.view().phase === 'calibrating' || a.runner?.output().block?.kind === 'baseline'));
       this.audio.handleFrame(f);
     }
     if (a && !a.finishing && f.kind === 'slow') this.refreshView(link, a, f.t);
@@ -1090,12 +1112,26 @@ export class SessionController {
    */
   private async startAudio(settings: AppSettings): Promise<void> {
     if (!this.audio) this.audio = this.deps.createAudio();
+    this.audio.setKeyAlphaHz?.(this.deps.getProfile()?.calibrations.at(-1)?.iafHz ?? null);
     this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
     this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });
     const a = this.active;
     if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
     if (a && !a.finishing && a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, settings.audio?.stateSounds));
+    const au = this.audio;
+    // Reinforce: every change of the beat goes to the engine and into the recording before it is heard.
+    // A replay hears no new beat: its recorded ones are already in its frames.
+    au.onStimulus?.(
+      this.link?.kind === 'live'
+        ? (record) => {
+            const link = this.link;
+            if (link) this.engineCall(link, { op: 'stimulus', record });
+            if (record.depth > 0 && this.active && !this.active.finishing) this.active.reinforced = true;
+          }
+        : null,
+    );
+    au.setReinforceParams?.(reinforceParams(this.state.engineInfo?.params));
     await this.audio.start();
   }
 
@@ -1341,7 +1377,7 @@ export class SessionController {
         id: a.id, kind: a.spec.kind, startedAt: a.startedAtIso, endedAt: endIso, programId: a.spec.programId, programName: a.programName,
         state: record?.program.state ?? null, recordingId: link.recordingId, tStart: a.tStart, tEnd: t, record, keyRows: a.sampler.rows,
         settings: a.sessionSettings ?? this.snapshotSettings(this.deps.getSettings()), completed: done, notes: a.notes,
-        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null,
+        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null, ...(a.reinforced ? { reinforced: true } : {}),
       };
       this.finishedCtx = { runner: a.runner, stored, t };
       results = this.sessionResults(a, stored.profileId, endIso, done, t, stored.cascadeEvents);
