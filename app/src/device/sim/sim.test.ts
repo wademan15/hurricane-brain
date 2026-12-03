@@ -189,7 +189,7 @@ describe('in-app simulator scenes', () => {
   it('"Realistic" is the default scene', async () => {
     const { SIM_SCENES, createSimMuse } = await import('./simMuse');
     expect(SIM_SCENES[0]).toEqual({ id: 'realistic', label: 'Realistic' });
-    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'alpha', 'golden', 'octave', 'tour']);
+    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'alpha', 'golden', 'harmony', 'octave', 'tour']);
     const sim = createSimMuse();
     expect(sim.scene).toBe('realistic');
     sim.stop();
@@ -225,5 +225,34 @@ describe('in-app simulator scenes', () => {
     expect(peak('octave', 19.2, 20.8)).toBeGreaterThan(3 * peak('alpha', 19.2, 20.8));
     // Alpha only: no theta rhythm at 6.6 Hz, which the resting head has.
     expect(peak('resting', 6.2, 7.0)).toBeGreaterThan(2 * peak('alpha', 6.2, 7.0));
+  });
+
+  it('harmony persona locks the top rhythm to the sum of the other two; the golden persona does not', () => {
+    // Phase lock of (alpha / 1.618, alpha, alpha x 1.618) at the TP9 sensor, over 2 s pieces of
+    // 120 s: the length of the mean unit phasor of C3 conj(C1) conj(C2). The three clocks sum, so
+    // the angle does not depend on where a piece starts. 60 independent pieces give about 0.11.
+    const lock = (persona: 'golden' | 'harmony') => {
+      const sig = createSignal({ seed: 9, persona, blinks: false });
+      const R = 256, len = 2 * R, pieces = 60, o = [0, 0, 0, 0];
+      const a = SIM.alpha.hz, fs = [a / 1.618033988749895, a, a + a / 1.618033988749895];
+      let sr = 0, si = 0;
+      for (let k = 0; k < pieces; k++) {
+        const c = fs.map(() => [0, 0]);
+        for (let i = 0; i < len; i++) {
+          sig.eeg(o);
+          const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i + 0.5)) / len), t = (i - len / 2) / R;
+          fs.forEach((f, j) => { c[j][0] += w * o[0] * Math.cos(2 * Math.PI * f * t); c[j][1] -= w * o[0] * Math.sin(2 * Math.PI * f * t); });
+        }
+        // T = C3 conj(C1) conj(C2)
+        const pr = c[0][0] * c[1][0] - c[0][1] * c[1][1], pi = c[0][0] * c[1][1] + c[0][1] * c[1][0];
+        const tr = c[2][0] * pr + c[2][1] * pi, ti = c[2][1] * pr - c[2][0] * pi;
+        const m = Math.hypot(tr, ti);
+        sr += tr / m; si += ti / m;
+      }
+      return Math.hypot(sr, si) / pieces;
+    };
+    const coupled = lock('harmony'), independent = lock('golden');
+    expect(coupled).toBeGreaterThan(0.6);
+    expect(independent).toBeLessThan(0.3);
   });
 });

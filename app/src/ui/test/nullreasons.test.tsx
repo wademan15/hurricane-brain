@@ -140,8 +140,9 @@ describe('every null rendering path includes its reason', () => {
     expect(html).toMatch(/state-badge phi on[^>]*>[\s\S]*Holding 0:09/);
     expect(html).toMatch(/state-badge oct off[^>]*>[\s\S]*Not holding/);
     expect(html).toMatch(/state-badge both off/);
+    expect(html).toMatch(/state-badge harm (off|on)/);
     const paths = [...html.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]);
-    expect(new Set(paths).size).toBe(3);
+    expect(new Set(paths).size).toBe(4);
   });
 
   it('a harmonic pair is labelled possible harmonic, not counted, also when pending', () => {
