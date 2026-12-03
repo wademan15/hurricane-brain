@@ -21,7 +21,7 @@ import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, V
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
-import { BandHistory, ChainLine, EegTraces, HeartRow } from './DataDeck';
+import { BandHistory, ChainLine, EegTraces, HarmonyLine, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
 import { SimScenePicker } from './SimScene';
@@ -59,6 +59,8 @@ export interface LiveInstrumentProps {
   name: ReactNode;
   /** The elapsed time line, e.g. "2:31 of 10:00". */
   time: string;
+  /** A training session's target: its name leads the readout, with how long it has held (measured). */
+  target?: { name: string; holding: boolean; heldS: number; measured: boolean } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -103,10 +105,12 @@ function stateOf(sig: LiveSignal | null, tStart: number | null): StateNow {
   const raw = both ? Math.min(phi!.heldS, oct!.heldS) : phi?.locked ? phi.heldS : oct?.locked ? oct.heldS : null;
   const held = raw === null ? null : Math.min(raw, since);
   const peaks = phi?.locked ? phi.peaks.length : oct?.locked ? oct.peaks.length : 0;
+  const harm = sig?.harmony?.locked ? '  ·  in harmony' : '';
   if (held !== null) {
-    return { word: both ? 'Both' : phi?.locked ? 'Golden' : 'Octave', cls: both ? 'both' : phi?.locked ? 'phi' : 'oct', sub: `${peaks} peak${peaks === 1 ? '' : 's'} · held ${fmtHold(held)}` };
+    return { word: both ? 'Both' : phi?.locked ? 'Golden' : 'Octave', cls: both ? 'both' : phi?.locked ? 'phi' : 'oct', sub: `${peaks} peak${peaks === 1 ? '' : 's'} · held ${fmtHold(held)}${harm}` };
   }
   if (!sig) return { word: '–', cls: '', sub: null };
+  if (sig.harmony?.locked) return { word: 'Harmony', cls: 'harm', sub: `golden triplet locked · held ${fmtHold(Math.min(sig.harmony.heldS ?? 0, since))}` };
   return { word: 'Listening', cls: '', sub: sig.strongest ? `${sig.strongest.hz.toFixed(1)} Hz peak · ${Math.round(sig.strongest.db)} dB above background` : null };
 }
 
@@ -156,7 +160,9 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
   const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
-  const st = stateOf(sig, p.tStart);
+  const st = p.target
+    ? { word: p.target.name, cls: p.target.holding ? 'target on' : 'target', sub: !p.target.measured ? 'Not measured yet' : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}` }
+    : stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   // The stage shows the vortex or the look's own picture; the choice is kept on this device.
   const [stage, setStageState] = useState<'vortex' | 'own'>(() => {
@@ -275,6 +281,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         <div className="inst-chains">
           <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
           <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+          <HarmonyLine h={sig?.harmony ?? null} />
         </div>
       </div>
     );
@@ -448,6 +455,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="inst-chains">
             <ChainLine kind="phi" chain={sig?.chains.phi ?? null} chance={sig?.align.chancePhi ?? null} />
             <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
+          <HarmonyLine h={sig?.harmony ?? null} />
           </div>
         </>
       )}

@@ -270,6 +270,8 @@ export interface StoredSession {
    * keep it. Saved from the last checkpoint: `tEnd` is the last checkpointed time.
    */
   interrupted?: boolean;
+  /** True when a Reinforce beat played in this session (spec 16): its scores come only from the beat-free stretches. */
+  reinforced?: boolean;
 }
 
 /**

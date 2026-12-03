@@ -1,5 +1,5 @@
 import { TRAINING_PARAMS } from '../../training';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Note, PageHeader } from '../components/kit';
 import { FitCoach } from '../components/FitCoach';
 import { batteryLevel, useFitHold } from '../state/fit';
@@ -9,6 +9,7 @@ import { useController, useProfileInfo, useServices, useSettings } from '../stat
 import { getProgram } from '../../training';
 import { sessionTypeOf } from '../../mind';
 import { MODE_NAMES } from '../session/plan';
+import { TRAIN_STATE_BY_KEY } from '../train/states';
 
 /** Before every session: look at the fit, then start. Skipping is always possible. */
 export function Ready({ navigate }: { navigate: (to: string) => void }) {
@@ -23,6 +24,14 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
   const battery = batteryLevel(st.muse.battery, settings.fitCheck.lowBatteryPct);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const autoStarted = useRef(false);
+  // A training tile is one tap: once the fit holds, the session starts by itself.
+  useEffect(() => {
+    if (!p || p.kind !== 'train' || !good || autoStarted.current) return;
+    autoStarted.current = true;
+    setBusy(true);
+    startNow(p).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))).finally(() => setBusy(false));
+  }, [p, good, startNow]);
 
   if (!p && st.session) {
     // Back from a running session lands here; there is nothing to get ready for, so go back to it.
@@ -47,7 +56,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       </div>
     );
   }
-  const name = p.kind === 'free' ? 'Free session' : p.kind === 'mode' ? `${MODE_NAMES[p.req.mode]} session` : (getProgram(p.req.programId)?.name ?? 'Session');
+  const name = p.kind === 'free' ? 'Free session' : p.kind === 'train' ? `${TRAIN_STATE_BY_KEY[p.req.target]?.name ?? 'Training'} training` : p.kind === 'mode' ? `${MODE_NAMES[p.req.mode]} session` : (getProgram(p.req.programId)?.name ?? 'Session');
   const go = async () => {
     setBusy(true);
     setError(null);
@@ -60,7 +69,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
     }
   };
   const noHeadset = !usesHeadset(p) || st.muse.state === 'none';
-  const calibrates = settings.calibration.byType[p.kind === 'mode' ? p.req.mode : sessionTypeOf({ kind: p.kind })];
+  const calibrates = settings.calibration.byType[p.kind === 'mode' ? p.req.mode : sessionTypeOf({ kind: p.kind === 'train' ? 'free' : p.kind })];
   return (
     <div>
       <PageHeader title="Get ready" sub={`${name}. Check the headband first, then start. Most sessions are eyes closed, so a good fit now means you will not need the screen.`} />

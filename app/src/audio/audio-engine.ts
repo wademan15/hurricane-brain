@@ -93,6 +93,7 @@ export class AudioEngine {
   private slowTagged = false;
   private cleanRate: Record<ReinforceState, number | null> = { alpha: null, theta: null };
   private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
+  private reinforceHold = false;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -201,7 +202,7 @@ export class AudioEngine {
       frameT: this.slowT,
       tagged: this.slowTagged,
       live: live && this.stimulusSink !== null,
-      settings: this.settings.reinforce,
+      settings: this.reinforceHold ? { ...this.settings.reinforce, enabled: false } : this.settings.reinforce,
       states: { alpha: st('alpha'), theta: st('theta') },
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
@@ -228,6 +229,14 @@ export class AudioEngine {
   /** Where the Reinforce cycle stands now, and the beat being played, if any (the mixer shows it). */
   getReinforce(): AudioDebug['reinforce'] {
     return this.reinforceNow;
+  }
+
+  /**
+   * No beat while a reference is being taken (the calibration minute, a baseline block): a beat there
+   * would become part of what later scores are judged against. A beat already playing fades out.
+   */
+  setReinforceHold(hold: boolean): void {
+    this.reinforceHold = hold;
   }
 
   /** The cycle's numbers from the engine's parameter table (spec 14). */

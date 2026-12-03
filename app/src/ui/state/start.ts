@@ -4,14 +4,14 @@
  */
 import { useCallback } from 'react';
 import { getProgram } from '../../training';
-import type { ModeRequest, ProgramRequest } from '../session/plan';
+import type { ModeRequest, ProgramRequest, TrainRequest } from '../session/plan';
 import { useController, useServices, useSettings } from './app';
 
-export type PendingStart = { kind: 'free'; first?: boolean } | { kind: 'program'; req: ProgramRequest } | { kind: 'mode'; req: ModeRequest };
+export type PendingStart = { kind: 'free'; first?: boolean } | { kind: 'program'; req: ProgramRequest } | { kind: 'mode'; req: ModeRequest } | { kind: 'train'; req: TrainRequest };
 
 
 export function usesHeadset(p: PendingStart): boolean {
-  if (p.kind === 'free' || p.kind === 'mode') return true;
+  if (p.kind === 'free' || p.kind === 'mode' || p.kind === 'train') return true;
   return !!getProgram(p.req.programId)?.requires.eeg;
 }
 
@@ -24,6 +24,7 @@ export function useStarter(navigate: (to: string) => void) {
       pending.replace(null);
       if (p.kind === 'free') await controller.startFree({ first: p.first });
       else if (p.kind === 'mode') await controller.startMode(p.req);
+      else if (p.kind === 'train') await controller.startTraining(p.req);
       else await controller.startProgram(p.req);
       navigate('session');
     },

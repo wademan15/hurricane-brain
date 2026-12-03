@@ -33,6 +33,7 @@ pub mod dsp;
 pub mod engine;
 pub mod fast;
 pub mod harmonic;
+pub mod harmony;
 pub mod m;
 pub mod params;
 pub mod prng;

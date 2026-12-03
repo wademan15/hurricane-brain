@@ -213,7 +213,28 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0x4d62da1c056108f9
-- digest(7, 150) = 0xdd696c148740539b
+- digest(7, 45) = 0x32720dd32868cb47
+- digest(7, 150) = 0x04d65faa256a746e
 
-Regenerated 3 December 2026 after the Reinforce parameters were added (spec 16). Only `param_id` changed: `hb-run` on `both_phi_octave_12db` and `artifact_blinks` gives byte-identical output before and after once `param_id` is removed.
+Regenerated 3 December 2026 when the Reinforce parameters (spec 16) met the harmony build. Only `param_id` differs from the harmony digests below (0x1eef02b2d15d745b and 0x38d57d70376ebe46): with no stimulus record a session serializes exactly as before.
+
+Regenerated when the harmony block (spec 8.7) joined the slow frame. With `harmony` removed
+from every frame, the 150 s self-check session differs from the build before it only in
+`param_id` (600 frames, the new `harmony_*` parameters): the cascade output is unchanged.
+Before harmony: 0xd1dfb76c8435ae9d and 0x360b66d5d292d1d7.
+
+## Harmony, December 2026 (signal architect)
+
+Spec 8.7 carries the rule, the reasons and the measured numbers. Code: `src/harmony.rs` (the
+statistic: Gabor coefficients, slots, time-exact circular shifts), `engine.rs` `harmony_update`,
+`harmony_alpha`, `muscle_quiet`, `harmony_defs`. Tests: `tests/harmony.rs`; the distributions
+behind the thresholds come from its ignored `collect_statistics` (CSV) and the two `many_seeds`
+tests.
+
+- Harmony never feeds the cascade: scores, states and the confirmed-peak rule are untouched.
+- Clocks follow alpha every update. That is sound only because the three clocks sum exactly, so
+  the biphase does not depend on the clock. A row whose clocks do not sum must not be added.
+- Shifts are by time on the slot grid, not by index. Index shifts across gaps made a steady
+  signal read as locked.
+- The marked state is judged on lock over chance, not on a fixed excess: chance falls as the
+  span grows and a fixed margin entered falsely at short spans.

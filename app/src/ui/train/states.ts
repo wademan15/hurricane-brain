@@ -1,0 +1,72 @@
+/**
+ * The eight states a person can train, in the order the Train screen shows them. One entry per
+ * state sound slot (audio/settings.ts SOUND_STATE_KEYS), so every state has its own sound.
+ * Words only: what is measured is decided in ui/session/target.ts.
+ */
+import type { SoundStateKey, StateSoundId } from '../../audio/settings';
+
+export interface TrainState {
+  key: SoundStateKey;
+  name: string;
+  /** How it feels, in a few words (the tile's line). */
+  feel: string;
+  /** The one instruction shown when the session starts. */
+  how: string;
+  /** Tile tint (theme accent mix). */
+  tint: string;
+  group: 'wave' | 'align';
+}
+
+export const TRAIN_STATES: readonly TrainState[] = [
+  { key: 'delta', name: 'Delta', feel: 'Deep, heavy rest', how: 'Lie back, eyes closed, head heavy and still. Sink a little further with every breath out.', tint: '#5b6fd6', group: 'wave' },
+  { key: 'theta', name: 'Theta', feel: 'Dreamy, drifting', how: 'Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware.', tint: '#7d63d1', group: 'wave' },
+  { key: 'alpha', name: 'Alpha', feel: 'Calm and present', how: 'Eyes closed, face soft. Let your attention rest without holding on to anything.', tint: '#3aa6a0', group: 'wave' },
+  { key: 'beta', name: 'Beta', feel: 'Clear focus', how: 'Eyes open on one point. Count something in silence, face and jaw soft, body still.', tint: '#d9a441', group: 'wave' },
+  { key: 'gamma', name: 'Gamma', feel: 'Bright, wide awareness', how: 'Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort.', tint: '#d9736a', group: 'wave' },
+  { key: 'octave', name: 'Octave', feel: 'Rhythms in step', how: 'Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.', tint: '#6aa7d9', group: 'align' },
+  { key: 'phi', name: 'Golden ratio', feel: 'Rhythms in golden steps', how: 'Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase.', tint: '#d4af37', group: 'align' },
+  { key: 'both', name: 'Harmony', feel: 'Golden and octave at once', how: 'Eyes closed, very still. Let everything settle; both kinds of alignment form together.', tint: '#e2c56b', group: 'align' },
+];
+
+export const TRAIN_STATE_BY_KEY: Record<SoundStateKey, TrainState> = Object.fromEntries(TRAIN_STATES.map((s) => [s.key, s])) as Record<SoundStateKey, TrainState>;
+
+/**
+ * The sound a training session plays for its target until the person chooses one (delta, beta,
+ * gamma and harmony start silent in untargeted sessions, where several states can sound
+ * together; a training session plays only its target, so it needs one). Any choice the person
+ * makes, silence included, wins.
+ */
+export const TRAINING_FALLBACK_SOUNDS: Record<SoundStateKey, StateSoundId> = {
+  delta: 'music-organ',
+  theta: 'music-harp-concert',
+  alpha: 'music-piano-upright',
+  beta: 'music-marimba',
+  gamma: 'music-vibraphone-bowed',
+  octave: 'music-strings',
+  phi: 'music-vibraphone',
+  both: 'music-piano-grand',
+};
+
+/** Session lengths offered on the Train screen, minutes (null = until you stop). */
+export const TRAIN_LENGTHS_MIN: readonly (number | null)[] = [5, 10, 15, 20, 30, null];
+export const TRAIN_DEFAULT_MIN = 10;
+
+/**
+ * The sound settings a training session lays over the person's own: every other state silent, the
+ * target playing the person's sound for it (or the fallback above when that is silence).
+ */
+export function trainingAudioPatch(target: SoundStateKey, own: Partial<Record<SoundStateKey, { sound?: StateSoundId }>> | undefined): { stateSounds: { [K in SoundStateKey]?: { sound: StateSoundId } } } {
+  const out: { [K in SoundStateKey]?: { sound: StateSoundId } } = {};
+  for (const s of TRAIN_STATES) {
+    if (s.key !== target) out[s.key] = { sound: 'none' };
+  }
+  // The person's own choice wins, silence included; with no choice made, the training sound above.
+  const mine = own?.[target]?.sound;
+  out[target] = { sound: mine ?? TRAINING_FALLBACK_SOUNDS[target] };
+  return { stateSounds: out };
+}
+
+/** The sound a training session will play for this state, by name. */
+export function trainingSoundId(target: SoundStateKey, own: Partial<Record<SoundStateKey, { sound?: StateSoundId }>> | undefined): StateSoundId {
+  return trainingAudioPatch(target, own).stateSounds[target]!.sound;
+}

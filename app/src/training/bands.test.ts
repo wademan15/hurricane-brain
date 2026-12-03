@@ -46,12 +46,12 @@ describe('custom band range', () => {
 });
 
 describe('band trainers', () => {
-  it('are valid; low beta and beta are offered, delta and gamma are held out as experimental', () => {
+  it('are valid and every band is offered; delta and gamma keep their gates', () => {
     for (const p of BAND_PROGRAMS) expect(validateProgram(p)).toEqual([]);
     expect(PROGRAMS).toContain(LOW_BETA_FOCUS);
     expect(PROGRAMS).toContain(BETA_FOCUS);
-    expect(PROGRAMS).not.toContain(GAMMA_CLARITY);
-    expect(PROGRAMS).not.toContain(DELTA_DEEP_REST);
+    expect(PROGRAMS).toContain(GAMMA_CLARITY);
+    expect(PROGRAMS).toContain(DELTA_DEEP_REST);
     expect(GAMMA_CLARITY.experimental && DELTA_DEEP_REST.experimental).toBe(true);
   });
 

@@ -1,3 +1,7 @@
+import { AudioEngine } from '../../audio/audio-engine';
+import { librarySound } from '../../audio/library/catalog';
+import type { StateSoundId } from '../../audio/settings';
+import { StateSoundList } from '../components/SoundMixer';
 import { useRef, useState } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { VIZ_SMOOTHING } from '../../viz';
@@ -234,6 +238,22 @@ export function Settings() {
   return <SettingsBody />;
 }
 
+/** One engine for hearing a state sound while choosing it here, started from the first tap. */
+let statePreviewEngine: AudioEngine | null = null;
+let statePreviewStop: ReturnType<typeof setTimeout> | null = null;
+function previewStateSound(id: StateSoundId | null): void {
+  if (!id || !librarySound(id)) { statePreviewEngine?.stopLibraryPreview(); return; }
+  if (!statePreviewEngine) statePreviewEngine = new AudioEngine();
+  const e = statePreviewEngine;
+  void e.start().then(() => e.previewLibrarySound(id, 8)).catch(() => undefined);
+  if (statePreviewStop) clearTimeout(statePreviewStop);
+  statePreviewStop = setTimeout(() => {
+    const x = statePreviewEngine;
+    statePreviewEngine = null;
+    void x?.stop().catch(() => undefined);
+  }, 11_000);
+}
+
 function SettingsBody() {
   const { settings } = useServices();
   const cfg = useSettings();
@@ -251,7 +271,19 @@ function SettingsBody() {
         </label>
         <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
         {LEVELS.slice(0, 1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+        <h3 data-info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. A training session plays only the state you are training.">Your state sounds</h3>
+        <div className="settings-states"><StateSoundList preview={previewStateSound} /></div>
+        <h3>Breath guide</h3>
+        <label className="check">
+          <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
+          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
+        </label>
+      </Card>
+
+      <Card>
         <details>
+          <summary><h2 style={{ display: 'inline' }}>Classic synth sounds</h2>{' '}<span className="small dim">the engine's own voices, backdrops and fine levels</span></summary>
+        <details open>
           <summary>More sound controls</summary>
           {LEVELS.slice(1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         </details>
@@ -273,21 +305,17 @@ function SettingsBody() {
             </Field>
           </div>
         ))}
-        <h3>Breath guide</h3>
-        <label className="check">
-          <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
-        </label>
-      </Card>
-
-      <Card>
-        <h2>Sound character</h2>
+      <div>
+        <h3>Sound character</h3>
         <SoundCharacterPicker />
-      </Card>
+      </div>
 
-      <Card>
-        <h2>Soundscapes and feedback</h2>
+      <div>
+        <h3>Soundscapes and feedback</h3>
         <HeadsetSoundSettings />
+      </div>
+
+        </details>
       </Card>
 
       <Card>

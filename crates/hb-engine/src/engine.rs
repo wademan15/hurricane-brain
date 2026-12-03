@@ -4,6 +4,7 @@ use crate::compare::{self, Analytic};
 use crate::dsp::biquad::Biquad;
 use crate::dsp::fft::{Fft, C};
 use crate::harmonic;
+use crate::harmony;
 use crate::fast::{DemodTracker, FastParams, TrackTarget, Tracker};
 use crate::m;
 use crate::params::Params;
@@ -118,6 +119,49 @@ struct HarmonicMark {
     slots: VecDeque<harmonic::Slot>,
     /// The statistic at the last update, for the frame.
     last: Option<harmonic::Comove>,
+}
+
+/// One harmony triplet's running data (spec 8.7): clean slots per temporal channel, the
+/// statistic at the last refresh and the marked state.
+#[derive(Clone, Debug, Default)]
+struct HarmonyTri {
+    slots: [VecDeque<harmony::Slot>; 2],
+    stat: Option<harmony::Stat>,
+    sm: StateMachine,
+    dirty: bool,
+    /// Golden rows only: a locked control locks about as well (with hysteresis).
+    broadband: bool,
+}
+
+/// Harmony's running data: where the clocks were set, and the triplets in the fixed order
+/// golden lower, golden middle, octave lower, octave middle, then the controls.
+#[derive(Clone, Debug, Default)]
+struct HarmonyRun {
+    alpha_ref: Option<f64>,
+    tri: Vec<HarmonyTri>,
+}
+
+/// A harmony triplet's definition: kind, the ratio of its two upper clocks, and its lower
+/// two clocks as multiples of alpha. The top clock is their sum.
+#[derive(Clone, Copy, Debug)]
+struct HarmonyDef {
+    kind: HarmonyKind,
+    ratio: f64,
+    parents: [f64; 2],
+}
+
+fn harmony_defs(p: &Params) -> Vec<HarmonyDef> {
+    let phi = (1.0 + m::sqrt(5.0)) / 2.0;
+    let mut v = vec![
+        HarmonyDef { kind: HarmonyKind::GoldenLower, ratio: phi, parents: [1.0 / (phi * phi), 1.0 / phi] },
+        HarmonyDef { kind: HarmonyKind::GoldenMiddle, ratio: phi, parents: [1.0 / phi, 1.0] },
+        HarmonyDef { kind: HarmonyKind::OctaveLower, ratio: 2.0, parents: [0.5, 0.5] },
+        HarmonyDef { kind: HarmonyKind::OctaveMiddle, ratio: 2.0, parents: [1.0, 1.0] },
+    ];
+    for r in [p.control_ratio_a, p.control_ratio_b] {
+        v.push(HarmonyDef { kind: HarmonyKind::Control, ratio: r, parents: [r - 1.0, 1.0] });
+    }
+    v
 }
 
 /// Track merge and split events (spec 6.5 says they are recorded; the frame schema has no
@@ -321,6 +365,7 @@ pub struct Engine {
     next_track_id: u32,
     /// Harmonic tests by (lower track id, multiple).
     harmonics: BTreeMap<(u32, u32), HarmonicMark>,
+    harmony: HarmonyRun,
     site_bg: Vec<Option<BgFit>>,
     baselines: Baselines,
     baseline_start: Option<f64>,
@@ -500,6 +545,7 @@ impl Engine {
             dormant: Vec::new(),
             next_track_id: 1,
             harmonics: BTreeMap::new(),
+            harmony: HarmonyRun::default(),
             site_bg: vec![None; nsites],
             baselines: Baselines::new(),
             baseline_start: None,
@@ -1762,6 +1808,7 @@ impl Engine {
             }
         }
         self.detect_harmonics(t, end, &p);
+        let harmony_out = self.harmony_update(t, end, u, &p);
 
         // Ratios, cascades, chance, states.
         let (pairs_out, cascades, states) = self.score(t, u, &p);
@@ -1831,6 +1878,7 @@ impl Engine {
             engine_version: ENGINE_VERSION.to_string(),
             param_id: self.param_id.clone(),
             stimulus: self.stim_slow,
+            harmony: Some(harmony_out),
         };
         let aperiodic = frame.spectra.iter().find(|s| s.site == "all").map(|s| s.bg_exponent).unwrap_or(Measured::null(Reason::NoData));
         self.out.push(Frame::Slow(Box::new(frame)));
@@ -2421,6 +2469,294 @@ impl Engine {
         self.harmonics.retain(|(lo, _), h| known(lo) && (h.marked || t - h.seen_t <= keep_s));
         for h in self.harmonics.values_mut() {
             h.his.retain(|id, seen| known(id) && t - *seen <= keep_s);
+        }
+    }
+
+    /// The confirmed alpha track harmony is anchored on (spec 8.7): a track confirmed in this
+    /// update, with an integrated frequency inside the alpha band and not marked a harmonic
+    /// of another track. The one nearest where the clocks were last set, if it is within the
+    /// reclock distance; otherwise the tallest.
+    fn harmony_alpha(&self, p: &Params) -> Option<(u32, f64, f64)> {
+        let mut best: Option<(u32, f64, f64, f64)> = None;
+        let mut near: Option<(u32, f64, f64, f64)> = None;
+        for tr in &self.tracks {
+            let (Some(pk), Some((f, se))) = (&tr.cur, tr.f_int) else { continue };
+            if self.band_of(f) != BandName::Alpha {
+                continue;
+            }
+            if self.harmonics.values().any(|h| h.marked && h.his.contains_key(&tr.id)) {
+                continue;
+            }
+            if best.is_none_or(|b| pk.h > b.3) {
+                best = Some((tr.id, f, se, pk.h));
+            }
+            if let Some(r) = self.harmony.alpha_ref {
+                let d = (f - r).abs();
+                if d <= p.harmony_reclock_hz && near.is_none_or(|b| d < b.3) {
+                    near = Some((tr.id, f, se, d));
+                }
+            }
+        }
+        near.or(best).map(|b| (b.0, b.1, b.2))
+    }
+
+    /// Whether the muscle band (5.3), averaged over the readings that overlap the session
+    /// times `ta..tb`, is within `db` of channel `c`'s resting level. False when there is no
+    /// resting level or no reading. (One reading is one periodogram and scatters by a
+    /// quarter of its value; the 6 dB flag of 5.3 judges single readings, this judges their mean.)
+    fn muscle_quiet(&self, c: usize, ta: f64, tb: f64, db: f64) -> bool {
+        let ch = &self.chans[c];
+        let Some(r) = ch.musc_ref.filter(|r| *r > 0.0) else { return false };
+        let lim = r * m::pow(10.0, db / 10.0);
+        // A reading at time t covers the half second before it.
+        let (mut sum, mut n) = (0.0, 0usize);
+        for &(t, pw) in ch.recent_musc.iter().rev() {
+            if t < ta {
+                break;
+            }
+            if t <= tb + 0.5 {
+                sum += pw;
+                n += 1;
+            }
+        }
+        n > 0 && sum / n as f64 <= lim
+    }
+
+    /// Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum.
+    fn harmony_update(&mut self, t: f64, end: u64, u: u64, p: &Params) -> Harmony {
+        let defs = harmony_defs(p);
+        if self.harmony.tri.len() != defs.len() {
+            self.harmony.tri = vec![HarmonyTri::default(); defs.len()];
+        }
+        let q = self.quantum as u64;
+        let slot_s = q as f64 / self.rate;
+        let temporal = [self.tp9, self.tp10];
+        let sd = p.harmony_band_sd_hz;
+        let available = p.harmony_enabled && temporal.iter().any(|c| c.is_some()) && (!self.frontal.is_empty() || !p.harmony_watchdog);
+        let alpha = if available { self.harmony_alpha(p) } else { None };
+        // Why nothing can be measured now, if so.
+        let mut why = if !available {
+            Reason::NotAvailable
+        } else if alpha.is_none() {
+            Reason::NotConfirmed
+        } else {
+            Reason::Ok
+        };
+
+        if let Some((_, fa, _)) = alpha {
+            // A different alpha: a different set of bands. The slots so far are not these bands.
+            if self.harmony.alpha_ref.is_none_or(|r| (fa - r).abs() > p.harmony_reclock_hz) {
+                if self.harmony.alpha_ref.is_some() {
+                    for tr in self.harmony.tri.iter_mut() {
+                        *tr = HarmonyTri::default();
+                    }
+                }
+                self.harmony.alpha_ref = Some(fa);
+            }
+            // This update's slot: centred in the slow window, where the flags are final.
+            let back = ((self.wlen as u64 / 2) / q).max(1) * q;
+            let half = harmony::gabor_half(sd, p.harmony_window_sds, self.rate) as u64;
+            let ctr = end.saturating_sub(back + q / 2);
+            let key = ctr / q;
+            let first = self.first_idx.unwrap_or(0);
+            let in_reach = ctr >= first + half && ctr + half < end;
+            let (ta, tb) = ((ctr.saturating_sub(half)) as f64 / self.rate, (ctr + half) as f64 / self.rate);
+            let clean = |c: usize| -> bool {
+                let ch = &self.chans[c];
+                ch.usable && (ctr - half..=ctr + half).all(|i| ch.flags.contains(i) && ch.flags.get(i) & flag::GATED == 0)
+            };
+            let watch = in_reach && (!p.harmony_watchdog || self.frontal.iter().all(|&c| clean(c)));
+            let watch_quiet = !p.harmony_watchdog || self.frontal.iter().all(|&c| self.muscle_quiet(c, ta, tb, p.harmony_muscle_db));
+            let mut any_usable = false;
+            for (ci, c) in temporal.iter().enumerate() {
+                let Some(c) = *c else { continue };
+                any_usable |= self.chans[c].usable;
+                if !watch || !clean(c) {
+                    continue;
+                }
+                let quiet = watch_quiet && self.muscle_quiet(c, ta, tb, p.harmony_muscle_db);
+                let x: Vec<f64> = (ctr - half..=ctr + half).map(|i| self.chans[c].x.get(i) as f64).collect();
+                // Each band is read once, however many triplets share it.
+                let mut cache: Vec<(f64, f64, C)> = Vec::new();
+                let mut band = |f: f64, bsd: f64| -> C {
+                    if let Some(hit) = cache.iter().find(|e| e.0 == f && e.1 == bsd) {
+                        return hit.2;
+                    }
+                    let h = (harmony::gabor_half(bsd, p.harmony_window_sds, self.rate) as u64).min(half) as usize;
+                    let v = harmony::gabor(&x, half as usize, h, f, bsd, self.rate);
+                    cache.push((f, bsd, v));
+                    v
+                };
+                for (d, tri) in defs.iter().zip(self.harmony.tri.iter_mut()) {
+                    let (c1, c2) = (d.parents[0] * fa, d.parents[1] * fa);
+                    let c3 = c1 + c2;
+                    if c3 > p.harmony_muscle_above_hz && !quiet {
+                        continue;
+                    }
+                    let top_sd = if d.parents[0] == d.parents[1] { 2.0 * sd } else { core::f64::consts::SQRT_2 * sd };
+                    let (a1, a2, a3) = (band(c1, sd), band(c2, sd), band(c3, top_sd));
+                    if let Some(sl) = harmony::slot(key, a1, a2, a3) {
+                        if tri.slots[ci].back().is_none_or(|b| b.key < key) {
+                            tri.slots[ci].push_back(sl);
+                            tri.dirty = true;
+                        }
+                    }
+                }
+            }
+            if !any_usable {
+                why = Reason::BadContact;
+            } else if p.harmony_watchdog && !self.frontal.iter().all(|&c| self.chans[c].usable) {
+                // The watchdog cannot see: nothing is taken, and the reason says so.
+                why = Reason::BadContact;
+            }
+        }
+
+        // Age out, refresh the statistics, run the marked states.
+        let key_now = end.saturating_sub(((self.wlen as u64 / 2) / q).max(1) * q + q / 2) / q;
+        let keep = (m::round(p.harmony_span_s / slot_s) as u64).max(1);
+        let refresh = (m::round(p.harmony_refresh_s / slot_s) as u64).max(1);
+        let shift_min = (m::round(p.harmony_shift_min_s / slot_s) as usize).max(1);
+        let shift_step = (m::round(p.harmony_shift_step_s / slot_s) as usize).max(1);
+        for tri in self.harmony.tri.iter_mut() {
+            for sl in tri.slots.iter_mut() {
+                while sl.front().is_some_and(|s| s.key + keep <= key_now) {
+                    sl.pop_front();
+                    tri.dirty = true;
+                }
+            }
+            if tri.dirty && u % refresh == 0 {
+                let a: Vec<harmony::Slot> = tri.slots[0].iter().copied().collect();
+                let b: Vec<harmony::Slot> = tri.slots[1].iter().copied().collect();
+                tri.stat = harmony::evaluate([&a, &b], slot_s, shift_min, shift_step);
+                tri.dirty = false;
+            }
+            // The marked state runs on the lock in multiples of chance when it can be judged:
+            // alpha confirmed, the span behind it, the shifted copies not locked themselves.
+            // A lock that some shifted copy matches counts as none.
+            let judged = tri
+                .stat
+                .filter(|st| why == Reason::Ok && st.span_s >= p.harmony_lock_min_span_s.max(p.harmony_min_span_s) && st.steadiness < p.harmony_steady)
+                .map(|st| if st.excess() > 0.0 { st.times_chance() } else { 0.0 });
+            tri.sm.update_dwell(t, judged, Some(p.harmony_enter), Some(p.harmony_exit), p.harmony_dwell_s, p.harmony_exit_dwell_s, !available);
+        }
+
+        // Output.
+        // The best lock among the controls that are locked now. A golden row is broadband while
+        // that is a large share of its own lock: what locks every spacing alike is not this one.
+        let control_lock = defs
+            .iter()
+            .zip(self.harmony.tri.iter())
+            .filter(|(d, tr)| d.kind == HarmonyKind::Control && tr.sm.active)
+            .filter_map(|(_, tr)| tr.stat.map(|st| st.lock))
+            .fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b))));
+        for (d, tri) in defs.iter().zip(self.harmony.tri.iter_mut()) {
+            let golden = matches!(d.kind, HarmonyKind::GoldenLower | HarmonyKind::GoldenMiddle);
+            tri.broadband = match (golden && tri.sm.active, control_lock, tri.stat) {
+                (true, Some(c), Some(st)) => c >= st.lock * if tri.broadband { p.harmony_broadband_exit } else { p.harmony_broadband_enter },
+                _ => false,
+            };
+        }
+        let marked_harmonic = |lo: u32, hi: u32| self.harmonics.iter().any(|((l, _), h)| *l == lo && h.marked && h.his.contains_key(&hi));
+        let mut out: Vec<HarmonyTriplet> = Vec::with_capacity(defs.len());
+        for (d, tri) in defs.iter().zip(self.harmony.tri.iter()) {
+            let nw = |w: Reason| Measured::null(w);
+            let (clocks, members) = match alpha {
+                Some((_, fa, _)) => {
+                    let (c1, c2) = (d.parents[0] * fa, d.parents[1] * fa);
+                    let cl = [c1, c2, c1 + c2];
+                    let top_sd = if d.parents[0] == d.parents[1] { 2.0 * sd } else { core::f64::consts::SQRT_2 * sd };
+                    let mem: Vec<HarmonyMember> = cl
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &f)| {
+                            let reach = if i == 2 { top_sd } else { sd };
+                            let hit = self
+                                .tracks
+                                .iter()
+                                .filter(|tr| tr.cur.is_some())
+                                .filter_map(|tr| tr.f_int.map(|(fi, se)| (tr.id, fi, se)))
+                                .filter(|(_, fi, _)| (fi - f).abs() <= reach)
+                                .min_by(|a, b| (a.1 - f).abs().total_cmp(&(b.1 - f).abs()).then(a.0.cmp(&b.0)));
+                            HarmonyMember { f, track: hit.map(|h| h.0), track_f: hit.map(|h| Measured::with_se(h.1, h.2)).unwrap_or(nw(Reason::NotConfirmed)) }
+                        })
+                        .collect();
+                    (Some(cl), mem)
+                }
+                None => (None, Vec::new()),
+            };
+            let ids: Vec<u32> = members.iter().filter_map(|mb| mb.track).collect();
+            let one_waveform = ids.iter().any(|&lo| ids.iter().any(|&hi| hi != lo && marked_harmonic(lo, hi)));
+            let span_slots = {
+                let (a, b) = (tri.slots[0].len(), tri.slots[1].len());
+                match tri.stat {
+                    Some(st) => st.span_s,
+                    None => a.max(b) as f64 * slot_s,
+                }
+            };
+            let channels: Vec<String> = match tri.stat {
+                Some(st) => (0..2).filter(|&i| st.used[i]).filter_map(|i| temporal[i]).map(|c| self.chans[c].name.clone()).collect(),
+                None => Vec::new(),
+            };
+            let broadband = tri.broadband;
+            let (state, twhy) = match (why, tri.stat) {
+                (w, _) if w != Reason::Ok => (HarmonyState::Null, w),
+                (_, None) => (HarmonyState::Building, Reason::WarmingUp),
+                (_, Some(st)) if st.span_s < p.harmony_min_span_s => (HarmonyState::Building, Reason::WarmingUp),
+                (_, Some(st)) if st.steadiness >= p.harmony_steady => (HarmonyState::Steady, Reason::Ok),
+                (_, Some(_)) if tri.sm.active && broadband => (HarmonyState::Broadband, Reason::Ok),
+                (_, Some(_)) if tri.sm.active => (HarmonyState::Locked, Reason::Ok),
+                (_, Some(_)) => (HarmonyState::NotLocked, Reason::Ok),
+            };
+            let locked = tri.sm.active && !broadband;
+            // The numbers: null when nothing can be measured now; the level only over the minimum span.
+            let (level, lock, lock_shifted, excess, chance, times_chance, percentile) = match (state, tri.stat) {
+                (HarmonyState::Null, _) => (nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy)),
+                (_, None) => {
+                    let w = Reason::WarmingUp;
+                    (nw(w), nw(w), nw(w), nw(w), nw(w), nw(w), nw(w))
+                }
+                (st8, Some(st)) => {
+                    // No level while building, and none for a steady row: its lock stands above
+                    // its shifted copies by an accident of constant phases, not by a relation.
+                    let lv = match st8 {
+                        HarmonyState::Building => nw(Reason::WarmingUp),
+                        HarmonyState::Steady => nw(Reason::Unresolved),
+                        _ => Measured::ok(st.level()),
+                    };
+                    (lv, Measured::ok(st.lock), Measured::ok(st.lock_shifted), Measured::ok(st.excess()), Measured::ok(st.chance), Measured::ok(st.times_chance()), Measured::ok(st.percentile))
+                }
+            };
+            out.push(HarmonyTriplet {
+                kind: d.kind,
+                ratio: d.ratio,
+                clocks,
+                members,
+                state,
+                why: twhy,
+                locked,
+                locked_since: if locked { tri.sm.since_t } else { None },
+                level,
+                lock,
+                lock_shifted,
+                excess,
+                chance,
+                times_chance,
+                percentile,
+                span_s: span_slots,
+                channels,
+                one_waveform,
+            });
+        }
+        let controls = out.split_off(4);
+        let mut it = out.into_iter();
+        let (lower, middle, ol, om) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
+        Harmony {
+            alpha: alpha.map(|(_, f, se)| Measured::with_se(f, se)).unwrap_or(Measured::null(if available { Reason::NotConfirmed } else { Reason::NotAvailable })),
+            alpha_track: alpha.map(|a| a.0),
+            lower,
+            middle,
+            octave: HarmonyOctave { lower: ol, middle: om },
+            controls,
         }
     }
 

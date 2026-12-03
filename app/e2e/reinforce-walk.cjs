@@ -94,9 +94,16 @@ function interaural(cap, rate) {
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.getByRole('button', { name: 'Look around' }).click();
   await page.getByRole('button', { name: 'Try the simulator' }).click();
-  await page.getByRole('button', { name: /Quick start: free session/ }).click();
-  await page.getByRole('button', { name: 'Start session' }).click({ timeout: 60000 });
-  await page.waitForSelector('.inst-sound', { timeout: 30000 });
+  // Home's own one-tap start (the state trained last, alpha on a fresh install).
+  const go = page.locator('[data-testid=home-train-again]');
+  await go.waitFor({ timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('[data-testid=home-train-again]')?.disabled, null, { timeout: 90000 });
+  console.log('starting:', (await go.textContent()).trim());
+  await shot('0-home');
+  await go.click();
+  const start = page.getByRole('button', { name: 'Start session' });
+  await Promise.race([page.waitForSelector('.inst-sound', { timeout: 60000 }), start.waitFor({ timeout: 60000 }).then(() => start.click())]);
+  await page.waitForSelector('.inst-sound', { timeout: 60000 });
   await page.waitForTimeout(25000);
   await shot('1-session');
   await page.locator('.inst-sound').first().click();
