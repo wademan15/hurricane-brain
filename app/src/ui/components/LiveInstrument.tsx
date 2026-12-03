@@ -17,7 +17,7 @@
  * and contact. Nothing is drawn over the picture.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -139,6 +139,18 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
 }
 
 const PHONE_Q = '(max-width: 899px)';
+/** Which picture this device is showing, in plain words: the storm model or the older drawn spiral, and why. */
+function PictureLine() {
+  const pic = useSyncExternalStore(subscribeStormPicture, stormPicture, () => null);
+  if (!pic) return null;
+  const chip = pic.chip ? ` Graphics: ${pic.chip}.` : '';
+  const text =
+    pic.running === 'model'
+      ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
+      : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
+  return <p className="small dim picture-line" data-testid="picture-line" data-running={pic.running}>{text}</p>;
+}
+
 const phoneSub = (cb: () => void) => {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
   const m = window.matchMedia(PHONE_Q);
@@ -271,6 +283,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
               <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
             </div>
             {p.more}
+            <PictureLine />
             <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
         </>

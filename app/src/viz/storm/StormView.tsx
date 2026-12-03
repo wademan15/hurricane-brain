@@ -20,7 +20,7 @@ import { textsFor, type Texts } from '../vortex/texts.ts';
 import { VortexTimeline } from '../vortex/timeline.ts';
 import { isRest, stormDrive, StormTimeline } from './inputs.ts';
 import { Storm, type StormDiagnosis, type StormGpu } from './solver.js';
-import { publishStorm } from './state.ts';
+import { publishStorm, publishStormPicture, type StormPicture } from './state.ts';
 import '../viz.css';
 import '../vortex/vortex.css';
 import './storm.css';
@@ -205,6 +205,12 @@ export function StormView({
       sim = null;
       canvas = null;
     };
+    /** What this device is showing, for the plain readout in the session's More sheet. */
+    let chip = '';
+    let why: StormPicture['reason'] = 'no WebGL 2';
+    let kept: number | null = null;
+    const tell = (running: StormPicture['running'], reason: StormPicture['reason']) =>
+      publishStormPicture({ running, reason, chip, kept, coarse: live.scale < 1 });
     const build = (): boolean => {
       teardown();
       const c = document.createElement('canvas');
@@ -215,14 +221,17 @@ export function StormView({
         if (!gl) throw new Error('no WebGL 2');
         // No graphics chip (the browser is drawing in software): the model cannot keep up with the session, so
         // the fallback is shown from the start instead of a picture that stays dark.
-        if (live.slowGuard) {
-          const info = gl.getExtension('WEBGL_debug_renderer_info');
-          const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-          if (/swiftshader|llvmpipe|software/i.test(name)) throw new Error('software graphics');
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+        if (live.slowGuard && /swiftshader|llvmpipe|software/i.test(chip)) {
+          why = 'no graphics chip (software drawing)';
+          throw new Error(why);
         }
         sim = Storm.gpu(gl, Storm.create({ n: VIZ_STORM.N, rest: true }));
+        tell('model', '');
       } catch {
         sim = null;
+        tell('fallback', why);
         setUnsupported(true);
         return false;
       }
@@ -310,6 +319,7 @@ export function StormView({
       if (stepped && lastStepTick !== null && now - lastStepTick > VIZ_VORTEX.SLOW_FRAME_MS && cap === 1) {
         slowSince ??= lastStepTick;
         if (live.slowGuard && now - slowSince > VIZ_VORTEX.SLOW_FALLBACK_S * 1000) {
+          tell('fallback', 'too slow to keep up');
           dispose();
           setUnsupported(true);
           return;
@@ -321,16 +331,19 @@ export function StormView({
       if (now - lagAt > VIZ_STORM.LAG_WINDOW_S * 1000) {
         const lost = (tl.dropped - lagDropped) * tl.h;
         const behind = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
+        if (stepped || lost > 0) kept = Math.max(0, Math.min(1, 1 - lost / ((now - lagAt) / 1000)));
         lagAt = now;
         lagDropped = tl.dropped;
         if (behind && live.scale > VIZ_STORM.LAG_SCALE) {
           live.scale = VIZ_STORM.LAG_SCALE;
           size();
+          tell('model', '');
         } else if (behind && live.slowGuard) {
+          tell('fallback', 'too slow to keep up');
           dispose();
           setUnsupported(true);
           return;
-        }
+        } else tell('model', '');
       }
       if (stepped || live.dirty) {
         draw();
