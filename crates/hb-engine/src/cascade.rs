@@ -218,11 +218,19 @@ pub(crate) fn lin_ceps(peaks: &[Pk], lo: f64, hi: f64) -> Option<(f64, f64)> {
     let tot: f64 = peaks.iter().map(|q| q.a.max(1e-12)).sum();
     let n = 300;
     let mut best = (0.0, lo);
+    // Log-spaced spacings by repeated multiplication (no pow per step).
+    let step = m::pow(hi / lo, 1.0 / n as f64);
+    let mut sp = lo;
     for i in 0..=n {
-        let sp = lo * m::pow(hi / lo, i as f64 / n as f64);
+        if i == n {
+            sp = hi;
+        } else if i > 0 {
+            sp *= step;
+        }
+        let inv = m::TAU / sp;
         let (mut re, mut im) = (0.0, 0.0);
         for q in peaks {
-            let ph = m::TAU * q.f / sp;
+            let ph = q.f * inv;
             re += q.a.max(1e-12) * m::cos(ph);
             im -= q.a.max(1e-12) * m::sin(ph);
         }
@@ -236,7 +244,6 @@ pub(crate) fn lin_ceps(peaks: &[Pk], lo: f64, hi: f64) -> Option<(f64, f64)> {
 
 #[derive(Clone, Debug, Default)]
 struct ChanceCache {
-    key: Option<(usize, bool, bool)>,
     at: u64,
     g: Vec<f64>,
     o: Vec<f64>,
@@ -325,13 +332,18 @@ pub struct Cascade {
     tier_delay: Vec<VecDeque<(C, C)>>,
     tier_buf: Vec<VecDeque<(C, C)>>,
     profile_iaf: Option<f64>,
-    chance: ChanceCache,
+    /// Surrogate pools by (peak count, frozen, alpha present): the count flickers between a few
+    /// values, so each keeps its own pool and refreshes only when older than `cascade_chance_every`.
+    chance: std::collections::BTreeMap<(usize, bool, bool), ChanceCache>,
     /// Cached time-shift surrogates: per pair (PLV, wPLI), per tier pair (dPAC, PPL).
     sync_surr: Vec<(Vec<f64>, Vec<f64>)>,
     pac_surr: Vec<(Vec<f64>, Vec<f64>)>,
     ema: [Ema; 5],
     seed: u64,
     frames: u64,
+    /// Last knee fit (knee Hz, exponent): the next frame refines around it; a full grid search
+    /// runs every `cascade_knee_regrid` frames.
+    knee_prev: Option<(f64, f64)>,
     seen: u64,
 }
 
@@ -385,12 +397,13 @@ impl Cascade {
             tier_delay: vec![],
             tier_buf: vec![],
             profile_iaf: None,
-            chance: ChanceCache::default(),
+            chance: Default::default(),
             sync_surr: vec![],
             pac_surr: vec![],
             ema: Default::default(),
             seed,
             frames: 0,
+            knee_prev: None,
             seen: 0,
         };
         for n in names {
@@ -566,6 +579,8 @@ impl Cascade {
             emg_gate: n,
             aperiodic_exponent: n,
             aperiodic_offset: n,
+            aperiodic_knee_hz: n,
+            aperiodic_rms_db: n,
             peaks: vec![],
             iaf: n,
             golden: null_chain(why),
@@ -668,6 +683,12 @@ impl Cascade {
         let mut per_ch: Vec<Vec<f64>> = vec![vec![]; self.chans.len()];
         let mut avg = vec![0.0; nb];
         let mut an: Vec<Vec<C>> = vec![vec![]; self.chans.len()];
+        // The spectrum the peaks come from: all usable channels, or (FlameInMind's choice) the two
+        // ear channels only, falling back to all when neither ear is usable.
+        let spec_ch: Vec<usize> = {
+            let ears: Vec<usize> = use_ch.iter().copied().filter(|c| self.temporal.contains(c)).collect();
+            if p.cascade_spectrum == "ears" && !ears.is_empty() { ears } else { use_ch.clone() }
+        };
         for &c in &use_ch {
             let ch = &self.chans[c];
             let n = ch.clean.len();
@@ -682,7 +703,9 @@ impl Cascade {
             for k in 0..nb {
                 let r = self.resp[k];
                 pw[k] = if r > 0.05 { buf[k].norm_sqr() / r } else { 0.0 };
-                avg[k] += pw[k] / use_ch.len() as f64;
+                if spec_ch.contains(&c) {
+                    avg[k] += pw[k] / spec_ch.len() as f64;
+                }
             }
             per_ch[c] = pw;
             // Analytic signal in the theta-alpha band (stage 4).
@@ -714,36 +737,14 @@ impl Cascade {
                 pts.push((m::log10(f), m::log10(avg[k]), 1.0 / f));
             }
         }
-        let mut keep = vec![true; pts.len()];
-        let mut fit = (0.0, 0.0);
-        for _ in 0..4 {
-            let (mut sw, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
-            for (i, (x, y, w)) in pts.iter().enumerate() {
-                if keep[i] {
-                    sw += w;
-                    sx += w * x;
-                    sy += w * y;
-                    sxx += w * x * x;
-                    sxy += w * x * y;
-                }
-            }
-            let den = sw * sxx - sx * sx;
-            if sw <= 0.0 || den.abs() < 1e-300 {
-                break;
-            }
-            let b = (sw * sxy - sx * sy) / den;
-            let a = (sy - b * sx) / sw;
-            fit = (a, b);
-            let res: Vec<f64> = pts.iter().map(|(x, y, _)| y - (a + b * x)).collect();
-            let mut ab: Vec<f64> = res.iter().map(|r| r.abs()).collect();
-            ab.sort_by(|a, b| a.total_cmp(b));
-            let mad = m::median(&ab).unwrap_or(0.0) * 1.4826;
-            for (i, r) in res.iter().enumerate() {
-                keep[i] = *r <= 2.5 * mad.max(1e-9);
-            }
+        let knee_model = p.cascade_aperiodic == "knee";
+        let start = if self.frames % (p.cascade_knee_regrid.max(1) as u64) == 0 { None } else { self.knee_prev };
+        let ap = fit_aperiodic(&pts, knee_model, start);
+        if knee_model {
+            self.knee_prev = Some((ap.knee_hz, ap.exponent));
         }
-        let (fa, fb) = fit;
-        let bg = |f: f64| m::pow(10.0, fa + fb * m::log10(f));
+        let (fa, fb) = (ap.offset, -ap.exponent);
+        let bg = |f: f64| ap.background(f);
         let mut cand: Vec<(f64, f64)> = vec![];
         for k in 1..nb - 1 {
             let f = k as f64 * df;
@@ -838,7 +839,7 @@ impl Cascade {
         let cl = lin_ceps(&pks, p.cascade_ceps_lin_lo_hz, p.cascade_ceps_lin_hi_hz);
         let nsur = p.cascade_surrogates;
         let key = (pks.len(), frozen, iaf.is_some());
-        let stale = self.chance.key != Some(key) || self.frames >= self.chance.at + p.cascade_chance_every.max(1) as u64;
+        let stale = self.chance.get(&key).is_none_or(|c| self.frames >= c.at + p.cascade_chance_every.max(1) as u64);
         let mut rng = Rng::derive(self.seed, 0xCA5C_ADE0, self.frames);
         let iaf_i = iaf.and_then(|f| pks.iter().position(|q| q.f == f));
         let mut s_g = vec![];
@@ -882,15 +883,21 @@ impl Cascade {
                 let sb: Vec<Bump> = sp.iter().map(|(_, i)| bumps[*i].clone()).collect();
                 s_cg.push(ceps(&sb, &sc, per, 1.0));
                 s_co.push(ceps(&sb, &sc, per, q_oct));
-                if let Some((v, _)) = lin_ceps(&sk, p.cascade_ceps_lin_lo_hz, p.cascade_ceps_lin_hi_hz) {
-                    s_cl.push(v);
+                // The 2nd-order spectrum is the costliest score: its chance uses the first
+                // `cascade_ceps_lin_surrogates` placements only.
+                if s_g.len() <= p.cascade_ceps_lin_surrogates {
+                    if let Some((v, _)) = lin_ceps(&sk, p.cascade_ceps_lin_lo_hz, p.cascade_ceps_lin_hi_hz) {
+                        s_cl.push(v);
+                    }
                 }
             }
-            self.chance = ChanceCache { key: Some(key), at: self.frames, g: s_g, o: s_o, l: s_l, cg: s_cg, co: s_co, cl: s_cl };
+            self.chance.insert(key, ChanceCache { at: self.frames, g: s_g, o: s_o, l: s_l, cg: s_cg, co: s_co, cl: s_cl });
         }
         let (s_g, s_o, s_l, s_cg, s_co, s_cl) = {
-            let c = &self.chance;
-            (c.g.clone(), c.o.clone(), c.l.clone(), c.cg.clone(), c.co.clone(), c.cl.clone())
+            match self.chance.get(&key) {
+                Some(c) => (c.g.clone(), c.o.clone(), c.l.clone(), c.cg.clone(), c.co.clone(), c.cl.clone()),
+                None => Default::default(),
+            }
         };
         let s_l: Vec<Vec<f64>> = if s_l.len() == ladders_def.len() { s_l } else { vec![vec![]; ladders_def.len()] };
         let chain_score = |idx: f64, ch: &[usize], surr: &[f64]| -> ChainScore {
@@ -980,7 +987,9 @@ impl Cascade {
         let mut chance_v = vec![];
         let mut chance_w = vec![];
         let span = ns - 2 * edge;
-        let refresh = self.frames % p.cascade_chance_every.max(1) as u64 == 0 || self.sync_surr.len() != self.pairs.len();
+        // Staggered from the chain and coupling refreshes so no single frame pays for all three.
+        let every = p.cascade_chance_every.max(1) as u64;
+        let refresh = self.frames % every == every / 3 || self.sync_surr.len() != self.pairs.len();
         if refresh {
             self.sync_surr = vec![(vec![], vec![]); self.pairs.len()];
         }
@@ -1091,7 +1100,8 @@ impl Cascade {
         let full = self.tier_buf.iter().all(|b| b.len() >= self.npac) && !self.tier_buf.is_empty();
         let mut qrng = Rng::derive(self.seed, 0x0C7A, self.frames);
         let npairs = self.tiers.len().saturating_sub(1);
-        let prefresh = self.frames % p.cascade_chance_every.max(1) as u64 == 0 || self.pac_surr.len() != npairs;
+        let every = p.cascade_chance_every.max(1) as u64;
+        let prefresh = self.frames % every == (2 * every) / 3 || self.pac_surr.len() != npairs;
         if prefresh {
             self.pac_surr = vec![(vec![], vec![]); npairs];
         }
@@ -1213,6 +1223,8 @@ impl Cascade {
             emg_gate: mo(g_emg, Reason::BadContact),
             aperiodic_exponent: if pts.is_empty() { Measured::null(Reason::BadFit) } else { Measured::ok(-fb) },
             aperiodic_offset: if pts.is_empty() { Measured::null(Reason::BadFit) } else { Measured::ok(fa) },
+            aperiodic_knee_hz: if !knee_model { Measured::null(Reason::NotAvailable) } else if pts.is_empty() { Measured::null(Reason::BadFit) } else { Measured::ok(ap.knee_hz) },
+            aperiodic_rms_db: if pts.is_empty() { Measured::null(Reason::BadFit) } else { Measured::ok(10.0 * ap.rms) },
             peaks: pks.iter().map(|q| CascadePeak { f: q.f, ratio: q.a + 1.0 }).collect(),
             iaf: mo(iaf, Reason::NotConfirmed),
             golden,
@@ -1228,6 +1240,153 @@ impl Cascade {
             uniforms: mk(sm),
         }
     }
+}
+
+/// The 1/f background of one spectrum.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Aperiodic {
+    /// log10 power = offset - log10(knee_hz^exponent + f^exponent); knee 0 is the straight line
+    /// log10 power = offset - exponent log10 f.
+    pub offset: f64,
+    pub exponent: f64,
+    pub knee_hz: f64,
+    /// Weighted RMS of the kept points about the fit, log10 units.
+    pub rms: f64,
+}
+
+impl Aperiodic {
+    pub fn log_background(&self, f: f64) -> f64 {
+        if self.knee_hz > 0.0 {
+            self.offset - m::log10(m::pow(self.knee_hz, self.exponent) + m::pow(f, self.exponent))
+        } else {
+            self.offset - self.exponent * m::log10(f)
+        }
+    }
+    pub fn background(&self, f: f64) -> f64 {
+        m::pow(10.0, self.log_background(f))
+    }
+}
+
+/// Robust weighted fit of the 1/f background to points (log10 f, log10 power, weight).
+/// `knee` false: straight line in log-log (the default). `knee` true: the Lorentzian knee model
+/// log10 P = a - log10(fk^chi + f^chi) (FOOOF's "knee" mode with k = fk^chi), fitted by a fixed
+/// grid over (fk, chi) with the offset in closed form, then a finer grid around the best cell
+/// (with `start`, the coarse grid is skipped and the fine grid starts from that (fk, chi));
+/// fk = 0 is in the grid, so the knee model never fits worse than the line. Both drop points more
+/// than 2.5 robust sigmas above the fit (the peaks) over four rounds. Deterministic.
+pub fn fit_aperiodic(pts: &[(f64, f64, f64)], knee: bool, start: Option<(f64, f64)>) -> Aperiodic {
+    let mut keep = vec![true; pts.len()];
+    let mut best = Aperiodic { offset: 0.0, exponent: 0.0, knee_hz: 0.0, rms: 0.0 };
+    // Weighted sse for given (fk, chi) over points q, offset in closed form.
+    let eval = |q: &[(f64, f64, f64)], fk: f64, chi: f64| -> (f64, f64) {
+        let g = |x: f64| if fk > 0.0 { m::log10(m::pow(fk, chi) + m::pow(10.0, chi * x)) } else { chi * x };
+        let gs: Vec<f64> = q.iter().map(|(x, _, _)| g(*x)).collect();
+        let (mut sw, mut sr) = (0.0, 0.0);
+        for ((_, y, w), gv) in q.iter().zip(&gs) {
+            sw += w;
+            sr += w * (y + gv);
+        }
+        if sw <= 0.0 {
+            return (f64::INFINITY, 0.0);
+        }
+        let a = sr / sw;
+        let mut sse = 0.0;
+        for ((_, y, w), gv) in q.iter().zip(&gs) {
+            let r = y - (a - gv);
+            sse += w * r * r;
+        }
+        (sse / sw, a)
+    };
+    let mut first = start.is_none();
+    if let Some((fk, chi)) = start {
+        best.knee_hz = fk;
+        best.exponent = chi;
+    }
+    for _ in 0..4 {
+        if !knee {
+            let (mut sw, mut sx, mut sy, mut sxx, mut sxy) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for (i, (x, y, w)) in pts.iter().enumerate() {
+                if keep[i] {
+                    sw += w;
+                    sx += w * x;
+                    sy += w * y;
+                    sxx += w * x * x;
+                    sxy += w * x * y;
+                }
+            }
+            let den = sw * sxx - sx * sx;
+            if sw <= 0.0 || den.abs() < 1e-300 {
+                break;
+            }
+            let b = (sw * sxy - sx * sy) / den;
+            let a = (sy - b * sx) / sw;
+            best = Aperiodic { offset: a, exponent: -b, knee_hz: 0.0, rms: 0.0 };
+        } else {
+            // The grid works on the kept points pooled into 40 log-spaced bins (the 1/f weights
+            // already give each octave equal weight, so this keeps the fit and costs far less).
+            let (x0, x1) = pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
+            let nbin = 40usize;
+            let mut acc = vec![(0.0, 0.0, 0.0); nbin];
+            for (i, (x, y, w)) in pts.iter().enumerate() {
+                if keep[i] {
+                    let b = (((x - x0) / (x1 - x0).max(1e-12)) * nbin as f64) as usize;
+                    let e = &mut acc[b.min(nbin - 1)];
+                    e.0 += w * x;
+                    e.1 += w * y;
+                    e.2 += w;
+                }
+            }
+            let q: Vec<(f64, f64, f64)> = acc.iter().filter(|e| e.2 > 0.0).map(|e| (e.0 / e.2, e.1 / e.2, e.2)).collect();
+            let mut cell = (f64::INFINITY, 0.0, best.knee_hz, best.exponent);
+            if first {
+                let fks: Vec<f64> = std::iter::once(0.0).chain((0..24).map(|j| 0.5 * m::pow(40.0, j as f64 / 23.0))).collect();
+                for &fk in &fks {
+                    for c in 0..=40 {
+                        let chi = c as f64 * 0.1;
+                        let (e, a) = eval(&q, fk, chi);
+                        if e < cell.0 {
+                            cell = (e, a, fk, chi);
+                        }
+                    }
+                }
+                first = false;
+            }
+            // Finer: chi +- 0.1 in 0.01 steps, fk within one grid ratio in 12 steps (and fk = 0).
+            let (_, _, fk0, chi0) = cell;
+            let r = m::pow(40.0, 1.0 / 23.0);
+            let mut fks: Vec<f64> = vec![0.0];
+            if fk0 > 0.0 {
+                fks.extend((0..=12).map(|j| fk0 * m::pow(r, (j as f64 - 6.0) / 6.0)));
+            }
+            for fk in fks {
+                for c in -10..=10 {
+                    let chi = (chi0 + c as f64 * 0.01).max(0.0);
+                    let (e, a) = eval(&q, fk, chi);
+                    if e < cell.0 {
+                        cell = (e, a, fk, chi);
+                    }
+                }
+            }
+            best = Aperiodic { offset: cell.1, exponent: cell.3, knee_hz: cell.2, rms: 0.0 };
+        }
+        let res: Vec<f64> = pts.iter().map(|(x, y, _)| y - best.log_background(m::pow(10.0, *x))).collect();
+        let mut ab: Vec<f64> = res.iter().map(|r| r.abs()).collect();
+        ab.sort_by(|a, b| a.total_cmp(b));
+        let mad = m::median(&ab).unwrap_or(0.0) * 1.4826;
+        for (i, r) in res.iter().enumerate() {
+            keep[i] = *r <= 2.5 * mad.max(1e-9);
+        }
+    }
+    let (mut sw, mut s2) = (0.0, 0.0);
+    for (i, (x, y, w)) in pts.iter().enumerate() {
+        if keep[i] {
+            let r = y - best.log_background(m::pow(10.0, *x));
+            sw += w;
+            s2 += w * r * r;
+        }
+    }
+    best.rms = if sw > 0.0 { (s2 / sw).sqrt() } else { 0.0 };
+    best
 }
 
 #[cfg(test)]

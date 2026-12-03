@@ -579,6 +579,6 @@ fn selfcheck_digests_are_pinned_and_match_wasm() {
     let d45 = hb_engine::selfcheck::digest(7, 45);
     let d150 = hb_engine::selfcheck::digest(7, 150);
     println!("native digest(7, 45) = {d45:#018x}, digest(7, 150) = {d150:#018x}");
-    assert_eq!(d45, 0xb605_6e68_d158_58af, "digest(7, 45) changed: regenerate natively and in wasm");
-    assert_eq!(d150, 0x3a3a_7ef7_cacc_cdc7, "digest(7, 150) changed: regenerate natively and in wasm");
+    assert_eq!(d45, 0xe10e_6791_3919_3c07, "digest(7, 45) changed: regenerate natively and in wasm");
+    assert_eq!(d150, 0x4961_aae9_2d2e_f785, "digest(7, 150) changed: regenerate natively and in wasm");
 }
