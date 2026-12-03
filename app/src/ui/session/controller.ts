@@ -600,6 +600,7 @@ export class SessionController {
       src.on('motion', (e) => {
         if (this.streamRaw()) this.stream?.handleMotion(e.t, e.acc, e.gyro);
         this.push(link, (en) => en.pushMotion(e.t, e.acc, e.gyro));
+        if (this.audioActive) this.audio?.handleMotion?.(e.acc, e.gyro);
         this.tapRaw({ kind: 'motion', link: link.kind, t: e.t, acc: e.acc, gyro: e.gyro });
       }),
       src.on('rr', (e) => {
@@ -1055,6 +1056,7 @@ export class SessionController {
    */
   private async startAudio(settings: AppSettings): Promise<void> {
     if (!this.audio) this.audio = this.deps.createAudio();
+    this.audio.setKeyAlphaHz?.(this.deps.getProfile()?.calibrations.at(-1)?.iafHz ?? null);
     this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
     this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });

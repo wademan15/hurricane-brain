@@ -187,6 +187,24 @@ export function SoundMixer(p: SoundMixerProps) {
     else au.stopLibraryPreview();
   }).current;
 
+  // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
+  const [eyeSample, setEyeSample] = useState(false);
+  const sampleEye = () => {
+    const au = controller.hasAudio() ? controller.getAudio() : null;
+    if (!au) return;
+    au.previewEye(!eyeSample);
+    setEyeSample(!eyeSample);
+  };
+  useEffect(() => {
+    if (!eyeSample) return;
+    const t = setInterval(() => {
+      const au = controller.hasAudio() ? controller.getAudio() : null;
+      if (!au || !au.eyePreviewing()) setEyeSample(false);
+    }, 500);
+    return () => clearInterval(t);
+  }, [eyeSample, controller]);
+  useEffect(() => () => { if (controller.hasAudio()) controller.getAudio().previewEye(false); }, [controller]);
+
   const type = p.sessionType ?? 'free';
   // The mode this session actually plays: the session's own, else the person's choice.
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
@@ -217,6 +235,29 @@ export function SoundMixer(p: SoundMixerProps) {
 
           <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence. A weather journey is the exception: rough weather while the state is away, clearing as you reach it.">
             <StateSoundList holding={p.holding} preview={preview} />
+          </Group>
+
+          <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
+            <div className="mix-ch eye">
+              <i className="mix-led none" aria-hidden="true" />
+              <span className="mix-name">Scene</span>
+              <Level label="Eye of the storm level" value={audio.eye.level} max={1} disabled={!audio.eye.on} onChange={(v) => settings.updateAudio({ eye: { level: v } })} />
+              <Switch label="Eye of the storm" on={audio.eye.on} onChange={(on) => settings.updateAudio({ eye: { on } })} />
+            </div>
+            <div className="mix-row stack">
+              <span>Listening on</span>
+              <Chips label="Listening on" value={audio.eye.output} options={[{ value: 'headphones', label: 'Headphones' }, { value: 'speakers', label: 'Speakers' }]} onChange={(v) => settings.updateAudio({ eye: { output: v } })} />
+            </div>
+            {audio.eye.output === 'headphones' ? (
+              <div className="mix-row" data-info="The storm stays put in the room as you turn your head. Uses the headset's motion sensor.">
+                <span>Follow my head</span>
+                <Switch label="Follow my head" on={audio.eye.headTracking} onChange={(on) => settings.updateAudio({ eye: { headTracking: on } })} />
+              </div>
+            ) : null}
+            <div className="mix-row">
+              <span>Sample</span>
+              <button type="button" className="btn small" aria-pressed={eyeSample} onClick={sampleEye}>{eyeSample ? 'Stop' : 'Hear it'}</button>
+            </div>
           </Group>
 
           {hasScape ? (
