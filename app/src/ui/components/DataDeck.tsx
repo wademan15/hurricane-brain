@@ -11,7 +11,7 @@ import { SpectrumView } from '../../viz';
 import { reasonPlain, type UiReason } from '../measured';
 import { useServices } from '../state/app';
 import { FIT_GAP_S } from '../state/fit';
-import { signalOf, type Chain, type LiveSignal } from '../state/liveSignal';
+import { signalOf, type Chain, type HarmonyLine as Harm, type LiveSignal } from '../state/liveSignal';
 import { AlignTrio } from './AlignTrio';
 import { BandStrip } from './BandStrip';
 import { drawWave, TRACE_SECONDS, useWave, waveWhy } from '../state/wave';
@@ -335,6 +335,39 @@ export function ChainLine({ kind, chain, chance }: { kind: 'phi' | 'oct'; chain:
       <span className="chain-text">
         {steps ? `${chain!.peaks.map((f) => f.toFixed(1)).join(' · ')} Hz  ·  ${steps} step${steps === 1 ? '' : 's'}  ·  ${chain!.locked ? 'locked ' : ''}${hold(chain!.heldS)}` : 'no cascade yet'}
         {chance !== null ? `  ·  chance ${chance.toFixed(2)}` : ''}
+      </span>
+    </div>
+  );
+}
+
+/** What a harmony line says when it has no level: waiting for alpha, building, steady, or every spacing at once. */
+function harmonyWait(h: Harm): string {
+  if (h.state === 'null') return h.why === 'not_confirmed' ? 'waiting for your alpha' : h.why === 'bad_contact' ? 'needs ear contact' : `not measured (${reasonPlain(h.why)})`;
+  if (h.state === 'building') return `building ${hold(Math.min(h.spanS, 60))} of 1:00`;
+  if (h.state === 'steady') return 'steady rhythms, no phase movement to read';
+  if (h.state === 'broadband') return 'every spacing locks alike';
+  return '';
+}
+
+/**
+ * Harmony (spec 8.7): whether three bands summing in golden ratio (f1 + f2 = f3, anchored on your
+ * alpha) move their phases as one. Separate from the cascades. The octave triplet and the chance
+ * level, by the same procedure, sit beside it (CLAUDE.md rule 3).
+ */
+export function HarmonyLine({ h }: { h: Harm | null }) {
+  const clocks = h?.clocks ? `${h.clocks.map((f) => f.toFixed(1)).join(' + ').replace(/ \+ ([^+]*)$/, ' = $1')} Hz` : '';
+  const wait = h ? harmonyWait(h) : `not measured (${reasonPlain('no_frame')})`;
+  return (
+    <div className={`chain-line harm ${h?.locked ? 'locked' : ''}`} data-testid="harmony-line" data-info="Harmony: whether three of your rhythms in golden ratio, where the two lower ones add up to the third, move their phases as one. Anchored on your alpha. It builds over a minute of clean signal. Beside it, the octave triplet and the chance level by the same measure.">
+      <span className="chain-name">Harmony φ</span>
+      <span className="chain-rungs harm-rungs" aria-hidden="true">
+        {[0, 1, 2].map((i) => <i key={i} style={{ opacity: h?.level != null ? 0.35 + 0.65 * h.level : 0.35 }} />)}
+      </span>
+      <span className="chain-text">
+        {clocks ? `${clocks}  ·  ` : ''}
+        {h && h.level !== null ? `level ${h.level.toFixed(2)}${h.locked && h.heldS !== null ? `  ·  locked ${hold(h.heldS)}` : ''}` : wait}
+        {h && h.chance !== null ? `  ·  chance ${h.chance.toFixed(2)}` : ''}
+        {h && (h.octLevel !== null || h.octLocked) ? `  ·  octave ${h.octLocked ? 'locked' : h.octLevel!.toFixed(2)}` : ''}
       </span>
     </div>
   );

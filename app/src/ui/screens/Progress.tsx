@@ -1,8 +1,12 @@
+import { fmtDuration } from '../measured';
 /**
  * Progress: today's readiness, weekly goal, streak, trends over weeks, vagal brake and heartbeat
  * sense history, coherence, personal experiments, the weekly check-in, courses and milestones.
  * Everything shown is computed from stored measurements; nothing is estimated or invented.
  */
+import { Fragment } from 'react';
+import { TRAIN_STATES } from '../train/states';
+import type { SessionResults } from '../../results';
 import { useMemo, useState } from 'react';
 import {
   ADULT_CHECKIN, CHILD_CHECKIN, COURSES, SUGGESTED_TAGS, brakeSeries, checkInDue, coherenceSeries, courseProgress, dayOf, daysBetween, getCourse,
@@ -100,6 +104,35 @@ function CheckInCard({ child }: { child: boolean }) {
   );
 }
 
+/** Time held in each trained state, summed over every training session (measured hold time only). */
+function StatesCard({ results, navigate }: { results: SessionResults[]; navigate: (to: string) => void }) {
+  const by = new Map<string, { held: number; best: number; n: number }>();
+  for (const r of results) {
+    const t = r.target;
+    if (!t) continue;
+    const x = by.get(t.state) ?? { held: 0, best: 0, n: 0 };
+    x.held += t.heldS;
+    x.best = Math.max(x.best, t.longestS);
+    x.n += 1;
+    by.set(t.state, x);
+  }
+  return (
+    <Card>
+      <h2 className="h-sm" data-info="For each state you have trained: total time held, and your longest unbroken hold. Only measured hold time counts.">Your states</h2>
+      {by.size === 0 ? (
+        <div className="row split"><p className="dim">Train a state and your time in it builds up here.</p><Button size="small" variant="primary" onClick={() => navigate('train')}>Train</Button></div>
+      ) : (
+        <dl className="kv">
+          {TRAIN_STATES.filter((s) => by.has(s.key)).map((s) => {
+            const x = by.get(s.key)!;
+            return <Fragment key={s.key}><dt>{s.name}</dt><dd>{fmtDuration(x.held)} held over {x.n} session{x.n === 1 ? '' : 's'} · best {fmtDuration(x.best)}</dd></Fragment>;
+          })}
+        </dl>
+      )}
+    </Card>
+  );
+}
+
 export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const { storage, settings: settingsStore } = useServices();
   const settings = useSettings();
@@ -109,6 +142,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const ps = progressSettings(settings);
   const child = isChild(info.ageGroup);
   const sessions = useAsync(() => storage.listSessions(profile?.userId), [profile?.userId, p]);
+  const results = useAsync(() => storage.listResults(profile?.userId), [profile?.userId, p]);
   const today = dayOf(new Date());
   const lite = useMemo(() => (sessions.data ?? []).map(toLite), [sessions.data]);
   const [expTag, setExpTag] = useState<string>('caffeine');
@@ -132,6 +166,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="stack">
       <PageHeader title="Progress" sub="Your journey, day by day." />
+      <StatesCard results={results.data ?? []} navigate={navigate} />
       {!child ? <ReadinessCard navigate={navigate} /> : null}
 
       <Card>

@@ -1,6 +1,6 @@
 # Signal engine specification
 
-Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"), and then by the team review of 1 December 2026 (sections 6.6, 7, 8.1, 8.5, 9, 10.3, 13 and 14; marked "Team review"). Awaiting the owner's approval (roadmap gate 1).
+Status: draft 1, 20 November 2026, amended by the milestone review of the Rust engine on the same date (sections 6.2, 6.4, 7, 8.4, 8.5, 9 and 14; each amendment is marked "Review"), and then by the decisions taken on the bake-off report and the whole-app fake test (sections 3, 5, 6.5, 6.6, 8, 9, 10, 11, 14 and 15; marked "Decision"), and then by the team review of 1 December 2026 (sections 6.6, 7, 8.1, 8.5, 9, 10.3, 13 and 14; marked "Team review"), and then by the harmony indicator of 3 December 2026 (sections 1, 8.7, 9, 9.1 and 14). Awaiting the owner's approval (roadmap gate 1).
 Owner of this document: the signal architect. Changes go through a pull request reviewed at the Fable tier.
 
 This document says what the signal engine must measure, what it must output, which methods are candidates for each stage, and how we will choose between them by testing. It is written so that an implementer can build the engine without redesigning it.
@@ -15,7 +15,7 @@ Words used in a fixed sense:
 
 The engine turns raw headset samples into one stream of measurements. The sound, the hurricane, the training logic and the session record all read that stream and nothing else. The engine is written in Rust, compiled to WebAssembly for Chrome, and checked against a Python reference lab.
 
-In scope: signal conditioning, artifact gating, spectra, confirmed peaks, peak tracking, golden ratio and octave alignment with chance levels, cascades, hemisphere and front-back comparisons, band summaries, and the per-block statistics that training programs and user profiling need.
+In scope: signal conditioning, artifact gating, spectra, confirmed peaks, peak tracking, golden ratio and octave alignment with chance levels, cascades, harmony (the phase lock of three bands, 8.7), hemisphere and front-back comparisons, band summaries, and the per-block statistics that training programs and user profiling need.
 
 Out of scope here: the Bluetooth link and packet decoding (device engineer), sound synthesis (sonification engineer), the shader (visualizer engineer), protocol content (training roles). Heart and breath measurements are in section 13. Brainwaves are built first and heart follows in the same build.
 
@@ -469,6 +469,128 @@ The reference lab also runs heavier surrogates on recorded sessions, which are t
 
 Golden ratio alignment, octave alignment, the controls, and the chance level, side by side, each with its uncertainty. This is rule 4. The UI label is "golden ratio alignment". Interpretations, including Dan Winter's, are offered in the app's text as readings of the measurement. The engine takes no position.
 
+### 8.7 Harmony: phase lock of three bands
+
+Added 3 December 2026, on the owner's decision to build it the way the addendum of the research report recommends ("Golden triplet phase coupling in EEG", project files, `research/triplet-lock/reports/`).
+
+The owner's framing: the cascade score is **rhythm**. It says where the confirmed peaks sit. **Harmony** is a separate indicator. It says whether the phases of three bands move as one. Nothing in 8.1 to 8.6 changes: cascade scoring, the golden ratio, octave and combined states, and the confirmed-peak rule for cascades are as they were. Harmony never feeds them and they never feed it.
+
+**What is measured.** Take three bands whose frequencies sum, f₁ + f₂ = f₃. Their biphase is ψ = φ₃ − φ₁ − φ₂. If the top band is an independent rhythm, ψ wanders. If the top band's phase follows the sum of the two below, ψ holds still. Harmony measures how still ψ holds. A golden ratio series has this sum built in: φ² = φ + 1, so f, 1.618 f and 2.618 f satisfy f₁ + f₂ = f₃ (8.1). An octave series does not: f + 2f = 3f, which is not a member.
+
+The idea that golden triplets lock is theory and simulation (Kramer 2022, Grade C). Nobody has measured it in human EEG, on any equipment. Pletzer's argument (golden ratio pairs synchronize least) and this one do not conflict: pairs segregate, triplets can integrate. The engine measures and takes no side.
+
+**1. The triplets, anchored on alpha.** Alpha is the rhythm a Muse finds in most people. Theta peaks are rare. So harmony does not wait for three confirmed peaks. It takes the person's own confirmed alpha track, α (integrated frequency), and reads three bands set from it. The other two members need not be confirmed peaks. Each member reports the confirmed track that sits in its band, or null.
+
+| Row | Clocks | At α = 10 Hz | What it is |
+| --- | --- | --- | --- |
+| `lower` | α/φ², α/φ, α | 3.82, 6.18, 10 | Golden triplet, alpha on top |
+| `middle` | α/φ, α, αφ | 6.18, 10, 16.18 | Golden triplet, alpha in the middle |
+| `octave.lower` | α/2, α/2, α | 5, 5, 10 | Octave counterpart of `lower` |
+| `octave.middle` | α, α, 2α | 10, 10, 20 | Octave counterpart of `middle` |
+| `controls[0]` | 0.5 α, α, 1.5 α | 5, 10, 15 | Control at 1.5 |
+| `controls[1]` | 0.8 α, α, 1.8 α | 8, 10, 18 | Control at 1.8 |
+
+In every row the third clock is the sum of the first two in the arithmetic, not within a tolerance. The alpha track is a track confirmed in this update, in the alpha band in force, not marked a harmonic of another track. With several, the one nearest where the clocks were last set; otherwise the tallest. With none, every row is null with the reason "not confirmed".
+
+**Where the maths changed the brief.** The addendum and the first brief named the octave counterpart as (α/2, α, 2α) and the controls as (α/r, α, αr), scored by the same procedure. That cannot be done as written, and this is why.
+
+- A geometric triplet (α/r, α, αr) satisfies the sum rule only when 1/r + 1 = r, which is r = φ. At r = 2 the two lower clocks sum to 1.5 α, not 2α. At 1.5 and 1.8 they miss by 1.7 and 2.4 Hz.
+- When the clocks do not sum, the biphase turns at the mismatch (5 Hz for the octave triplet). No signal can hold it still: not a real coupling, not a transient, not a fault in the method. Only three clocks that never move, and those are "steady" (below). A control that cannot light is not a control.
+- So each comparison is the sum triplet, on the same anchor, that contains the comparison ratio. For controls: alpha and r times alpha are the upper two members and the sum rule fixes the lowest, α(r − 1). At r = φ this is exactly the golden middle triplet, and at r = 2 it is the octave middle row. The four rows are one family, (α(r − 1), α, αr), and differ only in r.
+- For the octave: the sum relation that stays inside an octave series is a rhythm with itself, f + f = 2f. The two octave rows are that relation at each octave step of (α/2, α, 2α). It is the same quantity the harmonic test of 6.6 measures.
+
+What the controls can do: a transient reaches every band at once and locks every sum triplet. So does a combination tone made by a nonlinearity anywhere in the signal path. Either lights the controls as strongly as the golden rows.
+
+What they do only by comparison: their lower bands are 1.2 and 1.8 Hz from the golden middle's. That is more than a band is wide, but a rhythm is 0.5 to 2 Hz wide itself, and a coupling that holds across a rhythm's width reaches the neighbouring control whenever the rhythm passes through its band. Measured with a truly coupled golden middle triplet: the 1.5 control read a lock of 0.21 to 0.26 beside a golden lock of 0.83 to 0.92 (lowest rhythm wandering by 0.5 Hz), and 0.22 to 0.34 beside 0.71 to 0.74 (the simulator's harmony scene, rhythms 0.8 Hz wide), and was itself over the mark in a good share of frames. So a control is read against the golden row, not alone (the broadband rule, item 5).
+
+What the controls cannot do, stated plainly: **harmony cannot tell φ from 1.5 or 1.8.** With alpha on top, the sum triplets at 1.5 and 1.8 are (3.33, 6.67, 10) and (4.44, 5.56, 10). They sit 0.5 and 0.6 Hz from the golden lower triplet's bands, and the bands are about 1 Hz wide. They would read the same signal, so they are not scored. Harmony says "these three bands lock". Which ratio the peaks sit at is the cascade score's question, on confirmed peaks, with its uncertainties.
+
+**2. The estimator.** It is the co-movement machinery of 6.6 with two different parents in place of one parent taken twice.
+
+- **Slots.** One slot per slow update (0.25 s) on each of TP9 and TP10, centred in the middle of the slow window, where the artifact flags are final. For each band, one Gabor coefficient at the slot's centre: C = Σ w(j) x(c + j) e^{−i2πfj/rate}, w a Gaussian. The parent bands have a spectral standard deviation of 0.4 Hz (0.94 Hz wide at half height). The top band is √2 times wider, because the sum of two rhythms that wander on their own wanders that much more; in the octave rows it is twice as wide, as in 6.6. The window is cut at 2.5 standard deviations: 1.0 s each side.
+- **Triplet phasor, phase only.** T = C₃ · conj(C₁) · conj(C₂), and the slot contributes T/|T|. Because the clocks sum exactly, their own phases cancel in T whatever the clocks are: the angle of T is the biphase. So the clocks can follow alpha at every update and slots taken with slightly different clocks are still comparable. A fixed clock would smear a drifting lock (Jamšek 2007). Phase only, because amplitude weighting lets the loud moments decide, raises the chance level when amplitudes wax and wane, and lets one leaked transient outweigh a minute of data.
+- **Reclock.** When alpha has moved more than 0.5 Hz from where the clocks were set, the bands are different bands. The slots are dropped and it starts again.
+- **Lock** = |Σ T/|T|| ÷ n over the clean slots of the last 120 s, per channel.
+- **Shifted locks.** The same with the top band's slots shifted against the parents' by 2 s or more, in 1 s steps. A shift keeps each band's own steadiness and wander and breaks only their relation in time (Bartz 2020; Aru 2015).
+- **Lock shifted** is the largest shifted lock. **Chance** is their mean: the chance level, by the same procedure (rule 5). **Excess** = lock − lock shifted (the co-movement of 6.6). **Times chance** = lock ÷ chance. **Percentile** = the share of shifted copies, the real pairing counted in, that lock at least as well as the real pairing; never under 1 ÷ (1 + shifts), about 0.01 with two minutes behind it.
+
+The numbers are recomputed once a second from every clean slot in the span, and the frames between carry the last computation. That is a measured value up to 0.75 s old, with its span, and is declared here; nothing is extrapolated. Cost: six rows, each three Gabor coefficients on two channels per update, and once a second about 120 shifted sums over at most 480 slots.
+
+The shift is exact in time. The first build shifted by slot index, as 6.6 does. Harmony's slots have gaps wherever a second was gated, and across a gap an index shift is a different time shift for every pair. That scrambles a steady rhythm in the shifted copies and leaves it whole in the real pairing. Measured on three sinusoids that never move, at exactly the middle clocks: locked in 521 of 541 measured frames. Now the top slot is paired with the parents' slot exactly s seconds earlier, circularly over the stretch of time the slots cover, and a pair exists only where both slots do. The two sides of the wrap are summed apart, because a steady rhythm sits at a different constant phase on each. A shifted lock over fewer pairs than the real pairing is scaled by the square root of the share it has (the lock of unrelated phases falls as the square root of their number), and a shift with under a quarter of the pairs is not used. The same kind of recording now reads steady in every frame (item 7).
+
+**3. Pooling TP9 and TP10.** Statistics are pooled, never phasors. The biphase a channel sits at is its own, and two channels locked at opposite biphase would cancel if their phasors were added (unit test). Pooled lock = √(Σ nᶜ lockᶜ² ÷ Σ nᶜ), n the channel's slot count. The shifted locks are pooled the same way with the same shift on both channels, so whatever the two channels share is in the chance level too. A channel with under half the other's slots is left out, and `channels` says which were used. What pooling buys over one channel has not been measured.
+
+**4. Gating.** Gated seconds contribute no slots.
+
+- A slot needs the channel clean (5.3) for the whole of its window, 1.0 s each side.
+- **AF7 and AF8 are watchdogs.** They are never read for harmony. A slot is taken only if both are clean over the same window: no blink, eye movement, muscle, movement, pop or bad contact. A blink is a transient, and a transient locks every sum triplet. If a frontal channel is not usable the watchdog cannot see, no slot is taken, and the reason is "bad contact".
+- **Rows whose top clock is above 13 Hz are gated harder** (the golden middle, the octave middle and both controls; not the two rows with alpha on top). Muscle starts near 20 Hz and clench bursts are rhythmic. These rows take a slot only when the muscle band of 5.3 (65 to 95 Hz, against the channel's own resting level), averaged over the slot's window, is within 2 dB of rest on the channel read and on both frontal channels. The flag of 5.3 fires at 6 dB on one reading.
+
+Two things were tried first and dropped. Judging single muscle readings at 3 dB threw away 45% of clean slots: one reading is one short periodogram and scatters by a quarter of its value. And `emg_db` (30 to 100 Hz against the fitted background) is an absolute level that a real headset's noise floor will raise at rest; the resting-referenced measure does not have that fault. Like 5.3, the muscle band is unverified on a real headset.
+
+**5. The level, the states and the marked state.**
+
+| State | Meaning |
+| --- | --- |
+| `null` | Not measurable. The reason: "not confirmed" (no confirmed alpha), "bad contact" (no usable temporal channel, or a frontal channel that cannot watch), "not available" (no such channels, or switched off) |
+| `building` | Measured, with under 60 s of clean slots behind it. Lock and chance are given with their span. No level |
+| `not_locked` | Measured over 60 s or more. The level may be above 0 |
+| `steady` | The shifted copies are locked too. Never a lock, and no level |
+| `locked` | The marked state is on |
+| `broadband` | A golden row that would be locked while a control is locked about as well |
+
+- **Level** = (lock − lock shifted) ÷ (1 − lock shifted), and 0 at or below every shifted copy. It runs from 0 to 1. It is how far the lock stands above every time-shifted copy of itself, as a share of the room there is.
+- **No level under 60 s of clean slots.** The brief asked for about 30 s. Measured on unrelated rhythms at the three clocks (96 recordings): with 30 to 60 s behind it the level reached 0.44, and was over 0.2 in up to 1% of frames. With 60 s or more it never passed 0.16 and was over 0.1 in under 0.5% of frames. A graded display that can show 0.44 for nothing is not graded. So the level and the mark wait for the same 60 s; lock, chance and span are in the frame from the first slot.
+- **No level for a steady row** (null, "unresolved"). Its lock can stand above its shifted copies by an accident of constant phases (the formula gave 0.25 to 0.77 on steady clocks), and that is not a relation.
+- **It builds.** The numbers cover the clean slots of the last 120 s. Chance falls as the span grows (measured on unrelated bands: 0.12 at 30 to 45 s, 0.07 at 120 s), so a real lock of fixed size earns a higher level as clean seconds accumulate, and a lock that is only noise does not last.
+- **Marked state** (`locked`, for sound and picture). It needs the same 60 s of clean slots, the lock above every shifted copy, and times chance at 4 or more for a 5 s dwell. It ends when times chance has been under 3, or not measurable, for 5 s. It ends at once on a reclock.
+- **Why times chance and not a margin.** The first rule was the one in 6.6: excess at or over a fixed margin (0.15). Excess has a scale. For unrelated narrow rhythms it reached 0.31 with 30 to 45 s behind it and 0.09 with 120 s, and one recording in 48 was falsely locked. Times chance has no scale: it means the same at 60 s as at 120 s, and for narrow rhythms as for broad ones. The lock of unrelated phases is Rayleigh distributed (the report's advice, from Bartz 2020, is to fit that and not a Gaussian), so unrelated bands reach z times their chance level with probability exp(−πz²/4): 0.0009 at 3, 0.000003 at 4. Measured: unrelated rhythms reached 3.3 at most with 60 s or more behind them (3.7 under 60 s, which is why the mark waits for 60); fully coupled triplets were never under 4.7 with 90 s or more.
+- **Steady.** When the shifted copies' own lock (each side of the wrap on its own, averaged over the shifts) is 0.5 or more, nothing is moving. Three independent rhythms that keep clock time at frequencies that happen to sum lock as well as coupled ones, and so does every shifted copy of them. The same trap as 6.6, the same answer: it is reported as what it is.
+- **Broadband.** A golden row is not marked while a locked control's lock is at least 0.75 of its own; once that is so, until it falls under 0.6 or no control is locked. The numbers stay in the frame. What locks every spacing alike is not golden. The first rule was "never while any control is locked". It vetoed true golden locks: the tail of a broad coupled rhythm marks the 1.5 control at a third of the golden lock (above), and one simulator recording in three ended "broadband". Measured after the change: golden middle and the 1.5 control both truly coupled read broadband in every frame (locks 0.94 and 0.96, a share near 1); the broad golden lock was never broadband in 4 of 4 recordings, with the control marked beside it in 253 to 480 of 480 frames (a share of 0.23 to 0.31). Between a share of 0.34 and 0.94 nothing has been measured, and the two thresholds are a guess inside that gap.
+
+**6. The octave rows and the harmonic test.** They overlap, and the frame says so plainly. `octave.middle` is (α, α → 2α): the phase of the band at twice alpha against twice alpha's phase. That is the quantity 6.6 tests on the pair of tracks, here phase only, over 120 s and pooled. When 6.6 has marked the member tracks as one waveform, the row carries `one_waveform: true`. A lock on an octave row is, by 6.6, one waveform until something shows otherwise: the engine cannot tell a pointed alpha from two rhythms locked at 2:1, and says "harmonic". This asymmetry is real and is not hidden: a golden triplet cannot be made by one waveform's integer harmonics, an octave row usually is.
+
+Harmony excludes nothing on account of the harmonic test and changes nothing in it. A golden member whose track is marked a harmonic of some other track is still read; the member shows the track.
+
+Three more things a lock can be, none of which the engine can rule out:
+
+- **A slow rhythm that modulates alpha's strength.** Amplitude modulation at f puts a sideband at α − f whose phase is alpha's minus the modulator's. If the modulator is also in the signal, the lower triplet locks. Phase-amplitude coupling is a smoothed form of the same quantity (Kovach 2018). It is a real three-band relation, and it is not three rhythms. The members' tracks say whether there are peaks.
+- **A combination tone.** Any quadratic nonlinearity acting on two rhythms makes a component at their sum, locked to them. It may be in the brain, the skin, the electrode or the amplifier. No test on the scalp separates these. A phantom test on the headset is needed (below).
+- **A waveform's sidebands.** A non-sinusoidal alpha that wanders has sidebands under its fundamental and under its harmonic that are locked to each other. Measured: it raises the 1.8 control's lock to 0.11 against a chance of 0.07, far under the mark.
+
+**7. Measured** (`crates/hb-engine/tests/harmony.rs`; synthetic rhythms on a 1/f background, each wandering by 2% of its frequency and waxing and waning on its own; the many-seed figures are from the two ignored tests there).
+
+| Case | Result |
+| --- | --- |
+| Truly coupled triplet (top phase = sum of the two parents' phases, each parent wandering on its own), lower and middle, 12 recordings of 300 s each | Locked in 12 of 12 and 12 of 12, first at 81 to 82 s. After 120 s: locked in 8,640 of 8,640 frames (lower) and 8,435 of 8,640 (middle). The missing 205 frames are one recording in which alpha moved more than 0.5 Hz from where the clocks were set: the slots were dropped and the mark was dark for 51 s. Lock at the end 0.94 to 0.98. Level at the end 0.88 to 0.98. No other row locked |
+| Half of the top rhythm coupled, half its own rhythm, 12 recordings each | Locked in 12 of 12 and 12 of 12, first at 81 to 119 s; 8,640 and 8,437 of 8,640 frames after 120 s (the same reclock). Lock at the end 0.50 to 0.72. Level at the end 0.34 to 0.64 |
+| A quarter coupled, lower, 12 recordings | Never locked. Lock at the end 0.04 to 0.28 against a chance near 0.07. Level at the end 0 to 0.08; 0.16 at most at any time |
+| Independent rhythms at exactly the three clocks, lower and middle, 48 recordings of 300 s each | Golden rows locked in 0 of 48 and 0 of 48 recordings, 0 of 85,956 and 0 of 85,480 frames with a level (both golden rows counted). No row locked. Largest golden level 0.16 and 0.14; above 0 at some moment in 30 and 28 of the 48, in about 4% of frames. Target: at most 1 recording in 20 and 1% of frames |
+| Alpha alone on the background, 48 recordings of 300 s | Every row measured. None locked, in 0 of 48 and 0 of 84,540 frames with a level. Largest golden level 0.06; above 0 in about 2% of frames |
+| Three steady clocks at exactly the three frequencies, lower and middle, 12 recordings each | "Steady" in 8,640 of 8,640 frames after 120 s each, never locked, no level. The lock itself reads 0.96 to 0.99 |
+| Alpha alone with a blink every 2.5 to 5.5 s reaching the temporal channels at 10% | Nothing locked. 30 to 44 s of slots in 120, so the mark is out of reach: eyes open, harmony is mostly not measurable. With the watchdog off (a test switch): the full 120 s, and still nothing locked |
+| Coupled middle triplet with a 1 s jaw clench every 20 s | The clenched seconds give no slots (65 s of span at 100 s, 84 s without the clenches). Locked from the clean seconds at 105 s. No control locked |
+| Golden middle and the 1.5 control both truly coupled | The control is locked. The golden row reads "broadband" in every frame and is never marked |
+| Golden middle truly coupled, its lowest rhythm broad (wandering by 0.5 Hz), 4 recordings of 240 s | Golden locked in 480 of 480 frames after 120 s in 4 of 4, lock 0.83 to 0.92, never broadband. The 1.5 control: lock 0.21 to 0.26, marked in 253 to 480 frames |
+| The simulator's harmony scene and its other scenes through the WebAssembly build, 3 recordings of 240 s each, no blinks | Harmony scene: golden middle locked from 81 to 82 s in 3 of 3, lock 0.71 to 0.74, level up to 0.69; the 1.5 control 0.22 to 0.34 and marked in 1 of 3 (from 219 s), golden still marked. Golden scene (same peaks, independent phases): cascade state on in 836 to 856 of 960 frames, harmony dark, largest level 0.02. Resting, alpha and octave scenes: nothing locked, largest level 0.05 |
+| Non-sinusoidal alpha with its true 20 Hz harmonic | `octave.middle` locked in 8 of 8, from 81 to 87 s, with `one_waveform`. Golden rows dark |
+| Three independent rhythms at 5, 10 and 20 Hz | Nothing locked |
+| The same samples twice, and in packets of 12 and of 97 samples | Identical output |
+
+The false-lock figures say "none in 96 recordings", which bounds the rate under about 3% of five-minute recordings with 95% confidence. They do not say it is zero.
+
+**8. What is open.** Everything above is on synthetic signals. Before harmony is trusted on a person:
+
+- Real blinks, eye movements, jaw clenches, chewing, talking and brow raises: does anything light, and do the controls light with it? The synthetic blink did not lock anything even ungated. A real one is larger and sharper.
+- A phantom: two sine currents into a resistor or saline through the headset. If the sum frequency locks, the hardware makes combination tones and harmony must say so.
+- The base rate in real eyes-closed sessions, by row, with the controls. The honest expectation is that golden harmony is dark in most sessions.
+- Same person, two days. Harmony against the heights of its three bands, so that a change in power is not read as harmony (the level is phase only, but a band with no rhythm in it has a noisier phase).
+- The reference lab's heavier surrogates (block swap, phase randomization) against the live chance level.
+- Whether the watchdog's one second on each side of a blink is more than is needed. It costs most of the data with the eyes open.
+- An amplitude gate on slots (the report's suggestion: drop a slot when a band is under half its usual strength) is not built. It would remove noisy phases and also remove data; untested.
+- A reclock costs over a minute of darkness (seen in 1 of 12 recordings above: the clocks were set on a young track's first estimate, 9.65 Hz, and the rhythm was later read at 10.17). Because the clocks sum, slots taken at different clocks are comparable, so the slots could be kept through a slow drift and dropped only on a jump to another rhythm. Not built; untested.
+- Presets: the span (120 s), the minimum span (60 s) and the thresholds do not follow the response-speed setting of section 15.
+
 ## 9. Outputs: the measurement frame
 
 The engine emits two kinds of frames, plus a once-a-second depth frame and a display trace eight times a second (the wave frame; both at the end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
@@ -484,6 +606,7 @@ The engine emits two kinds of frames, plus a once-a-second depth frame and a dis
 - Cascades: golden ratio and octave, as in 8.3.
 - Chance: A and B, expected closeness and percentile, for pairs and cascades, and the reference closeness that 5% of surrogates reach (the chance line, 8.5).
 - States: aligned state per target, with time in state, the statistic and the entry and exit thresholds in force; and the combined state, active only while both are (8.4).
+- Harmony (8.7), `harmony`: `alpha` and `alpha_track` (the anchor), then `lower`, `middle`, `octave.lower`, `octave.middle` and `controls[]` (1.5 and 1.8). Every row has the same fields: `kind`, `ratio`, `clocks` (three, in Hz; null when there is no alpha), `members` (three: the clock and the confirmed track in its band, or null), `state` (null, building, not_locked, steady, locked, broadband) with `why` when null, `locked` and `locked_since` (the marked state), `level` (0 to 1; null under 60 s and for a steady row), `lock`, `lock_shifted`, `excess`, `chance`, `times_chance`, `percentile`, `span_s` (seconds of clean slots behind the numbers), `channels` (the temporal channels used) and `one_waveform`. Each number is measured or null with a reason. The golden rows are never shown without the octave rows, the controls and `chance` (rule 4).
 - Hemispheres: for each track present on both sides, the frequency difference between TP9 and TP10, the amplitude balance, and phase locking between the sides. Caveat to carry into the UI text: all channels share one reference electrode, which inflates measured locking between them. The engine reports locking in excess of a time-shifted surrogate, not the raw value.
 
   Review: the time shift does not remove the shared reference. It removes only the locking that two narrow-band signals show by accident. Activity at the reference electrode appears in both channels at the same instant, and a time shift destroys it in the surrogate while leaving it in the measurement, so it is counted as excess. Measured with two independent sources: excess 0.09 with a silent reference (it should be 0; the floor at zero biases it upward), 0.12 when the reference carries the rhythm at half the sources' amplitude, 0.27 at equal amplitude. A truly shared source gives 0.65. On a Muse the number therefore cannot be read as synchrony between hemispheres, and "left and right symmetry" in 9.1 must not be bound to it as it stands. The field to add (schema change, not yet made) is locking that excludes zero lag, such as the imaginary part of coherency, reported beside this one, with the UI saying that zero-lag locking cannot be told from the reference.
@@ -547,6 +670,8 @@ Vortex, the live picture (2 December 2026). The picture is the fluid simulation 
 Shown beside the picture in Data, never driving it: `slow.cascades.phi.closeness` as golden ratio alignment, `slow.cascades.octave.closeness` as octave alignment, and each one's `chance.a.closeness` or `chance.b.closeness` as its chance level (rule 4); a ring and label at each member's integrated frequency.
 
 In `vortex-physics.md` section 9 and not bound yet, because the solver has no input for them: hemisphere match and balance (the `m = 1` forcing), `depth.lrtc` (memory of the moisture), `band_edges` and `iaf_hz` (the solver's level edges are fixed), fog from channel quality, and pausing the arm sources on `fast.artifact`. `ch2` is not an engine output.
+
+Harmony (8.7) is in the frame and bound to nothing yet. When it is bound, this is the contract. An event (a sound that starts, a change in the picture's form) reads `harmony.lower.locked` or `harmony.middle.locked` and nothing else: never `level`, `lock` or `times_chance` against a threshold of the binder's own. A graded element reads `level`, which is null under 60 s and for a steady row, and 0 at or below every shifted copy. For a golden row it reads `level` only while the row is not `broadband`. A `steady` or `broadband` row is shown as that word and sounds nothing. Wherever a golden row is shown, the octave rows, the two controls and `chance` are shown with it. Harmony is a separate indicator: it does not strengthen, replace or gate anything bound to the cascades above, and the arms and rings stay on the cascade fields.
 
 Hurricane, from the plan's table. This is the earlier procedural visualizer (`app/src/viz/hurricane.ts`), now shown only on a device that cannot run the fluid:
 
@@ -797,6 +922,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: the scale control names the level whose ring is first at or outside the view edge less | 0.6 in rho | 9.1 |
 | Vortex view: a tap selects the ring within; smallest ring labelled | 0.4 in rho; 14 px | 9.1 |
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
+| Training target (Train tiles): spectrum site read; dB above background that counts as full strength; held from / released below (the state sounds' own levels); a gap between slow frames longer than this is not held time | temporal; 6 dB; 0.12 / 0.06; 2 s | 9 |
 | Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
 | First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
@@ -819,6 +945,16 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | Wave frame: low-pass half-length, hold, `wave_fir_half_s`, `wave_hold_s` | 0.125 s, 0.75 s | 9 | engine |
 | Pulse display trace kept, `heart.ppg_trace_keep_s` | 4 s | 9 | engine |
 | Lagged locking between sites: epoch, fewest epochs, band half-width, smallest shift, `compare_wpli_seg_s`, `compare_wpli_min_epochs`, `compare_wpli_half_band_hz`, `compare_min_shift_s` | 1 s overlapping by half, 6, 1 Hz, 1 s | 9 | engine |
+| Harmony on or off, `harmony_enabled` | on | 8.7 | engine |
+| Harmony span and smallest spans for a level and for the mark, `harmony_span_s`, `harmony_min_span_s`, `harmony_lock_min_span_s` | the clean slots of the last 120 s; 60 s; 60 s | 8.7 | engine |
+| Harmony bands: spectral standard deviation of a parent band and where the window is cut, `harmony_band_sd_hz`, `harmony_window_sds` | 0.4 Hz (top band wider by root 2, or by 2 in the octave rows); 2.5 standard deviations, 1.0 s each side | 8.7 | engine |
+| Harmony shifts: smallest and step, `harmony_shift_min_s`, `harmony_shift_step_s`; how often the numbers are recomputed, `harmony_refresh_s` | 2 s, 1 s; every 1 s | 8.7 | engine |
+| Harmony marked state: enter and exit in times chance, dwells, `harmony_enter`, `harmony_exit`, `harmony_dwell_s`, `harmony_exit_dwell_s` | 4.0, 3.0, 5 s, 5 s | 8.7 | engine |
+| Harmony "steady": lock of the shifted copies at or above which nothing is moving, `harmony_steady` | 0.5 | 8.7 | engine |
+| Harmony reclock: how far alpha may move from where the clocks were set, `harmony_reclock_hz` | 0.5 Hz | 8.7 | engine |
+| Harmony muscle gate: top clock above which it applies, and the most the muscle band may stand over rest, `harmony_muscle_above_hz`, `harmony_muscle_db` | 13 Hz, 2 dB | 8.7 | engine |
+| Harmony broadband: share of a golden row's lock that a locked control must reach, to enter and to leave, `harmony_broadband_enter`, `harmony_broadband_exit` | 0.75, 0.6 | 8.7 | engine |
+| Harmony frontal watchdog, `harmony_watchdog` | on (off is a test switch) | 8.7 | engine |
 | Hero spectrum site, `display_site` | temporal | 9.1 | display |
 | Spectrum frequency axis, `display_f_lo_hz`, `display_f_hi_hz` | 1 to 45 Hz, logarithmic | 9.1 | display |
 | Flattened spectrum vertical axis, fixed, `display_flat_lo_db`, `display_flat_hi_db` | −3 to +20 dB above background; until the first recording | 9.1 | display |

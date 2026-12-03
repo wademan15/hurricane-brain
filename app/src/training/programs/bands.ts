@@ -7,8 +7,7 @@
  *  delta      2 to 4 Hz at the ear sensors, lying down, head still, no blink or eye movement
  *  low beta   IAF+3 to IAF+6 Hz (13 to 16 Hz with no IAF), head still, muscle within 3 dB
  *  beta       15 to 20 Hz, head still, muscle within 2 dB, a silent visual task
- *  gamma      a confirmed 30 to 45 Hz peak, head still, muscle within 3 dB (held out: experimental)
- *  (delta is held out too until a recording with slow eye rolls shows it does not respond)
+ *  gamma      a confirmed 30 to 45 Hz peak, head still, muscle within 3 dB
  * The evidence notes live in each program's `evidence` (shown only in Learn).
  */
 
@@ -169,8 +168,9 @@ export const GAMMA_CLARITY: Program = program({
 
 export const BAND_PROGRAMS: Program[] = [DELTA_DEEP_REST, LOW_BETA_FOCUS, BETA_FOCUS, GAMMA_CLARITY];
 /**
- * The band trainers offered now. Delta and gamma are held out until real recordings prove them
- * (signal architect, 2 Dec 2026): 2 to 4 Hz responds to slow eye rolls and the bend of the
- * background fit, and gamma needs a confirmed peak, which ear sensors rarely show.
+ * Every band trainer is offered. Delta and gamma reward only behind their gates: delta needs a
+ * still head and quiet eyes (slow eye rolls imitate 2 to 4 Hz), and gamma rewards only a
+ * confirmed 30 to 45 Hz peak with the jaw quiet, so on most heads it stays silent until one is
+ * really there (measured or null, rule 1).
  */
-export const OFFERED_BAND_PROGRAMS: Program[] = [LOW_BETA_FOCUS, BETA_FOCUS];
+export const OFFERED_BAND_PROGRAMS: Program[] = BAND_PROGRAMS;

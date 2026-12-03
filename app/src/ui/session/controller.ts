@@ -41,7 +41,10 @@ import { FrameHub } from './hub';
 import type { KeyRow } from '../../storage';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
-import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec } from './plan';
+import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, trainSessionSpec, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec, type TrainRequest } from './plan';
+import { TargetTracker } from './target';
+import { TRAIN_STATE_BY_KEY, trainingAudioPatch } from '../train/states';
+import type { SoundStateKey } from '../../audio/settings';
 import { breathTimingFor, eventKindsFor, FeedbackTracker, modeAudioPatch, pacerPattern, sleepSoundscapeId } from './feedback';
 import type { FeedbackInputs } from '../../audio/feedback-types';
 import { mergeHeadsetFeedback } from '../../audio/settings';
@@ -156,6 +159,11 @@ export interface SessionView {
   firstRun?: boolean;
   /** The program asks for its guidance to be spoken (its "Spoken guidance" choice). */
   spoken?: boolean;
+  /** A training session's target state, and its measured hold (ui/session/target.ts). */
+  target?: SoundStateKey | null;
+  targetHeldS?: number;
+  targetHolding?: boolean;
+  targetMeasured?: boolean;
 }
 
 export interface FinishedView {
@@ -259,6 +267,8 @@ interface ActiveSession {
   feedback?: FeedbackTracker | null;
   /** Session clock time at which a timed mode ends, or null. */
   endAtT?: number | null;
+  /** A training session's target tracker. */
+  target?: TargetTracker | null;
 }
 
 /** Engine calls the controller makes during a session. Written into the recording, so a replay makes them at the same place. */
@@ -736,7 +746,10 @@ export class SessionController {
     if (f.t > this.lastFrameT) this.lastFrameT = f.t;
     this.lastFrameWall = performance.now();
     const a = this.active;
-    if (f.kind === 'slow' && a && !a.finishing) a.cascades.push(f);
+    if (f.kind === 'slow' && a && !a.finishing) {
+      a.cascades.push(f);
+      a.target?.push(f);
+    }
     if (a && !a.finishing) this.pushMind(a, f);
     if (a && !a.finishing && this.sleepRun) this.sleepRun.push(f);
     if (a && !a.finishing) this.pushFeedback(a, f);
@@ -794,6 +807,13 @@ export class SessionController {
     this.checkModeRequirements(req.mode, link);
     const now = this.now();
     await this.beginSession(link, modeSessionSpec(req), this.nextSessionId(now, null), 'live');
+  }
+
+  /** One tap on a Train tile: a session that trains one state, with only that state's sound. */
+  async startTraining(req: TrainRequest): Promise<void> {
+    const link = this.requireLive();
+    if (link.heartOnly || !this.state.muse.state.match(/streaming|reconnecting/)) throw new Error('Training needs the headset. Connect it on Home first.');
+    await this.beginSession(link, trainSessionSpec(req), this.nextSessionId(this.now(), null), 'live');
   }
 
   private checkModeRequirements(mode: SessionModeId, link: Link): void {
@@ -894,6 +914,17 @@ export class SessionController {
     const hf = mergeHeadsetFeedback(settings.headsetFeedback);
     a.feedback = new FeedbackTracker({ kinds: eventKindsFor(sessionType, hf.mode), focusDrivesIndex: sessionType === 'focus' });
     if (programName === 'Free session' && modeSpec) programName = MODE_NAMES[modeSpec.mode];
+    if (spec.train) {
+      a.view.durationS = spec.train.durationS;
+      a.endAtT = spec.train.durationS ? t0 + spec.train.durationS : null;
+      a.target = new TargetTracker(spec.train.target, t0);
+      a.view.target = spec.train.target;
+      a.view.targetHeldS = 0;
+      a.view.targetHolding = false;
+      a.view.targetMeasured = false;
+      a.view.guidance = TRAIN_STATE_BY_KEY[spec.train.target]?.how ?? null;
+      if (programName === 'Free session') programName = TRAIN_STATE_BY_KEY[spec.train.target]?.name ?? programName;
+    }
     if (programName === 'Free session' && sessionType === 'sleep') programName = 'Sleep';
     a.programName = programName;
     a.view.programName = programName;
@@ -1031,6 +1062,7 @@ export class SessionController {
     this.audio.setSettings({ breathGuide: { enabled: false } });
     const a = this.active;
     if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
+    if (a && !a.finishing && a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, settings.audio?.stateSounds));
     await this.audio.start();
   }
 
@@ -1053,6 +1085,7 @@ export class SessionController {
     const a = this.active;
     if (a && !a.finishing) {
       this.audio?.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(s.headsetFeedback).mindInvert));
+      if (a.spec.train) this.audio?.setSettings(trainingAudioPatch(a.spec.train.target, s.audio?.stateSounds));
       if (this.lastSleepScape) {
         const [scape, fade] = this.lastSleepScape.split('|');
         this.audio?.setSettings({ feedback: { soundscape: sleepSoundscapeId(scape), sleep: { fadeOutS: Number(fade) } } });
@@ -1192,6 +1225,7 @@ export class SessionController {
     const tether = a.view.tether && t > a.tetherUntil ? null : a.view.tether;
     a.view = { ...a.view, tether, elapsedS: Math.max(0, t - a.tStart) };
     if (a.mind) a.view = { ...a.view, mind: a.mind.view() };
+    if (a.target) a.view = { ...a.view, targetHeldS: a.target.heldS, targetHolding: a.target.holding, targetMeasured: a.target.strength !== null };
     if (this.active === a) this.set({ session: a.view });
   }
 
@@ -1381,6 +1415,7 @@ export class SessionController {
       collector: a.collector ?? null,
       cascadeEvents,
       depth: a.depth.summary(),
+      target: a.target?.summary() ?? null,
     });
   }
 
