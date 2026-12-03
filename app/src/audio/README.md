@@ -17,6 +17,15 @@ is silent: no bed, no drone, no backdrop unless the user turns one on. The choic
   strength per state, measured) about ten times a second. Music is tuned to the measured alpha root.
 - Files are Ogg Opus in `app/public/sounds/`, loaded only for the sounds chosen. Sources and licences:
   `tools/sound-library/SOURCES.md`. Credits are shown in Learn, About.
+- Three more states can be given a sound: delta, beta and gamma. Each is that band's power above
+  background at the bed site, only while a rhythm is confirmed in that band there (`bindings.ts`,
+  `SynthControl.bands`). A delta track the engine marks low confidence does not count. They are silent
+  until the person chooses a sound, and only the library player follows them.
+- Weather journeys (`category: 'journey'`): three nature recordings behind three gains. Rough weather
+  plays while the state is away, a middle layer as it forms, calm at full strength (`journeyMix`).
+  Depth is the state's measured strength over `journeyFullAt`; it clears with `journeyTauS` and closes
+  in with the slower `journeyBackTauS`. This is the one case where a sound plays with the state away,
+  and it is the person's choice. It plays only while the session is measuring (frames fresh, output open).
 - The older synth voices remain as the "Synth" category and through `synthVoices()` for the older
   tests. The sections below describe that synth layer; where they say "no chimes" or describe a bed,
   the model above wins.
