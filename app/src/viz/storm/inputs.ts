@@ -8,7 +8,7 @@
  * nothing (no fuel, no shear, no seed). The picture itself (eye, wall of rain, bands) is never an
  * input: it is whatever the model makes of these terms.
  */
-import type { DepthFrame, FastFrame, Frame, HeartFrame, SiteSpectrum, SlowFrame } from '../../engine/frames.ts';
+import type { DepthFrame, FastFrame, Frame, HeartFrame, LinkFrame, SiteSpectrum, SlowFrame } from '../../engine/frames.ts';
 import { VIZ_STORM, VIZ_VORTEX, type ChanceDriver } from '../params.ts';
 import { advanceStir, driveFromFrame, EMPTY_STIR, VORTEX_ELECTRODES, type StirState } from '../vortex/drive.ts';
 import type { StormDrive } from './solver.js';
@@ -49,7 +49,7 @@ export interface StormMeasures {
   heart: number | null;
   /** Brain-heart link: the strongest brain-heart coupling beyond its own chance level (pulse leaks left out). */
   link: number | null;
-  /** Breath phase, radians, and the size of the breathing wave in the heart rate (0..1). */
+  /** Cosine of the breath (or of the heart's 0.1 Hz wave when the brain-heart link measures it), -1..1, and the size of that wave (0..1). */
   breath: number | null;
   rsa: number | null;
   /** Head movement. */
@@ -96,6 +96,7 @@ function lockExcess(rows: SlowFrame['hemispheres']): number | null {
 export interface MeasureContext {
   heart?: HeartFrame | null;
   depth?: DepthFrame | null;
+  link?: LinkFrame | null;
   stir?: StirState | null;
   chance?: ChanceDriver;
 }
@@ -158,6 +159,15 @@ export function measure(frame: SlowFrame | null, ctx: MeasureContext = {}): Stor
     if (c.p.v === null || c.p.v > P.LINK_P_MAX) { link = Math.max(link ?? 0, 0); continue; }
     link = Math.max(link ?? 0, clamp01((Math.abs(v) - Math.abs(ch)) / (1 - Math.abs(ch))));
   }
+  // The engine's own brain-heart link (already smoothed over 15 s, null fades to rest) leads when it is measured.
+  const lf = ctx.link && Math.abs(frame.t - ctx.link.t) <= VIZ_VORTEX.HEART_STALE_S ? ctx.link : null;
+  const sst = lf?.sst.v ?? null;
+  if (sst !== null) link = Math.max(link ?? 0, clamp01(sst));
+  // The heart's 0.1 Hz wave, when the link measures it, is the breath of the storm; else the breath phase.
+  const mayerCos = lf?.mayer_cos.v ?? null;
+  const mayerShare = lf?.mayer.v ?? null;
+  const breathCos = mayerCos !== null ? mayerCos : breath === null ? null : Math.cos(breath);
+  const breathSize = mayerCos !== null ? (mayerShare === null ? null : clamp01(mayerShare)) : breath === null || rsa === null ? null : clamp01(Math.max(0, rsa) / P.RSA_FULL_BPM);
   return {
     phi: excess('phi'),
     oct: excess('oct'),
@@ -176,8 +186,8 @@ export function measure(frame: SlowFrame | null, ctx: MeasureContext = {}): Stor
     hbo: focus === null ? null : clamp01((focus - 50) / 50),
     heart: score === null ? null : clamp01(score / (score + 1)),
     link,
-    breath,
-    rsa: breath === null || rsa === null ? null : clamp01(Math.max(0, rsa) / P.RSA_FULL_BPM),
+    breath: breathCos,
+    rsa: breathSize,
     motion: acc === null ? null : clamp01(acc / P.MOTION_FULL_MG),
     xi: d.xi.slice(0, 16),
   };
@@ -289,7 +299,7 @@ export function stormDrive(i: StormInputs, base: Record<string, number>): StormD
     nu: base.nu! * visc,
     nuB: base.nuB! * visc,
     // The breath swings the sea-to-air exchange; head movement and artifacts are rough ground.
-    ce: base.ce! * lerp(P.CE_NO_OCT, P.CE_OCT, i.oct) * (1 + (i.breath === null ? 0 : P.BREATH_SWING * i.rsa * Math.cos(i.breath))),
+    ce: base.ce! * lerp(P.CE_NO_OCT, P.CE_OCT, i.oct) * (1 + (i.breath === null ? 0 : P.BREATH_SWING * i.rsa * i.breath)),
     cd: base.cd! * (1 + P.DRAG_MOTION * i.motion + P.DRAG_ARTIFACT * i.artifact),
     patches,
   };
@@ -316,6 +326,7 @@ export class StormTimeline {
   private readonly h: number;
   private heart: HeartFrame | null = null;
   private depth: DepthFrame | null = null;
+  private link: LinkFrame | null = null;
   private stir: StirState = EMPTY_STIR;
   private last: SlowFrame | null = null;
   private lastM: StormMeasures = NO_MEASURES;
@@ -341,6 +352,10 @@ export class StormTimeline {
     this.depth = f;
   }
 
+  pushLink(f: LinkFrame): void {
+    this.link = f;
+  }
+
   private pushFast(f: FastFrame): void {
     this.fast.push({ t: f.t, artifact: f.artifact });
     if (this.fast.length > 512) this.fast.splice(0, this.fast.length - 512);
@@ -361,7 +376,7 @@ export class StormTimeline {
       this.queue.push({ t0: prev.t, t1: f.t, m: this.lastM });
     }
     this.stir = advanceStir(this.stir, f);
-    this.lastM = measure(f, { heart: this.heart, depth: this.depth, stir: this.stir, chance: this.chance });
+    this.lastM = measure(f, { heart: this.heart, depth: this.depth, link: this.link, stir: this.stir, chance: this.chance });
     this.last = f;
   }
 

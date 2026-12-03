@@ -143,3 +143,21 @@ describe('storm model (reference)', () => {
     expect(run()).toEqual(run());
   });
 });
+
+describe('brain-heart link frames', () => {
+  const linkFrame = (t: number, sst: number | null, cos: number | null) =>
+    ({ kind: 'link', t, sst: { v: sst, why: null }, mayer_cos: { v: cos, why: null }, mayer: m(0.8) }) as unknown as import('../../engine/frames.ts').LinkFrame;
+
+  it('the link heats the sea and its 0.1 Hz wave is the breath; a null link adds nothing', () => {
+    const f = slowFrame({ t: 1, tracks: [], dominant: null });
+    const on = measure(f, { link: linkFrame(1, 0.7, -0.5) });
+    expect(on.link).toBeCloseTo(0.7);
+    expect(on.breath).toBeCloseTo(-0.5);
+    expect(on.rsa).toBeCloseTo(0.8);
+    const off = measure(f, { link: linkFrame(1, null, null) });
+    expect(off.link).toBeNull();
+    expect(off.breath).toBeNull();
+    const stale = measure(f, { link: linkFrame(-100, 0.7, 0.5) });
+    expect(stale.link).toBeNull();
+  });
+});

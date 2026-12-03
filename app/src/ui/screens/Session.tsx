@@ -277,6 +277,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   );
   // Test rigs with a software renderer set this so the picture under test is never swapped out.
   const forceVortex = useMemo(() => { try { return localStorage.getItem('cohereah.vortex.force') === '1'; } catch { return false; } }, []);
+  // Test rigs with a software renderer also set a floor on storm steps per drawn frame, so a storm can form in the time a test has.
+  const stormFloor = useMemo(() => { try { return Math.max(1, Math.min(10, Number(localStorage.getItem('cohereah.storm.floor')) || 1)); } catch { return 1; } }, []);
   // On a phone the vortex has a page to itself: no frequency labels on the picture (they are on the other pages).
   const phone = usePhone();
   const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' && !phone ? 'data' : 'balanced';
@@ -285,15 +287,17 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <StormView
         source={view}
         depth={view}
+        link={controller.hub}
         density={vortexDensity}
         quality={settings.vizQuality}
         chance={settings.chanceDriver}
         motion={motion}
         fallback={hurricane}
         fallbackWhenSlow={!forceVortex}
+        minStepsPerDraw={stormFloor}
       />
     ),
-    [view, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
+    [view, controller, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, stormFloor],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.

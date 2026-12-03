@@ -12,7 +12,7 @@
  * - The picture is never needed: the same state is given as text and in a live region.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { DepthFrame, SlowFrame } from '../../engine/frames.ts';
+import type { DepthFrame, LinkFrame, SlowFrame } from '../../engine/frames.ts';
 import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_STORM, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
 import { paletteFromTokens, type Rgb } from '../vortex/palette.ts';
@@ -30,6 +30,8 @@ export type StormDensity = 'calm' | 'balanced' | 'data';
 export interface StormViewProps {
   source: FrameSource;
   depth?: { subscribeDepth(listener: (f: DepthFrame) => void): () => void };
+  /** Brain-heart link frames (four a second while a heart sensor is on). */
+  link?: { subscribeLink(listener: (f: LinkFrame) => void): () => void };
   density?: StormDensity;
   chance?: ChanceDriver;
   motion?: Motion | 'auto';
@@ -75,6 +77,7 @@ const sameAlign = (a: Texts, b: Texts) =>
 export function StormView({
   source,
   depth,
+  link,
   density = 'balanced',
   chance = 'a',
   motion = 'auto',
@@ -136,6 +139,7 @@ export function StormView({
       }, VIZ_VORTEX.SLOW_STALE_S * 1000);
     });
     const offDepth = depth?.subscribeDepth((f) => tl.pushDepth(f));
+    const offLink = link?.subscribeLink((f) => tl.pushLink(f));
 
     let sim: StormGpu | null = null;
     let canvas: HTMLCanvasElement | null = null;
@@ -226,6 +230,7 @@ export function StormView({
       clearTimeout(staleTimer);
       offFrames();
       offDepth?.();
+      offLink?.();
       tlRef.current = null;
       return;
     }
@@ -404,13 +409,14 @@ export function StormView({
       lookWatch.disconnect();
       offFrames();
       offDepth?.();
+      offLink?.();
       teardown();
       tlRef.current = null;
     }
     return dispose;
     // `chance` is applied through the effect above without rebuilding the storm.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, depth]);
+  }, [source, depth, link]);
 
   if (unsupported) return <>{fallback}</>;
 
