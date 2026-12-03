@@ -1,0 +1,43 @@
+/**
+ * What the storm on screen is doing, for anything that should say the same thing as the picture
+ * (sound, readouts). Published by StormView each time it reads the model's own numbers
+ * (VIZ_STORM.READOUT_EVERY_S); null while there is no storm view or it has just started again.
+ * Every number here is read from the model or is the smoothed measured input it was driven with:
+ * nothing is invented, and with no frames arriving it does not change.
+ */
+import type { StormInputs } from './inputs.ts';
+
+export interface StormNow {
+  /** Strongest surface wind, m/s (0 still air, 33 a hurricane, about 70 the strongest this model reaches). */
+  windMs: number;
+  /** Radius of the ring of strongest wind, km (meaningful once windMs is over 10; about 25 to 120). */
+  ringKm: number;
+  /** Fall of pressure at the centre, hPa (0 to about 80). */
+  pressureFallHpa: number;
+  /** Storm hours simulated since still air. */
+  hours: number;
+  /** Stage name as shown ('Still air' ... 'Hurricane, category 5'). */
+  stage: string;
+  /** The smoothed measured inputs of the last step (each strength 0..1). */
+  inputs: StormInputs;
+}
+
+let now: StormNow | null = null;
+const subs = new Set<(s: StormNow | null) => void>();
+
+export function stormNow(): StormNow | null {
+  return now;
+}
+
+export function subscribeStorm(cb: (s: StormNow | null) => void): () => void {
+  subs.add(cb);
+  return () => {
+    subs.delete(cb);
+  };
+}
+
+export function publishStorm(s: StormNow | null): void {
+  if (s === null && now === null) return;
+  now = s;
+  for (const cb of subs) cb(s);
+}

@@ -2,7 +2,7 @@ import { TRAIN_STATE_BY_KEY } from '../train/states';
 import { useTrainStart } from './Train';
 import type { SoundStateKey } from '../../audio/settings';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView, VIZ_VORTEX, VortexView } from '../../viz';
+import { HurricaneView, SpectrumView, StormView } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -192,7 +192,8 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const info = useProfileInfo();
   const live = useLive();
   const liveSig = useLiveSignal();
-  const couplingReading = useCoupling();
+  // Kept mounted: the coupling service runs while the session screen is open.
+  useCoupling();
   const ap = useAppearance();
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
@@ -268,33 +269,35 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
 
   const sig = summarizeSignal(live.slow);
   const motion = settings.reducedMotion === 'on' ? 'reduced' : settings.reducedMotion === 'off' ? 'full' : 'auto';
-  // The vortex fluid is the live picture. The earlier procedural hurricane is kept only as the
-  // fallback for a device that cannot run the simulation.
+  // The storm model is the live picture. The earlier procedural hurricane is kept only as the
+  // fallback for a device that cannot run the model.
   const hurricane = useMemo(
     () => <HurricaneView source={view} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} showFieldNames={ap.technicalNames} />,
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
   );
   // Test rigs with a software renderer set this so the picture under test is never swapped out.
   const forceVortex = useMemo(() => { try { return localStorage.getItem('cohereah.vortex.force') === '1'; } catch { return false; } }, []);
+  // Test rigs with a software renderer also set a floor on storm steps per drawn frame, so a storm can form in the time a test has.
+  const stormFloor = useMemo(() => { try { return Math.max(1, Math.min(10, Number(localStorage.getItem('cohereah.storm.floor')) || 1)); } catch { return 1; } }, []);
   // On a phone the vortex has a page to itself: no frequency labels on the picture (they are on the other pages).
   const phone = usePhone();
   const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' && !phone ? 'data' : 'balanced';
   const picture = useMemo(
     () => (
-      <VortexView
+      <StormView
         source={view}
         depth={view}
-        coupling={couplingReading}
+        link={controller.hub}
         density={vortexDensity}
         quality={settings.vizQuality}
         chance={settings.chanceDriver}
         motion={motion}
         fallback={hurricane}
         fallbackWhenSlow={!forceVortex}
-        defaultTake={lookOf(ap.look).light ? VIZ_VORTEX.TAKE_LIGHT : undefined}
+        minStepsPerDraw={stormFloor}
       />
     ),
-    [view, couplingReading, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, ap.look],
+    [view, controller, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, stormFloor],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.
