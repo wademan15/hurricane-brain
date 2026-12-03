@@ -449,22 +449,24 @@ pub fn run(s: Option<&Session>, recs: &mut Vec<Value>) -> (Value, String) {
     let in_sway = |f: &&Value| in_windows(frames::t(f), &sway_w);
     // IMU gate: link g_IMU when present, else heart.motion.gated, else slow motion artifact.
     let mut gimu_path: Option<String> = None;
-    for f in &heart_all {
+    let link_all = frames::link_sources(&s.main.frames);
+    for f in &link_all {
         if let Some(l) = f.get("link") {
             let mut lv = Vec::new();
             leaves(l, "link", &mut lv);
-            if let Some((pth, _)) = lv.into_iter().find(|(pth, _)| pth.to_ascii_lowercase().contains("g_imu")) {
+            if let Some((pth, _)) = lv.into_iter().find(|(pth, _)| { let l = pth.to_ascii_lowercase(); l.contains("imu_gate") || l.contains("g_imu") }) {
                 gimu_path = Some(pth);
                 break;
             }
         }
     }
     let sway_heart: Vec<&Value> = heart_all.iter().copied().filter(in_sway).collect();
+    let sway_link: Vec<&Value> = link_all.iter().copied().filter(in_sway).collect();
     let (gated_share, gate_b_src) = if let Some(pth) = &gimu_path {
-        let v: Vec<f64> = sway_heart.iter().filter_map(|f| get(f, pth).and_then(measured)).collect();
-        (frac(v.iter().filter(|g| **g < 0.5).count(), v.len()), format!("engine heart.{pth} < 0.5 (read as gated)"))
+        let v: Vec<f64> = sway_link.iter().filter_map(|f| get(f, pth).and_then(measured)).collect();
+        (frac(v.iter().filter(|g| **g < 0.5).count(), v.len()), format!("engine link frames {pth} < 0.5 (read as gated)"))
     } else if sway_heart.iter().any(|f| get(f, "motion.gated").is_some()) {
-        (frac(sway_heart.iter().filter(|f| get(f, "motion.gated").and_then(Value::as_bool) == Some(true)).count(), sway_heart.len()), "engine heart.motion.gated (the existing IMU gate; heart.link g_IMU not in engine yet)".to_string())
+        (frac(sway_heart.iter().filter(|f| get(f, "motion.gated").and_then(Value::as_bool) == Some(true)).count(), sway_heart.len()), "engine heart.motion.gated (the existing IMU gate; link g_IMU not in engine yet)".to_string())
     } else {
         let slow: Vec<&Value> = frames::of_kind(&s.main.frames, "slow").into_iter().filter(in_sway).collect();
         (frac(slow.iter().filter(|f| f.get("quality").and_then(Value::as_array).is_some_and(|q| q.iter().any(|c| c.get("artifacts").and_then(Value::as_array).is_some_and(|a| a.iter().any(|x| x.as_str() == Some("motion")))))).count(), slow.len()), "engine slow.quality[].artifacts motion".to_string())

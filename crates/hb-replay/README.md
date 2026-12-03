@@ -35,7 +35,7 @@ Every number is labelled.
 - **engine**: a field of a frame the engine produced on replay, named as `kind.field`
   (for example `slow.cascades.phi.chance.a.closeness`, `heart.coherence.score`,
   `depth.coupling[].coupled`). Frames are read generically by field name, so frame kinds and
-  fields added later (`cascade` frames, `heart.link`) are picked up by a rerun with no code change.
+  fields added later (`cascade` frames, `link` frames) are picked up by a rerun with no code change.
 - **harness**: computed by hb-replay from the replayed raw samples, with the method in one line
   (block spectra and fits, alpha reactivity, harness IAF, ULF power, the lag analysis, the
   artifact features and thresholds). The harness's own numbers are in `calibration.json`
@@ -87,7 +87,7 @@ Every number is labelled.
    `cascade.iaf` when present, harness); the sweep over tolerance x window, with golden beside
    octave and chance A in every row, Tort PAC (`depth.coupling`) and dPAC (`cascade.pac`).
 3. **Session 2, breath_6bpm**: optical beats and flagged share, HRV continuity, heart fields by
-   block, `heart.coupling` with chance and p, `heart.link` when present, harness ULF power near
+   block, `heart.coupling` with chance and p, `link` frames (kind "link", or a `link` block in heart frames) when present, harness ULF power near
    0.1 Hz (direct and envelopes), the heart-rate to alpha-envelope lag with a circular-shift chance
    level, and the SST trace when the engine outputs one.
 4. **Session 3, artifacts_math**: per-block distributions of five features (0.25 s epochs), Youden
