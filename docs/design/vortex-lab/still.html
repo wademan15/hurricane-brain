@@ -20,7 +20,11 @@
     if (q.has('from')) { const f = q.get('from').split(',').map(Number); run({ phi: f[0], oct: f[1], rungs: f[2] }, f[3]); }
     const p = { phi: num('phi', 1), oct: num('oct', 0), rungs: num('rungs', 4), heart: q.has('heart') ? num('heart', 0) : null, lock: num('lock', 0.8), noise: num('noise', 0.5) };
     run(p, num('secs', 40));
-    v.draw(num('view', 11.0));
+    // pal=space.sea.accent.gold.paper.ink as hex without the hash, to try a look's palette
+    const hex = (x) => [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16) / 255);
+    const pk = ['space', 'sea', 'accent', 'gold', 'paper', 'ink'];
+    const pal = q.has('pal') ? Object.fromEntries(q.get('pal').split('.').map((x, i) => [pk[i], hex(x)])) : undefined;
+    v.draw(num('view', 11.0), undefined, pal);
     console.error('simType ' + v.simType);
     document.title = 'ok';
   } catch (e) { document.title = 'err'; console.error(e.message); }

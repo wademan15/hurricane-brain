@@ -204,6 +204,8 @@ export interface WaveDrawStyle {
   /** Fraction of half a row that ±uvScale reaches. */
   fill: number;
   lineWidth: number;
+  /** Write each empty row's reason in its row (default). Off when rows are too short to hold text. */
+  whyText?: boolean;
 }
 
 /**
@@ -231,12 +233,26 @@ export function drawWave(ctx: CanvasRenderingContext2D, w: number, h: number, vi
     const row = byName.get(name);
     if (row && view.tEnd !== null) {
       const Y = (uv: number) => mid - Math.max(-1, Math.min(1, uv / s.uvScale)) * (rowH / 2) * s.fill;
+      // Each trace stays inside its own row.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, mid - rowH / 2, w, rowH);
+      ctx.clip();
       for (const run of row.runs) {
         if (run.gated && run.pts.length) {
-          ctx.globalAlpha = 0.1;
-          ctx.fillStyle = s.ink;
+          // A set-aside stretch: a thin band along the row's foot, named when there is room.
           const x0 = X(run.pts[0].t);
-          ctx.fillRect(x0, mid - rowH / 2 + 1, Math.max(1, X(run.pts[run.pts.length - 1].t) - x0), rowH - 2);
+          const wd = Math.max(1, X(run.pts[run.pts.length - 1].t) - x0);
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = s.dim;
+          ctx.fillRect(x0, mid + rowH / 2 - 3, wd, 2);
+          if (wd > 110 && rowH >= 26) {
+            ctx.globalAlpha = 0.9;
+            ctx.font = s.font;
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('blink or movement', x0 + 2, mid + rowH / 2 - 5);
+            ctx.textBaseline = 'middle';
+          }
         }
         ctx.globalAlpha = run.gated ? 0.3 : 0.95;
         ctx.strokeStyle = s.ink;
@@ -245,9 +261,10 @@ export function drawWave(ctx: CanvasRenderingContext2D, w: number, h: number, vi
         run.pts.forEach((p, i) => (i ? ctx.lineTo(X(p.t), Y(p.uv)) : ctx.moveTo(X(p.t), Y(p.uv))));
         ctx.stroke();
       }
+      ctx.restore();
     }
     const why = row ? row.why : view.rows.length ? 'no_data' : null;
-    if (why) {
+    if (why && s.whyText !== false) {
       ctx.globalAlpha = 1;
       ctx.fillStyle = s.dim;
       ctx.fillText(waveWhy(why), 6, mid);

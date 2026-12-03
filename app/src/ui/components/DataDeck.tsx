@@ -67,7 +67,29 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
     const rowH = (h - scaleH) / names.length;
     const dim = css(c, '--dim', '#9AA');
     const view = wave.rows.length ? wave : { ...wave, rows: names.map((n) => ({ name: n, why: 'no_frame' as const, runs: [] })) };
-    drawWave(ctx, w, h - scaleH, view, names, {
+    // Each sensor's contact dot and name sit in a strip at the left of its row, drawn here so they
+    // never overprint. Short rows: the names step into two columns.
+    const stagger = rowH < 13;
+    const labelW = stagger ? 84 : 44;
+    const fontPx = stagger ? 10 : Math.max(10, Math.min(12, rowH - 2));
+    const usable = new Map(sensors.map((x) => [x.name, x.usable]));
+    ctx.font = `${fontPx}px ${css(c, '--font-num', 'system-ui')}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    names.forEach((n, ch) => {
+      const y = Math.max(fontPx / 2 + 1, rowH * ch + rowH / 2);
+      const lx = stagger && ch % 2 ? 42 : 0;
+      const u = usable.get(n);
+      ctx.fillStyle = u === undefined ? dim : u ? css(c, '--ok', '#7FD6A2') : css(c, '--warn', '#E3B866');
+      ctx.beginPath();
+      ctx.arc(lx + 4, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = dim;
+      ctx.fillText(n, lx + 11, y);
+    });
+    ctx.save();
+    ctx.translate(labelW, 0);
+    drawWave(ctx, w - labelW, h - scaleH, view, names, {
       ink: css(c, '--accent', '#6FE0D2'),
       grid: css(c, '--glass-edge', 'rgba(255,255,255,0.08)'),
       dim,
@@ -75,9 +97,23 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
       uvScale: TRACE_UV,
       fill: ROW_FILL,
       lineWidth: 1.1,
+      whyText: !stagger,
     });
+    // Rows too short for text: one reason for the empty rows, once, in the middle.
+    const firstWhy = stagger ? view.rows.find((r) => r.why)?.why : undefined;
+    if (firstWhy) {
+      const txt = waveWhy(firstWhy);
+      ctx.font = `11px ${css(c, '--font-num', 'system-ui')}`;
+      const tw = ctx.measureText(txt).width;
+      ctx.fillStyle = css(c, '--surface', '#111');
+      ctx.fillRect(4, (h - scaleH) / 2 - 8, tw + 8, 16);
+      ctx.fillStyle = dim;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(txt, 8, (h - scaleH) / 2);
+    }
+    ctx.restore();
     // Scale: one second across, 50 µV up, from the trace's own TRACE_SECONDS and TRACE_UV, in its own strip.
-    const sec = w / TRACE_SECONDS;
+    const sec = (w - labelW) / TRACE_SECONDS;
     const uv = (MARK_UV / TRACE_UV) * (rowH / 2) * ROW_FILL;
     const yb = h - 3;
     ctx.strokeStyle = dim;
@@ -95,7 +131,7 @@ export function EegTraces({ sensors }: { sensors: LiveSignal['sensors'] }) {
     ctx.fillText('1 s', w - 8 - sec, h);
     ctx.textAlign = 'left';
     ctx.fillText(uv > scaleH - 2 ? `${Math.round((MARK_UV * (scaleH - 2)) / uv)} µV` : `${MARK_UV} µV`, 9, h);
-  }, [wave, key]); // eslint-disable-line react-hooks/exhaustive-deps -- names is keyed by key
+  }, [wave, key, sensors]); // eslint-disable-line react-hooks/exhaustive-deps -- names is keyed by key
   const quality = new Map(sensors.map((s) => [s.name, s.usable]));
   const whyOf = new Map(wave.rows.map((r) => [r.name, r.why]));
   return (
@@ -202,10 +238,11 @@ export function BandHistory({ since = null }: { since?: number | null }) {
     }
     // Each line named at its latest value when there is room; otherwise the key below names them.
     if (h < 5 * 13) return;
-    const last = hist[hist.length - 1];
-    const ends = BANDS.map((b) => ({ b, v: last?.[b] ?? null })).filter((e) => e.v !== null)
+    // Each line's latest measured value (the newest frame may carry none for a band).
+    const lastOf = (b: BandName) => { for (let i = hist.length - 1; i >= Math.max(0, hist.length - 8); i--) { const v = hist[i]?.[b]; if (v !== null && v !== undefined) return v; } return null; };
+    const ends = BANDS.map((b) => ({ b, v: lastOf(b) })).filter((e) => e.v !== null)
       .map((e) => ({ b: e.b, y: h - 4 - (Math.max(0, e.v!) / max) * (h - 8) })).sort((a, b2) => a.y - b2.y);
-    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 12) ends[i].y = ends[i - 1].y + 12;
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 15) ends[i].y = ends[i - 1].y + 15;
     const over = ends.length ? Math.max(0, ends[ends.length - 1].y - (h - 6)) : 0;
     ctx.font = `12px ${css(c, '--font-body', 'system-ui')}`;
     ctx.textAlign = 'left';

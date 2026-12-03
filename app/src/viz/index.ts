@@ -44,3 +44,5 @@ export {
 } from './params.ts';
 export { Spectrogram, startSpectrogram, type SpectrogramProps } from './Spectrogram.tsx';
 export { CascadeDial, type CascadeDialProps } from './CascadeDial.tsx';
+export { VIZ_VORTEX } from './params';
+export { VortexLookPicker, type VortexLookPickerProps } from './vortex/VortexLookPicker.tsx';
