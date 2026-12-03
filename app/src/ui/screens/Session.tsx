@@ -285,6 +285,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <StormView
         source={view}
         depth={view}
+        link={controller.hub}
         density={vortexDensity}
         quality={settings.vizQuality}
         chance={settings.chanceDriver}
@@ -293,7 +294,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         fallbackWhenSlow={!forceVortex}
       />
     ),
-    [view, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
+    [view, controller, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.

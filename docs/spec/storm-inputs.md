@@ -57,7 +57,7 @@ spiral or the wind directly.
 
 | Measured | Physical term | Timescale |
 | --- | --- | --- |
-| Brain-heart link beyond chance, heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 15 s |
+| Brain-heart link (the engine's link frame `sst`, spec 13.1; else the strongest brain-heart coupling beyond chance), heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 15 s |
 | Delta, theta, prefrontal oxygenation | Depth of the warm water (how long the fuel lasts under strong wind) | 10 s |
 | Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 10 s |
 | Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: the flow is smoother, the ring tighter | 10 s |
@@ -71,7 +71,7 @@ spiral or the wind directly.
 | Left-right phase locking beyond chance | Coupling between the layers (upright storm) | 1.5 s |
 | Front-back phase locking beyond chance | Faster radiative cooling (ventilation) | 1.5 s |
 | Slope of the background spectrum | Eddy mixing (flat is more) | 10 s |
-| Breath phase and breathing wave in the heart rate | A swing of up to 10% in sea-to-air exchange, in real time | live |
+| The heart's 0.1 Hz wave from the link frame (`mayer_cos`, sized by its share of heart power); else breath phase and the breathing wave in the heart rate | A swing of up to 10% in sea-to-air exchange, in real time | live |
 | Head movement, artifacts | Surface drag (rough ground); patchy air pauses | 1.5 s |
 | Unorganised activity per electrode and band | Small patches of warmer or cooler air round the storm | 1.5 s |
 
