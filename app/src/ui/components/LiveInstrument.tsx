@@ -16,7 +16,7 @@
  * picture alone and large first, then the look's own cascade view, then waves and bands, then heart
  * and contact. Nothing is drawn over the picture.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
@@ -178,6 +178,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const full = p.view === 'full';
   const phone = usePhone();
   const [page, setPage] = useState(0);
+  // The page the session was started from may have been scrolled. Put it at the top before the first paint,
+  // at once, so the picture does not slide into place.
+  useLayoutEffect(() => {
+    if (!phone) return;
+    document.getElementById('main')?.scrollTo?.({ top: 0, behavior: 'instant' });
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
+  }, [phone]);
   const pagerRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef(0);
   const touchingRef = useRef(false);
