@@ -19,7 +19,7 @@ In scope: signal conditioning, artifact gating, spectra, confirmed peaks, peak t
 
 Out of scope here: the Bluetooth link and packet decoding (device engineer), sound synthesis (sonification engineer), the shader (visualizer engineer), protocol content (training roles). Heart and breath measurements are in section 13. Brainwaves are built first and heart follows in the same build.
 
-Excluded from this app for now, by the owner's decision: binaural, monaural and isochronic entrainment. Those arrive later when this app is blended with EarthSync. This app is biofeedback only: it reports what the brain and heart are doing and does not try to drive them with rhythmic stimulation.
+Owner's decision, 3 December 2026 (replaces the earlier exclusion): binaural, monaural and isochronic entrainment are allowed as one optional feature, "Reinforce", off by default. It never leads: a beat may only be added to the sound of a state the engine has already confirmed in silence, at the rate the engine measured. The app stays biofeedback first. Section 16 sets out what the engine must do so that it never measures its own beat.
 
 ## 2. Rules that cannot be broken
 
@@ -834,6 +834,21 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | True sampling rate of the Muse 2 | to be measured. Ratios are immune to a clock error; every Hz label is not | 15 | decision |
 | Recordings to ask for | 5 min eyes closed; 5 min eyes open; 1 min deliberate blinks; 1 min jaw clench and brow raise; 2 min headset on a desk; one eyes-closed session with a chest strap worn as the reference for headset RMSSD (a test instrument, not a product feature) | 10 | decision |
 
+Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to move with the echo measurements in 16.5.
+
+| Parameter | Start value | Section | Kind |
+| --- | --- | --- | --- |
+| State must hold in silence before a beat may start, `reinforce_dwell_s` | 20 s | 16.2 | engine |
+| Beat on, `reinforce_on_s` | 40 s | 16.2 | engine |
+| Silent check, `reinforce_rest_s` | 20 s | 16.2 | engine |
+| Beat depth fade in and out, `reinforce_fade_s` | 8 s | 16.2 | engine |
+| Frames still tagged after the beat depth reaches zero, `reinforce_tail_s` | 2 s plus the longest analysis window that still holds beat-on samples | 16.3 | engine |
+| Highest beat rate played, `reinforce_max_rate_hz` | 20 Hz | 16.1 | engine |
+| Rate change that restarts the silent check, `reinforce_rate_step_hz` | 0.3 Hz | 16.2 | engine |
+| Largest loudness swing of the monaural and isochronic methods, `reinforce_am_max_db` | 3 dB, sine shape only | 16.1 | audio |
+| Default method | binaural with headphones, monaural with speakers | 16.1 | decision |
+| States in the first build | alpha and theta. Golden ratio and octave cascades after 16.5 passes | 16.1 | decision |
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.
@@ -859,3 +874,47 @@ To verify before or during implementation:
 - Whether the Muse 2's real sampling rate matches 256 Hz closely enough to ignore. Measure it with a signal generator.
 - Whether 8-channel Athena data changes which composites are worth computing.
 - All pass marks in 10.3, once the first real recordings exist.
+
+## 16. Reinforce: optional beats that never mislead the engine
+
+Reinforce adds a slow beat to the sound of a state the user is already in. The beat makes the hearing parts of the brain answer at the beat rate (a steady-state response), and that answer appears in the EEG as a narrow line at exactly that rate. The temporal sensors sit beside those parts. Left alone, the engine would confirm a peak that the app itself put there. This section exists to make that impossible. Rules 1, 4 and 6 of section 2 hold throughout.
+
+### 16.1 What may be played
+
+- A beat exists only for a state the engine currently reports, and its rate is a measured value from that state: the integrated frequency of the alpha track for alpha, of the theta track for theta, and of each member track for a cascade. No rate is ever taken from a preset, a target or a table.
+- The rate is fixed when the beat starts and held. It does not glide after the track.
+- No rate above `reinforce_max_rate_hz`. Rates from 30 to 150 Hz are the roughness range and are never played.
+- Three methods. Binaural: the two ears differ by the rate, with no loudness change in either ear. Monaural: the same beat mixed in both ears. Isochronic: a loudness swell. The last two are sine-shaped and limited to `reinforce_am_max_db`.
+- The beat is a movement inside the state's own sound. It is never a separate tone and it never drives any visual.
+
+### 16.2 The cycle
+
+1. **Confirm in silence.** The state must be reported for `reinforce_dwell_s` with no beat playing and no tagged frame (16.3) in that stretch.
+2. **Beat on.** Depth rises over `reinforce_fade_s`, holds, and falls over the same time, `reinforce_on_s` in all.
+3. **Silent check.** For `reinforce_rest_s` the sound continues with zero beat depth.
+4. **Decide.** If the state is reported from untagged frames alone during the silent check, go to step 2. If not, the beat stays off until step 1 passes again.
+
+If the measured rate has moved by more than `reinforce_rate_step_hz` when a silent check ends, the next beat uses the new rate. The cycle is a pure function of the frame stream and the parameter set, so a replay reproduces it exactly.
+
+### 16.3 What the engine does while a beat plays
+
+- The sound layer reports each beat to the engine as a stimulus record: start time, method, rate, depth over time, which state it belongs to. The records are stored in the session beside the raw samples.
+- Every slow and fast frame carries `stimulus`: null, or the method, rate and depth in force. A frame is tagged while depth is above zero and for `reinforce_tail_s` after, because an analysis window that still contains beat-on samples is not clean.
+- Tagged frames are still measured and shown. They are excluded from: state entry, the aligned-state statistics and time in state, cascade scores kept for the session, personal bests, baselines, profiling blocks and every chance estimate that feeds a threshold.
+- A track whose frequency lies within the analysis resolution of a playing beat rate is marked `at_stimulus` in tagged frames. Such a track cannot be the evidence that keeps its own beat alive: only the silent check can.
+- Chance levels shown beside a tagged measurement are computed by the same procedure with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
+
+### 16.4 Subtracting the echo (only if 16.5 calls for it)
+
+The rate and timing of each beat are known exactly, so the part of the signal locked to it can be fitted and removed: per analysis window, a least-squares sinusoid at the stimulus rate and its second harmonic, phase referenced to the stimulus record, removed when its phase is stable across windows. This cannot tell an echo from a rhythm that has truly locked to the beat, so it supplements the silent check and never replaces it. Not built until the measurements say the echo matters.
+
+### 16.5 Tests that must pass before Reinforce is trusted
+
+| Test | Method | Pass |
+| --- | --- | --- |
+| Dummy head | Headset on a conductive dummy, earbuds playing each method at each depth | No confirmed track at the beat rate. Any line found is pickup, and its size sets the depth limit |
+| Echo size | A person, eyes closed, gating off, beat on and off in blocks, each method | The size of the line at the beat rate is on file per method and per site, relative to that person's own alpha |
+| Shifted beat | Beat placed 0.3 Hz away from the measured peak | Untagged frames never report the peak at the shifted rate |
+| Sham | Same sound with zero depth, blind, alternating blocks | Any claimed effect of Reinforce is the difference between real and sham, from untagged frames only |
+| Replay | A recorded Reinforce session replayed | Identical frames, tags and cycle times |
+| Weak members | The echo size against the smallest cascade member the engine confirms | Cascade presets stay off until the echo is below that member's confirmation threshold, or 16.4 is built and shown to remove it |
