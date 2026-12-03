@@ -37,6 +37,9 @@ pub const IAF_MIN_DB: f64 = 3.0;
 /// Sweep axes.
 pub const SWEEP_TOL: [f64; 4] = [0.01, 0.02, 0.035, 0.05];
 pub const SWEEP_WIN: [f64; 3] = [2.0, 4.0, 8.0];
+/// Cascade background model (`cascade_aperiodic`) x spectrum sites (`cascade_spectrum`).
+pub const SWEEP_APERIODIC: [&str; 2] = ["linear", "knee"];
+pub const SWEEP_SPECTRUM: [&str; 2] = ["all", "ears"];
 pub const TOL_PARAMS: [&str; 2] = ["tolerance", "cascade_sigma_phi"];
 pub const WIN_PARAMS: [&str; 3] = ["slow_window_s", "cascade_stft_s", "cascade_pac_window_s"];
 /// Carrier (phase) bands for the cycle count, Hz: name, centre.
@@ -560,6 +563,64 @@ pub fn sweep(p: &Prepared, ec: &Block, cells: &[(f64, f64)]) -> Vec<Value> {
     results.into_inner().expect("lock").into_iter().map(|v| v.unwrap_or(Value::Null)).collect()
 }
 
+/// Median of a numeric cascade-frame field (plain number or {v, why}), with its count.
+fn cascade_field_median(cas: &[&Value], path: &str) -> Value {
+    if cas.is_empty() {
+        return json!({ "why": "no cascade frames in the eyes-closed block" });
+    }
+    if !cas.iter().any(|f| get(f, path).is_some()) {
+        return json!({ "why": frames::absent(&format!("cascade.{path}")) });
+    }
+    let v: Vec<f64> = cas.iter().filter_map(|f| get(f, path).and_then(|x| x.as_f64().or_else(|| measured(x)))).collect();
+    json!({ "median": num(median(&v)), "n": v.len() })
+}
+
+/// One cell of the background-model sweep: default tolerance and window, the two string params set.
+fn run_model_cell(p: &Prepared, ec: &Block, aperiodic: &str, spectrum: &str) -> Value {
+    let mut params = Map::new();
+    params.insert("cascade_aperiodic".into(), json!(aperiodic));
+    params.insert("cascade_spectrum".into(), json!(spectrum));
+    match replay(p, &params, &ReplayOpts::default()) {
+        Ok(out) => {
+            let cas = in_range(&out.frames, "cascade", ec.t0, ec.t1);
+            json!({
+                "golden_cascade": cascade_frames(&cas, "golden"),
+                "octave_cascade": cascade_frames(&cas, "octave"),
+                "aperiodic_exponent": cascade_field_median(&cas, "aperiodic_exponent"),
+                "aperiodic_knee_hz": cascade_field_median(&cas, "aperiodic_knee_hz"),
+                "aperiodic_rms_db": cascade_field_median(&cas, "aperiodic_rms_db"),
+                "iaf": cascade_field_median(&cas, "iaf"),
+                "not_in_engine_yet": out.unknown_params.iter().map(|u| format!("not in engine yet (parameter {u})")).collect::<Vec<_>>(),
+            })
+        }
+        Err(e) => json!({ "error": e }),
+    }
+}
+
+fn model_sweep(p: &Prepared, ec: &Block) -> Vec<(String, String, Value)> {
+    let cells: Vec<(&str, &str)> = SWEEP_APERIODIC.iter().flat_map(|a| SWEEP_SPECTRUM.iter().map(move |s| (*a, *s))).collect();
+    let out: std::sync::Mutex<Vec<Option<Value>>> = std::sync::Mutex::new(vec![None; cells.len()]);
+    std::thread::scope(|sc| {
+        for (i, (a, s)) in cells.iter().enumerate() {
+            let out = &out;
+            sc.spawn(move || {
+                let v = run_model_cell(p, ec, a, s);
+                out.lock().expect("lock")[i] = Some(v);
+            });
+        }
+    });
+    let vals = out.into_inner().expect("lock");
+    cells.into_iter().zip(vals).map(|((a, s), v)| (a.to_string(), s.to_string(), v.unwrap_or(Value::Null))).collect()
+}
+
+fn median_cell(v: &Value, key: &str) -> String {
+    match v.get(key) {
+        Some(o) if o.get("why").is_some() => "n/a".into(),
+        Some(o) => o.get("median").map(crate::util::fmtv).unwrap_or_else(|| "n/a".into()),
+        None => "n/a".into(),
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Section
 // ---------------------------------------------------------------------------------------------
@@ -837,6 +898,60 @@ pub fn run(s: Option<&Session>, quick: bool, recs: &mut Vec<Value>) -> (Value, S
         md.push_str("No eyes_closed block: sweep not run.\n\n");
     }
     j.insert("sweep".into(), Value::Array(cells_j));
+
+    // ---- background model x spectrum sites (cascade path) ----
+    md.push_str("\n### Cascade background model and spectrum sites (eyes-closed block)\n\n");
+    md.push_str("Axes: `cascade_aperiodic` (linear = weighted linear log-log 1/f; knee = Lorentzian background) x `cascade_spectrum` (all = every channel; ears = TP9/TP10 only). Default tolerance and window. `aperiodic_rms_db` is the scatter of the background about its fit: lower fits better. Golden is shown beside octave and the chance from the same procedure (engine cascade frames).\n\n");
+    let mut mj = Vec::new();
+    match (&ec, quick) {
+        (None, _) => md.push_str("No eyes_closed block: not run.\n\n"),
+        (Some(_), true) => md.push_str("Quick mode: not run.\n\n"),
+        (Some(ecb), false) => {
+            md.push_str("| aperiodic | spectrum | golden hit | golden chance | octave hit | octave chance | exponent | knee, Hz | background rms, dB | IAF, Hz |\n|---|---|---|---|---|---|---|---|---|---|\n");
+            let mut reasons: Vec<String> = Vec::new();
+            for (a, sp, v) in model_sweep(p, ecb) {
+                if let Some(e) = v.get("error") {
+                    let _ = writeln!(md, "| {a} | {sp} | error: {} ||||||||", crate::util::fmtv(e));
+                } else {
+                    let _ = writeln!(
+                        md,
+                        "| {a} | {sp} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                        cell_cell(&v, "golden_cascade", "hit_rate"),
+                        cell_cell(&v, "golden_cascade", "chance_mean"),
+                        cell_cell(&v, "octave_cascade", "hit_rate"),
+                        cell_cell(&v, "octave_cascade", "chance_mean"),
+                        median_cell(&v, "aperiodic_exponent"),
+                        median_cell(&v, "aperiodic_knee_hz"),
+                        median_cell(&v, "aperiodic_rms_db"),
+                        median_cell(&v, "iaf"),
+                    );
+                    for k in ["golden_cascade", "octave_cascade", "aperiodic_exponent", "aperiodic_knee_hz", "aperiodic_rms_db", "iaf"] {
+                        if let Some(w) = v.get(k).and_then(|o| o.get("why")).and_then(Value::as_str) {
+                            let r = format!("{k}: {w}");
+                            if !reasons.contains(&r) {
+                                reasons.push(r);
+                            }
+                        }
+                    }
+                    for u in v.get("not_in_engine_yet").and_then(Value::as_array).into_iter().flatten() {
+                        let r = u.as_str().unwrap_or("").to_string();
+                        if !reasons.contains(&r) {
+                            reasons.push(r);
+                        }
+                    }
+                }
+                mj.push(json!({ "cascade_aperiodic": a, "cascade_spectrum": sp, "metrics": v }));
+            }
+            if !reasons.is_empty() {
+                md.push_str("\nn/a and dropped overrides:\n\n");
+                for r in reasons {
+                    let _ = writeln!(md, "- {r}");
+                }
+            }
+            md.push('\n');
+        }
+    }
+    j.insert("background_model_sweep".into(), Value::Array(mj));
     let _ = recs;
     (Value::Object(j), md)
 }

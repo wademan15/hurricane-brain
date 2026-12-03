@@ -85,7 +85,9 @@ Every number is labelled.
    when `cascade_fit_lo_hz/hi_hz` exist), residual alpha per curve and whether a curve absorbs
    alpha; the engine's own `fit_background` on 8 s windows; alpha reactivity; IAF (engine track,
    `cascade.iaf` when present, harness); the sweep over tolerance x window, with golden beside
-   octave and chance A in every row, Tort PAC (`depth.coupling`) and dPAC (`cascade.pac`).
+   octave and chance A in every row, Tort PAC (`depth.coupling`) and dPAC (`cascade.pac`); and the cascade background model x
+   spectrum sites sweep (`cascade_aperiodic` linear | knee x `cascade_spectrum` all | ears), with
+   `aperiodic_knee_hz` and `aperiodic_rms_db` to compare the two background models (full mode only).
 3. **Session 2, breath_6bpm**: optical beats and flagged share, HRV continuity, heart fields by
    block, `heart.coupling` with chance and p, `link` frames (kind "link", or a `link` block in heart frames) when present, harness ULF power near
    0.1 Hz (direct and envelopes), the heart-rate to alpha-envelope lag with a circular-shift chance
