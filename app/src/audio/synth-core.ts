@@ -93,6 +93,12 @@ export interface SynthControl {
    * rhythm is confirmed there. Null or absent: no value, so the theta state sound fades out.
    */
   theta?: number | null;
+  /**
+   * Delta, beta and gamma, each mapped 0..1 like theta and under the same rule: power above
+   * background at the bed site while a rhythm is confirmed in that band there. Null: no value.
+   * The core itself plays nothing from these; the library player follows them (audio-engine.ts).
+   */
+  bands?: { delta: number | null; beta: number | null; gamma: number | null };
 }
 
 export const SILENT_CONTROL: SynthControl = { voices: [], bed: { on: false, warmth: 0, artifact: false } };
