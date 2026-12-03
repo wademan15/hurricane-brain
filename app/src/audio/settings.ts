@@ -250,6 +250,16 @@ export interface TurbulenceSettings {
   amount: number;
 }
 
+/** Eye of the storm: the optional spatial scene (library/eye.ts). Off unless the person turns it on. */
+export interface EyeSetting {
+  on: boolean;
+  /** Headphones place sound all around the head; speakers use plain left to right placement. */
+  output: 'headphones' | 'speakers';
+  /** 0..1. */
+  level: number;
+}
+export const DEFAULT_EYE: EyeSetting = { on: false, output: 'headphones', level: 0.8 };
+
 export interface AudioSettings {
   // --- Sound character ------------------------------------------------------------------------
   /** The recipe every pitched sound reads: harmonics, formant, bed chord, space (timbre.ts). */
@@ -309,6 +319,7 @@ export interface AudioSettings {
   noteFadeS: number;
   /** The sound each measured state plays (see StateSoundSetting). */
   stateSounds: Record<SoundStateKey, StateSoundSetting>;
+  eye: EyeSetting;
   /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
   stateSoundTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
@@ -400,6 +411,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   bedPitchTauS: 4,
   rootSettleS: 30,
   stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false } },
+  eye: DEFAULT_EYE,
   stateSoundTauS: 3,
   tuning: 'stack',
   noteFadeS: 0.7,
@@ -438,7 +450,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds' | 'eye'>> & {
+  eye?: Partial<EyeSetting>;
   stateSounds?: { [K in SoundStateKey]?: Partial<StateSoundSetting> };
   space?: Partial<SpaceSettings>;
   turbulence?: Partial<TurbulenceSettings>;
@@ -487,6 +500,7 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
     bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
     stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
+    eye: mergeEye({ ...base.eye, ...patch.eye }),
     stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
     tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,
     noteFadeS: clamp(m.noteFadeS, 0.3, 5, d.noteFadeS),
@@ -618,6 +632,10 @@ export function headsetFeedbackToAudioPatch(h: Partial<HeadsetFeedbackSettings> 
   const m = mergeHeadsetFeedback(h);
   const { breath, ...feedback } = m;
   return { feedback, breathGuide: { pattern: breath.pattern, custom: breath.custom, voice: breath.voice } };
+}
+
+function mergeEye(e: Partial<EyeSetting>): EyeSetting {
+  return { on: e.on === true, output: e.output === 'speakers' ? 'speakers' : 'headphones', level: clamp(e.level ?? DEFAULT_EYE.level, 0, 1, DEFAULT_EYE.level) };
 }
 
 function mergeStateSounds(m: unknown, d: Record<SoundStateKey, StateSoundSetting>): Record<SoundStateKey, StateSoundSetting> {

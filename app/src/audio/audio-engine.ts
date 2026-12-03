@@ -60,6 +60,8 @@ export interface AudioDebug {
   skippedEvents: number;
   /** Library voices (recorded instruments, tones, chimes, nature) and whether their state is held. */
   library: LibraryVoiceDebug[];
+  /** The Eye of the storm scene, once it has been switched on. */
+  eye: { running: boolean; loaded: boolean; calm: number; octave: number } | null;
 }
 
 export interface AudioEngineOptions {
@@ -176,6 +178,14 @@ export class AudioEngine {
   previewLibrarySound(id: string, seconds?: number): void {
     this.library?.previewSound(id, seconds);
   }
+  /** Hear the Eye of the storm scene walk from storm to open eye. Needs a running engine. */
+  previewEye(on: boolean): void {
+    if (on) this.library?.previewEye();
+    else this.library?.stopEyePreview();
+  }
+  eyePreviewing(): boolean {
+    return this.library?.eyePreviewing() ?? false;
+  }
   stopLibraryPreview(): void {
     this.library?.stopPreview();
   }
@@ -226,6 +236,7 @@ export class AudioEngine {
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
     this.library?.setSounds(this.settings.stateSounds);
+    this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
   }
 
@@ -375,6 +386,7 @@ export class AudioEngine {
       feedback: this.feedbackBinder.traceAll(),
       skippedEvents: this.feedbackBinder.skippedEvents,
       library: this.library?.debug() ?? [],
+      eye: this.library?.eyeDebug() ?? null,
     };
   }
 
@@ -395,6 +407,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
     lib.setSounds(settings.stateSounds);
+    lib.setEye(settings.eye);
     return lib;
   } catch {
     return null;

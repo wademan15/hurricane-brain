@@ -151,6 +151,69 @@ export const LIBRARY_PARAMS = {
   level: 1.0,
 } as const;
 
+/**
+ * Eye of the storm: the optional spatial scene (eye.ts). Provisional numbers, all here (rule 9).
+ * Pairs are [storm, eye]: the value with no cascade measured, and the value at a full lock.
+ */
+export const EYE_PARAMS = {
+  /** Cascade strength (0..1) that counts as a full lock. */
+  fullAt: 0.6,
+  /** A held alpha rhythm on its own opens the eye this far. */
+  alphaShare: 0.5,
+  /** How much a strong beta rhythm closes the eye again (0..1). */
+  shearShare: 0.6,
+  /** The eye opens at one pace and closes at a slower one, seconds. */
+  openTauS: 4,
+  closeTauS: 10,
+  /** Smoothing of every gain and filter the scene moves, seconds. */
+  glideTauS: 0.5,
+  /** The storm wall (thunderstorm and wind): level in dB and low-pass in Hz. */
+  wallDb: [0, -17],
+  wallCutHz: [2400, 650],
+  windLevel: 0.7,
+  /** Rainbands: five real rain recordings circling the listener. */
+  rainFiles: ['nature/rain.ogg', 'nature/light-rain.ogg', 'nature/rain-on-leaves.ogg', 'nature/heavy-rain.ogg', 'nature/rain-on-tent.ogg'],
+  /** Level of the plain rain, and of the rain heard through its tuned resonator. */
+  rainDb: [-3, -20],
+  singDb: [-60, 4],
+  /** Sharpness of the resonator: wide (just rain) to narrow (the rain sings a note). */
+  singQ: [1.5, 10],
+  /** Each band's note as a multiple of the alpha root: golden ratio steps, and whole-number harmony for the octave cascade. */
+  phiSteps: [0, 1, 2, 3, 4],
+  justRatios: [1, 1.5, 2, 2.5, 3],
+  /** Distance of the bands from the listener, in panner units, and the air's low-pass at that distance, Hz. */
+  radius: [0.9, 4],
+  airCutHz: [2600, 1100],
+  /** Seconds for the innermost band to circle once at a 10 Hz alpha rhythm; each band outward is slower. */
+  orbitS: 48,
+  bandSpeed: [1, 0.8, 0.64, 0.5, 0.4],
+  /** Height of the bands above ear level, panner units. */
+  bandHeight: [0, 0.3, -0.2, 0.5, 0.1],
+  /** The chosen state sounds, seated around the listener: distance and height. */
+  seatRadius: [1, 2.2],
+  seatOrbitS: 90,
+  /** Sea floor: low-passed ocean, Hz, and its level at full delta or full calm. */
+  floorFile: 'nature/ocean-waves.ogg',
+  floorCutHz: 170,
+  floorLevel: 1.6,
+  floorCalmShare: 0.45,
+  /** Canopy: birdsong overhead, low-passed, only with a confirmed gamma rhythm inside an open eye. */
+  canopyFile: 'nature/forest-birds.ogg',
+  canopyCutHz: 2600,
+  canopyLevel: 0.3,
+  canopyHeight: 3,
+  wallFile: 'nature/storm.ogg',
+  windFile: 'nature/howling-wind.ogg',
+  /** Share of the bands sent to the warm room: the eye is a wide, open space. */
+  domeWet: [0, 0.45],
+  /** Make-up gain in dB, so the whole scene is as loud open as closed (measured, see README). */
+  makeupDb: [2, 0],
+  /** Overall level against the rest of the library. */
+  level: 1.4,
+  /** The mixer's sample walks from storm to open eye and back over this long, seconds. */
+  previewS: 36,
+} as const;
+
 const TONES: ToneSound[] = [
   { category: 'tone', id: 'tone-sine', name: 'Pure sine', desc: 'One clean tone on your alpha note', partials: [[1, 1]] },
   { category: 'tone', id: 'tone-sine-low', name: 'Low sine', desc: 'An octave down', partials: [[0.5, 1]] },
