@@ -5,7 +5,7 @@
  * only while link frames arrive (a heart sensor is on); "not measured" with its reason otherwise.
  */
 import { useEffect, useState } from 'react';
-import type { LinkFrame, Measured } from '../../engine/frames';
+import type { LinkDisplay, LinkFrame, Measured } from '../../engine/frames';
 import { Card } from '../components/kit';
 import { useServices } from '../state/app';
 
@@ -27,9 +27,62 @@ function useLink(): LinkFrame | null {
   return l.frame;
 }
 
+const W = 300;
+const H = 90;
+
+/** A unit-RMS trace as an SVG path, scaled to +-3; nulls break the line. */
+function tracePath(v: (number | null)[]): string {
+  const n = v.length;
+  let d = '';
+  let pen = false;
+  v.forEach((y, i) => {
+    if (y === null) { pen = false; return; }
+    const x = (i / Math.max(1, n - 1)) * W;
+    const yy = H / 2 - (Math.max(-3, Math.min(3, y)) / 3) * (H / 2 - 4);
+    d += `${pen ? 'L' : 'M'}${x.toFixed(1)} ${yy.toFixed(1)} `;
+    pen = true;
+  });
+  return d;
+}
+
+function specPath(v: number[]): string {
+  const n = v.length;
+  return v.map((y, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, n - 1)) * W).toFixed(1)} ${(H - 4 - y * (H - 8)).toFixed(1)}`).join(' ');
+}
+
+/**
+ * FlameInMind's display: red heart-rate infrasound, white brain infra-wave drawn 180 degrees
+ * opposite (its troughs meet the heart's peaks when they move together), and the two
+ * low-frequency spectra laid over each other.
+ */
+function LinkTraces({ d, fLf, fBrain }: { d: LinkDisplay; fLf: Measured; fBrain: Measured | undefined }) {
+  const secs = Math.round(d.hrv_trace.length / d.trace_hz);
+  const maxHz = (d.hrv_spectrum.length - 1) * d.spectrum_df_hz;
+  const cpm = (m: Measured | undefined) => (m && m.v !== null ? `${(m.v * 60).toFixed(1)} a minute` : 'none');
+  return (
+    <div data-testid="link-traces" style={{ marginTop: 12 }}>
+      <div className="small dim">Last {secs} s: heart in red, brain (back of the head, drawn upside down) in white</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow waves over the last minute" style={{ background: 'var(--surface-3)', borderRadius: 6 }}>
+        <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--line, #888)" strokeOpacity="0.3" />
+        <path d={tracePath(d.hrv_trace)} fill="none" stroke="#e0605a" strokeWidth="1.6" />
+        <path d={tracePath(d.brain_trace)} fill="none" stroke="#f2f2f2" strokeWidth="1.4" />
+      </svg>
+      <div className="small dim" style={{ marginTop: 8 }}>Slow rhythms, 0 to {(maxHz * 60).toFixed(0)} a minute: heart peak {cpm(fLf)}, brain peak {cpm(fBrain)}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow-wave spectra" style={{ background: 'var(--surface-3)', borderRadius: 6 }}>
+        <path d={specPath(d.hrv_spectrum)} fill="none" stroke="#e0605a" strokeWidth="1.6" />
+        <path d={specPath(d.brain_spectrum)} fill="none" stroke="#f2f2f2" strokeWidth="1.4" />
+      </svg>
+    </div>
+  );
+}
+
 export function LinkCard() {
   const f = useLink();
+  const { controller } = useServices();
   if (!f) return null;
+  // The display arrays come once a second; shown only while they belong to the current second.
+  const ld = controller.hub.latestLinkDisplay?.() ?? null;
+  const disp = ld && f.t - ld.t <= 1.5 ? ld.display : null;
   const src = f.heart_source === 'chest_strap' ? 'chest strap' : f.heart_source === 'headset_ppg' ? 'headset pulse' : 'no heart signal';
   return (
     <Card>
@@ -45,13 +98,14 @@ export function LinkCard() {
         <dd data-testid="link-plv">{vsChance(f.plv, f.plv_chance, f.plv_p)}</dd>
         <dt>Coherence</dt>
         <dd>{vsChance(f.coherence, f.coherence_chance, f.coherence_p)}</dd>
-        <dt>Power factor</dt>
+        <dt>Power factor<div className="small dim">Heart and brain in step near 0.1 Hz</div></dt>
         <dd>{num(f.power_factor)}</dd>
         <dt>Bridge to alpha<div className="small dim">Alpha peak over Mayer peak, 9 golden steps</div></dt>
         <dd>{vsChance(f.bridge, f.bridge_chance)}</dd>
         <dt>Sea surface heat<div className="small dim">Combined link, smoothed over 15 s</div></dt>
         <dd>{num(f.sst)}</dd>
       </dl>
+      {disp ? <LinkTraces d={disp} fLf={f.f_lf} fBrain={f.brain_f_lf} /> : null}
     </Card>
   );
 }

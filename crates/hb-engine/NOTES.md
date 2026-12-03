@@ -213,8 +213,12 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0xb6056e68d15858af
-- digest(7, 150) = 0x3a3a7ef7cacccdc7
+- digest(7, 45) = 0x6c0247812d478d3b
+- digest(7, 150) = 0x2041167b1419358f
+
+Regenerated 3 December 2026 for the cascade CPU cut (2nd-order spectrum chance from 64 placements, surrogate pools kept per peak count, staggered refreshes). Before: 0xeb3a6acd51214800 / 0x94c55f989a9707f0 (knee and ears options added).
+
+Regenerated 3 December 2026 for the cascade frame's two new background fields (aperiodic_knee_hz, aperiodic_rms_db) and the new cascade_aperiodic, cascade_knee_regrid and cascade_spectrum parameters (param_id); defaults unchanged. Before: 0xb6056e68d15858af / 0x3a3a7ef7cacccdc7.
 
 Regenerated 3 December 2026 when the FlameInMind cascade branch and 100 Hz low-pass met the Reinforce parameters (spec 16). Before: 0x32720dd32868cb47 / 0x04d65faa256a746e (Reinforce) and 0xa7951db19674acbd / 0x3f5acc9b73e7b053 (cascade branch alone).
 

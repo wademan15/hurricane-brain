@@ -32,6 +32,8 @@ import {
 } from '../muse/classic';
 import { athenaEegNames, athenaOpticsNames, CLASSIC_EEG_CHARS, CLASSIC_EEG_NAMES, MuseChar } from '../muse/constants';
 import { ControlAccumulator, decodeResponseFragment } from '../muse/control';
+import { HEART_RATE_MEASUREMENT, parseHeartRateMeasurement } from '../polar/hrm';
+import { ECG_RATE_HZ, PMD_CONTROL, PMD_DATA, parseEcgFrame } from '../polar/pmd';
 
 /**
  * Recorder derived contact thresholds (spec section 14, "Recorder derived contact"). Provisional;
@@ -178,11 +180,39 @@ export class MuseJsonlEncoder {
 
   /** Feed one decoder input. `record` false updates contact and counters without writing (the settle). */
   push(input: DeviceInput, record = true): void {
-    if (input.slot !== DeviceSlot.MUSE) return;
     if (record && input.tUs < this.t0Us) record = false;
+    if (input.slot === DeviceSlot.CHEST_STRAP) return this.onStrap(input, record);
+    if (input.slot !== DeviceSlot.MUSE) return;
     if (input.type === 'link') return this.onLink(input.state, input.config ?? null, input.tUs, record);
     this.onRaw(input, record);
     if (record) this.maybeHsi(input.tUs);
+  }
+
+  /**
+   * Chest strap (Polar H10 or any standard heart rate strap): one `rr` line per heart rate
+   * notification, with the beat intervals exactly as sent (raw 1/1024 s units and ms), and the
+   * strap's link changes as `ble` lines with `device: "strap"`. Optional: absent when no strap.
+   */
+  private onStrap(input: DeviceInput, record: boolean): void {
+    if (!record) return;
+    const tMs = this.tMs(input.tUs);
+    if (input.type === 'link') {
+      this.out({ type: 'ble', t_ms: tMs, device: 'strap', event: input.state === 'connected' ? 'connect' : 'disconnect', detail: input.config?.name ?? 'chest strap' });
+      return;
+    }
+    if (input.char === PMD_DATA) {
+      const e = parseEcgFrame(input.bytes);
+      if (e) this.out({ type: 'ecg', t_ms: tMs, fs_hz: ECG_RATE_HZ, sensor_ns: e.sensorNs, uv: e.uv });
+      return;
+    }
+    if (input.char === PMD_CONTROL) {
+      this.out({ type: 'control', t_ms: tMs, device: 'strap', hex: Array.from(input.bytes, (b) => b.toString(16).padStart(2, '0')).join('') });
+      return;
+    }
+    if (input.char !== HEART_RATE_MEASUREMENT) return;
+    const m = parseHeartRateMeasurement(input.bytes);
+    if (!m) return;
+    this.out({ type: 'rr', t_ms: tMs, hr_bpm: m.bpm, contact: m.contact, rr_raw: m.rrRaw, rr_ms: m.rrMs.map((v) => Math.round(v * 1000) / 1000) });
   }
 
   private onLink(state: 'connected' | 'disconnected', config: LinkConfig | null, tUs: number, record: boolean): void {

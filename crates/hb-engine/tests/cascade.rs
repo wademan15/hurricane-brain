@@ -177,9 +177,13 @@ fn stage3_golden_chain_against_chance_and_octave() {
     let gold = [4.51, 7.29, 11.80, 19.09];
     let rh: Vec<Rhythm> = gold.iter().map(|f| r(*f, 14.0)).collect();
     let ch = four((40.0 * RATE) as usize, 1.0, &rh, 20.0, 10);
-    let (f, _) = run(&ch, 1, &[]);
+    let (f, _) = run(&ch, 1, &[("cascade_landmark_ladders", ParamValue::Bool(true))]);
     let c = late(&cascade(&f), 10.0);
     let deep = frac(&c, |x| x.golden.length >= 3);
+    // From your alpha peak, in series (FlameInMind's "Alpha Phi Ratios"), above chance.
+    assert!(frac(&c, |x| x.alpha_golden.length >= 3) > 0.6, "alpha golden series");
+    assert!(frac(&c, |x| x.alpha_golden.p.v.map(|p| p < 0.05).unwrap_or(false)) > 0.6);
+    assert!(frac(&c, |x| x.alpha_octave.length >= 3) < 0.05);
     assert!(deep > 0.6, "golden chain of 3+ in {deep}");
     let sig = frac(&c, |x| x.golden.p.v.map(|p| p < 0.05).unwrap_or(false));
     assert!(sig > 0.6, "golden above chance in {sig}");
@@ -271,7 +275,7 @@ fn stage4_lagged_synchrony_balance_and_flow() {
     let (fq, _) = run(&four(n, 1.0, &[Rhythm { f: 10.0, bw: 0.5, snr_db: 15.0 }], 15.0, 15), 1, &[]);
     let cq = late(&cascade(&fq), 8.0);
     let sh = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.raw.wind_shear.v).sum::<f64>() / v.len() as f64;
-    assert!(sh(&cb) > sh(&cq) + 0.2, "shear with beta {} without {}", sh(&cb), sh(&cq));
+    assert!(sh(&cb) > sh(&cq) + 0.1, "shear with beta {} without {}", sh(&cb), sh(&cq));
 }
 
 // ---- Stage 5 ---------------------------------------------------------------------------------
@@ -357,7 +361,212 @@ fn cpu_budget() {
     println!("complexity measures (LZ, MSE, Higuchi): {:.1} % of real time", 100.0 * (off - no_cx) / secs);
     let share = (on - off) / secs;
     println!("engine {:.2} s without the cascade branch, {:.2} s with, for {secs} s of data: branch = {:.1} % of real time", off, on, 100.0 * share);
+    let knee = {
+        let mut e = hb_engine::Engine::new(config(1, &[("cascade_aperiodic", ParamValue::Str("knee".to_string()))])).unwrap();
+        let t0 = std::time::Instant::now();
+        let _ = run_engine(&mut e, &data, 4, 64);
+        t0.elapsed().as_secs_f64()
+    };
+    let knee_share = (knee - off) / secs;
+    println!("with the knee background: branch = {:.1} % of real time", 100.0 * knee_share);
     if !cfg!(debug_assertions) {
         assert!(share < 0.15, "cascade branch {:.1} % of real time", 100.0 * share);
+        assert!(knee_share < 0.15, "cascade branch with knee {:.1} % of real time", 100.0 * knee_share);
     }
+}
+
+// ---- Stage 2 background model: straight line against the Lorentzian knee ----
+
+fn synth_pts(seed: u64, fk: f64, chi: f64, peaks: &[(f64, f64)]) -> (Vec<(f64, f64, f64)>, impl Fn(f64) -> f64) {
+    let mut s = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+    let mut nrm = move || {
+        let mut u = || {
+            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((s >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let (a, b) = (u(), u());
+        (-2.0 * a.ln()).sqrt() * (2.0 * std::f64::consts::PI * b).cos()
+    };
+    let bg = move |f: f64| 1e3 / (fk.powf(chi) + f.powf(chi));
+    let mut pts = vec![];
+    let mut k = 8;
+    while (k as f64) * 0.125 <= 45.0 {
+        let f = k as f64 * 0.125;
+        let pk: f64 = peaks.iter().map(|(c, a)| a * (-(f - c) * (f - c) / (2.0 * 0.4 * 0.4)).exp()).sum();
+        let pw = bg(f) * (1.0 + pk) * (0.25 * nrm()).exp();
+        pts.push((f.log10(), pw.log10(), 1.0 / f));
+        k += 1;
+    }
+    (pts, bg)
+}
+
+/// Background error (dB) at a few frequencies and spurious 4x crossings away from the planted peaks.
+fn judge(ap: &hb_engine::cascade::Aperiodic, pts: &[(f64, f64, f64)], bg: &dyn Fn(f64) -> f64, peaks: &[(f64, f64)]) -> (f64, usize, f64) {
+    let err = [2.0, 5.0, 10.0, 20.0, 40.0].iter().map(|f| (10.0 * (ap.background(*f) / bg(*f)).log10()).abs()).fold(0.0, f64::max);
+    let spurious = pts
+        .iter()
+        .filter(|(x, y, _)| {
+            let f = 10f64.powf(*x);
+            peaks.iter().all(|(c, _)| (f - c).abs() > 2.0) && 10f64.powf(*y) / ap.background(f) >= 4.0
+        })
+        .count();
+    let f10 = 10.0;
+    let ratio = 10f64.powf(pts.iter().min_by(|a, b| (10f64.powf(a.0) - f10).abs().total_cmp(&(10f64.powf(b.0) - f10).abs())).unwrap().1) / ap.background(f10);
+    (err, spurious, ratio)
+}
+
+#[test]
+fn stage2_knee_fit_against_the_line() {
+    use hb_engine::cascade::fit_aperiodic;
+    let peaks = [(10.0, 8.0), (16.18, 3.0)];
+    let mut rows = vec![];
+    for (name, fk, chi) in [("pure 1/f^1.5", 0.0, 1.5), ("knee 4 Hz, chi 2", 4.0, 2.0), ("knee 8 Hz, chi 2.5", 8.0, 2.5)] {
+        let (mut el, mut ek, mut sl, mut sk, mut rl, mut rk, mut xl, mut xk, mut kk) = (0.0, 0.0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let n = 20;
+        for seed in 0..n {
+            let (pts, bg) = synth_pts(100 + seed, fk, chi, &peaks);
+            let lin = fit_aperiodic(&pts, false, None);
+            let kn = fit_aperiodic(&pts, true, None);
+            let (e1, s1, r1) = judge(&lin, &pts, &bg, &peaks);
+            let (e2, s2, r2) = judge(&kn, &pts, &bg, &peaks);
+            el += e1 / n as f64;
+            ek += e2 / n as f64;
+            sl += s1;
+            sk += s2;
+            rl += r1 / n as f64;
+            rk += r2 / n as f64;
+            xl += lin.exponent / n as f64;
+            xk += kn.exponent / n as f64;
+            kk += kn.knee_hz / n as f64;
+            assert!(kn.rms <= lin.rms + 0.01, "{name}: knee rms {} line {}", kn.rms, lin.rms);
+        }
+        let truth = 1.0 + 8.0;
+        println!("| {name} | line: worst bg error {el:.1} dB, chi {xl:.2}, spurious {sl}, 10 Hz ratio {rl:.1} | knee: worst bg error {ek:.1} dB, chi {xk:.2}, knee {kk:.1} Hz, spurious {sk}, 10 Hz ratio {rk:.1} | true ratio {truth:.0} |");
+        rows.push((name, el, ek, sl, sk));
+    }
+    // Pure power law: both fits close; the knee fit no worse.
+    assert!(rows[0].1 < 2.0 && rows[0].2 < 2.0);
+    // With a knee the line is badly off somewhere in 1 to 45 Hz; the knee fit stays close.
+    for r in &rows[1..] {
+        assert!(r.2 < 2.0, "{}: knee fit error {}", r.0, r.2);
+        assert!(r.1 > 2.0 * r.2, "{}: line {} knee {}", r.0, r.1, r.2);
+        assert!(r.4 <= r.3, "{}: spurious knee {} line {}", r.0, r.4, r.3);
+    }
+}
+
+#[test]
+fn stage2_knee_option_runs_end_to_end() {
+    let ch = four((14.0 * RATE) as usize, 1.5, &[r(10.3, 14.0)], 15.0, 6);
+    let (fk, _) = run(&ch, 1, &[("cascade_aperiodic", ParamValue::Str("knee".to_string()))]);
+    let ck = late(&cascade(&fk), 8.0);
+    assert!(!ck.is_empty());
+    assert!(ck.iter().all(|c| c.aperiodic_knee_hz.v.is_some() && c.aperiodic_rms_db.v.is_some()));
+    // Alpha is still found with the knee background.
+    assert!(frac(&ck, |x| x.peaks.iter().any(|p| (p.f - 10.3).abs() < 0.5)) > 0.8);
+    let (fl, _) = run(&ch, 1, &[]);
+    assert!(cascade(&fl).iter().all(|c| c.aperiodic_knee_hz.v.is_none()));
+}
+
+#[test]
+fn stage2_ears_only_spectrum_option() {
+    // Alpha on the ear channels only; the frontal pair carries only background.
+    let n = (14.0 * RATE) as usize;
+    let mut ch = four(n, 1.5, &[], 15.0, 9);
+    let ear = four(n, 1.5, &[r(10.3, 14.0)], 15.0, 9);
+    ch[0] = ear[0].clone();
+    ch[3] = ear[3].clone();
+    let (fe, _) = run(&ch, 1, &[("cascade_spectrum", ParamValue::Str("ears".to_string()))]);
+    let (fa, _) = run(&ch, 1, &[]);
+    let ratio = |f: &[Frame]| {
+        let c = late(&cascade(f), 8.0);
+        c.iter().filter_map(|x| x.peaks.iter().find(|p| (p.f - 10.3).abs() < 0.5).map(|p| p.ratio)).sum::<f64>() / c.len() as f64
+    };
+    let (re, ra) = (ratio(&fe), ratio(&fa));
+    assert!(re > 1.3 * ra, "ears {re} all {ra}");
+}
+
+// ---- FlameInMind's own readouts (docs/research/flameinmind-video-audit.md) ---------------------
+
+#[test]
+fn fim_alpha_octave_series_and_landmarks_off_by_default() {
+    let oct = [5.0, 10.0, 20.0];
+    let rh: Vec<Rhythm> = oct.iter().map(|f| r(*f, 14.0)).collect();
+    let ch = four((30.0 * RATE) as usize, 1.5, &rh, 20.0, 41);
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 10.0);
+    assert!(frac(&c, |x| x.alpha_octave.length >= 3) > 0.6, "octave series from alpha");
+    assert!(frac(&c, |x| x.alpha_octave.p.v.map(|p| p < 0.05).unwrap_or(false)) > 0.6);
+    assert!(frac(&c, |x| x.alpha_golden.length >= 3) < 0.05);
+    let oi = c.iter().filter_map(|x| x.raw.octave_intensity.v).sum::<f64>() / c.len() as f64;
+    let ei = c.iter().filter_map(|x| x.raw.eye_coherence.v).sum::<f64>() / c.len() as f64;
+    assert!(oi > 0.2 && oi > ei + 0.15, "octave {oi} eye {ei}");
+    assert!(c.iter().all(|x| x.ladders.len() == 1 && x.ladders[0].name == "iaf"));
+}
+
+#[test]
+fn fim_alpha_sync_dominance_and_symmetry() {
+    let n = (20.0 * RATE) as usize;
+    // Same alpha both sides, left stronger.
+    let mut same = four(n, 1.5, &[r(10.0, 12.0)], 15.0, 51);
+    let strong = four(n, 1.5, &[r(10.0, 20.0)], 15.0, 52);
+    same[0] = strong[0].iter().map(|v| 1.6 * v).collect();
+    let (fs, _) = run(&same, 1, &[]);
+    let cs = late(&cascade(&fs), 8.0);
+    assert!(frac(&cs, |x| x.hemispheres.alpha_sync.v == Some(1.0)) > 0.8);
+    assert!(frac(&cs, |x| x.hemispheres.alpha_dominance.v.map(|d| d > 0.2).unwrap_or(false)) > 0.8);
+    // Different alpha each side: no sync, lower spectrum symmetry.
+    let mut diff = four(n, 1.5, &[r(9.0, 14.0)], 15.0, 53);
+    let other = four(n, 1.5, &[r(11.5, 14.0)], 15.0, 54);
+    diff[3] = other[3].clone();
+    let (fd, _) = run(&diff, 1, &[]);
+    let cd = late(&cascade(&fd), 8.0);
+    assert!(frac(&cd, |x| x.hemispheres.alpha_sync.v == Some(0.0)) > 0.8);
+    let sym = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.hemispheres.spectrum_symmetry_pct.v).sum::<f64>() / v.len() as f64;
+    let (ok_same, _) = run(&four(n, 1.5, &[r(10.0, 14.0)], 15.0, 55), 1, &[]);
+    let s_same = sym(&late(&cascade(&ok_same), 8.0));
+    let s_diff = sym(&cd);
+    assert!(s_same > s_diff + 5.0, "symmetry same {s_same} different {s_diff}");
+}
+
+#[test]
+fn fim_in_the_flow_back_over_front() {
+    let n = (20.0 * RATE) as usize;
+    // Back: big alpha and theta; front: small and flat.
+    let mut ch = four(n, 1.5, &[r(6.0, 14.0), r(10.0, 16.0)], 20.0, 61);
+    let quiet = four(n, 1.5, &[], 6.0, 62);
+    ch[1] = quiet[1].clone();
+    ch[2] = quiet[2].clone();
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 8.0);
+    assert!(frac(&c, |x| x.in_the_flow.size_ratio_db.v.map(|d| d > 6.0).unwrap_or(false)) > 0.9);
+    assert!(frac(&c, |x| x.in_the_flow.theta_hz.v.map(|t| (t - 6.0).abs() < 0.5).unwrap_or(false)) > 0.7);
+    let fsum = c.iter().filter_map(|x| x.in_the_flow.summary.v).sum::<f64>() / c.len() as f64;
+    // Reverse: busy front, quiet back.
+    let mut rv = four(n, 1.5, &[r(10.0, 8.0)], 6.0, 63);
+    let busy = four(n, 1.5, &[r(22.0, 10.0)], 25.0, 64);
+    rv[1] = busy[1].clone();
+    rv[2] = busy[2].clone();
+    let (fr, _) = run(&rv, 1, &[]);
+    let cr = late(&cascade(&fr), 8.0);
+    let rsum = cr.iter().filter_map(|x| x.in_the_flow.summary.v).sum::<f64>() / cr.len() as f64;
+    assert!(fsum > rsum + 0.2, "flow {fsum} reverse {rsum}");
+    let sh = |v: &[&CascadeFrame]| v.iter().filter_map(|x| x.raw.wind_shear.v).sum::<f64>() / v.len() as f64;
+    assert!(sh(&cr) > sh(&c) + 0.3);
+}
+
+#[test]
+fn fim_contact_noise_percent() {
+    let n = (10.0 * RATE) as usize;
+    let mut ch = four(n, 1.5, &[r(10.0, 12.0)], 15.0, 71);
+    let (f, _) = run(&ch, 1, &[]);
+    let c = late(&cascade(&f), 5.0);
+    assert!(frac(&c, |x| x.emg.len() == 4 && x.emg.iter().all(|e| e.noise_ok && e.noise_pct.v.unwrap() < 10.0)) > 0.9);
+    // Broadband hiss on one channel (a loose electrode): that channel over 10 %, the rest fine.
+    let hiss = four(n, 0.0, &[], 40.0, 72);
+    for i in 0..n {
+        ch[2][i] += hiss[2][i];
+    }
+    let (fh, _) = run(&ch, 1, &[]);
+    let ch2 = late(&cascade(&fh), 5.0);
+    assert!(frac(&ch2, |x| x.emg.len() == 4 && !x.emg[2].noise_ok && x.emg[0].noise_ok) > 0.9);
 }

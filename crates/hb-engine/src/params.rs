@@ -522,6 +522,30 @@ params! {
     cascade_stft_pad: usize = 4,
     /// Stage 2: 1/f fit range, Hz, and peak search range, Hz.
     cascade_fit_lo_hz: f64 = 1.0,
+    /// Stage 2 background model: "linear" (straight line in log-log) or "knee" (Lorentzian knee,
+    /// log10 P = a - log10(fk^chi + f^chi)). See docs/research/aperiodic-fit-comparison.md.
+    cascade_aperiodic: String = "linear".to_string(),
+    /// Also score the fixed 7.29 and 7.83 Hz ladders (landmarks; FlameInMind anchors on your alpha).
+    cascade_landmark_ladders: bool = false,
+    /// Left and right dominant alpha peaks count as in sync within this, Hz.
+    cascade_sync_tol_hz: f64 = 0.25,
+    /// A side's dominant alpha peak must stand this far over the background (power ratio).
+    cascade_side_peak_ratio: f64 = 2.0,
+    /// IN THE FLOW theta peak range, Hz, and the back/front size (dB) that gives a half bar.
+    cascade_theta_lo_hz: f64 = 4.0,
+    cascade_theta_hi_hz: f64 = 8.0,
+    cascade_flow_size_scale_db: f64 = 3.0,
+    /// Contact noise below this shows as good (FlameInMind's 10 %).
+    cascade_noise_ok_pct: f64 = 10.0,
+    /// Contact noise %: power from this frequency to `cascade_emg_hi_hz` over 1 Hz to it (mains out).
+    cascade_noise_lo_hz: f64 = 55.0,
+    /// Smoothing of the per-channel spectra behind the left/right and IN THE FLOW readouts, s.
+    cascade_side_smooth_s: f64 = 1.0,
+    /// Stage 2 spectrum: "all" usable channels averaged, or "ears" (TP9, TP10 only, as FlameInMind's
+    /// help describes its analysis).
+    cascade_spectrum: String = "all".to_string(),
+    /// Knee background: full grid search every this many frames, otherwise refine from the last fit.
+    cascade_knee_regrid: usize = 16,
     cascade_fit_hi_hz: f64 = 45.0,
     cascade_peak_lo_hz: f64 = 1.0,
     cascade_peak_hi_hz: f64 = 55.0,
@@ -547,6 +571,8 @@ params! {
     cascade_ceps_per_step: usize = 64,
     /// Stage 3 chance: surrogate peak sets per frame (peaks placed at random on the log axis).
     cascade_surrogates: usize = 200,
+    /// Of those, how many also score the 2nd-order spectrum (its chance level; costliest score).
+    cascade_ceps_lin_surrogates: usize = 64,
     /// Stage 3 chance: the surrogate distributions are redrawn every this many frames, or at
     /// once when the number of peaks or the upper-tier freeze changes (phone budget).
     cascade_chance_every: usize = 8,
@@ -682,6 +708,12 @@ impl Params {
         }
         if self.persistence_need == 0 || self.persistence_need > self.persistence_of {
             return Err("persistence_need must be between 1 and persistence_of".into());
+        }
+        if !matches!(self.cascade_spectrum.as_str(), "all" | "ears") {
+            return Err("cascade_spectrum must be \"all\" or \"ears\"".into());
+        }
+        if !matches!(self.cascade_aperiodic.as_str(), "linear" | "knee") {
+            return Err("cascade_aperiodic must be \"linear\" or \"knee\"".into());
         }
         if !matches!(self.state_chance.as_str(), "a" | "b" | "both") {
             return Err("state_chance must be \"a\", \"b\" or \"both\"".into());
