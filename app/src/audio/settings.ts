@@ -13,6 +13,7 @@
 
 import type { Site } from '../engine/frames.ts';
 import { LIBRARY, LIBRARY_IDS, type LibraryId } from './library/catalog.ts';
+import { DEFAULT_REINFORCE, REINFORCE_METHODS, REINFORCE_STRENGTHS, type ReinforceSettings } from './library/beat-cycle.ts';
 import { DEFAULT_CHARACTER, SOUND_CHARACTER_IDS, type SoundCharacterId } from './timbre.ts';
 
 export const AUDIO_SETTINGS_VERSION = 1;
@@ -321,6 +322,8 @@ export interface AudioSettings {
   noteFadeS: number;
   /** The sound each measured state plays (see StateSoundSetting). */
   stateSounds: Record<SoundStateKey, StateSoundSetting>;
+  /** Reinforce (spec section 16): an optional soft beat laid into a held state's sound. Off by default. */
+  reinforce: ReinforceSettings;
   eye: EyeSetting;
   /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
   stateSoundTauS: number;
@@ -413,6 +416,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   bedPitchTauS: 4,
   rootSettleS: 30,
   stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false } },
+  reinforce: { ...DEFAULT_REINFORCE },
   eye: DEFAULT_EYE,
   stateSoundTauS: 3,
   tuning: 'stack',
@@ -452,7 +456,8 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds' | 'eye'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds' | 'reinforce' | 'eye'>> & {
+  reinforce?: Partial<ReinforceSettings>;
   eye?: Partial<EyeSetting>;
   stateSounds?: { [K in SoundStateKey]?: Partial<StateSoundSetting> };
   space?: Partial<SpaceSettings>;
@@ -502,6 +507,7 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
     bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
     stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
+    reinforce: mergeReinforce(base.reinforce, patch.reinforce),
     eye: mergeEye({ ...base.eye, ...patch.eye }),
     stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
     tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,
@@ -548,6 +554,11 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     watchdogS: clamp(m.watchdogS, 0.1, 5, d.watchdogS),
     seed: Number.isFinite(m.seed) ? Math.floor(m.seed) >>> 0 : d.seed,
   };
+}
+
+function mergeReinforce(base: Partial<ReinforceSettings> | undefined, patch: Partial<ReinforceSettings> | undefined): ReinforceSettings {
+  const m = { ...DEFAULT_REINFORCE, ...base, ...patch };
+  return { enabled: m.enabled === true, method: oneOf(m.method, REINFORCE_METHODS, DEFAULT_REINFORCE.method), strength: oneOf(m.strength, REINFORCE_STRENGTHS, DEFAULT_REINFORCE.strength) };
 }
 
 function oneOf<T extends string>(x: unknown, allowed: readonly T[], fallback: T): T {

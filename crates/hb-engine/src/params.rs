@@ -395,6 +395,35 @@ params! {
     harmony_watchdog: bool = true,
     /// Phase comparisons between sites: smallest shift of the chance level, s.
     compare_min_shift_s: f64 = 1.0,
+    /// Reinforce (spec 16). The cycle the sound layer runs: the state must hold this long with
+    /// no tagged frame before a beat may start; beat length including both fades; length of
+    /// the silent check; length of each depth fade. All s.
+    reinforce_dwell_s: f64 = 20.0,
+    reinforce_on_s: f64 = 40.0,
+    reinforce_rest_s: f64 = 20.0,
+    reinforce_fade_s: f64 = 8.0,
+    /// Reinforce: highest beat rate accepted, Hz. A record above it is refused.
+    reinforce_max_rate_hz: f64 = 20.0,
+    /// Reinforce: a measured rate this far from the playing one restarts the beat at the new
+    /// rate after the next silent check, Hz.
+    reinforce_rate_step_hz: f64 = 0.3,
+    /// Reinforce: time the brain's response to a beat is allowed to die away after it stops, s.
+    reinforce_echo_decay_s: f64 = 1.0,
+    /// Reinforce: slow frames stay tagged this long after the beat stops, s. 0 means the slow
+    /// window plus `reinforce_echo_decay_s`: the first slow frame whose spectrum holds no
+    /// beat-on sample. States that use the integration time need a longer rest (spec 16.2).
+    reinforce_tail_s: f64 = 0.0,
+    /// Reinforce: no aligned state may start within this long of a beat, s. 0 means the
+    /// integration time plus the slow tail: the first frame whose integrated statistics hold
+    /// no beat-on data. A state already on may continue or end from the first untagged frame.
+    reinforce_entry_block_s: f64 = 0.0,
+    /// Reinforce: fast frames stay tagged this long after the beat stops, s.
+    reinforce_fast_tail_s: f64 = 2.0,
+    /// Reinforce: a track this close to the beat rate, or to twice it, is `at_stimulus`, Hz.
+    reinforce_at_stimulus_hz: f64 = 0.5,
+    /// Reinforce: largest loudness swing of the monaural and isochronic methods, dB (used
+    /// by the sound layer; kept here so every number of section 14 is in one place).
+    reinforce_am_max_db: f64 = 3.0,
     /// Confidence that a surrogate-derived aligned-state threshold is not below the true one
     /// (Monte Carlo error must never make alignment easier).
     threshold_confidence: f64 = 0.9,

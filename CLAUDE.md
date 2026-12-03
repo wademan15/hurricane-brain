@@ -14,7 +14,7 @@ A brainwave and heart biofeedback app for Muse headsets and the Polar H10. Web a
 3. Golden ratio alignment is always shown beside octave alignment and the chance level, and the chance level is computed by the same procedure.
 4. Deterministic. The same recorded session gives the same output every time.
 5. Sound is gentle. No beeps or sudden changes. The user chooses the sound of each state (music, pure tone, chime or bell, nature, or silence); it plays while the state holds and fades when it ends. With no state held there is silence, unless the user switched on a weather journey or the Eye of the storm scene, where rough weather is the state being away. Chimes and bells play only where the user chose them.
-6. No binaural, monaural or isochronic entrainment in this app.
+6. Entrainment is optional and off by default. A binaural, monaural or isochronic beat may only reinforce a state that was first confirmed with no beat playing, at that state's own measured rate. Every frame it touches is tagged and kept out of scores, bests and baselines (spec section 16). No beat ever drives brightness or flashing in a visual.
 7. No medical claims. The UI label is "golden ratio alignment". Interpretations are offered as readings, not facts.
 8. All user data stays on the device unless the user exports it.
 9. Provisional numbers live in the parameter table (spec section 14), never scattered through code.

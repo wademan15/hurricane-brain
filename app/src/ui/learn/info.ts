@@ -54,7 +54,7 @@ export const LEARN_HEADSET_INFO: string[] = [
 
 export const LEARN_SOUND_INFO: string[] = [
   'Every sound follows something measured. The one exception is the breath guide: it is a guide, not a measurement, and it is the only sound that does not come from your signals.',
-  'This app does not include binaural, monaural or isochronic stimulation. It reports what the brain and heart are doing and does not drive them.',
+  'The app reports what the brain and heart are doing and does not drive them. The one exception is Reinforce in the sound mixer, off unless you turn it on: a soft beat at your own measured rhythm that joins a state you already hold, and rests every minute so scores come only from quiet stretches. Leave it off if you have epilepsy or a history of seizures.',
   'Small speakers cannot play the low tones or the heartbeat. Wired headphones are best.',
 ];
 

@@ -871,6 +871,8 @@ input.mix-level:disabled { opacity: 0.4; }
 .inst-page-under .inst-chains { min-height: 2.9rem; }
 
 .inst-pager .hb-hurricane, .inst-pager .hb-hurricane-picture, .inst-pager .hb-hurricane-canvas { touch-action: pan-x; }
+.mix-row.toggle { grid-template-columns: minmax(0, 1fr) auto; min-height: 48px; }
+.mix-now { display: block; color: var(--accent); font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 
 /* ---- Train: one tile per state ---- */
 .train-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 168px), 1fr)); gap: 10px; margin: 0 0 18px; }
