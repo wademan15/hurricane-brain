@@ -8,7 +8,7 @@
 'use strict';
 const D1 = require('./storm.js').DEFAULTS;
 
-const DEFAULTS = Object.assign({}, D1, { n: 192, dx: 6000, dt: 8, nu: 1500, nuB: 4000, asym: 0.25, open: true, nu4: 3.4e10 });
+const DEFAULTS = Object.assign({}, D1, { n: 192, dx: 6000, dt: 8, nu: 1500, nuB: 16000, asym: 0.25, open: true, nu4: 3.4e10 });
 
 function create(opts) {
   const P = Object.assign({}, DEFAULTS, opts || {});
