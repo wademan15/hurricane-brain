@@ -48,8 +48,8 @@ const LINK_NAMED: [(&str, &[&str]); 10] = [
     ("brain-heart PLV", &["plv"]),
     ("power factor", &["power_factor"]),
     ("coherence", &["coherence"]),
-    ("g_IMU", &["g_imu"]),
-    ("combined index", &["combined"]),
+    ("IMU gate (g_IMU)", &["imu_gate"]),
+    ("combined index", &[".index"]),
     ("SST", &["sst"]),
 ];
 
