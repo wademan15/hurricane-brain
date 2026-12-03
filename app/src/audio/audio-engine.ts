@@ -217,7 +217,7 @@ export class AudioEngine {
       prefer: this.reinforcePrefer,
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
-    lib.setBeat(out.beat);
+    lib.setBeat(out.beat, rf.enabled ? REINFORCE_STATES : []);
     this.reinforceNow = { phase: out.phase, beat: out.beat };
   }
 

@@ -158,7 +158,7 @@ describe('more states: delta and beta, the trained state first, cascades held ba
 
 describe('the beat itself stays gentle', () => {
   it('moves only the low band, and the swell is never deeper than 3 dB', () => {
-    expect(Math.max(...Object.values(BEAT_PARAMS.bandHz), BEAT_PARAMS.monauralCutHz)).toBeLessThanOrEqual(700);
+    expect(Math.max(...Object.values(BEAT_PARAMS.bandHz), BEAT_PARAMS.monauralCutHz, BEAT_PARAMS.bandMaxHz)).toBeLessThanOrEqual(700);
     expect(BEAT_PARAMS.amMaxDb).toBeLessThanOrEqual(3);
     expect(BEAT_PARAMS.strength.light).toBeLessThan(BEAT_PARAMS.strength.medium);
   });

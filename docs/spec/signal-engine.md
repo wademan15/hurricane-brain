@@ -985,7 +985,8 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | Highest beat rate played, `reinforce_max_rate_hz` | 20 Hz | 16.1 | engine |
 | Rate change that restarts the silent check, `reinforce_rate_step_hz` | 0.3 Hz | 16.2 | engine |
 | Largest loudness swing of the monaural and isochronic methods, `reinforce_am_max_db` | 3 dB, sine shape only | 16.1 | audio |
-| Binaural: the band under this is moved, by strength (light, medium, full) | 250, 450, 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| Binaural: share of the sound's own energy that is moved, by strength (light, medium, full). The stage listens to the sound and puts the cutoff where that share lies under it, between 150 and 700 Hz, fixed when the beat starts | 35 %, 65 %, everything under 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| The same cutoff for a sound not yet heard | 250, 450, 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
 | Monaural: the band under this swells, to a depth of 0.35, 0.65 or 1 by strength | 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
 | A silent check counts only with this much untagged holding in it | 3 s | 16.2 | app (`DEFAULT_REINFORCE_PARAMS`) |
 | The off record is written this far past the newest frame (wireless delay both ways) | 1.5 s | 16.3 | app (`DEFAULT_REINFORCE_PARAMS`) |

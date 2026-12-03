@@ -284,26 +284,36 @@ export class LibraryPlayer {
     return { held: slot.stateOn && slot.held && slot.running, rateHz: null, swellOnly };
   }
 
-  /** Reinforce: lay this beat into its state's sound now (about ten times a second), or none. */
-  setBeat(beat: CycleBeat | null): void {
+  private addStage(slot: Slot): void {
+    // Below any beat the stage passes the sound through as it is, so it can be put in while the sound plays.
+    const stage = new BeatStage(this.ctx);
+    slot.out.disconnect(slot.direct);
+    if (slot.seat) slot.out.disconnect(slot.seat);
+    slot.out.connect(stage.input);
+    stage.output.connect(slot.direct);
+    if (slot.seat) stage.output.connect(slot.seat);
+    slot.post = stage.output;
+    slot.stage = stage;
+  }
+
+  /**
+   * Reinforce: lay this beat into its state's sound now (about ten times a second), or none.
+   * `listen` (Reinforce is switched on) puts a stage on every sounding state that could carry a beat,
+   * so the stage knows the sound before it is asked to move part of it.
+   */
+  setBeat(beat: CycleBeat | null, listen: readonly ReinforceState[] = []): void {
     if (this.disposed) return;
     const now = this.ctx.currentTime;
     for (const slot of this.slots) {
-      if (beat === null || slot.key !== beat.state) {
+      const mine = beat !== null && slot.key === beat.state;
+      const wanted = mine || (slot.running && (listen as readonly string[]).includes(slot.key));
+      if (wanted && slot.stage === null) this.addStage(slot);
+      if (slot.stage && slot.running && slot.level > 0.01) slot.stage.listen(now);
+      if (!mine) {
         slot.stage?.drive(now, null);
         continue;
       }
-      if (slot.stage === null) {
-        // Below any beat the stage passes the sound through as it is, so it can be put in while the sound plays.
-        const stage = new BeatStage(this.ctx);
-        slot.out.disconnect(slot.direct);
-        if (slot.seat) slot.out.disconnect(slot.seat);
-        slot.out.connect(stage.input);
-        stage.output.connect(slot.direct);
-        if (slot.seat) stage.output.connect(slot.seat);
-        slot.post = stage.output;
-        slot.stage = stage;
-      }
+      if (slot.stage === null) continue;
       const sound = librarySound(slot.id);
       const toneHz = sound?.category === 'tone' ? (sound.fixedHz ?? this.rootHz * 2) * Math.min(...sound.partials.map(([m]) => m)) : undefined;
       slot.stage.drive(now, { method: beat.method, rateHz: beat.rateHz, strength: beat.strength, env: beat.env, toneHz });

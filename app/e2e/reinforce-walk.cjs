@@ -133,7 +133,7 @@ function interaural(cap, rate) {
   let during = null;
   for (let tries = 0; tries < 6 && !during; tries++) {
     await page.waitForFunction(() => /Hz/.test(document.querySelector('[data-testid=reinforce-now]')?.textContent ?? ''), null, { timeout: 240000 });
-    await page.waitForTimeout(13000);
+    await page.waitForTimeout(Number(process.env.HOLD_MS || 13000));
     if (!(await playing())) { console.log('state left early, waiting for the next beat'); continue; }
     await page.getByRole('radiogroup', { name: 'Reinforce strength' }).scrollIntoViewIfNeeded();
     await shot('4-mixer-beat-playing');
