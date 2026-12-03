@@ -1,0 +1,96 @@
+# Storm view: what is measured, what is modelled, what is approximated
+
+The session picture is a hurricane model, not a drawing of one. This page says what the model is, which
+brain and heart measurements enter it and as which physical term, and where it is approximate.
+
+Code: `docs/design/vortex-lab/storm/` (model, reference and graphics-chip versions, checks),
+`app/src/viz/storm/` (inputs, view), numbers in `VIZ_STORM` (`app/src/viz/params.ts`).
+
+## 1. The model
+
+Three layers of air over a sea, after Ooyama (1969) and DeMaria and Pickle (1988), with rain that lags the
+updraught (Emanuel 1993): a boundary layer that takes heat and moisture from the sea and loses momentum to
+it, and two layers above. Air converging near the surface rises, rains, warms the column, lowers the
+pressure and pulls in more air. The sea under strong wind cools. The surroundings are open.
+
+It runs on a square grid (128 cells of 6 km in the app), third-order time stepping, on the graphics chip.
+The graphics-chip version is checked against the plain reference to about 0.01% (`gpu-check.cjs`).
+
+One second of measured session time is one storm hour. The storm has no clock of its own: it advances only
+across session time the engine has measured, and stops when frames stop.
+
+## 2. What emerges and what does not
+
+Emerges from the equations, with nothing placing or shaping it:
+
+- whether a storm forms at all, and how fast it strengthens or decays
+- the eye, the ring of strongest wind and its radius, the pressure fall
+- where it rains, the outflow above, the lopsidedness under shear, the track under steering
+- the cooling of the sea behind the storm
+
+Not emergent, stated plainly:
+
+- **The first swirl is pushed in.** Any confirmed rhythm pushes the wind toward a weak broad swirl (at most
+  a few m/s, and only where the wind is weaker than that). Real storms also start from an existing
+  disturbance. Without fuel this swirl stays a weak swirl.
+- **Cloud is a picture of the model's rain and moist air, not part of the physics.** Rain makes cloud
+  tracers that the model's own winds carry (low cloud on the low wind, high cloud on the outflow); warm
+  moist surface air makes thin low cloud. Cloud amounts are limited so heavy rain does not pile up without
+  end. They feed nothing back.
+- **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is a fixed pattern, looked up
+  at the place the model's wind carried the air from, so it flows and stretches with the wind. Thin cloud
+  shows as broken cloud, thick cloud as overcast. Where cloud is, and how it is drawn out, is the model's;
+  the grain itself is not resolved convection.
+- **The eye clears by a rule about warm air.** The model's eye is calm and rain-free on its own. In the
+  picture, cloud evaporates where the model's lower layer is pressed thin (its warm core), fast in the
+  centre of a strong storm and hardly at all in a weak one. The warm core is the model's; the evaporation
+  rate is a chosen number. A three-layer model has no sinking air in the eye to do this itself.
+- **Three layers, not a full atmosphere.** No ice, no separate rainbands microphysics, no land. Bands are
+  coarser than in a satellite picture.
+- **The mapping from brain to storm is a design choice.** Section 3 is a metaphor made consistent, not a
+  claim that the brain is a storm.
+
+## 3. Inputs
+
+Every input is a measured value or null. A null input adds nothing. No input sets the eye, the ring, the
+spiral or the wind directly.
+
+| Measured | Physical term | Timescale |
+| --- | --- | --- |
+| Brain-heart link beyond chance, heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 15 s |
+| Delta, theta, prefrontal oxygenation | Depth of the warm water (how long the fuel lasts under strong wind) | 10 s |
+| Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 10 s |
+| Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: the flow is smoother, the ring tighter | 10 s |
+| Any confirmed rhythm | The first weak swirl | 1.5 s |
+| Alpha above background | Moisture of the middle air | 10 s |
+| Alpha frequency | Width of the first swirl | 10 s |
+| 20 to 30 Hz | Wind shear, and drier middle air | 1.5 s |
+| Gamma, only where the muscle band is quiet | Colder storm top | 10 s |
+| 12 to 15 Hz at the frontal pair | The storm's travel | 1.5 s |
+| Frontal alpha asymmetry | Turn of its path | 1.5 s |
+| Left-right phase locking beyond chance | Coupling between the layers (upright storm) | 1.5 s |
+| Front-back phase locking beyond chance | Faster radiative cooling (ventilation) | 1.5 s |
+| Slope of the background spectrum | Eddy mixing (flat is more) | 10 s |
+| Breath phase and breathing wave in the heart rate | A swing of up to 10% in sea-to-air exchange, in real time | live |
+| Head movement, artifacts | Surface drag (rough ground); patchy air pauses | 1.5 s |
+| Unorganised activity per electrode and band | Small patches of warmer or cooler air round the storm | 1.5 s |
+
+The levers are kept apart: only the first row heats the sea. With fuel alone there is no storm. With fuel
+and the golden cascade there is a tight moderate storm; with fuel and the octave cascade a broad moderate
+one; with all three a hurricane. With both cascades and no fuel there is a weak swirl.
+
+Golden ratio alignment is always read beside octave alignment and the chance level; both cascades count
+only by their excess over chance from the same procedure.
+
+## 4. Left out on purpose
+
+Lightning, vorticity confinement, forcing the wind toward a Holland or Rankine profile, and setting spiral
+pitch, eye size or eye sinking from a metric. Each would place a feature instead of letting it form.
+
+## 5. Checks
+
+- `gpu-check.cjs`: graphics chip against reference with every input on.
+- `app/src/viz/storm/inputs.test.ts`: null gives rest; each lever acts only on its own term; determinism.
+- `app/src/viz/test/storm-check.mjs`: the real view with fixture frames: nothing measured is a still
+  picture; alpha alone is never a hurricane; fuel with both cascades forms one; frames stop and the picture
+  freezes; no WebGL shows the fallback.

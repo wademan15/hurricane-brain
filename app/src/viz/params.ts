@@ -277,3 +277,100 @@ export const VIZ_DIAL = {
   FULL_DB: 14,
   SWEEP_DEG: 300,
 } as const;
+
+/**
+ * The storm (viz/storm): how measured values become the physical inputs of the hurricane model.
+ * Every number that turns a measurement into weather is here. The model's own constants live with
+ * the model (docs/design/vortex-lab/storm). Provisional, to be tuned on real sessions.
+ */
+export const VIZ_STORM = {
+  /** Grid cells along one side. The model's cell is 6 km, so 128 is 768 km of sea. */
+  N: 128,
+  /** Storm seconds simulated per second of measured session time (3600: one second is one storm hour). */
+  STORM_S_PER_S: 3600,
+  /** Storm steps run per drawn frame at most. */
+  MAX_STEPS_PER_DRAW: 10,
+  /** Measured session time the picture may fall behind before it is skipped, seconds. */
+  BACKLOG_MAX_S: 2,
+  /** Seconds between readings of the storm's own numbers (wind, pressure) for the readout. */
+  READOUT_EVERY_S: 0.5,
+  /** Smoothing of inputs that act on the wind (shear, travel, drag, seed, patchy air), session seconds. */
+  TAU_FAST_S: 1.5,
+  /** Smoothing of inputs that act on heat and moisture (sea, moist air, storm top, warm-water depth), session seconds. */
+  TAU_SLOW_S: 10,
+  /** A band counts as fully present at this many dB above the fitted background. */
+  BAND_FULL_DB: 6,
+  /** A confirmed rhythm this many dB above the background is a full-strength seed. */
+  SEED_FULL_DB: 10,
+  /** A cascade counts only with at least this many confirmed members. */
+  CASCADE_MIN_MEMBERS: 3,
+  /** Sea heat with nothing aligned (K): equal to the resting air, so there is no fuel. */
+  SEA_REST_K: 352,
+  /** Sea heat added by full fuel (brain-heart link, heart coherence, slow rhythms), K. The cascades add none. */
+  SEA_FUEL_K: 24,
+  /** Share of full fuel that full heart coherence alone gives, and that full delta or theta alone gives. The brain-heart link alone gives all of it. */
+  FUEL_HEART: 0.85,
+  FUEL_SLOW: 0.85,
+  /** A brain-heart coupling counts toward the link only when at most this share of its time-shifted surrogates reach it. */
+  LINK_P_MAX: 0.05,
+  /** The sea's inertia: smoothing of the fuel, session seconds. */
+  TAU_SEA_S: 15,
+  /** Sea-to-air exchange as a multiple of the model's own: with no octave cascade, and with a full one. */
+  CE_NO_OCT: 0.5,
+  CE_OCT: 1.3,
+  /** Eddy viscosity as a multiple of the model's own with no golden cascade (a full one gives 1). */
+  VISC_NO_PHI: 8,
+  /** The Earth's spin under the storm (Coriolis, 1/s): with no octave cascade, and with a full one. */
+  F_MIN: 3e-5,
+  F_MAX: 7e-5,
+  /** Radius of the seed swirl, m: at an alpha frequency of IAF_LO_HZ and of IAF_HI_HZ. Unmeasured: the midpoint. */
+  RSEED_WIDE_M: 110000,
+  RSEED_TIGHT_M: 50000,
+  IAF_LO_HZ: 8,
+  IAF_HI_HZ: 12,
+  /** Moisture of the middle air (K): dry, the range alpha adds, and what full high beta takes away. */
+  THE1_DRY_K: 326,
+  THE1_ALPHA_K: 10,
+  THE1_BETA_K: 4,
+  /** Storm top (K): warm, and the drop full artifact-free gamma gives. */
+  THE2_WARM_K: 344,
+  THE2_GAMMA_K: 4,
+  /** Depth of the sea's warm layer, m: shallow, and the range delta, theta or prefrontal oxygenation adds. */
+  MLD_MIN_M: 30,
+  MLD_RANGE_M: 120,
+  /** Shear at full high beta, m/s (20 to 30 Hz). */
+  SHEAR_MAX: 12,
+  /** The storm's travel at full low beta (12 to 15 Hz at the frontal pair), m/s, and how far a full left-right alpha imbalance turns it, radians. */
+  STEER_MAX: 6,
+  STEER_TURN_RAD: 1.05,
+  /** The edges of the two beta ranges, Hz. */
+  SMR_HZ: [12, 15] as [number, number],
+  HIGH_BETA_HZ: [20, 30] as [number, number],
+  /** Coupling between the layers: full left-right phase locking multiplies it by 1 + this. */
+  MU_COHERENCE: 3,
+  /** Radiative relaxation, s: with no front-back locking and with full. */
+  TAURAD_SLOW_S: 259200,
+  TAURAD_FAST_S: 86400,
+  /** Eddy viscosity: a flat background (exponent at or under SLOPE_FLAT) multiplies it by this; a steep one (SLOPE_STEEP) by 1. */
+  VISC_FLAT_FACTOR: 1.5,
+  SLOPE_FLAT: 0.5,
+  SLOPE_STEEP: 1.5,
+  /** Sea-to-air exchange swings by this share with the breath, at RSA_FULL_BPM of breathing wave in the heart rate. */
+  BREATH_SWING: 0.1,
+  RSA_FULL_BPM: 10,
+  /** Surface drag: full head movement multiplies it by 1 + DRAG_MOTION, an artifact by 1 + DRAG_ARTIFACT. */
+  DRAG_MOTION: 1.5,
+  DRAG_ARTIFACT: 1,
+  /** Head movement that counts as full, milli-g. */
+  MOTION_FULL_MG: 60,
+  /** A site's gamma is not used while its muscle band is this many dB above the background, or a muscle artifact is flagged. */
+  EMG_GATE_DB: 6,
+  /** Patchy air: K/s of warming per unit of signed stirring, its limit, and the ring each band's patches sit on, m. */
+  PATCH_K_PER_XI: 2e-5,
+  PATCH_MAX: 3e-4,
+  PATCH_RADII_M: [240000, 180000, 120000, 70000] as number[],
+  /** Share of the model's width shown across the picture, and the zoom limits. */
+  VIEW_START: 0.5,
+  VIEW_MIN: 0.25,
+  VIEW_MAX: 1,
+} as const;
