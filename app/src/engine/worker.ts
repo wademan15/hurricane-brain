@@ -70,6 +70,9 @@ function handle(msg: ToWorker): void {
     case 'marker':
       s.pushMarker(msg.json);
       break;
+    case 'stimulus':
+      s.pushStimulus(msg.json);
+      break;
     case 'pacer':
       s.setPacer(msg.bpm);
       break;

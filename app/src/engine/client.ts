@@ -5,7 +5,7 @@
  * Frames are delivered in time order. There is no simulated or demo implementation of
  * this interface: when no device or replay is feeding the engine, no frames arrive.
  */
-import type { DepthFrame, EngineConfig, Frame, Marker, WaveFrame } from './frames';
+import type { CascadeFrame, DepthFrame, EngineConfig, Frame, LinkFrame, Marker, StimulusRecord, WaveFrame } from './frames';
 
 export interface EngineClient {
   /** Start a fresh engine for a session. Resolves when the WebAssembly module is ready. */
@@ -15,6 +15,8 @@ export interface EngineClient {
   pushPpg(t: number, samples: Float32Array): void;
   pushRr(t: number, rrMs: Float32Array): void;
   pushMarker(marker: Marker): void;
+  /** Report a change of the reinforcement beat (spec 16.3). Send it before the samples of its time. */
+  pushStimulus(record: StimulusRecord): void;
   setPacer(breathsPerMinute: number | null): void;
   setIaf(hz: number | null): void;
   /** Mark a baseline window for the heart measures (session seconds). */
@@ -40,6 +42,18 @@ export interface EngineClient {
    * about 0.75 s behind the newest sample. They never arrive through `subscribe`.
    */
   subscribeWave?(listener: (frame: WaveFrame) => void): () => void;
+  /**
+   * Subscribe to cascade frames (the five-stage fast branch, 16 a second): golden and octave
+   * chains with chance, cepstra, flow, octave coupling and the five storm and sound uniforms.
+   * They never arrive through `subscribe`.
+   */
+  subscribeCascade?(listener: (frame: CascadeFrame) => void): () => void;
+  /**
+   * Subscribe to brain-heart link frames (four a second with a heart sensor): Mayer wave,
+   * infra-slow brain coupling with chance, power factor, phi^9 bridge and sea surface heat.
+   * They never arrive through `subscribe`.
+   */
+  subscribeLink?(listener: (frame: LinkFrame) => void): () => void;
   /** Engine version and the parameter set in force, for the session record. */
   info(): Promise<{ version: string; params: Record<string, number | string | boolean> }>;
   /** Stop and release the engine. */

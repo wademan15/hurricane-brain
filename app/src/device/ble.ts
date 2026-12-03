@@ -85,6 +85,8 @@ export function charCode(uuid: string): number {
   const u = uuid.toLowerCase();
   if (u.endsWith('-0000-1000-8000-00805f9b34fb') && u.startsWith('0000')) return parseInt(u.slice(4, 8), 16);
   if (u.endsWith('-4c4d-454d-96be-f03bac821358') && u.startsWith('273e')) return parseInt(u.slice(4, 8), 16);
+  // Polar Measurement Data service (fb005c80/81/82-02e7-f387-1cad-8acd2d8df0c8): 0x5c80, 0x5c81, 0x5c82.
+  if (u.endsWith('-02e7-f387-1cad-8acd2d8df0c8') && u.startsWith('fb00')) return parseInt(u.slice(4, 8), 16);
   return -1;
 }
 

@@ -4,7 +4,7 @@
  * the engine saw, and a clear good-to-go state that needs the signal to stay usable for a
  * number of seconds. Pure layout: the hold logic is in state/fit.ts.
  */
-import type { ChannelQuality, SlowFrame } from '../../engine/frames';
+import type { ChannelQuality, EmgChannel, SlowFrame } from '../../engine/frames';
 import { CHANNEL_HELP, FIT_COPY, FIX_BY_ARTIFACT, FIX_BY_REASON, GENERAL_FIT_TIPS, SMALL_HEAD_TIPS } from '../copy';
 import { numberLine, reasonPlain } from '../measured';
 import { AUX_NOT_IN_FIT, isFitChannel, muscleOk, type FitHold, type PulseView } from '../state/fit';
@@ -97,9 +97,26 @@ export function PulseQuality({ pulse }: { pulse: PulseView }) {
   );
 }
 
+/**
+ * FlameInMind's contact noise per sensor (engine cascade frames): green under 10 %, red over.
+ * A separate check from blinks and jaw clenches. Nothing is shown until the engine measures it.
+ */
+export function ContactNoise({ ch }: { ch: EmgChannel | undefined }) {
+  const m = ch?.noise_pct;
+  if (!ch || !m) return null;
+  if (m.v === null) return <div className="small dim" data-testid={`noise-${ch.name}`}>Contact noise: not measured ({reasonPlain(m.why)})</div>;
+  const ok = ch.noise_ok === true;
+  return (
+    <div className="small" data-testid={`noise-${ch.name}`}>
+      <span className={`dot ${ok ? 'ok' : 'bad'}`} aria-hidden="true" style={{ display: 'inline-block', marginRight: 6 }} />
+      Contact noise {m.v < 10 ? m.v.toFixed(1) : Math.round(m.v)}% {ok ? '(under 10%, good)' : '(over 10%: wet the sensors, move away from chargers)'}
+    </div>
+  );
+}
+
 export function FitCoach({
-  slow, hold, requiredS, good, smallHead, maxEmgDb = Infinity, pulse = null, required = false, lost = false,
-}: { slow: SlowFrame | null; hold: FitHold; requiredS: number; good: boolean; smallHead: boolean; maxEmgDb?: number; pulse?: PulseView | null; required?: boolean; lost?: boolean }) {
+  slow, hold, requiredS, good, smallHead, maxEmgDb = Infinity, pulse = null, required = false, lost = false, noise = [],
+}: { slow: SlowFrame | null; hold: FitHold; requiredS: number; good: boolean; smallHead: boolean; maxEmgDb?: number; pulse?: PulseView | null; required?: boolean; lost?: boolean; noise?: EmgChannel[] }) {
   const byName = Object.fromEntries((slow?.quality ?? []).map((q) => [q.name, q.usable]));
   const waiting = !slow || slow.quality.length === 0;
   const progress = good ? 1 : Math.min(1, hold.goodForS / Math.max(1, requiredS));
@@ -156,6 +173,7 @@ export function FitCoach({
                   <Badge tone={q.usable && relaxed ? 'ok' : q.usable ? 'warn' : 'bad'}>{!q.usable ? 'not usable' : relaxed ? 'usable' : 'tense'}</Badge>
                 </div>
                 {/* The most important fix or two; a wall of tips loses a newcomer. */}
+                <ContactNoise ch={noise.find((n) => n.name === q.name)} />
                 {fixes.slice(0, 2).map((f) => <div className="small" key={f}>{f}</div>)}
                 <details className="small dim">
                   <summary>Numbers</summary>

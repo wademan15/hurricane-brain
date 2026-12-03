@@ -9,6 +9,7 @@ import { TRAINING_FALLBACK_SOUNDS } from '../train/states';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type SoundStateKey, type StateSoundId } from '../../audio/settings';
+import type { ReinforceSettings } from '../../audio/library/beat-cycle';
 import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
@@ -34,6 +35,18 @@ const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState
   { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
   { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
   { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+];
+
+const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
+const REINFORCE_STYLES: { value: ReinforceSettings['method']; label: string }[] = [
+  { value: 'binaural', label: 'Headphones' },
+  { value: 'monaural', label: 'Speakers' },
+  { value: 'isochronic', label: 'Swell' },
+];
+const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'full', label: 'Full' },
 ];
 
 /** One row per state: its level and its sound, with the picker under the open row. Used in the session mixer and in Settings. */
@@ -187,6 +200,20 @@ export function SoundMixer(p: SoundMixerProps) {
     else au.stopLibraryPreview();
   }).current;
 
+  // Reinforce: what the cycle is doing now, read from the running sound (lit only while a beat really plays).
+  const [beat, setBeat] = useState<{ phase: 'idle' | 'on' | 'rest'; state: string | null; rateHz: number | null } | null>(null);
+  const reinforceOn = audio.reinforce.enabled;
+  useEffect(() => {
+    if (!reinforceOn) return;
+    const read = () => {
+      const r = controller.hasAudio() ? controller.getAudio().getReinforce?.() : null;
+      setBeat(r ? { phase: r.phase, state: r.beat && r.beat.env > 0 ? r.beat.state : null, rateHz: r.beat && r.beat.env > 0 ? r.beat.rateHz : null } : null);
+    };
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [reinforceOn, controller]);
+  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${BEAT_NAMES[beat.state ?? ''] ?? ''} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
   // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
   const [eyeSample, setEyeSample] = useState(false);
   const sampleEye = () => {
@@ -258,6 +285,25 @@ export function SoundMixer(p: SoundMixerProps) {
               <span>Sample</span>
               <button type="button" className="btn small" aria-pressed={eyeSample} onClick={sampleEye}>{eyeSample ? 'Stop' : 'Hear it'}</button>
             </div>
+          </Group>
+
+          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding a state in quiet (alpha, theta, beta or delta), a soft beat at your own measured rhythm joins that state's sound. The state you are training goes first. Fast rhythms are always played light, and nothing faster than 20 Hz is played, so gamma has no beat. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+            <div className="mix-row toggle">
+              <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
+              <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />
+            </div>
+            {audio.reinforce.enabled ? (
+              <>
+                <div className="mix-row stack">
+                  <span>Style</span>
+                  <Chips label="Reinforce style" value={audio.reinforce.method} options={REINFORCE_STYLES} onChange={(v) => settings.updateAudio({ reinforce: { method: v } })} />
+                </div>
+                <div className="mix-row stack">
+                  <span>Strength</span>
+                  <Chips label="Reinforce strength" value={audio.reinforce.strength} options={REINFORCE_LEVELS} onChange={(v) => settings.updateAudio({ reinforce: { strength: v } })} />
+                </div>
+              </>
+            ) : null}
           </Group>
 
           {hasScape ? (

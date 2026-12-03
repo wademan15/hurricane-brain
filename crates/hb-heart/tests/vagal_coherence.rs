@@ -53,3 +53,26 @@ fn vagal_null_while_warming_up() {
     assert!(f.coherence.score.v.is_none());
 }
 
+
+/// FlameInMind second-order spectrum of the beat train: a steady heart puts the primary peak at
+/// the heart-rate comb (position 1.0, quefrency = the mean interval), measured or null.
+#[test]
+fn second_order_peak_sits_on_the_heart_rate_comb() {
+    let ibis = rr_series(71, 120.0, 900.0, 40.0, 0.1, 8.0);
+    let beats = beats_from_ibis(0.0, &ibis);
+    let mut e = engine(71);
+    deliver_rr(&mut e, &beats, 71, 0.2, &[]);
+    let fr = e.drain();
+    check_null_contract(&fr);
+    assert!(fr.iter().any(|f| f.second_order.position.v.is_none()), "null while the window fills");
+    let late: Vec<_> = fr.iter().filter(|f| f.t > 60.0).collect();
+    assert!(!late.is_empty());
+    for f in &late {
+        let pos = f.second_order.position.v.expect("position");
+        let q = f.second_order.quefrency_s.v.unwrap();
+        let sz = f.second_order.size.v.unwrap();
+        assert!((pos - 1.0).abs() < 0.08, "position {pos}");
+        assert!((q - 0.9).abs() < 0.08, "quefrency {q}");
+        assert!(sz > 0.05 && sz <= 1.0, "size {sz}");
+    }
+}

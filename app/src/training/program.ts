@@ -188,7 +188,6 @@ export interface Program {
   evidence: Evidence;
   experimental: boolean;
   requires: { eeg: boolean; heart: 'none' | 'optional' | 'required'; signature: boolean; anchor: boolean; recommendedHeadsets?: string[] };
-  unlock?: { afterProgram?: string; level?: number; excludeIf?: SafetyFlag[] };
   targets: TargetSpec[];
   combine: 'all' | 'mean' | 'any';
   rewardTauS: Num;

@@ -446,6 +446,83 @@ heart_params! {
     /// Score ln(1 + ratio) at which coherence counts as medium / high.
     coherence_medium: 0.69,
     coherence_high: 1.39,
+
+    // ---- brain-heart link (link.rs), FlameInMind brain infra waves against the heart ----
+    /// 1 runs the link while raw EEG arrives (four frames a second, on the resample grid).
+    link_enabled: 1.0,
+    /// Low-pass of the direct infra-slow EEG stream and of the envelope, Hz (two sections).
+    link_direct_lp_hz: 1.0,
+    /// Band of the theta-alpha amplitude envelope, Hz.
+    link_env_lo_hz: 4.0,
+    link_env_hi_hz: 12.0,
+    /// After an EEG gap, samples are invalid for this long while the filters settle, s.
+    link_settle_s: 2.0,
+    /// Window of the heart and brain series, s.
+    link_window_s: 64.0,
+    /// Movement measure = |gyro| (deg/s) + this x |acc| (g); gate = 1 / (1 + exp(kappa (sd - theta)))
+    /// over link_imu_window_s. PROVISIONAL until real sessions.
+    link_imu_acc_weight: 50.0,
+    link_imu_window_s: 4.0,
+    link_imu_kappa: 2.0,
+    link_imu_theta: 2.0,
+    /// The EEG carrier (alpha peak) counts while at most this old, s.
+    link_carrier_fresh_s: 4.0,
+    /// Zero padding of the heart spectrum (times the window).
+    link_pad: 4.0,
+    /// Whole infra-slow band, LF (Mayer) band and the HF band's lower edge, Hz.
+    link_lo_hz: 0.04,
+    link_hi_hz: 0.40,
+    link_lf_lo_hz: 0.07,
+    link_lf_hi_hz: 0.13,
+    link_hf_lo_hz: 0.15,
+    /// Half-width of the Mayer peak for its concentration, Hz.
+    link_mayer_half_hz: 0.015,
+    /// Golden LF/HF closeness width, golden steps; phi^9 bridge width, golden steps.
+    link_sigma_phi: 0.1,
+    link_sigma_bridge: 0.25,
+    /// Random placements for the golden LF/HF and bridge chance levels.
+    link_surrogates: 200.0,
+    /// Half-width of the band around the Mayer carrier for phase and coherence, Hz.
+    link_band_half_hz: 0.02,
+    /// Share of the window the brain series must cover.
+    link_min_brain_cover: 0.8,
+    /// Edge trimmed from each end of the band-passed series, s.
+    link_edge_s: 8.0,
+    /// Phase-randomised brain series for the coupling chance level.
+    link_phase_surrogates: 50.0,
+    /// Heart-minus-brain phase counted as in step for the power factor, rad.
+    link_phase_opt_rad: 0.0,
+    /// Smoothing of the outputs, s: sea surface heat (index), power factor, bridge, movement gate.
+    link_tau_sst_s: 15.0,
+    link_tau_pf_s: 4.0,
+    link_tau_bridge_s: 6.0,
+    link_tau_imu_s: 0.5,
+    /// Smoothing restarts after a null lasting longer than this, s.
+    link_ema_reset_s: 2.0,
+    /// 1 takes the brain infra-wave from the back channels only (TP9, TP10) when the layout has
+    /// them, as FlameInMind's two-channel recording mode does; 0 uses the mean of all channels.
+    link_back_only: 1.0,
+    /// FlameInMind display (V2 0:11:43-0:13:35): band of the HRV and brain infra traces after
+    /// FFT -> band -> inverse FFT, Hz (0.167 Hz = 10 cycles a minute), and how often the arrays
+    /// are sent, in link frames (4 = once a second).
+    link_display_lo_hz: 0.02,
+    link_display_hi_hz: 0.167,
+    link_display_every: 4.0,
+
+    // ---- heart second-order spectrum (ceps.rs), our reading of itHRVe's "cepstrum" ----
+    /// Window of beats, s; beat train rate, Hz; first spectrum band, Hz.
+    ceps_window_s: 16.0,
+    ceps_fs_hz: 64.0,
+    ceps_spec_lo_hz: 0.4,
+    ceps_spec_hi_hz: 10.0,
+    /// Zero padding of the second FFT (times its input length).
+    ceps_pad: 8.0,
+    /// Primary peak range on the 0-2 axis (Dan Winter: 0.4 to 1.2).
+    ceps_peak_lo: 0.4,
+    ceps_peak_hi: 1.2,
+    /// At least this many clean beats, and this share of the window's beats clean.
+    ceps_min_beats: 10.0,
+    ceps_min_clean: 0.8,
 }
 
 impl HeartParams {

@@ -138,6 +138,42 @@ export interface Track {
    * the estimator and the high-pass, and on a Muse the signal is mostly eyes. The engine always sends it; optional here only so that hand-built test frames and frames recorded before December 2026 still type-check.
    */
   low_confidence?: boolean;
+  /**
+   * True in a frame tagged by a reinforcement beat when this track lies on the beat rate or on
+   * twice it (spec 16.3). It may be the echo of the app's own sound: never count it as evidence.
+   */
+  at_stimulus?: boolean;
+}
+
+/** How a reinforcement beat is made (spec 16.1). */
+export type StimulusMethod = 'binaural' | 'monaural' | 'isochronic';
+
+/**
+ * One change of the reinforcement beat, sent to the engine by the sound layer before the
+ * samples of its time, and stored with the session. `depth` 0 means the beat is off from `t` on.
+ */
+export interface StimulusRecord {
+  t: number;
+  method: StimulusMethod;
+  /** At most `reinforce_max_rate_hz`. */
+  rate_hz: number;
+  /** 0 to 1. */
+  depth: number;
+  /** Which state's sound carries the beat. */
+  state?: string;
+}
+
+/**
+ * Present on a frame while a beat plays and until the analysis behind the frame holds no
+ * beat-on sample. A frame that carries it is "tagged": show it, but keep it out of state
+ * entry, scores, bests, baselines and profiling (spec 16.3).
+ */
+export interface StimulusTag {
+  method: StimulusMethod;
+  rate_hz: number;
+  /** 0 in the tail after the beat has stopped. */
+  depth: number;
+  tail: boolean;
 }
 
 export interface PairScore {
@@ -336,6 +372,8 @@ export interface SlowFrame {
    * in `EngineClient.info().params`.
    */
   param_id?: string;
+  /** Reinforcement beat in force, absent otherwise (spec 16.3). */
+  stimulus?: StimulusTag;
   /**
    * Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum. A separate
    * indicator from the cascades ("rhythm"): the cascades say where confirmed peaks sit, harmony
@@ -488,6 +526,8 @@ export interface FastFrame {
   tracks: FastTrack[];
   /** True when the current moment is gated on the sites the tracks are followed on. */
   artifact: boolean;
+  /** Reinforcement beat in force, absent otherwise (spec 16.3). */
+  stimulus?: StimulusTag;
 }
 
 // ---------------------------------------------------------------------------
@@ -558,6 +598,11 @@ export interface HeartFrame {
   pulse_leak?: PulseLeak[];
   /** Respiratory sinus arrhythmia amplitude, peak to trough, bpm (exploratory measure). */
   rsa_bpm?: Measured;
+  /**
+   * FlameInMind second-order spectrum of the beat train (our reading of itHRVe's cepstrum):
+   * peak position on a 0-2 axis (1.0 "in your head", toward 0.618 "in the heart"), quefrency, size.
+   */
+  second_order?: { position: Measured; quefrency_s: Measured; size: Measured };
   /** Vagal tone readouts (hb-heart vagal.rs). Null with a reason until the window is clean. Optional: absent in frames from engines before this field. */
   vagal?: HeartVagal;
   /** Heart rhythm coherence (hb-heart coherence.rs): the published coherence ratio, scored ln(1 + ratio). */
@@ -796,6 +841,166 @@ export interface DepthFrame {
 }
 
 // ---------------------------------------------------------------------------
+// Cascade frames (hb-engine `cascade` module): the five-stage fast branch, 16 a second, from a
+// 2 s window. Delivered on their own channel (`EngineClient.subscribeCascade`), never through
+// `subscribe`. Every score carries its chance level from surrogates through the same code.
+// `uniforms` are the five drive values for the storm and the sound, one-pole smoothed with the
+// declared time constants (cascade_tau_*_s); `raw` are the same before smoothing. Null means
+// not measured (warming up, blink gate holding, muscle freeze): fade, never hold.
+// ---------------------------------------------------------------------------
+
+export interface EmgChannel {
+  name: string;
+  /** Power 30 to 100 Hz over 1 to 100 Hz. */
+  rho: Measured;
+  /** Gamma spectral flatness, 35 to 100 Hz. */
+  sfm: Measured;
+  /** Soft muscle gate, 1 clean to 0 muscle. */
+  gate: Measured;
+  /**
+   * Contact noise, percent: power 55 Hz and up (mains excluded) over 1 Hz and up. FlameInMind
+   * asks for under 10 % on a good fit; their formula is not published, this one is ours.
+   * Optional only for frames recorded before December 2026.
+   */
+  noise_pct?: Measured;
+  /** noise_pct under cascade_noise_ok_pct (10). */
+  noise_ok?: boolean;
+}
+
+/** FlameInMind left/right readouts: TP9 left, TP10 right. */
+export interface Hemispheres {
+  alpha_left_hz: Measured;
+  alpha_right_hz: Measured;
+  /** 1 when both dominant alpha peaks fall on the same frequency (within cascade_sync_tol_hz). */
+  alpha_sync: Measured;
+  /** (left - right) / (left + right) alpha power: positive = left dominant. */
+  alpha_dominance: Measured;
+  /** "% of symmetry in spectrum" from the left and right second-order spectra. */
+  spectrum_symmetry_pct: Measured;
+}
+
+/** FlameInMind's IN THE FLOW dashboard: back (TP9, TP10) against front (AF7, AF8). */
+export interface InTheFlow {
+  /** Back over front spectrum size, dB, and as a 0 to 1 bar. */
+  size_ratio_db: Measured;
+  size_bar: Measured;
+  alpha_hz: Measured;
+  theta_hz: Measured;
+  /** Back-brain cascade bar: larger of the alpha golden and alpha octave indices. */
+  cascade: Measured;
+  /** Mean of the size bar, alpha present, theta present and the cascade bar (ours). */
+  summary: Measured;
+}
+
+export interface CascadePeak {
+  f: number;
+  /** Power over the fitted 1/f background (1 is the background). */
+  ratio: number;
+}
+
+export interface ChainScore {
+  index: Measured;
+  length: number;
+  chain: number[];
+  chance: Measured;
+  p: Measured;
+  excess: Measured;
+}
+
+export interface LadderScore {
+  /** 'iaf' (your own alpha peak), 'a' (7.29 Hz), 'b' (7.83 Hz). */
+  name: string;
+  f0: Measured;
+  score: Measured;
+  chance: Measured;
+  p: Measured;
+  excess: Measured;
+  steps: number[];
+}
+
+export interface CepstrumScore {
+  q: number;
+  value: Measured;
+  chance: Measured;
+  p: Measured;
+  excess: Measured;
+}
+
+export interface FlowReadout {
+  plv_front: Measured;
+  plv_back: Measured;
+  plv_lr: Measured;
+  plv_chance: Measured;
+  /** Lag-only synchrony (blind to the shared reference). This one drives the storm. */
+  wpli_front: Measured;
+  wpli_back: Measured;
+  wpli_lr: Measured;
+  wpli_chance: Measured;
+  balance: Measured;
+  flow: Measured;
+  beta_front: Measured;
+}
+
+export interface PacTier {
+  f_lo: number;
+  f_hi: number;
+  dpac: Measured;
+  chance: Measured;
+  p: Measured;
+  ppl: Measured;
+  ppl_chance: Measured;
+  ppl_p: Measured;
+}
+
+export interface CascadeUniforms {
+  /** Golden alignment above chance (chain x log-golden cepstrum), 0 to 1. */
+  eye_coherence: Measured;
+  /** Octave 1:2 locking above chance across the tiers x octave cepstrum, x muscle gate, 0 to 1. */
+  octave_intensity: Measured;
+  /** Front high beta over back theta-alpha, 0 to 1. */
+  wind_shear: Measured;
+  /** Muscle: 1 - gate, 0 to 1. */
+  surface_drag: Measured;
+  /** Delta share of 1 to 45 Hz power, 0 to 1. */
+  thermal_floor: Measured;
+}
+
+export interface CascadeFrame {
+  kind: 'cascade';
+  schema: number;
+  t: number;
+  data_t: number;
+  why: Reason;
+  blink: boolean;
+  emg: EmgChannel[];
+  emg_gate: Measured;
+  aperiodic_exponent: Measured;
+  aperiodic_offset: Measured;
+  /** Knee of the Lorentzian background (cascade_aperiodic "knee"); null for the straight line. */
+  aperiodic_knee_hz: Measured;
+  /** RMS of the background about the fit, dB. */
+  aperiodic_rms_db: Measured;
+  peaks: CascadePeak[];
+  iaf: Measured;
+  golden: ChainScore;
+  octave: ChainScore;
+  /** Golden and octave series stepped from your own alpha peak (FlameInMind's anchor). Optional only for older recordings. */
+  alpha_golden?: ChainScore;
+  alpha_octave?: ChainScore;
+  ladders: LadderScore[];
+  cepstrum_golden: CepstrumScore;
+  cepstrum_octave: CepstrumScore;
+  cepstrum_primary: CepstrumScore;
+  flow: FlowReadout;
+  hemispheres?: Hemispheres;
+  in_the_flow?: InTheFlow;
+  pac: PacTier[];
+  octave_cascade: Measured;
+  raw: CascadeUniforms;
+  uniforms: CascadeUniforms;
+}
+
+// ---------------------------------------------------------------------------
 // Wave frames: the display trace. 8 per second. Delivered on their own channel
 // (`EngineClient.subscribeWave`), never through `subscribe`. Spec section 9.
 // This is the only thing a screen may draw as "the live signal" of a sensor: the raw samples the
@@ -976,4 +1181,69 @@ export interface Optics {
   mayer_hz: Measured;
   /** Frontier: neurovascular coupling of HbO with EEG series, against time-shifted surrogates. */
   nvc: Coupling[];
+}
+
+/**
+ * Brain-heart link (hb-heart link.rs), four a second while EEG arrives and a heart sensor is on:
+ * the heart rhythm around the 0.1 Hz Mayer wave against the brain's infra-slow waves. Every
+ * coupling value comes with its chance level (phase-randomised brain series).
+ */
+export interface LinkFrame {
+  kind: 'link';
+  schema: number;
+  t: number;
+  /** "chest_strap", "headset_ppg" or "none". */
+  heart_source: string;
+  f_lf: Measured;
+  /** Share of the 0.04 to 0.4 Hz heart power within the Mayer peak, 0 to 1. */
+  mayer: Measured;
+  f_hf: Measured;
+  golden_lf_hf: Measured;
+  golden_lf_hf_chance: Measured;
+  ulf_direct_uv: Measured;
+  ulf_envelope_uv: Measured;
+  direct_weight: Measured;
+  imu_gate: Measured;
+  plv: Measured;
+  plv_chance: Measured;
+  plv_p: Measured;
+  phase_rad: Measured;
+  power_factor: Measured;
+  coherence: Measured;
+  coherence_chance: Measured;
+  coherence_p: Measured;
+  mayer_phase_rad: Measured;
+  /** Cosine of the heart's Mayer phase now, -1 to 1 (for breathing-paced visuals and sound). */
+  mayer_cos: Measured;
+  carrier_hz: Measured;
+  bridge_steps: Measured;
+  bridge: Measured;
+  bridge_chance: Measured;
+  /** Geometric mean of PLV above chance, coherence above chance and Mayer concentration. */
+  index: Measured;
+  /** Sea surface heat: the index smoothed over 15 s. */
+  sst: Measured;
+  power_factor_smooth: Measured;
+  bridge_smooth: Measured;
+  imu_gate_smooth: Measured;
+  /** Peak of the brain infra-wave spectrum in the LF band, Hz. */
+  brain_f_lf?: Measured;
+  /** FlameInMind display arrays, once a second. */
+  display?: LinkDisplay;
+}
+
+/**
+ * FlameInMind's brain-heart display: heart-rate infrasound (FFT, band, inverse FFT) and the
+ * back-brain infra-wave drawn 180 degrees opposite, plus the two low-frequency spectra.
+ */
+export interface LinkDisplay {
+  trace_hz: number;
+  /** Heart-rate deviation, up = faster, unit RMS. The last sample is at the frame time. */
+  hrv_trace: number[];
+  /** Brain infra-wave x -1, unit RMS; null where the EEG was not usable. */
+  brain_trace: (number | null)[];
+  spectrum_df_hz: number;
+  /** 0 to 0.167 Hz, each scaled to max 1. */
+  hrv_spectrum: number[];
+  brain_spectrum: number[];
 }

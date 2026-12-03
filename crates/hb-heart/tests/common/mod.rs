@@ -79,6 +79,9 @@ pub fn all_measured(f: &HeartFrame) -> Vec<(String, Measured)> {
         ("coherence.score".into(), f.coherence.score),
         ("coherence.level".into(), f.coherence.level),
         ("coherence.peak_hz".into(), f.coherence.peak_hz),
+        ("second_order.position".into(), f.second_order.position),
+        ("second_order.quefrency_s".into(), f.second_order.quefrency_s),
+        ("second_order.size".into(), f.second_order.size),
     ];
     for c in &f.coupling {
         v.push((format!("{}:{}:value", c.brain, c.measure), c.value));

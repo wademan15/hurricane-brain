@@ -19,7 +19,7 @@ In scope: signal conditioning, artifact gating, spectra, confirmed peaks, peak t
 
 Out of scope here: the Bluetooth link and packet decoding (device engineer), sound synthesis (sonification engineer), the shader (visualizer engineer), protocol content (training roles). Heart and breath measurements are in section 13. Brainwaves are built first and heart follows in the same build.
 
-Excluded from this app for now, by the owner's decision: binaural, monaural and isochronic entrainment. Those arrive later when this app is blended with EarthSync. This app is biofeedback only: it reports what the brain and heart are doing and does not try to drive them with rhythmic stimulation.
+Owner's decision, 3 December 2026 (replaces the earlier exclusion): binaural, monaural and isochronic entrainment are allowed as one optional feature, "Reinforce", off by default. It never leads: a beat may only be added to the sound of a state the engine has already confirmed in silence, at the rate the engine measured. The app stays biofeedback first. Section 16 sets out what the engine must do so that it never measures its own beat.
 
 ## 2. Rules that cannot be broken
 
@@ -711,6 +711,55 @@ The display trace: what a screen may draw as "the live signal" of each sensor. B
 - `pulse`: the pulse channel in use, through a causal 0.5 to 5 Hz band-pass, at the pulse stream's rate (64 Hz, 8 samples a frame), covering the same stretch of time, in the sensor's own units (arbitrary). Empty when there is no pulse stream, when no channel passes the pulse quality, when the pulse stream has not yet reached `t`, or on a dropout. The session glue fills it from the heart engine.
 - Its own channel, like depth frames (`EngineClient.subscribeWave`). `wave_enabled` switches it off. No wave frames are produced for a stream whose rate is not a whole multiple of 128 Hz and of 8 per second.
 
+### 9.2 Cascade frame: the five-stage fast branch (December 2026)
+
+Beside the slow and fast paths, `crates/hb-engine/src/cascade.rs` runs a 2 s branch and emits a
+cascade frame 16 times a second (`kind: "cascade"`). It answers the review of 3 December: the
+8 s window is too slow for sub-second feedback, so drag, shear and quick sound swells come from
+this branch while the slow path keeps confirmation, cascade depth and the aligned states. Sources
+and the points where we follow Patrick Botte rather than the pasted write-up:
+`docs/research/flameinmind-sources.md`.
+
+1. Conditioning and gating. Its own 4th-order Butterworth band-pass (0.5 to 100 Hz), mains
+   notch at Q 35 with the second harmonic. Blink gate on AF7 and AF8: a sample over 100 uV, or a
+   swing over 150 uV within 0.25 s, freezes every accumulator from 0.1 s before to 0.3 s after
+   (the frame is null with reason `artifact`; nothing is held). Soft muscle gate per channel over
+   the last 1 s: rho = power 30 to 100 Hz over 1 to 100 Hz, gamma flatness over 35 to 100 Hz,
+   g = 1 - s(25 (rho - 0.15)) s(10 (sfm - 0.65)), s the logistic. Muscle is declared only when
+   both say so, so a narrow gamma peak keeps the gate open. The frame's gate is the lowest
+   usable channel's. Under 0.2 the upper tier (peaks over 30 Hz, the top octave pair, high beta)
+   is frozen.
+2. Spectrum. Hann 2 s window zero-padded to 0.125 Hz, divided by the conditioning response,
+   averaged over usable channels; weighted (1/f) robust linear fit of log power on log frequency
+   over 1 to 45 Hz; local maxima at least 4 times the fit, refined by a parabola through log
+   power, merged within 1 Hz, and confirmed only if the spectrum 1 s earlier had the same peak
+   within 0.5 Hz.
+3. Golden and octave chains: longest chain of peaks each phi (or 2) above the last within
+   2 sigma (sigma 0.05 golden steps), index (1 - exp(-0.65 (L - 1))) times the amplitude-weighted
+   link closeness. Ladders f0 phi^n anchored on the live alpha peak (first), 7.29 Hz and 7.83 Hz.
+   Log-golden cepstrum of the peaks' excess over the fit at q = 1 and q = log2(phi), and the
+   2nd-order spectrum's primary peak (additive spacings 1 to 20 Hz). Chance: 200 surrogate peak
+   sets placed at random on the log axis (the live ladder keeps its anchor peak), through the
+   same functions, redrawn every 8 frames or when the peak count changes; each score reports
+   its mean, its p and its excess (score - chance) / (1 - chance).
+4. Hemispheres and flow: theta-alpha analytic signals (4 to 13 Hz), PLV and wPLI for AF7-AF8
+   and TP9-TP10 with time-shift chance; balance 1 - |L - R| / (L + R); flow
+   ln(wPLI back x theta-alpha share back / high-beta share front).
+5. Octave tiers alpha/4 to 4 alpha from complex resonators (6 cycles for phase, 1.5 for
+   amplitude), dPAC and 1:2 phase locking per neighbouring pair over 2 s with time-shift chance.
+   The multi-octave index is the geometric mean of the pairs' 1:2 locking above chance, times
+   the muscle gate.
+
+The five values (raw and one-pole smoothed): eye coherence = golden chain excess x golden
+cepstrum excess (tau 1.2 s); octave intensity = multi-octave index x octave cepstrum excess
+(1.5 s); wind shear = s(-flow) x min(1, front high-beta share / 0.15) (0.8 s); surface drag =
+1 - gate (0.25 s); thermal floor = delta share of 1 to 45 Hz power (10 s). The smoothing starts
+again after 2 s without a measured input. Hemispheric sync is its own output, not a factor of
+the eye. The thermal floor carries only delta here: heart rate variability and Athena optics
+come from the brain-heart link in the heart engine.
+
+Native cost, 4 channels at 256 Hz: about 2 % of real time (tests/cascade.rs `cpu_budget`).
+
 ## 10. Choosing the methods: the bake-off
 
 No method is adopted because it is standard or because this document's author expects it to win. Each stage has candidates. All are implemented in the Python reference lab first, run on the same test battery, and the winner is implemented in Rust.
@@ -838,6 +887,43 @@ Frame fields: beat times, intervals with flags, heart rate, the variability meas
 
 The breath pacer is a guide and is labelled as the one element that is not a measurement.
 
+### 13.1 Brain-heart link (link frame)
+
+FlameInMind's brain-heart display: the heart rhythm around the 0.1 Hz Mayer wave against the brain's
+infra-slow waves (`crates/hb-heart/src/link.rs`; sources in `docs/research/flameinmind-sources.md`).
+A `link` frame comes four times a second while raw EEG arrives and a heart sensor is on.
+
+- **Heart.** The current source's intervals (chest strap when fresh, else headset pulse) resampled to
+  4 Hz by the same spline as the variability measures, over `link_window_s` (64 s).
+- **Brain, two streams from the mean of the channels.** (A) the direct infra-slow potential, low-passed
+  at `link_direct_lp_hz` and sampled at 4 Hz; (B) the theta-alpha amplitude envelope (4 to 12 Hz, RMS,
+  sampled at 4 Hz). Each is band-passed to 0.04 to 0.4 Hz and scaled by its RMS, then blended with the
+  direct weight w = 0.5 g, where g is the movement gate from the gyroscope and accelerometer
+  (1 still, 0 moving; null without a movement sensor, so w = 0). Moving the head puts all weight on the
+  envelope, which electrode drift and sway do not reach.
+- **Mayer wave.** The heart spectrum's peak in 0.07 to 0.13 Hz, and its concentration: power within
+  ±0.015 Hz of it over 0.04 to 0.4 Hz.
+- **Golden alignment of the heart.** Closeness of f_HF / f_LF to phi or phi^2, beside the chance level
+  from random peak positions in the two bands.
+- **Coupling around the Mayer peak.** Phase locking (PLV), mean phase, power factor = PLV cos(phase),
+  and magnitude-squared coherence, each beside its chance level and p from the brain series with
+  randomised Fourier phases (`link_phase_surrogates`). Circular shifts were tried and rejected: two
+  unrelated rhythms both near 0.1 Hz stay in step over a minute by themselves, and a shift kept that
+  in step, so its chance level was far too low (synthetic test: unrelated rhythms passed 4 of 4).
+  With phase randomisation the chance PLV for such rhythms is 0.6 to 0.9; a high PLV alone means
+  little, which is why the chance level is always shown.
+- **phi^9 bridge.** Distance of log_phi(alpha peak / f_LF) from 9 golden steps (carrier from the cascade
+  frame's alpha peak), with chance from a uniform f_LF in the LF band.
+- **Index and sea surface heat.** Geometric mean of PLV above chance, coherence above chance and Mayer
+  concentration; sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
+  the sound: `sst` (15 s), `power_factor_smooth` (4 s), `bridge_smooth` (6 s), `imu_gate_smooth`
+  (0.5 s), and `mayer_cos`, the heart's Mayer phase now (causal resonator). Null means fade, never hold.
+
+Honest limits: the heart series ends at the last delivered beat, so the newest second or so of brain
+signal waits for its beats; the Mayer phase "now" is at that last beat. Motion and contact gates are
+provisional until the recorder's real sessions. FlameInMind does not publish its coupling statistic or
+EEG band, so these are ours.
+
 ## 14. Provisional parameters
 
 Every number here is a starting value. Each lives in one parameter file, is recorded in every session, and is expected to move in the bake-off.
@@ -924,10 +1010,40 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Vortex view: a changed state is announced after holding | 2 s | 9.1 |
 | Training target (Train tiles): spectrum site read; dB above background that counts as full strength; held from / released below (the state sounds' own levels); a gap between slow frames longer than this is not held time | temporal; 6 dB; 0.12 / 0.06; 2 s | 9 |
 | Muse stream settle: EEG samples before the stream description is fixed; optical or motion starting later are off for that connection (`MUSE_SETTLE_SAMPLES`, device layer) | 1024 samples (4 s) | 3 |
+| Recorder derived contact: SD of the last 1 s of raw µV per channel; good up to, fair up to, flat at or below, railed at (`RECORDER_HSI`, app/src/device/jsonl/encoder.ts; diagnostic only, never an engine input; docs/spec/muse-jsonl.md) | 50 µV, 100 µV, 1 µV, ±980 µV | 3 |
+| Recorder stillness before a calibration recording: RMS head rotation over 1 s, and the settle length (`RECORDER_STILL_MAX_DPS`, `SETTLE_S`, app/src/device/jsonl/run.ts) | 5 °/s, 30 s | 3 |
 | First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
 | Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
 | Storm picture, medium quality: highest device pixel ratio drawn (display only, VIZ_QUALITY) | 2 | 8.3 |
+| Conditioning low-pass, `lowpass_hz` (4th-order Butterworth; review of 3 December) | 100 Hz | 5.1 |
+| Complexity measures on, `depth_complexity` (lab switch; measured 0.3 % of real time natively) | on | 9 |
+| Cascade branch: frames per second, window, padding, `cascade_rate_hz`, `cascade_stft_s`, `cascade_stft_pad` | 16, 2 s, 4 | 9.2 |
+| Cascade band-pass and notch, `cascade_bp_lo_hz`, `cascade_bp_hi_hz`, `cascade_notch_q` | 0.5 Hz, 100 Hz (4th order each), Q 35 with the 2nd harmonic | 9.2 |
+| Cascade blink gate, `cascade_blink_abs_uv`, `cascade_blink_p2p_uv`, `cascade_blink_p2p_s`, `cascade_blink_pre_s`, `cascade_blink_hold_s` | 100 uV, 150 uV in 0.25 s, from 0.1 s before to 0.3 s after | 9.2 |
+| Cascade muscle gate, `cascade_theta_rho`, `cascade_theta_sfm`, `cascade_kappa_rho`, `cascade_kappa_sfm`, `cascade_emg_freeze` | 0.15, 0.65, 25, 10; freeze under 0.2 (provisional until the recorder's sessions) | 9.2 |
+| Cascade peaks: ratio over the fit, persistence, merge, `cascade_peak_ratio`, `cascade_persist_s`, `cascade_persist_hz`, `cascade_peak_merge_hz` | 4, 1 s within 0.5 Hz, 1 Hz | 9.2 |
+| Cascade chains: tolerance, depth weight, `cascade_sigma_phi`, `cascade_lambda` | 0.05 golden steps (link under 2 sigma), 0.65 | 9.2 |
+| Cascade ladders, `cascade_ladder_a_hz`, `cascade_ladder_b_hz` | live alpha first; 7.29 Hz, 7.83 Hz | 9.2 |
+| Cascade chance: surrogates, redraw interval, `cascade_surrogates`, `cascade_chance_every` | 200; every 8 frames or when the peak count changes | 9.2 |
+| Cascade octave tiers: cycles for phase and amplitude, window, surrogates, `cascade_pac_cycles`, `cascade_pac_amp_cycles`, `cascade_pac_window_s`, `cascade_pac_surrogates` | 6, 1.5, 2 s, 40 | 9.2 |
+| Cascade 2nd-order spectrum chance placements, `cascade_ceps_lin_surrogates` | 64 (of `cascade_surrogates`) | 9.2 |
+| Cascade spectrum channels, `cascade_spectrum` | "all" (option "ears": TP9 and TP10 only, as FlameInMind's help describes) | 9.2 |
+| Cascade 1/f background model, `cascade_aperiodic`; knee full regrid every `cascade_knee_regrid` frames | "linear" (option "knee": Lorentzian, log10 P = a - log10(fk^chi + f^chi)); 16 | 9.2 |
+| FlameInMind alpha-anchored series (your alpha peak first); fixed 7.29 / 7.83 Hz ladders, `cascade_landmark_ladders` | always on; off (landmarks optional) | 9.2 |
+| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 1 s, 2.0, 0.25 Hz | 9.2 |
+| IN THE FLOW: theta peak band `cascade_theta_lo_hz`..`cascade_theta_hi_hz`; back-over-front bar scale `cascade_flow_size_scale_db` | 4-8 Hz; 3 dB | 9.2 |
+| Contact noise %: band from `cascade_noise_lo_hz` (mains excluded); good below `cascade_noise_ok_pct` | 55 Hz; 10 % (FlameInMind's figure; formula ours) | 9.2 |
+| Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
+| Brain-heart link window, `heart.link_window_s`; bands `link_lo_hz`..`link_hi_hz`, LF `link_lf_lo_hz`..`link_lf_hi_hz`, HF from `link_hf_lo_hz` | 64 s; 0.04 to 0.40, 0.07 to 0.13, 0.15 Hz | 13.1 |
+| Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |
+| Link movement gate: `link_imu_acc_weight`, `link_imu_window_s`, `link_imu_kappa`, `link_imu_theta` | 50 deg/s per g, 4 s, 2, 2 deg/s | 13.1 |
+| Link widths: Mayer `link_mayer_half_hz`, coupling band `link_band_half_hz`, golden `link_sigma_phi`, bridge `link_sigma_bridge` | 0.015 Hz, 0.02 Hz, 0.1 and 0.25 golden steps | 13.1 |
+| Link chance: `link_surrogates`, `link_phase_surrogates`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 8 s; 0.8 | 13.1 |
+| Link smoothing: `link_tau_sst_s`, `link_tau_pf_s`, `link_tau_bridge_s`, `link_tau_imu_s`; restart `link_ema_reset_s` | 15, 4, 6, 0.5 s; 2 s | 13.1 |
+| Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
+| FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
+| Heart second-order spectrum (ours): window `ceps_window_s`, beat train `ceps_fs_hz`, first band `ceps_spec_lo_hz`..`ceps_spec_hi_hz`, pad `ceps_pad`, peak range `ceps_peak_lo`..`ceps_peak_hi`, at least `ceps_min_beats` beats and `ceps_min_clean` clean | 16 s, 64 Hz, 0.4-10 Hz, 8, 0.4-1.2, 10, 0.8 | 13 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 
@@ -970,6 +1086,32 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | True sampling rate of the Muse 2 | to be measured. Ratios are immune to a clock error; every Hz label is not | 15 | decision |
 | Recordings to ask for | 5 min eyes closed; 5 min eyes open; 1 min deliberate blinks; 1 min jaw clench and brow raise; 2 min headset on a desk; one eyes-closed session with a chest strap worn as the reference for headset RMSSD (a test instrument, not a product feature) | 10 | decision |
 
+Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to move with the echo measurements in 16.5.
+
+| Parameter | Start value | Section | Kind |
+| --- | --- | --- | --- |
+| State must hold in silence before a beat may start, `reinforce_dwell_s` | 20 s | 16.2 | engine |
+| Beat on, `reinforce_on_s` | 40 s | 16.2 | engine |
+| Silent check, `reinforce_rest_s` | 20 s | 16.2 | engine |
+| Beat depth fade in and out, `reinforce_fade_s` | 8 s | 16.2 | engine |
+| Slow frames still tagged after the beat stops, `reinforce_tail_s` | the slow window plus `reinforce_echo_decay_s` (1 s): 9 s | 16.3 | engine |
+| Fast frames still tagged after the beat stops, `reinforce_fast_tail_s` | 2 s | 16.3 | engine |
+| No aligned state may start within this long of a beat, `reinforce_entry_block_s` | the integration time plus the slow tail: 39 s | 16.3 | engine |
+| A track this close to the beat rate, or twice it, is `at_stimulus`, `reinforce_at_stimulus_hz` | 0.5 Hz | 16.3 | engine |
+| Highest beat rate played, `reinforce_max_rate_hz` | 20 Hz | 16.1 | engine |
+| Rate change that restarts the silent check, `reinforce_rate_step_hz` | 0.3 Hz | 16.2 | engine |
+| Largest loudness swing of the monaural and isochronic methods, `reinforce_am_max_db` | 3 dB, sine shape only | 16.1 | audio |
+| Binaural: share of the sound's own energy that is moved, by strength (light, medium, full). The stage listens to the sound and puts the cutoff where that share lies under it, between 150 and 700 Hz, fixed when the beat starts | 35 %, 65 %, everything under 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| The same cutoff for a sound not yet heard | 250, 450, 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| Monaural: the band under this swells, to a depth of 0.35, 0.65 or 1 by strength | 700 Hz | 16.1 | audio (`BEAT_PARAMS`) |
+| A silent check counts only with this much untagged holding in it | 3 s | 16.2 | app (`DEFAULT_REINFORCE_PARAMS`) |
+| The off record is written this far past the newest frame (wireless delay both ways) | 1.5 s | 16.3 | app (`DEFAULT_REINFORCE_PARAMS`) |
+| Default | off. When switched on: binaural, light. Style and strength are the person's choice in the mixer | 16.1 | decision |
+| States that carry a beat | alpha, theta, beta and delta. The state being trained goes first, then that order | 16.1 | decision |
+| A beat faster than this is always light | 13 Hz | 16.1 | app (`DEFAULT_REINFORCE_PARAMS.gentleAboveHz`) |
+| Gamma | no beat: its rhythm is above `reinforce_max_rate_hz`, in the roughness range | 16.1 | decision |
+| Golden ratio and octave beats | built, switched off (`DEFAULT_REINFORCE_PARAMS.cascades`) until 16.5 passes on a real headset. The beat takes the rate of the cascade's strongest member at or under 20 Hz | 16.1 | decision |
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.
@@ -995,3 +1137,58 @@ To verify before or during implementation:
 - Whether the Muse 2's real sampling rate matches 256 Hz closely enough to ignore. Measure it with a signal generator.
 - Whether 8-channel Athena data changes which composites are worth computing.
 - All pass marks in 10.3, once the first real recordings exist.
+
+## 16. Reinforce: optional beats that never mislead the engine
+
+Reinforce adds a slow beat to the sound of a state the user is already in. The beat makes the hearing parts of the brain answer at the beat rate (a steady-state response), and that answer appears in the EEG as a narrow line at exactly that rate. The temporal sensors sit beside those parts. Left alone, the engine would confirm a peak that the app itself put there. This section exists to make that impossible. Rules 1, 4 and 6 of section 2 hold throughout.
+
+### 16.1 What may be played
+
+- A beat exists only for a state the engine currently reports, and its rate is a measured value from that state: the integrated frequency of the alpha track for alpha, of the theta track for theta, and of each member track for a cascade. No rate is ever taken from a preset, a target or a table.
+- The rate is fixed when the beat starts and held. It does not glide after the track.
+- No rate above `reinforce_max_rate_hz`. Rates from 30 to 150 Hz are the roughness range and are never played.
+- Three methods, as built in `app/src/audio/library/beat-stage.ts`.
+  - Binaural: in the left ear the band under a cutoff is moved up by the rate (single sideband); the right ear is untouched, so the ears differ by exactly the rate. One ear is moved by the whole rate, not each ear by half: a note that sits on the cutoff is part moved and part plain, and with a half-rate move it would beat at half the rate inside each ear, which is not the measured rate. Strength is how much of the low band is moved. The beat fades by sweeping the cutoff up from 20 Hz and back; moved and plain sound are never blended.
+  - Monaural: the same sound in both ears, the band under 700 Hz swelling at the rate. Binaural falls back to this whenever the person has said they listen on speakers, or the Eye of the storm scene is on (its placed seats mix the ears).
+  - Isochronic: the whole sound swelling at the rate, sine-shaped and limited to `reinforce_am_max_db`. Nature sounds and weather journeys always use this one.
+- Nothing above 700 Hz is ever moved, so the sound keeps its own colour (measured: level within 0.3 dB, brightness within 2 percent, no step larger than the plain sound's own).
+- The beat is a movement inside the state's own sound. It is never a separate tone and it never drives any visual.
+
+### 16.2 The cycle
+
+0. **Never during a reference.** No beat starts, and a playing one fades out, while the session takes its calibration minute or a baseline block. A session in which any beat played is stored with `reinforced: true`.
+1. **Confirm in silence.** The state must be reported for `reinforce_dwell_s` with no beat playing and no tagged frame (16.3) in that stretch.
+2. **Beat on.** Depth rises over `reinforce_fade_s`, holds, and falls over the same time, `reinforce_on_s` in all.
+3. **Silent check.** For `reinforce_rest_s` the sound continues with zero beat depth.
+4. **Decide.** If the state is reported from untagged frames alone during the silent check, go to step 2. If not, the beat stays off until step 1 passes again.
+
+As built (`app/src/audio/library/beat-cycle.ts`): every beat takes its rate afresh from untagged frames when it starts, one beat plays at a time (alpha before theta), and a state that leaves fades its beat out at once. The cycle runs on the audio clock while the session is live; its records are written into the recording, so a replay reproduces the engine's output exactly without replaying the sound.
+
+### 16.3 What the engine does while a beat plays
+
+Built in the engine (`Engine::push_stimulus`, `tests/reinforce.rs`):
+
+- The sound layer reports every change of a beat as a stimulus record: time on the session clock, method, rate, depth from 0 to 1, and the state whose sound carries it. Depth 0 means off; a fade is a run of records. Records arrive in time order, before the samples of their time. A rate above `reinforce_max_rate_hz`, a depth outside 0 to 1 or a record out of order is refused. The accepted records are kept (`stimulus_log`) and stored in the session beside the raw samples.
+- Every slow and fast frame carries `stimulus` while it is tagged, and no such field otherwise, so a session with no beat serializes exactly as before. The tag holds the method, the rate, the depth in force and `tail`. A slow frame is tagged while the beat plays and for `reinforce_tail_s` after (by default the slow window plus `reinforce_echo_decay_s`, 9 s), which is when its spectrum first holds no beat-on sample. A fast frame is tagged for `reinforce_fast_tail_s` after.
+- A tag never changes a measurement. Tracks, spectra and pairs are identical with and without it.
+- In a tagged slow frame, a track within `reinforce_at_stimulus_hz` of the beat rate or of twice it is marked `at_stimulus`. It cannot be the evidence that keeps its own beat alive: only the silent check can.
+- Aligned states (8.4): in a tagged frame the state machines are not updated, so a state neither starts nor ends on beat-on data. The hold is bounded by the beat length plus the tail. After the tag ends, the integrated statistic still holds beat-on data for an integration time; until `reinforce_entry_block_s` has passed (by default the integration time plus the slow tail, 39 s) a state may continue or end but may not start. Data touched by a beat can end a state and can never start one.
+
+Consequence to weigh: with the default cycle (40 s on, 20 s rest) a beat is never more than 39 s in the past, so while Reinforce cycles no aligned state can newly start. A golden ratio or octave state that is already on continues and can end. This is the conservative rule until the echo is measured (16.5). If the echo at a strong track's own frequency proves negligible, the block can be limited to cascades whose member at the beat rate is weaker than a measured ceiling.
+
+For the app layer, from the tag (built: `forScoring` in `app/src/ui/session/controller.ts`): everything that scores, trains or keeps a baseline (the cascade log, the mind index, training programs, the sleep run, the per-second rows) is given a tagged slow frame as a gap and a tagged fast frame as an artifact. The picture and the sound still get every frame. Not covered yet: depth frames, which the engine makes on their own channel without a tag. Still to build in the engine: chance levels with the stimulus condition applied, so a beat cannot raise a score above its own chance line.
+
+### 16.4 Subtracting the echo (only if 16.5 calls for it)
+
+The rate and timing of each beat are known exactly, so the part of the signal locked to it can be fitted and removed: per analysis window, a least-squares sinusoid at the stimulus rate and its second harmonic, phase referenced to the stimulus record, removed when its phase is stable across windows. This cannot tell an echo from a rhythm that has truly locked to the beat, so it supplements the silent check and never replaces it. Not built until the measurements say the echo matters.
+
+### 16.5 Tests that must pass before Reinforce is trusted
+
+| Test | Method | Pass |
+| --- | --- | --- |
+| Dummy head | Headset on a conductive dummy, earbuds playing each method at each depth | No confirmed track at the beat rate. Any line found is pickup, and its size sets the depth limit |
+| Echo size | A person, eyes closed, gating off, beat on and off in blocks, each method | The size of the line at the beat rate is on file per method and per site, relative to that person's own alpha |
+| Shifted beat | Beat placed 0.3 Hz away from the measured peak | Untagged frames never report the peak at the shifted rate |
+| Sham | Same sound with zero depth, blind, alternating blocks | Any claimed effect of Reinforce is the difference between real and sham, from untagged frames only |
+| Replay | A recorded Reinforce session replayed | Identical frames, tags and cycle times |
+| Weak members | The echo size against the smallest cascade member the engine confirms | Cascade presets stay off until the echo is below that member's confirmation threshold, or 16.4 is built and shown to remove it |

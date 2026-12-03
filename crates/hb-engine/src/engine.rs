@@ -38,6 +38,7 @@ pub enum EngineError {
     NoEeg,
     BadStream(String),
     BadParams(String),
+    BadStimulus(String),
 }
 
 impl core::fmt::Display for EngineError {
@@ -46,6 +47,7 @@ impl core::fmt::Display for EngineError {
             EngineError::NoEeg => write!(f, "no EEG stream described"),
             EngineError::BadStream(s) => write!(f, "bad stream description: {s}"),
             EngineError::BadParams(s) => write!(f, "bad parameters: {s}"),
+            EngineError::BadStimulus(s) => write!(f, "bad stimulus record: {s}"),
         }
     }
 }
@@ -204,6 +206,8 @@ struct Chan {
     name: String,
     hp: Biquad,
     notch: Option<Biquad>,
+    /// 4th-order Butterworth low-pass at `lowpass_hz` (two sections), when below Nyquist.
+    lp100: Vec<Biquad>,
     steplp: Biquad,
     raw: Ring<f32>,
     rawhp: Ring<f32>,
@@ -382,6 +386,16 @@ pub struct Engine {
     iaf: Option<f64>,
     markers: VecDeque<Marker>,
     marker_log: Vec<Marker>,
+    /// Reinforcement beat (spec 16.3): records not yet reached, every record ever accepted,
+    /// the record in force, and when a beat last played with which method and rate.
+    stim_queue: VecDeque<StimulusRecord>,
+    stim_log: Vec<StimulusRecord>,
+    stim_now: Option<StimulusRecord>,
+    stim_last_on: Option<(f64, StimulusMethod, f64)>,
+    /// The tag of the slow frame being built.
+    stim_slow: Option<StimulusTag>,
+    /// True while the integrated statistics may still hold beat-on data: no state may start.
+    stim_entry_block: bool,
     out: Vec<Frame>,
     diag: Diagnostics,
     /// Alpha amplitude of the temporal signal, one entry per depth update (None: not clean).
@@ -391,6 +405,8 @@ pub struct Engine {
     /// Each site's reason in the current slow update (`ok` when it has a spectrum).
     site_why: Vec<Reason>,
     param_id: String,
+    /// The five-stage cascade pipeline (fast 2 s branch), when enabled.
+    cascade: Option<crate::cascade::Cascade>,
 }
 
 /// Parts of the depth frame computed so far in the current interval.
@@ -442,6 +458,11 @@ impl Engine {
                 name: name.clone(),
                 hp: Biquad::highpass(rate, p.highpass_hz, q),
                 notch: mains.filter(|f| (*f as f64) < nyq).map(|f| Biquad::notch(rate, f as f64, p.notch_q)),
+                lp100: if p.lowpass_hz > 0.0 && p.lowpass_hz < nyq * 0.95 {
+                    [0.541_196_100_146_197, 1.306_562_964_876_376_6].iter().map(|qq| Biquad::lowpass(rate, p.lowpass_hz, *qq)).collect()
+                } else {
+                    vec![]
+                },
                 steplp: Biquad::lowpass(rate, p.step_lowpass_hz, q),
                 raw: Ring::new(cap),
                 rawhp: Ring::new(cap),
@@ -549,6 +570,12 @@ impl Engine {
             iaf: None,
             markers: VecDeque::new(),
             marker_log: Vec::new(),
+            stim_queue: VecDeque::new(),
+            stim_log: Vec::new(),
+            stim_now: None,
+            stim_last_on: None,
+            stim_slow: None,
+            stim_entry_block: false,
             out: Vec::new(),
             diag: Diagnostics::default(),
             depth_env: VecDeque::new(),
@@ -556,6 +583,11 @@ impl Engine {
             wave: Wave::new(rate, &p),
             site_why: vec![Reason::WarmingUp; nsites],
             param_id: p.id(),
+            cascade: if p.cascade_enabled {
+                Some(crate::cascade::Cascade::new(&eeg.channels, rate, &p, mains.map(|f| f as f64), cfg.seed))
+            } else {
+                None
+            },
             p,
         };
         e.update_response();
@@ -568,7 +600,10 @@ impl Engine {
     fn update_response(&mut self) {
         let ch = &self.chans[0];
         self.response = (0..self.mt.nstore)
-            .map(|i| ch.hp.power_response(m::TAU * i as f64 * self.mt.df / self.rate))
+            .map(|i| {
+                let w = m::TAU * i as f64 * self.mt.df / self.rate;
+                ch.hp.power_response(w) * ch.lp100.iter().map(|f| f.power_response(w)).product::<f64>()
+            })
             .collect();
     }
 
@@ -596,11 +631,64 @@ impl Engine {
     /// Set or clear the individual alpha frequency (band edges scale to it).
     pub fn set_iaf(&mut self, hz: Option<f64>) {
         self.iaf = hz.filter(|h| h.is_finite() && *h > 2.5 && *h < 25.0);
+        let iaf = self.iaf;
+        if let Some(c) = self.cascade.as_mut() {
+            c.set_profile_iaf(iaf);
+        }
     }
 
     pub fn push_marker(&mut self, mk: Marker) {
         self.marker_log.push(mk.clone());
         self.markers.push_back(mk);
+    }
+
+    /// Report a change of the reinforcement beat (spec 16.3). Records must arrive in time
+    /// order and before the samples of their time are pushed. A record with a rate outside
+    /// 0 to `reinforce_max_rate_hz`, a depth outside 0 to 1 or a time before the last
+    /// record's is refused and changes nothing.
+    pub fn push_stimulus(&mut self, rec: StimulusRecord) -> Result<(), EngineError> {
+        let bad = |s: &str| Err(EngineError::BadStimulus(s.to_string()));
+        if !(rec.t.is_finite() && rec.t >= 0.0) {
+            return bad("time");
+        }
+        if !(rec.depth.is_finite() && (0.0..=1.0).contains(&rec.depth)) {
+            return bad("depth outside 0 to 1");
+        }
+        if !(rec.rate_hz.is_finite() && rec.rate_hz > 0.0 && rec.rate_hz <= self.p.reinforce_max_rate_hz) {
+            return bad("rate outside the allowed range");
+        }
+        if self.stim_log.last().is_some_and(|l| rec.t < l.t) {
+            return bad("out of time order");
+        }
+        self.stim_log.push(rec.clone());
+        self.stim_queue.push_back(rec);
+        Ok(())
+    }
+
+    /// Every stimulus record accepted so far, in order (stored with the session).
+    pub fn stimulus_log(&self) -> &[StimulusRecord] {
+        &self.stim_log
+    }
+
+    /// Take in the records due by `t` and return the tag for a frame at `t` that stays
+    /// tagged `tail_s` after the beat stops.
+    fn stimulus_tag(&mut self, t: f64, tail_s: f64) -> Option<StimulusTag> {
+        while self.stim_queue.front().is_some_and(|r| r.t <= t) {
+            let r = self.stim_queue.pop_front().unwrap();
+            // The beat played up to this record's time if one was in force.
+            if let Some(prev) = &self.stim_now {
+                self.stim_last_on = Some((r.t, prev.method, prev.rate_hz));
+            }
+            self.stim_now = if r.depth > 0.0 { Some(r) } else { None };
+        }
+        if let Some(r) = &self.stim_now {
+            self.stim_last_on = Some((t, r.method, r.rate_hz));
+            return Some(StimulusTag { method: r.method, rate_hz: r.rate_hz, depth: r.depth, tail: false });
+        }
+        match self.stim_last_on {
+            Some((t_on, method, rate_hz)) if t - t_on < tail_s => Some(StimulusTag { method, rate_hz, depth: 0.0, tail: true }),
+            _ => None,
+        }
     }
 
     /// All frames produced since the last call, in the order they were produced
@@ -818,16 +906,22 @@ impl Engine {
                         if let Some(n) = ch.notch.as_mut() {
                             n.reset();
                         }
+                        for f in ch.lp100.iter_mut() {
+                            f.reset();
+                        }
                         ch.steplp.reset();
                         ch.primed = true;
                     }
                     ch.raw.push(r);
                     let h = ch.hp.process(r as f64);
                     ch.rawhp.push(h as f32);
-                    let y = match ch.notch.as_mut() {
+                    let mut y = match ch.notch.as_mut() {
                         Some(n) => n.process(h),
                         None => h,
                     };
+                    for f in ch.lp100.iter_mut() {
+                        y = f.process(y);
+                    }
                     ch.x.push(y as f32);
                     let l = ch.steplp.process(y);
                     ch.lp.push(l as f32);
@@ -865,6 +959,13 @@ impl Engine {
         if !self.mains_fixed && self.mains.is_none() && end >= self.mains_next_check + (m::round(self.p.mains_detect_s * self.rate) as u64) {
             self.mains_next_check = end;
             self.detect_mains(idx);
+        }
+        if let Some(c) = self.cascade.as_mut() {
+            let xs: Vec<f64> = vals.iter().zip(kinds).map(|(v, k)| if *k == Kind::Invalid { f64::NAN } else { *v as f64 }).collect();
+            let usable: Vec<bool> = self.chans.iter().map(|ch| ch.usable).collect();
+            if let Some(fr) = c.push(idx, &xs, &usable, &self.p) {
+                self.out.push(Frame::Cascade(Box::new(fr)));
+            }
         }
         self.emit_wave(idx);
         self.fast_feed(idx);
@@ -1199,6 +1300,9 @@ impl Engine {
         if best[pick] >= self.p.mains_detect_db {
             let f = if pick == 0 { 50 } else { 60 };
             self.mains = Some(f);
+            if let Some(c) = self.cascade.as_mut() {
+                c.set_mains(Some(f as f64), &self.p);
+            }
             let settle = m::round(self.p.gap_settle_s * rate) as u64;
             let next = self.next_idx;
             for ch in self.chans.iter_mut() {
@@ -1281,7 +1385,8 @@ impl Engine {
         }
         let artifact = self.fast_block_gated;
         self.fast_block_gated = false;
-        self.out.push(Frame::Fast(FastFrame { kind: FastKind::Fast, schema: SCHEMA_VERSION, t, tracks, artifact }));
+        let stimulus = self.stimulus_tag(t, self.p.reinforce_fast_tail_s);
+        self.out.push(Frame::Fast(FastFrame { kind: FastKind::Fast, schema: SCHEMA_VERSION, t, tracks, artifact, stimulus }));
     }
 
     // -----------------------------------------------------------------------------
@@ -1588,6 +1693,10 @@ impl Engine {
         self.diag.slow_updates += 1;
         self.process_markers(t);
         let p = self.p.clone();
+        let slow_tail = if p.reinforce_tail_s > 0.0 { p.reinforce_tail_s } else { p.slow_window_s + p.reinforce_echo_decay_s };
+        self.stim_slow = self.stimulus_tag(t, slow_tail);
+        let block_s = if p.reinforce_entry_block_s > 0.0 { p.reinforce_entry_block_s } else { p.integration_s + slow_tail };
+        self.stim_entry_block = self.stim_last_on.is_some_and(|(t_on, _, _)| t - t_on < block_s);
         let nsites = self.sites.len();
         let mains = self.mains_list();
         let df = self.mt.df;
@@ -1805,6 +1914,7 @@ impl Engine {
             band_edges: edges,
             engine_version: ENGINE_VERSION.to_string(),
             param_id: self.param_id.clone(),
+            stimulus: self.stim_slow,
             harmony: Some(harmony_out),
         };
         let aperiodic = frame.spectra.iter().find(|s| s.site == "all").map(|s| s.bg_exponent).unwrap_or(Measured::null(Reason::NoData));
@@ -1848,7 +1958,22 @@ impl Engine {
             self.depth_part = DepthPart::default();
         }
         if phase == 0 {
-            let r = self.depth_complexity(end, p);
+            let r = if p.depth_complexity {
+                self.depth_complexity(end, p)
+            } else {
+                // Lab switch off (phone budget): the complexity measures are null, not computed.
+                self.chans
+                    .iter()
+                    .map(|ch| ChannelDepth {
+                        name: ch.name.clone(),
+                        why: Reason::NotAvailable,
+                        lzc: Measured::null(Reason::NotAvailable),
+                        mse: vec![Measured::null(Reason::NotAvailable); p.depth_mse_scales],
+                        mse_ci: Measured::null(Reason::NotAvailable),
+                        hfd: Measured::null(Reason::NotAvailable),
+                    })
+                    .collect()
+            };
             self.depth_part.channels = Some(r);
         }
         if phase == 1 % every {
@@ -2970,7 +3095,16 @@ impl Engine {
             // start (an integrated statistic alone must not switch one on while the signal is lost),
             // and one that is on starts its exit dwell.
             let stat_now = if self.chans.iter().any(|c| c.usable) { stat.ok() } else { None };
-            self.states[ci].update_dwell(t, stat_now, enter, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
+            // A frame tagged by a reinforcement beat is no evidence for or against a state
+            // (spec 16.3): the state machine is held as it is and decides again from the
+            // first untagged frame.
+            // After the tag ends the integrated statistic still holds beat-on data for an
+            // integration time. Until that has passed a state may continue or end, but may
+            // not start: data touched by a beat can never switch a state on.
+            if self.stim_slow.is_none() {
+                let enter_now = if self.stim_entry_block { None } else { enter };
+                self.states[ci].update_dwell(t, stat_now, enter_now, exit, p.dwell_s, p.exit_dwell_s, self.tracks.is_empty());
+            }
             let sm = &self.states[ci];
             st.push(AlignedState {
                 target,
@@ -3066,6 +3200,9 @@ impl Engine {
             let mut gd = ch.hp.group_delay_samples(w);
             if let Some(n) = &ch.notch {
                 gd += n.group_delay_samples(w);
+            }
+            for f in &ch.lp100 {
+                gd += f.group_delay_samples(w);
             }
             let target = TrackTarget { centre_hz: centre, se_hz: tr.last_se, width_hz: tr.last_width, bg_psd: bg, cond_delay_s: gd / self.rate };
             match self.trackers.get_mut(&tr.id) {
@@ -3188,6 +3325,10 @@ impl Engine {
                 })
                 .collect(),
             low_confidence: fref < p.low_confidence_below_hz,
+            at_stimulus: self.stim_slow.is_some_and(|s| {
+                let near = |f: f64| (fref - f).abs() <= p.reinforce_at_stimulus_hz;
+                near(s.rate_hz) || near(2.0 * s.rate_hz)
+            }),
         }
     }
 }

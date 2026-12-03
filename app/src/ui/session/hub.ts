@@ -4,7 +4,7 @@
  * kind (with the wall time it arrived) so a screen that mounts mid-session can show it at once.
  * It never produces, smooths or fills in a frame.
  */
-import type { DepthFrame, FastFrame, Frame, HeartFrame, SlowFrame, WaveFrame } from '../../engine/frames';
+import type { CascadeFrame, DepthFrame, FastFrame, Frame, HeartFrame, LinkDisplay, LinkFrame, SlowFrame, WaveFrame } from '../../engine/frames';
 import type { FrameSource } from '../../viz';
 
 export interface LatestFrames {
@@ -23,6 +23,11 @@ export class FrameHub implements FrameSource {
   private latestDepthFrame: { frame: DepthFrame; at: number } | null = null;
   private readonly waveListeners = new Set<(f: WaveFrame) => void>();
   private latestWaveFrame: { frame: WaveFrame; at: number } | null = null;
+  private readonly cascadeListeners = new Set<(f: CascadeFrame) => void>();
+  private latestCascadeFrame: { frame: CascadeFrame; at: number } | null = null;
+  private readonly linkListeners = new Set<(f: LinkFrame) => void>();
+  private latestLinkFrame: { frame: LinkFrame; at: number } | null = null;
+  private latestLinkDisplayFrame: { display: LinkDisplay; t: number } | null = null;
 
   constructor(clock: () => number = () => performance.now() / 1000) {
     this.clock = clock;
@@ -101,10 +106,71 @@ export class FrameHub implements FrameSource {
     }
   }
 
+  /**
+   * Cascade frames (16 a second): the five-stage fast branch and the five storm and sound
+   * uniforms (eye coherence, octave intensity, wind shear, surface drag, thermal floor).
+   */
+  subscribeCascade(listener: (f: CascadeFrame) => void): () => void {
+    this.cascadeListeners.add(listener);
+    return () => {
+      this.cascadeListeners.delete(listener);
+    };
+  }
+
+  latestCascade(): { frame: CascadeFrame; at: number } | null {
+    return this.latestCascadeFrame;
+  }
+
+  emitCascade(f: CascadeFrame): void {
+    this.latestCascadeFrame = { frame: f, at: this.clock() };
+    for (const fn of [...this.cascadeListeners]) {
+      try {
+        fn(f);
+      } catch (e) {
+        console.error('cascade listener failed', e);
+      }
+    }
+  }
+
+  /**
+   * Brain-heart link frames (four a second with a heart sensor): sea surface heat (sst), power
+   * factor, Mayer phase (mayer_cos), phi^9 bridge and the movement gate, each null when not measured.
+   */
+  subscribeLink(listener: (f: LinkFrame) => void): () => void {
+    this.linkListeners.add(listener);
+    return () => {
+      this.linkListeners.delete(listener);
+    };
+  }
+
+  latestLink(): { frame: LinkFrame; at: number } | null {
+    return this.latestLinkFrame;
+  }
+
+  /** The newest FlameInMind display arrays (sent once a second) with the frame time they belong to. */
+  latestLinkDisplay(): { display: LinkDisplay; t: number } | null {
+    return this.latestLinkDisplayFrame;
+  }
+
+  emitLink(f: LinkFrame): void {
+    this.latestLinkFrame = { frame: f, at: this.clock() };
+    if (f.display) this.latestLinkDisplayFrame = { display: f.display, t: f.t };
+    for (const fn of [...this.linkListeners]) {
+      try {
+        fn(f);
+      } catch (e) {
+        console.error('link listener failed', e);
+      }
+    }
+  }
+
   /** Forget everything (a new link session). Listeners stay. */
   reset(): void {
     this.latestFrames = { slow: null, slowAt: null, fast: null, heart: null, heartAt: null };
     this.latestDepthFrame = null;
     this.latestWaveFrame = null;
+    this.latestCascadeFrame = null;
+    this.latestLinkFrame = null;
+    this.latestLinkDisplayFrame = null;
   }
 }

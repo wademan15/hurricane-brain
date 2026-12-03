@@ -113,6 +113,9 @@ params! {
     repaired_max_fraction: f64 = 0.04,
     /// High-pass corner, Hz (spec 5.1).
     highpass_hz: f64 = 0.5,
+    /// Conditioning low-pass, Hz (4th-order Butterworth): takes out 100-128 Hz noise and the
+    /// 120 Hz mains harmonic before the complexity measures and the muscle reference. 0 is off.
+    lowpass_hz: f64 = 100.0,
     /// Mains exclusion half-width around the line and its harmonics, Hz (spec 5.1).
     mains_exclusion_hz: f64 = 2.0,
     /// Seconds a failed channel must pass in a row before it is used again (spec 5.2).
@@ -395,6 +398,35 @@ params! {
     harmony_watchdog: bool = true,
     /// Phase comparisons between sites: smallest shift of the chance level, s.
     compare_min_shift_s: f64 = 1.0,
+    /// Reinforce (spec 16). The cycle the sound layer runs: the state must hold this long with
+    /// no tagged frame before a beat may start; beat length including both fades; length of
+    /// the silent check; length of each depth fade. All s.
+    reinforce_dwell_s: f64 = 20.0,
+    reinforce_on_s: f64 = 40.0,
+    reinforce_rest_s: f64 = 20.0,
+    reinforce_fade_s: f64 = 8.0,
+    /// Reinforce: highest beat rate accepted, Hz. A record above it is refused.
+    reinforce_max_rate_hz: f64 = 20.0,
+    /// Reinforce: a measured rate this far from the playing one restarts the beat at the new
+    /// rate after the next silent check, Hz.
+    reinforce_rate_step_hz: f64 = 0.3,
+    /// Reinforce: time the brain's response to a beat is allowed to die away after it stops, s.
+    reinforce_echo_decay_s: f64 = 1.0,
+    /// Reinforce: slow frames stay tagged this long after the beat stops, s. 0 means the slow
+    /// window plus `reinforce_echo_decay_s`: the first slow frame whose spectrum holds no
+    /// beat-on sample. States that use the integration time need a longer rest (spec 16.2).
+    reinforce_tail_s: f64 = 0.0,
+    /// Reinforce: no aligned state may start within this long of a beat, s. 0 means the
+    /// integration time plus the slow tail: the first frame whose integrated statistics hold
+    /// no beat-on data. A state already on may continue or end from the first untagged frame.
+    reinforce_entry_block_s: f64 = 0.0,
+    /// Reinforce: fast frames stay tagged this long after the beat stops, s.
+    reinforce_fast_tail_s: f64 = 2.0,
+    /// Reinforce: a track this close to the beat rate, or to twice it, is `at_stimulus`, Hz.
+    reinforce_at_stimulus_hz: f64 = 0.5,
+    /// Reinforce: largest loudness swing of the monaural and isochronic methods, dB (used
+    /// by the sound layer; kept here so every number of section 14 is in one place).
+    reinforce_am_max_db: f64 = 3.0,
     /// Confidence that a surrogate-derived aligned-state threshold is not below the true one
     /// (Monte Carlo error must never make alignment easier).
     threshold_confidence: f64 = 0.9,
@@ -416,6 +448,10 @@ params! {
     // ---- Depth measures (crate::depth; docs/research/frontier-measures.md) -------------
     /// Compute depth frames at all.
     depth_enabled: bool = true,
+    /// Lab switch for the per-channel complexity measures (Lempel-Ziv, multiscale entropy,
+    /// Higuchi). They feed the Depths screen only, never the storm or the sound; off saves their
+    /// cost on a phone (measured in tests/cascade.rs `cpu_budget`).
+    depth_complexity: bool = true,
     /// Depth frame interval, s (a whole number of slow updates).
     depth_update_s: f64 = 1.0,
     /// Clean stretch the complexity measures use, s.
@@ -445,6 +481,134 @@ params! {
     /// Lagged synchrony: segment length, s (power of two samples), minimum segments.
     depth_sync_seg_s: f64 = 1.0,
     depth_sync_min_segs: usize = 4,
+
+    // ---- Five-stage cascade pipeline (crate::cascade; docs/research/flameinmind-sources.md) --
+    /// Compute cascade frames at all.
+    cascade_enabled: bool = true,
+    /// Cascade frames (and the five uniforms) per second.
+    cascade_rate_hz: f64 = 16.0,
+    /// Stage 1: band-pass edges, Hz (4th-order Butterworth each side: two sections per edge).
+    cascade_bp_lo_hz: f64 = 0.5,
+    cascade_bp_hi_hz: f64 = 100.0,
+    /// Stage 1: mains notch quality factor, and whether the second harmonic is notched too.
+    cascade_notch_q: f64 = 35.0,
+    cascade_notch_harmonic: bool = true,
+    /// Stage 1: blink gate on the frontal channels. A sample over `cascade_blink_abs_uv`, or a
+    /// peak-to-peak swing over `cascade_blink_p2p_uv` within `cascade_blink_p2p_s`, freezes the
+    /// accumulators from `cascade_blink_pre_s` before to `cascade_blink_hold_s` after.
+    cascade_blink_abs_uv: f64 = 100.0,
+    cascade_blink_p2p_uv: f64 = 150.0,
+    cascade_blink_p2p_s: f64 = 0.25,
+    cascade_blink_hold_s: f64 = 0.3,
+    cascade_blink_pre_s: f64 = 0.1,
+    /// Stage 1: soft muscle gate. Window, s; the noise ratio is power in
+    /// `cascade_emg_hf_lo_hz`..`cascade_emg_hi_hz` over power in 1 Hz..`cascade_emg_hi_hz`;
+    /// gamma flatness is over `cascade_sfm_lo_hz`..`cascade_emg_hi_hz`.
+    cascade_emg_window_s: f64 = 1.0,
+    cascade_emg_hf_lo_hz: f64 = 30.0,
+    cascade_emg_hi_hz: f64 = 100.0,
+    cascade_sfm_lo_hz: f64 = 35.0,
+    /// Stage 1: gate g = 1 - s(k_rho (rho - theta_rho)) s(k_sfm (sfm - theta_sfm)), s the logistic.
+    cascade_theta_rho: f64 = 0.15,
+    cascade_theta_sfm: f64 = 0.65,
+    cascade_kappa_rho: f64 = 25.0,
+    cascade_kappa_sfm: f64 = 10.0,
+    /// Stage 1: below this gate the upper tier (peaks over `cascade_upper_tier_hz`, the top
+    /// coupling pair, and the octave index) is frozen: null, not held.
+    cascade_emg_freeze: f64 = 0.2,
+    cascade_upper_tier_hz: f64 = 30.0,
+    /// Stage 2: STFT window, s, and zero padding factor (2 s x 4 = 0.125 Hz grid at 256 Hz).
+    cascade_stft_s: f64 = 2.0,
+    cascade_stft_pad: usize = 4,
+    /// Stage 2: 1/f fit range, Hz, and peak search range, Hz.
+    cascade_fit_lo_hz: f64 = 1.0,
+    /// Stage 2 background model: "linear" (straight line in log-log) or "knee" (Lorentzian knee,
+    /// log10 P = a - log10(fk^chi + f^chi)). See docs/research/aperiodic-fit-comparison.md.
+    cascade_aperiodic: String = "linear".to_string(),
+    /// Also score the fixed 7.29 and 7.83 Hz ladders (landmarks; FlameInMind anchors on your alpha).
+    cascade_landmark_ladders: bool = false,
+    /// Left and right dominant alpha peaks count as in sync within this, Hz.
+    cascade_sync_tol_hz: f64 = 0.25,
+    /// A side's dominant alpha peak must stand this far over the background (power ratio).
+    cascade_side_peak_ratio: f64 = 2.0,
+    /// IN THE FLOW theta peak range, Hz, and the back/front size (dB) that gives a half bar.
+    cascade_theta_lo_hz: f64 = 4.0,
+    cascade_theta_hi_hz: f64 = 8.0,
+    cascade_flow_size_scale_db: f64 = 3.0,
+    /// Contact noise below this shows as good (FlameInMind's 10 %).
+    cascade_noise_ok_pct: f64 = 10.0,
+    /// Contact noise %: power from this frequency to `cascade_emg_hi_hz` over 1 Hz to it (mains out).
+    cascade_noise_lo_hz: f64 = 55.0,
+    /// Smoothing of the per-channel spectra behind the left/right and IN THE FLOW readouts, s.
+    cascade_side_smooth_s: f64 = 1.0,
+    /// Stage 2 spectrum: "all" usable channels averaged, or "ears" (TP9, TP10 only, as FlameInMind's
+    /// help describes its analysis).
+    cascade_spectrum: String = "all".to_string(),
+    /// Knee background: full grid search every this many frames, otherwise refine from the last fit.
+    cascade_knee_regrid: usize = 16,
+    cascade_fit_hi_hz: f64 = 45.0,
+    cascade_peak_lo_hz: f64 = 1.0,
+    cascade_peak_hi_hz: f64 = 55.0,
+    /// Stage 2: a peak is confirmed when power over the fitted background is at least this
+    /// ratio, and the same peak (within `cascade_persist_hz`) was confirmed in the spectrum
+    /// `cascade_persist_s` earlier. Peaks closer than `cascade_peak_merge_hz` are one peak.
+    cascade_peak_ratio: f64 = 4.0,
+    cascade_persist_s: f64 = 1.0,
+    cascade_persist_hz: f64 = 0.5,
+    cascade_peak_merge_hz: f64 = 1.0,
+    cascade_max_peaks: usize = 12,
+    /// Stage 3: ratio tolerance in golden steps (0.05 is about 2.4 % in ratio); a chain link
+    /// needs an error under 2 of these. Chain depth weight lambda.
+    cascade_sigma_phi: f64 = 0.05,
+    cascade_lambda: f64 = 0.65,
+    /// Stage 3: the two fixed golden ladders, Hz at step 0.
+    cascade_ladder_a_hz: f64 = 7.29,
+    cascade_ladder_b_hz: f64 = 7.83,
+    /// Stage 3: live alpha peak search range, Hz.
+    cascade_iaf_lo_hz: f64 = 7.0,
+    cascade_iaf_hi_hz: f64 = 14.0,
+    /// Stage 3: cepstrum grid, points per golden step.
+    cascade_ceps_per_step: usize = 64,
+    /// Stage 3 chance: surrogate peak sets per frame (peaks placed at random on the log axis).
+    cascade_surrogates: usize = 200,
+    /// Of those, how many also score the 2nd-order spectrum (its chance level; costliest score).
+    cascade_ceps_lin_surrogates: usize = 64,
+    /// Stage 3 chance: the surrogate distributions are redrawn every this many frames, or at
+    /// once when the number of peaks or the upper-tier freeze changes (phone budget).
+    cascade_chance_every: usize = 8,
+    /// Stage 3: additive spacings searched by the 2nd-order spectrum, Hz.
+    cascade_ceps_lin_lo_hz: f64 = 1.0,
+    cascade_ceps_lin_hi_hz: f64 = 20.0,
+    /// Stage 4: theta-alpha band for synchrony and flow, Hz; frontal high beta band, Hz;
+    /// high beta share at which wind shear saturates.
+    cascade_flow_lo_hz: f64 = 4.0,
+    cascade_flow_hi_hz: f64 = 13.0,
+    cascade_beta_lo_hz: f64 = 20.0,
+    cascade_beta_hi_hz: f64 = 30.0,
+    cascade_beta_ref: f64 = 0.15,
+    /// Stage 4: phase locking surrogates, edge trimmed, smallest shift, s.
+    cascade_plv_surrogates: usize = 50,
+    cascade_plv_edge_s: f64 = 0.25,
+    cascade_min_shift_s: f64 = 0.25,
+    /// Stage 5: wavelet cycles per tier, coupling window, s, surrogates, and how far alpha moves
+    /// before the tiers are retuned, Hz.
+    cascade_pac_cycles: f64 = 6.0,
+    /// Stage 5: cycles of the broad resonator that gives the upper tier's amplitude.
+    cascade_pac_amp_cycles: f64 = 1.5,
+    cascade_pac_window_s: f64 = 2.0,
+    cascade_pac_surrogates: usize = 40,
+    cascade_pac_retune_hz: f64 = 0.25,
+    /// Thermal floor band, Hz.
+    cascade_delta_lo_hz: f64 = 1.0,
+    cascade_delta_hi_hz: f64 = 4.0,
+    /// The five uniforms: one-pole smoothing time constants, s. After this long without a
+    /// measured input the smoothing starts again from the next measured value.
+    cascade_tau_eye_s: f64 = 1.2,
+    cascade_tau_octave_s: f64 = 1.5,
+    cascade_tau_shear_s: f64 = 0.8,
+    cascade_tau_drag_s: f64 = 0.25,
+    cascade_tau_thermal_s: f64 = 10.0,
+    cascade_ema_reset_s: f64 = 2.0,
 }
 
 impl Params {
@@ -526,6 +690,13 @@ impl Params {
             ("harmony_shift_min_s", self.harmony_shift_min_s),
             ("harmony_shift_step_s", self.harmony_shift_step_s),
             ("harmony_refresh_s", self.harmony_refresh_s),
+            ("cascade_rate_hz", self.cascade_rate_hz),
+            ("cascade_stft_s", self.cascade_stft_s),
+            ("cascade_emg_window_s", self.cascade_emg_window_s),
+            ("cascade_sigma_phi", self.cascade_sigma_phi),
+            ("cascade_pac_window_s", self.cascade_pac_window_s),
+            ("cascade_pac_cycles", self.cascade_pac_cycles),
+            ("cascade_peak_ratio", self.cascade_peak_ratio),
         ];
         for (n, v) in pos {
             if !(v > 0.0) {
@@ -537,6 +708,12 @@ impl Params {
         }
         if self.persistence_need == 0 || self.persistence_need > self.persistence_of {
             return Err("persistence_need must be between 1 and persistence_of".into());
+        }
+        if !matches!(self.cascade_spectrum.as_str(), "all" | "ears") {
+            return Err("cascade_spectrum must be \"all\" or \"ears\"".into());
+        }
+        if !matches!(self.cascade_aperiodic.as_str(), "linear" | "knee") {
+            return Err("cascade_aperiodic must be \"linear\" or \"knee\"".into());
         }
         if !matches!(self.state_chance.as_str(), "a" | "b" | "both") {
             return Err("state_chance must be \"a\", \"b\" or \"both\"".into());

@@ -57,7 +57,7 @@ export const STORE_DESCRIPTION =
   'A brainwave and heart biofeedback app for Muse headbands and the Polar H10 chest strap. See your own rhythms as a slowly moving picture and a gentle sound. Wellness and self-exploration, not a medical device. Everything stays on your device.';
 
 export const NO_ENTRAINMENT =
-  'This app does not include binaural, monaural or isochronic stimulation. It reports what the brain and heart are doing and does not drive them.';
+  'The app reports what the brain and heart are doing and does not drive them, with one exception that is yours to switch on. Reinforce, in the sound mixer, is off unless you turn it on. It adds a soft binaural, monaural or swelling beat to a state\'s sound, only after you have reached that state in quiet and only at your own measured rhythm. The beat rests every minute, and scores come only from the quiet stretches. Research on such beats is mixed, so it is offered to explore, not as a proven effect. Leave it off if you have epilepsy or a history of seizures.';
 
 export const GOLDEN_RATIO_SCIENCE = {
   research:

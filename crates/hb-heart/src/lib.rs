@@ -33,6 +33,8 @@ pub mod motion;
 pub mod position;
 pub mod pulse_artifact;
 pub mod vagal;
+pub mod link;
+pub mod ceps;
 
 pub use params::{HeartParams, ParamValue};
 pub use optics::{Optics, OpticsEngine};
@@ -112,6 +114,9 @@ pub struct HeartEngine {
     leak_out: Vec<types::PulseLeak>,
     accel_slot: Option<i64>,
     accel: Option<accel_breath::AccelBreath>,
+    link: Option<link::LinkEeg>,
+    link_nch: usize,
+    link_out: Vec<link::LinkFrame>,
 }
 
 impl HeartEngine {
@@ -148,6 +153,9 @@ impl HeartEngine {
             leak_out: Vec::new(),
             accel_slot: None,
             accel: None,
+            link: None,
+            link_nch: 0,
+            link_out: Vec::new(),
         }
     }
 
@@ -326,10 +334,16 @@ impl HeartEngine {
         let g = [gyro[0] as f64, gyro[1] as f64, gyro[2] as f64];
         self.motion.push(&self.p, t, a, g);
         self.motion.prune(&self.p, t);
+        if let Some(lk) = self.link.as_mut() {
+            lk.push_motion(t, a, g, &self.p);
+        }
     }
 
     /// EEG channel names and rate, for the automatic pulse-artifact check. Call before `push_eeg`.
     pub fn set_eeg_layout(&mut self, channels: Vec<String>, rate_hz: f64) {
+        self.link_nch = channels.len();
+        self.link = (self.p.link_enabled != 0.0 && rate_hz > 0.0 && !channels.is_empty())
+            .then(|| link::LinkEeg::with_layout(rate_hz, &self.p, &channels));
         self.leak.set_layout(channels, rate_hz);
     }
 
@@ -339,6 +353,48 @@ impl HeartEngine {
         if self.p.pulse_leak_auto != 0.0 {
             self.leak.push(&self.p, first_index, samples);
         }
+        self.push_link_eeg(first_index, samples);
+    }
+
+    /// The brain-heart link: each completed 4 Hz EEG sample gives one link frame, computed against
+    /// the current heart source's interval series (`drain_link`).
+    fn push_link_eeg(&mut self, first_index: u64, samples: &[f32]) {
+        let Some(mut lk) = self.link.take() else { return };
+        let n = self.link_nch.max(1);
+        let p = self.p.clone();
+        for (i, fr) in samples.chunks_exact(n).enumerate() {
+            let Some(t) = lk.push(first_index + i as u64, fr, &p) else { continue };
+            let source = self.source_at(t);
+            let (name, series) = match source {
+                HeartSource::ChestStrap => ("chest_strap", Some(&self.strap)),
+                HeartSource::HeadsetPpg => ("headset_ppg", Some(&self.ppg_beats)),
+                HeartSource::None => ("none", None),
+            };
+            let heart = match series {
+                Some(s) => hrv::window_series(&p, &s.beats, s.first_t, t, p.link_window_s).map(|r| (r.g0, r.v)),
+                None => Err(Reason::NoData),
+            };
+            let f = lk.compute(&p, self.seed, link::LinkInputs { t, source: name, heart });
+            self.link_out.push(f);
+        }
+        self.link = Some(lk);
+    }
+
+    /// The EEG carrier for the phi^9 bridge (the live alpha peak, Hz) at session time t.
+    pub fn set_eeg_carrier(&mut self, t: f64, hz: Option<f64>) {
+        if let Some(lk) = self.link.as_mut() {
+            lk.set_carrier(t, hz);
+        }
+    }
+
+    /// Stop the brain-heart link (a session with no heart sensor: every value would be null).
+    pub fn disable_link(&mut self) {
+        self.link = None;
+    }
+
+    /// Brain-heart link frames made since the last call, in time order.
+    pub fn drain_link(&mut self) -> Vec<link::LinkFrame> {
+        std::mem::take(&mut self.link_out)
     }
 
     /// Set the calibration window that body zones and heart rate zones are relative to (the
@@ -488,6 +544,10 @@ impl HeartEngine {
             }
         };
 
+        let second_order = match series {
+            None => ceps::SecondOrder::null(none_why),
+            Some(s) => ceps::compute(&p, &s.beats, s.first_t, t),
+        };
         let (vag, coh) = match series {
             None => (vagal::Vagal::null(none_why), coherence::Coherence::null(none_why)),
             Some(s) => (vagal::compute(&p, &s.beats, s.first_t, t, td.rmssd), coherence::compute(&p, &s.beats, s.first_t, t)),
@@ -549,6 +609,7 @@ impl HeartEngine {
             rsa_bpm: ext.rsa_bpm,
             vagal: vag,
             coherence: coh,
+            second_order,
         }
     }
 

@@ -8,7 +8,7 @@ import type { AudioEngine } from '../../audio';
 import { synthClassic } from '../../device/test/synth';
 import { LinkRecorder } from '../session/linkRecorder';
 import type { EngineClient } from '../../engine/client';
-import type { EngineConfig, Frame, Marker, SlowFrame } from '../../engine/frames';
+import type { EngineConfig, Frame, Marker, SlowFrame, StimulusRecord } from '../../engine/frames';
 import { fastFrame, slowFrame } from '../../training/test-fixtures';
 import type { DeviceEventName, DeviceInput, DeviceSource, Listener } from '../../device';
 
@@ -59,6 +59,10 @@ export class FakeEngine implements EngineClient {
   }
   pushMarker(m: Marker): void {
     this.markers.push(m);
+  }
+  stimuli: StimulusRecord[] = [];
+  pushStimulus(r: StimulusRecord): void {
+    this.stimuli.push(r);
   }
   setPacer(bpm: number | null): void {
     this.pacer.push(bpm);
