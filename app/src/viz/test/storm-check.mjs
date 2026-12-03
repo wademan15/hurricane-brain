@@ -52,6 +52,27 @@ async function until(page, pred, maxS, label) {
   return s;
 }
 
+// After frames stop the storm still owes the steps of session time already measured (slow here on
+// software graphics). Once those are run, three pictures eight seconds apart must be identical.
+async function freezes(page) {
+  let prev = await shot(page, 'd-stopped');
+  for (let i = 0, same = 0; i < 40; i++) {
+    await sleep(8000);
+    const cur = await shot(page, 'd-stopped');
+    same = cur === prev ? same + 1 : 0;
+    if (same >= 2) return true;
+    prev = cur;
+  }
+  return false;
+}
+if (want('freeze')) {
+  const page = await open();
+  await page.evaluate(() => window.__storm.run('both'));
+  await sleep(40000);
+  await page.evaluate(() => window.__storm.run('stop'));
+  check('(d) frames stop: the picture is frozen', await freezes(page));
+  await page.close();
+}
 if (want('null')) {
   const page = await open();
   await page.evaluate(() => window.__storm.run('null'));
@@ -86,10 +107,8 @@ if (want('both')) {
   await sleep(8000); await shot(page, 'c-both');
   check('(c) both cascades: a hurricane forms', s.wind >= 33, `${s.stage}, wind ${s.wind} m/s, ring ${s.ring} km after ${s.hours} storm hours`);
   await page.evaluate(() => window.__storm.run('stop'));
-  // The storm may still owe steps for session time already measured; once those are run nothing moves.
-  let h0 = -1; for (let i = 0; i < 30; i++) { await sleep(5000); const h = (await state(page)).hours; if (h === h0) break; h0 = h; }
-  await sleep(3000); const a = await shot(page, 'd-stopped'); await sleep(6000); const b = await shot(page, 'd-stopped');
-  check('(d) frames stop: the picture is frozen', a === b);
+  const frozen = await freezes(page);
+  check('(d) frames stop: the picture is frozen', frozen);
   await page.close();
 }
 if (want('nogl')) {
