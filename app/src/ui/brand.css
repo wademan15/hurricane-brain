@@ -489,6 +489,8 @@ details > summary:hover { color: var(--accent); }
 .chain-rungs { display: inline-flex; gap: 4px; }
 .chain-rungs i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; }
 .chain-line.phi .chain-rungs { color: var(--gold); } .chain-line.oct .chain-rungs { color: var(--octave); }
+.chain-line.harm .chain-name, .chain-line.harm .chain-rungs { color: var(--gold); }
+.harm-rungs i { border-radius: 2px; transform: rotate(45deg); width: 7px; height: 7px; }
 .chain-line.locked .chain-rungs i { background: currentColor; box-shadow: 0 0 8px currentColor; }
 .chain-line.locked .chain-text { color: var(--text); }
 
@@ -539,7 +541,7 @@ details > summary:hover { color: var(--accent); }
 .inst-centre small { font-size: 0.75rem; }
 
 .inst-word .w { display: block; font-family: var(--font-display); font-style: var(--display-style, normal); font-weight: var(--display-weight, 300); font-size: 2rem; line-height: 1; letter-spacing: var(--display-ls, 0); text-transform: var(--display-case, none); }
-.inst-word .w.phi { color: var(--gold); } .inst-word .w.oct { color: var(--octave); } .inst-word .w.both { color: var(--both); }
+.inst-word .w.phi { color: var(--gold); } .inst-word .w.harm { color: var(--gold); text-shadow: 0 0 18px color-mix(in srgb, var(--gold) 45%, transparent); } .inst-word .w.oct { color: var(--octave); } .inst-word .w.both { color: var(--both); }
 .inst-word small { display: block; font-size: 0.8rem; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 4px; }
 .inst-dots { display: flex; gap: 10px; list-style: none; margin: 0; padding: 0; justify-content: center; }
 .inst-dots li { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--dim); }

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { SIM_SCENES, type SimScene } from '../../device/sim/simMuse';
 import { useServices } from '../state/app';
 
-const SHORT: Record<SimScene, string> = { realistic: 'Real', alpha: 'Alpha', golden: 'Golden', octave: 'Octave', tour: 'Tour' };
+const SHORT: Record<SimScene, string> = { realistic: 'Real', alpha: 'Alpha', golden: 'Golden', harmony: 'Harmony', octave: 'Octave', tour: 'Tour' };
 
 export function SimScenePicker({ compact = false }: { compact?: boolean }) {
   const { controller } = useServices();

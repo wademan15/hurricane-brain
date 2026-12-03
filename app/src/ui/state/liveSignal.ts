@@ -5,11 +5,39 @@
  * Nothing is smoothed, held or invented here.
  */
 import { useEffect, useState } from 'react';
-import type { BandName, Cascade, SlowFrame } from '../../engine/frames';
+import type { BandName, Cascade, HarmonyState, HarmonyTriplet, Measured, Reason, SlowFrame } from '../../engine/frames';
 import { useServices } from './app';
 import { FIT_GAP_S } from './fit';
 
 export interface Chain { peaks: number[]; heldS: number; locked: boolean }
+
+/**
+ * Harmony as the screen shows it (spec 8.7): the golden triplet that stands out most (locked
+ * first, else the higher level), with the octave triplets' best level and the chance level of the
+ * same procedure beside it. Null when the frame carries no harmony.
+ */
+export interface HarmonyLine {
+  /** Which golden triplet: alpha on top ('lower') or alpha in the middle ('middle'). */
+  row: 'lower' | 'middle';
+  state: HarmonyState;
+  why: Reason;
+  /** The three band clocks, Hz, lowest first; null without a confirmed alpha. */
+  clocks: [number, number, number] | null;
+  /** Graded level 0..1, null while building, steady or not measured. */
+  level: number | null;
+  locked: boolean;
+  /** Seconds the lock has held, null while not locked. */
+  heldS: number | null;
+  /** The lock's chance level, by the same procedure (mean lock of the time-shifted copies). */
+  chance: number | null;
+  /** The lock itself, 0..1. */
+  lock: number | null;
+  /** Clean seconds behind the numbers (the level needs 60). */
+  spanS: number;
+  /** The octave triplets: best level and whether either is locked. */
+  octLevel: number | null;
+  octLocked: boolean;
+}
 
 export interface LiveSignal {
   /** The frame's time on the session clock, seconds. */
@@ -33,6 +61,8 @@ export interface LiveSignal {
   chains: { phi: Chain; oct: Chain };
   /** The tallest confirmed peak now (Hz, dB above background), or null when there is none. */
   strongest: { hz: number; db: number } | null;
+  /** Harmony: measured triplet phase lock, separate from the cascades. Null when not sent. */
+  harmony: HarmonyLine | null;
 }
 
 function strongestOf(f: SlowFrame): LiveSignal['strongest'] {
@@ -90,6 +120,32 @@ export function chanceLineOf(c: Cascade): number | null {
   return c.steps > 0 ? clamp01(c.chance.a.ref_closeness?.v) : null;
 }
 
+const mv = (m: Measured | null | undefined): number | null => (m && m.v !== null && Number.isFinite(m.v) ? m.v : null);
+
+/** The harmony line from a frame: the stronger golden triplet, with the octave triplets and chance beside it. */
+export function harmonyOf(f: SlowFrame): HarmonyLine | null {
+  const h = f.harmony;
+  if (!h) return null;
+  const rank = (r: HarmonyTriplet) => (r.locked ? 2 : 0) + (mv(r.level) ?? -1);
+  const best = rank(h.middle) > rank(h.lower) ? h.middle : h.lower;
+  const octs = [h.octave.lower, h.octave.middle];
+  const octLevels = octs.map((r) => mv(r.level)).filter((v): v is number => v !== null);
+  return {
+    row: best === h.middle ? 'middle' : 'lower',
+    state: best.state,
+    why: best.why,
+    clocks: best.clocks,
+    level: clamp01(mv(best.level)),
+    locked: best.locked,
+    heldS: best.locked && best.locked_since !== null ? Math.max(0, f.t - best.locked_since) : null,
+    chance: clamp01(mv(best.chance)),
+    lock: clamp01(mv(best.lock)),
+    spanS: best.span_s,
+    octLevel: octLevels.length ? clamp01(Math.max(...octLevels)) : null,
+    octLocked: octs.some((r) => r.locked),
+  };
+}
+
 export function signalOf(f: SlowFrame): LiveSignal {
   const phiChain = chainOf(f, 'phi');
   const octChain = chainOf(f, 'octave');
@@ -111,6 +167,7 @@ export function signalOf(f: SlowFrame): LiveSignal {
     },
     chains: { phi: phiChain, oct: octChain },
     strongest: strongestOf(f),
+    harmony: harmonyOf(f),
   };
 }
 
