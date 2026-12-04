@@ -289,7 +289,11 @@ export const VIZ_STORM = {
   /** Storm seconds simulated per second of measured session time (3600: one second is one storm hour). */
   STORM_S_PER_S: 3600,
   /** Storm steps run per drawn frame at most. */
-  MAX_STEPS_PER_DRAW: 10,
+  MAX_STEPS_PER_DRAW: 40,
+  /** Frames slower than this shrink the step budget (30 frames a second is 33 ms, so it must stay above that). */
+  SLOW_GAP_MS: 55,
+  /** Frames faster than this grow the step budget again. */
+  FAST_GAP_MS: 42,
   /** Measured session time the picture may fall behind before it is skipped, seconds. */
   BACKLOG_MAX_S: 2,
   /** Keeping up: wall seconds per check of how much session time the storm had to skip. */
