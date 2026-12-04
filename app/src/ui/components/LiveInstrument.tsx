@@ -1,7 +1,7 @@
 /**
  * The live session: one screen, no scrolling, the same controls in the same places at every
- * density. Top: Stop, the time, the simulator scene, density and Info. Bottom: Sound, Eyes closed
- * and More. Between them the look's own picture of the data:
+ * density. Top: Stop, the time, the simulator scene, density and Info. Bottom: Sound and More.
+ * Between them the look's own picture of the data:
  *
  * - layout 'top': the spectrum across the top, the state and numerals under it;
  * - layout 'dial': the cascade dial, with the state in its centre;
@@ -65,7 +65,6 @@ export interface LiveInstrumentProps {
   stop: ReactNode;
   soundOn: boolean | null;
   onSound: () => void;
-  onEyesClosed: () => void;
   /** Calibration progress 0..1 while the calibration minute runs, else null. */
   tuning: number | null;
   /** Seconds without data while running (0 when data flows). */
@@ -256,7 +255,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           {p.soundOn ? 'Sound' : 'Sound off'}
         </button>
       ) : null}
-      <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
       <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
     </footer>
   );
@@ -502,7 +500,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             {p.soundOn ? 'Sound' : 'Sound off'}
           </button>
         ) : null}
-        <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
       </footer>
 

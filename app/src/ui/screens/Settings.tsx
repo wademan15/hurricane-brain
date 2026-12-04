@@ -371,17 +371,10 @@ function SettingsBody() {
         <Field label="Reduced motion" hint="Slower, calmer movement. The default follows your device's setting." group>
           <Segmented label="Reduced motion" value={cfg.reducedMotion} onChange={(v) => settings.update({ reducedMotion: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
         </Field>
-        <label className="check">
-          <input type="checkbox" checked={cfg.soundOnly} onChange={(e) => settings.update({ soundOnly: e.target.checked })} />
-          <span><strong>Sound only: keep the screen dark during sessions</strong><div className="small dim">Sessions start with the screen dark. Tap the screen to look at it.</div></span>
-        </label>
         <details>
           <summary>Photosensitivity</summary>
           <ul>{PHOTOSENSITIVITY.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
         </details>
-        <Field label={`Eyes-closed brightness: ${Math.round(cfg.eyesClosedLevel * 100)}%`} hint="How much light stays on the screen in eyes-closed mode. 0 is black. In this mode the screen is meant to be nearly invisible, so it shows no text; tap it, or press Enter or Escape, to look again.">
-          <input type="range" min={0} max={0.5} step={0.01} value={cfg.eyesClosedLevel} onChange={(e) => settings.update({ eyesClosedLevel: Number(e.target.value) })} />
-        </Field>
         <label className="check">
           <input type="checkbox" checked={cfg.keepScreenOn} onChange={(e) => settings.update({ keepScreenOn: e.target.checked })} />
           <span>Keep the screen on during a session</span>

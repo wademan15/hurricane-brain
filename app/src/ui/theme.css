@@ -172,7 +172,6 @@
   --live-rate-text: var(--text);
   --live-shade: color-mix(in srgb, var(--bg) 87%, transparent);
   --live-shade-clear: color-mix(in srgb, var(--bg) 0%, transparent);
-  --eyes-closed-text: var(--bg);
 
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: var(--bg);
@@ -229,7 +228,6 @@
   --live-rate-text: var(--text);
   --live-shade: color-mix(in srgb, var(--bg) 87%, transparent);
   --live-shade-clear: color-mix(in srgb, var(--bg) 0%, transparent);
-  --eyes-closed-text: var(--bg);
 
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: var(--bg);
@@ -284,7 +282,6 @@
   --live-rate-text: var(--text);
   --live-shade: color-mix(in srgb, var(--bg) 87%, transparent);
   --live-shade-clear: color-mix(in srgb, var(--bg) 0%, transparent);
-  --eyes-closed-text: var(--bg);
 
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: var(--bg);
@@ -339,7 +336,6 @@
   --live-rate-text: var(--text);
   --live-shade: color-mix(in srgb, var(--bg) 87%, transparent);
   --live-shade-clear: color-mix(in srgb, var(--bg) 0%, transparent);
-  --eyes-closed-text: var(--bg);
 
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: var(--bg);
@@ -394,7 +390,6 @@
   --live-rate-text: var(--text);
   --live-shade: color-mix(in srgb, var(--bg) 87%, transparent);
   --live-shade-clear: color-mix(in srgb, var(--bg) 0%, transparent);
-  --eyes-closed-text: var(--bg);
 
   /* the visualizer (src/viz/README.md, Theme tokens) */
   --hb-bg: var(--bg);

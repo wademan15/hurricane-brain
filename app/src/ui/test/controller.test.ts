@@ -297,14 +297,14 @@ describe('settings that reach the engine', () => {
   it('stores them with the session', async () => {
     nextIndex = 0;
     const s = new ManualSource('muse');
-    const h = makeDeps({ museFactory: () => s, settings: { responseSpeed: 'slower', reducedMotion: 'on', soundOnly: true, chanceDriver: 'b' } });
+    const h = makeDeps({ museFactory: () => s, settings: { responseSpeed: 'slower', reducedMotion: 'on', chanceDriver: 'b' } });
     const c = await connected(h, s);
     feed(s, 40);
     await c.startFree();
     feed(s, 40);
     await c.stop();
     const st = h.saved.sessions[0].settings;
-    expect([st.responseSpeed, st.harmonicsCount, st.reducedMotion, st.soundOnly, st.chanceDriver]).toEqual(['slower', false, 'on', true, 'b']);
+    expect([st.responseSpeed, st.harmonicsCount, st.reducedMotion, st.chanceDriver]).toEqual(['slower', false, 'on', 'b']);
     // The sound is told which chance level drives the blooms; no frame is rewritten.
     expect(h.audios[0].calls.settings.some((x) => (x as { bloomChance?: string }).bloomChance === 'b')).toBe(true);
   });

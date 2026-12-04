@@ -71,7 +71,7 @@ export const WIRED_NOTE = 'A Muse must not be paired in your system settings or 
 
 export const PHOTOSENSITIVITY = [
   'The picture on screen does not flash. It moves slowly, and nothing on it changes faster than a few times a second.',
-  'If you are sensitive to light, motion or patterns, you can turn on reduced motion, or run sessions with the screen dark and sound only. Both are in Settings and can be changed at any time.',
+  'If you are sensitive to light, motion or patterns, you can turn on reduced motion in Settings at any time.',
   'If anything on the screen is uncomfortable, close your eyes or look away. Sessions work with eyes closed.',
 ];
 

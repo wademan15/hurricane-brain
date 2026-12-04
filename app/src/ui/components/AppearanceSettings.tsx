@@ -88,9 +88,6 @@ export function AppearanceSettings() {
       <Field label="Session screen" hint="Sessions are often used with eyes closed or in a dim room, so the session screen stays dark unless you choose otherwise." group>
         <Segmented label="Session screen" value={ap.session} onChange={(v) => set({ session: v })} options={[{ value: 'dark', label: 'Always dark' }, { value: 'match', label: 'Match my mode' }, { value: 'candle', label: 'Candlelight' }]} />
       </Field>
-      <Field label="Dim during session" hint="Dims to near black after this long without a touch or key. The sound carries the feedback; touch the screen to bring it back." group>
-        <Segmented label="Dim during session" value={ap.dim} onChange={(v) => set({ dim: v })} options={[{ value: 'off', label: 'Off' }, { value: '30', label: 'After 30 seconds' }, { value: '120', label: 'After 2 minutes' }]} />
-      </Field>
       <Field label="Readouts" hint="Minimal: the picture and one line with golden ratio, octave and chance. Standard: the usual panel. Full instrument: every panel. Independent of the theme." group>
         <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={DENSITY.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>

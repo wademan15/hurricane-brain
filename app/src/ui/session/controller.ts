@@ -1115,7 +1115,6 @@ export class SessionController {
       responseSpeed: settings.responseSpeed,
       harmonicsCount: settings.harmonicsCount,
       reducedMotion: settings.reducedMotion,
-      soundOnly: settings.soundOnly,
       ageGroup: this.deps.getProfileInfo?.()?.ageGroup ?? null,
       engine: { version: info?.version ?? null, params: info?.params ?? null },
       engineOverrides: { ...settings.engineOverrides },

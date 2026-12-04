@@ -24,7 +24,6 @@ import { simpleViewOn } from '../session/child';
 import { deviceText } from '../components/bits';
 import { calibrationLines, MindStatus, SessionNotices } from '../components/MindStatus';
 import { FirstSession } from '../components/FirstSession';
-import type { FirstCue } from '../state/firstCues';
 import { SessionResultsView } from '../components/ResultsView';
 import { LiveHeadset } from '../components/LiveHeadset';
 import { batteryLevel, useContactWatch } from '../state/fit';
@@ -91,31 +90,6 @@ function RatingSheet({ keys, onDone }: { keys: RatingKey[]; onDone: (r: Partial<
       </div>
     </div>
   );
-}
-
-/** Dims the screen after a quiet spell and brings it back on any touch, key or pointer move. */
-function useDim(afterS: number | null, active: boolean): boolean {
-  const [dimmed, setDimmed] = useState(false);
-  useEffect(() => {
-    if (!active || afterS === null) return;
-    let t: ReturnType<typeof setTimeout>;
-    const arm = () => {
-      clearTimeout(t);
-      t = setTimeout(() => setDimmed(true), afterS * 1000);
-    };
-    const wake = () => {
-      setDimmed(false);
-      arm();
-    };
-    arm();
-    const ev = ['pointerdown', 'pointermove', 'keydown', 'touchstart'] as const;
-    ev.forEach((e) => window.addEventListener(e, wake, { passive: true }));
-    return () => {
-      clearTimeout(t);
-      ev.forEach((e) => window.removeEventListener(e, wake));
-    };
-  }, [afterS, active]);
-  return dimmed && active && afterS !== null;
 }
 
 function useWakeLock(on: boolean) {
@@ -198,15 +172,12 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const mode = useResolvedMode(ap.mode);
   const [panel, setPanel] = useState<Panel>('none');
   const [site, setSite] = useState('temporal');
-  const [eyesClosed, setEyesClosed] = useState(() => settings.soundOnly);
   const [confirmStop, setConfirmStop] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [showNumbers, setShowNumbers] = useState(false);
   const [details, setDetails] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const eyesBtn = useRef<HTMLButtonElement>(null);
-  const eyesOpener = useRef<HTMLElement | null>(null);
   const s = st.session;
   const replay = st.replay;
   const fin = st.finished;
@@ -214,41 +185,18 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const lostContact = useContactWatch(settings.fitCheck.contactLossS, !!s);
   const running = !!s || !!replay;
   const lostS = useLostFor(liveSig, !!s);
-  // The first session's cues keep the screen bright until "Close your eyes.".
-  const [firstCue, setFirstCue] = useState<FirstCue | null>(null);
-  const guiding = !!s?.firstRun && !s.finished && firstCue !== 'eyes' && firstCue !== 'done';
-  const dimmed = useDim(ap.dim === 'off' ? null : Number(ap.dim), running && !guiding);
 
   // The live screen is the only thing in the tab order, and it takes focus when it opens.
   useEffect(() => {
     if (running) titleRef.current?.focus({ preventScroll: true });
   }, [running]);
 
-  // Eyes closed: focus goes to the overlay, Escape leaves it, and focus returns to what opened it.
-  useEffect(() => {
-    if (eyesClosed) {
-      eyesOpener.current = (document.activeElement as HTMLElement | null) ?? null;
-      eyesBtn.current?.focus();
-    }
-  }, [eyesClosed]);
-  const leaveEyesClosed = () => {
-    setEyesClosed(false);
-    setTimeout(() => {
-      const t = eyesOpener.current;
-      if (t && t.isConnected && t !== document.body) t.focus();
-      else titleRef.current?.focus();
-    }, 0);
-  };
-  // Escape closes the open panel and returns to its tab; in eyes closed it leaves that mode.
+  // Escape closes the open panel and returns to its tab.
   // One listener for the life of the screen, reading the latest state from a ref, so a stream of
   // re-renders from the engine can never leave a gap in which Escape is not heard.
   const escRef = useRef<() => boolean>(() => false);
   useEffect(() => {
     escRef.current = () => {
-    if (eyesClosed) {
-      leaveEyesClosed();
-      return true;
-    }
     if (panel !== 'none') {
       const id = `panel-tab-${panel}`;
       setPanel('none');
@@ -489,7 +437,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="live" data-testid="live-session" data-state={replayDone ? 'finished' : 'running'} data-view={simple ? 'simple' : 'standard'} data-layout={layout} data-readouts={ap.readouts} data-pal={sessionPalette(ap.session, mode)}>
       {instrument ? (
-        <div inert={eyesClosed}>
           <LiveInstrument
             sig={liveSig}
             name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
@@ -502,11 +449,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
             light={look.light}
             picture={<div className="inst-storm" key={ap.look}>{picture}</div>}
             tStart={s && !isReplay ? s.tStart : null}
-            overlay={s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
+            overlay={s?.firstRun ? <FirstSession tStart={s.tStart} /> : null}
             stop={stopButton}
             soundOn={s && !isReplay ? st.soundOn : null}
             onSound={() => controller.setSoundOn(!st.soundOn)}
-            onEyesClosed={() => setEyesClosed(true)}
             tuning={s?.mind?.phase === 'calibrating' && s.mind.calibration.plannedS ? Math.min(1, s.mind.calibration.elapsedS / s.mind.calibration.plannedS) : null}
             lostS={isReplay ? 0 : lostS}
             onReconnect={() => { void controller.connectMuse().catch(() => {}); }}
@@ -525,10 +471,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
               </div>
             }
           />
-        </div>
       ) : (
       <>
-      <div className="live-stage" inert={eyesClosed}>
+      <div className="live-stage">
         {picture}
         <div className="live-top">
           {stopButton}
@@ -542,18 +487,15 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
               {block && !block.feedback ? ' · sound is not following you in this block' : ''}
             </small>
           </h1>
-          <Button size="small" onClick={() => setEyesClosed(true)} aria-label="Eyes closed mode: dim the screen">
-            Eyes closed
-          </Button>
         </div>
         <div className="live-guide" aria-live="polite">
           {s?.tether ? <div className="tether">{s.tether}</div> : null}
           {s?.guidance}
         </div>
-        {s?.firstRun ? <FirstSession tStart={s.tStart} onCue={setFirstCue} /> : null}
+        {s?.firstRun ? <FirstSession tStart={s.tStart} /> : null}
       </div>
 
-      <div className="live-dock" inert={eyesClosed}>
+      <div className="live-dock">
         <div className="live-strip">
           <SignalLine live={live} compact />
           <StateStrip live={live} tStart={s?.tStart ?? null} />
@@ -572,7 +514,6 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
               {s && !isReplay ? (
                 <Button aria-pressed={!st.soundOn} onClick={() => controller.setSoundOn(!st.soundOn)}>{st.soundOn ? 'Sound on' : 'Sound off'}</Button>
               ) : null}
-              <Button onClick={() => setEyesClosed(true)}>Eyes closed</Button>
               <Button aria-expanded={showNumbers} onClick={() => setShowNumbers(!showNumbers)}>{showNumbers ? 'Hide the numbers' : 'Show the numbers'}</Button>
             </div>
             {showNumbers ? <div className="simple-numbers">{numbers}</div> : null}
@@ -588,30 +529,12 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       </>
       )}
 
-      {dimmed && !eyesClosed && !instrument ? <div className="dim-veil" data-testid="dim-veil" aria-hidden="true" /> : null}
-
-      {eyesClosed ? (
-        <button
-          type="button"
-          ref={eyesBtn}
-          className="eyes-closed"
-          style={{ opacity: 1 - Math.min(0.5, settings.eyesClosedLevel) }}
-          onClick={leaveEyesClosed}
-          aria-label="Screen is dark. Tap anywhere, or press Enter or Escape, to look at the screen again."
-        >
-          <span className="sr-only">Look at the screen again</span>
-        </button>
-      ) : null}
-
-      {!settings.photoNoticeSeen && !eyesClosed ? (
+      {!settings.photoNoticeSeen ? (
         <Modal
           title="Before the picture"
           onClose={() => settingsStore.update({ photoNoticeSeen: true })}
           actions={
-            <>
-              <Button onClick={() => { settingsStore.update({ photoNoticeSeen: true, soundOnly: true }); setEyesClosed(true); }}>Sound only, screen dark</Button>
-              <Button variant="primary" onClick={() => settingsStore.update({ photoNoticeSeen: true })}>Continue</Button>
-            </>
+            <Button variant="primary" onClick={() => settingsStore.update({ photoNoticeSeen: true })}>Continue</Button>
           }
         >
           <ul>{PHOTOSENSITIVITY.map((t) => <li key={t} style={{ marginBottom: 8 }}>{t}</li>)}</ul>

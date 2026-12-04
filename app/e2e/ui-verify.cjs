@@ -228,16 +228,8 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     await page.screenshot({ path: OUT + `${tag}-21-live-child-view-numbers.png` });
     await axe(page, `${tag} live, child-friendly view with numbers`);
 
-    // ---- keyboard: eyes closed ----
-    await page.getByRole('button', { name: 'Eyes closed', exact: true }).first().click();
-    await page.waitForTimeout(200);
-    check(`${tag}: eyes closed takes focus onto its overlay`, await page.evaluate(() => document.activeElement.classList.contains('eyes-closed')));
-    await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
-    check(`${tag}: Tab cannot leave the eyes-closed overlay into the dimmed controls`, await page.evaluate(() => document.activeElement.classList.contains('eyes-closed') || document.activeElement === document.body));
-    await axe(page, `${tag} live, eyes closed`);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(250);
-    check(`${tag}: Escape leaves eyes closed, and focus goes back to where it was`, (await page.locator('.eyes-closed').count()) === 0 && (await page.evaluate(() => document.activeElement && document.activeElement.textContent)) === 'Eyes closed');
+    // ---- keyboard: no eyes-closed dimming control ----
+    check(`${tag}: no Eyes closed dimming button or overlay exists on the live screen`, (await page.getByRole('button', { name: 'Eyes closed', exact: true }).count()) === 0 && (await page.locator('.eyes-closed').count()) === 0);
     // the navigation behind the live screen cannot be reached
     let reached = false;
     for (let i = 0; i < 25 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => !!document.activeElement.closest('nav.nav')); }
@@ -291,13 +283,6 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     await page.waitForTimeout(600);
     await page.screenshot({ path: OUT + `${tag}-25-live-readout.png` });
     await axe(page, `${tag} live, tap-to-inspect readout`);
-    const clash = await page.evaluate(() => {
-      const ro = document.querySelector('.hb-readout'); const eyes = [...document.querySelectorAll('.live-top button')].find((b) => /Eyes closed/.test(b.getAttribute('aria-label') || ''));
-      if (!ro || !eyes) return null;
-      const a = ro.getBoundingClientRect(); const b = eyes.getBoundingClientRect();
-      return !(a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right);
-    });
-    check(`${tag}: the readout does not sit under the Eyes closed button`, clash === false || clash === null, String(clash));
     if (w <= 412) { const small = await smallTargets(page); check(`${tag}: live (standard view) touch targets are at least 44 px`, small.length === 0, small.slice(0, 6).join(', ')); }
     await page.keyboard.press('Escape');
     await waitFinished(page);

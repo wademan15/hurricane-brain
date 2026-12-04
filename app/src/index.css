@@ -183,7 +183,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .simple-numbers { margin-top: 8px; }
 /* the big controls below replace the small ones in the top bar */
 .live[data-view='simple'] .live-top .btn { display: none; }
-/* the picture's readout sits below the top bar (the visualizer's own layout variables), never under the Eyes closed button */
+/* the picture's readout sits below the top bar (the visualizer's own layout variables) */
 .live-stage { --hb-readout-top: calc(var(--tap-small) + 28px); }
 .live-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 8px 0; padding-bottom: 2px; }
 .live-tabs button { flex: none; min-height: var(--tap-small); padding: 0 14px; border-radius: 22px; border: 1px solid var(--live-control-border); background: transparent; color: var(--live-control-text); font: inherit; font-size: 0.9rem; cursor: pointer; }
@@ -194,7 +194,6 @@ details[open] > summary::before { transform: rotate(45deg); }
 .live-actions { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 8px 0 10px; background: var(--live-dock-bg); border-top: 1px solid var(--live-border); }
 .live-actions button { flex: 1 1 auto; min-height: var(--tap-small); padding: 0 14px; border-radius: 22px; border: 1px solid var(--live-control-border); background: transparent; color: var(--live-control-text); font: inherit; font-size: 0.9rem; cursor: pointer; }
 .live-actions button[aria-pressed='true'] { background: var(--live-control-on-bg); color: var(--live-control-on-text); border-color: var(--live-control-on-border); box-shadow: inset 0 -3px 0 var(--accent); }
-.eyes-closed { position: fixed; inset: 0; z-index: 40; background: var(--live-bg); display: flex; align-items: flex-end; justify-content: center; padding: 24px; cursor: pointer; border: 0; width: 100%; color: var(--eyes-closed-text); font: inherit; }
 .ratebtns { display: flex; gap: 10px; }
 .ratebtns button { flex: 1; min-height: 64px; font-size: 1.3rem; border-radius: var(--radius); border: 1px solid var(--live-control-on-border); background: var(--live-rate-bg); color: var(--live-rate-text); cursor: pointer; }
 .ratebtns button:active, .ratebtns button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
@@ -291,9 +290,6 @@ textarea { resize: vertical; }
 /* Kid screen: big words, touch targets of at least 48 px */
 :where(.live[data-view="simple"]) :is(button, .btn) { min-height: 48px; min-width: 48px; }
 .live[data-view="simple"] .simple-word { font-size: 2rem; font-family: var(--font-display); }
-/* Dim: a veil over the screen. Any touch, key or pointer move removes it. No fade, so no flicker. */
-.dim-veil { position: fixed; inset: 0; background: var(--bg); opacity: 0.5; pointer-events: none; z-index: 40; animation: veil-in 600ms ease-out both; }
-@keyframes veil-in { from { opacity: 0; } to { opacity: 0.5; } }
 @media (max-width: 520px) {
   .bar-row { grid-template-columns: minmax(0, 1fr) 4rem; }
   .bar-row .bar-label { grid-column: 1 / -1; }
