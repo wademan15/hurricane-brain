@@ -1,9 +1,10 @@
 import { StateSoundList } from '../components/SoundMixer';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
+import { sanitizeCueSettings, sanitizeHandsFree, sanitizeMediaFeedback, sanitizeVoiceGuide } from '../../cues';
 import { VIZ_SMOOTHING } from '../../viz';
 import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } from '../components/kit';
-import { HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
+import { HEADPHONES, MIND_COPY, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
@@ -121,9 +122,17 @@ function StreamSettings() {
   const st = useController();
   const [url, setUrl] = useState(cfg.stream.url);
   const status = st.stream;
+  const statusLabel = cfg.stream.enabled
+    ? (status.state === 'open' ? 'Connected' : status.state === 'connecting' ? 'Connecting' : status.state === 'error' ? 'Error' : 'On')
+    : 'Off';
   return (
-    <Card>
-      <h2 data-info="Off by default. When on, the app sends its live measurements to a program you run on your own computer, at the address you enter below. Data leaves the app only to that address, and only while this is on.">Live stream out</h2>
+    <FoldCard
+      title="Live stream out"
+      sub="Send live measurements to a local WebSocket"
+      badge={statusLabel}
+      defaultOpen={cfg.stream.enabled}
+      info="Off by default. When on, the app sends its live measurements to a program you run on your own computer, at the address you enter below. Data leaves the app only to that address, and only while this is on."
+    >
       <label className="check">
         <input type="checkbox" checked={cfg.stream.enabled} onChange={(e) => settings.update({ stream: { ...cfg.stream, enabled: e.target.checked, url } })} />
         <span><strong>Send live data to this address</strong></span>
@@ -138,7 +147,7 @@ function StreamSettings() {
       <p data-testid="stream-status" className="small">
         Status: {cfg.stream.enabled ? (status.state === 'open' ? 'connected' : status.state === 'connecting' ? 'connecting' : status.state === 'error' ? `not connected (${status.reason ?? 'unknown reason'})` : 'starting') : 'off'}
       </p>
-    </Card>
+    </FoldCard>
   );
 }
 
@@ -201,6 +210,52 @@ function EngineParams() {
   );
 }
 
+const SECTIONS = [
+  { id: 'set-sound', label: 'Sound' },
+  { id: 'set-appearance', label: 'Appearance' },
+  { id: 'set-devices', label: 'Devices' },
+  { id: 'set-practice', label: 'Practice' },
+  { id: 'set-engine', label: 'Engine' },
+  { id: 'set-account', label: 'People & data' },
+] as const;
+
+function SettingsSection({ id, title, sub, children }: { id: string; title: string; sub: string; children: ReactNode }) {
+  return (
+    <section className="settings-section" id={id} aria-labelledby={`${id}-h`}>
+      <header className="settings-subhead">
+        <h2 id={`${id}-h`} className="settings-subhead-title">{title}</h2>
+        <p className="small dim">{sub}</p>
+      </header>
+      <div className="settings-group">{children}</div>
+    </section>
+  );
+}
+
+function FoldCard({ title, sub, badge, defaultOpen, info, children }: {
+  title: string;
+  sub?: string;
+  badge?: string;
+  defaultOpen?: boolean;
+  info?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="settings-fold-card">
+      <details className="settings-fold" open={defaultOpen}>
+        <summary data-info={info}>
+          <span className="settings-fold-text">
+            <strong>{title}</strong>
+            {sub ? <small className="dim">{sub}</small> : null}
+          </span>
+          {badge ? <span className="settings-fold-badge">{badge}</span> : null}
+          <span className="settings-fold-chev" aria-hidden="true">›</span>
+        </summary>
+        <div className="settings-fold-body">{children}</div>
+      </details>
+    </Card>
+  );
+}
+
 export function Settings() {
   return <SettingsBody />;
 }
@@ -209,150 +264,181 @@ function SettingsBody() {
   const { settings } = useServices();
   const cfg = useSettings();
   const audio = mergeSettings(DEFAULT_AUDIO_SETTINGS, cfg.audio);
+  const cues = sanitizeCueSettings(cfg.cues);
+  const voice = sanitizeVoiceGuide(cfg.voiceGuide);
+  const handsFree = sanitizeHandsFree(cfg.handsFree);
+  const media = sanitizeMediaFeedback(cfg.mediaFeedback);
   const setA = (key: keyof AudioSettings, v: number) => settings.updateAudio({ [key]: v } as Partial<AudioSettings>);
+  const [active, setActive] = useState<string>(SECTIONS[0].id);
+
+  const jumpTo = (id: string) => {
+    setActive(id);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
-    <div>
-      <PageHeader title="Settings" />
+    <div className="settings-page">
+      <PageHeader title="Settings" sub="Grouped by sound, look, devices, practice, engine and data." />
 
-      <Card>
-        <h2>Sound</h2>
-        <label className="check">
-          <input type="checkbox" checked={cfg.soundOn} onChange={(e) => settings.update({ soundOn: e.target.checked })} />
-          <span><strong>Play sound during sessions</strong><div className="small dim">Sound follows your measurements only. Nothing sounds without one.</div></span>
-        </label>
-        <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
-        {LEVELS.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
-        <h3 data-info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. A training session plays only the state you are training.">Your state sounds</h3>
-        <div className="settings-states"><StateSoundList /></div>
-        <h3>Breath guide</h3>
-        <label className="check">
-          <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
-          <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
-        </label>
-      </Card>
+      <nav className="settings-nav" aria-label="Settings sections">
+        {SECTIONS.map((s) => (
+          <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => jumpTo(s.id)}>
+            {s.label}
+          </button>
+        ))}
+      </nav>
 
-      <Card>
-        <h2>Cue sounds</h2>
-        <CueSoundSettings />
-      </Card>
+      <SettingsSection id="set-sound" title="Sound & audio" sub="Session audio, state instruments, gentle cues, voice and fine tuning.">
+        <Card>
+          <h2>Session sound</h2>
+          <label className="check">
+            <input type="checkbox" checked={cfg.soundOn} onChange={(e) => settings.update({ soundOn: e.target.checked })} />
+            <span><strong>Play sound during sessions</strong><div className="small dim">Sound follows your measurements only. Nothing sounds without one.</div></span>
+          </label>
+          <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
+          {LEVELS.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+          <h3 className="settings-sub" data-info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. A training session plays only the state you are training.">Your state sounds</h3>
+          <div className="settings-states"><StateSoundList /></div>
+          <h3 className="settings-sub">Breath guide</h3>
+          <label className="check">
+            <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
+            <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
+          </label>
+        </Card>
 
-      <Card>
-        <h2>Spoken guidance</h2>
-        <VoiceGuideSettingsView />
-      </Card>
+        <FoldCard title="Cue sounds" sub="Gentle tones for block transitions, fit checks and reminders" badge={cues.enabled ? 'On' : 'Off'}>
+          <CueSoundSettings />
+        </FoldCard>
 
-      <Card>
-        <h2>Hands-free</h2>
-        <HandsFreeSettingsView />
-      </Card>
+        <FoldCard title="Spoken guidance" sub="Device voice, pace and pitch for prompts and sleep stories" badge={voice.on ? 'On' : 'Off'}>
+          <VoiceGuideSettingsView />
+        </FoldCard>
 
-      <Card>
-        <h2>Your own music</h2>
-        <MediaFeedbackSettingsView />
-      </Card>
+        <FoldCard title="Your own music" sub="Use a local audio file for feedback" badge={media.on ? 'On' : 'Off'}>
+          <MediaFeedbackSettingsView />
+        </FoldCard>
 
-      <Card>
-        <h2>Reminders</h2>
-        <ReminderSettings />
-      </Card>
+        <FoldCard title="Smoothing" sub="Audio and visual time constants" badge="Fine tuning">
+          <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
+          {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+          <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>
+          <h3 className="settings-sub">Visual smoothing (fixed)</h3>
+          <dl className="kv">
+            <dt>Ramp to a new value</dt><dd>{VIZ_SMOOTHING.RAMP_S} s, straight line, never overshooting</dd>
+            <dt>Slow frames count as no data after</dt><dd>{VIZ_SMOOTHING.SLOW_STALE_S} s</dd>
+            <dt>Heart frames count as no data after</dt><dd>{VIZ_SMOOTHING.HEART_STALE_S} s</dd>
+          </dl>
+        </FoldCard>
+      </SettingsSection>
 
-      <Card>
-        <details>
-        <summary><h2 style={{ display: 'inline' }}>Smoothing</h2>{' '}<span className="small dim">fine tuning</span></summary>
-        <p className="dim">Between a measurement and what you hear there is exactly one declared time constant per sound. They are stored with every session.</p>
-        {SMOOTHING.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
-        <Button variant="ghost" onClick={() => settings.resetAudio()}>Reset all sound settings</Button>
-        <h3 style={{ marginTop: 16 }}>Visual smoothing (fixed)</h3>
-        <dl className="kv">
-          <dt>Ramp to a new value</dt><dd>{VIZ_SMOOTHING.RAMP_S} s, straight line, never overshooting</dd>
-          <dt>Slow frames count as no data after</dt><dd>{VIZ_SMOOTHING.SLOW_STALE_S} s</dd>
-          <dt>Heart frames count as no data after</dt><dd>{VIZ_SMOOTHING.HEART_STALE_S} s</dd>
-        </dl>
-        </details>
-      </Card>
+      <SettingsSection id="set-appearance" title="Appearance & display" sub="Looks, readability, motion and screen behaviour.">
+        <AppearanceSettings />
 
-      <AppearanceSettings />
-
-      <Card>
-        <h2>Picture and screen</h2>
-        <Field label="Picture quality" hint="Lower is lighter on a phone battery. It changes resolution only, not what is shown." group>
-          <Segmented label="Picture quality" value={cfg.vizQuality} onChange={(v) => settings.update({ vizQuality: v })} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
-        </Field>
-        <Field label="Which chance level drives the hurricane and the sounds" hint="Chance A (random peaks) places the same number of peaks at random. Chance B (your own usual pattern) shifts each peak's own history in time against the others. A is the default. Both are always shown in the readout." group>
-          <Segmented label="Chance level" value={cfg.chanceDriver} onChange={(v) => settings.update({ chanceDriver: v })} options={[{ value: 'a', label: 'A (default)' }, { value: 'b', label: 'B' }]} />
-        </Field>
-        <Field label="Reduced motion" hint="Slower, calmer movement. The default follows your device's setting." group>
-          <Segmented label="Reduced motion" value={cfg.reducedMotion} onChange={(v) => settings.update({ reducedMotion: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
-        </Field>
-        <details>
-          <summary>Photosensitivity</summary>
-          <ul>{PHOTOSENSITIVITY.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
-        </details>
-        <label className="check">
-          <input type="checkbox" checked={cfg.keepScreenOn} onChange={(e) => settings.update({ keepScreenOn: e.target.checked })} />
-          <span>Keep the screen on during a session</span>
-        </label>
-        <label className="check" data-info="Adds Polar H10 chest strap support: exact heart rate and variability, and the programs that need the strap.">
-          <input type="checkbox" checked={cfg.chestStrap} onChange={(e) => settings.update({ chestStrap: e.target.checked })} />
-          <span>Chest strap (beta)</span>
-        </label>
-      </Card>
-
-      <Card>
-        <h2>Measurement</h2>
-        <Field label="Mains frequency" hint="The electrical supply frequency, removed from the signal. Auto detects it. Applies from the next connection." group>
-          <Segmented label="Mains frequency" value={String(cfg.mains)} onChange={(v) => settings.update({ mains: v === 'auto' ? 'auto' : (Number(v) as 50 | 60) })} options={[{ value: 'auto', label: 'Auto' }, { value: '50', label: '50 Hz' }, { value: '60', label: '60 Hz' }]} />
-        </Field>
-        <Field label="Alignment response speed" hint="Applies from the next session and is stored with it." group>
-          <Segmented label="Alignment response speed" value={cfg.responseSpeed} onChange={(v) => settings.update({ responseSpeed: v })} options={SPEEDS.map((x) => ({ value: x.value, label: x.label }))} />
-        </Field>
-        <p className="small dim" data-testid="speed-cost">{SPEEDS.find((x) => x.value === cfg.responseSpeed)?.cost}</p>
-        <label className="check">
-          <input type="checkbox" checked={cfg.harmonicsCount} onChange={(e) => settings.update({ harmonicsCount: e.target.checked })} />
-          <span><strong>Count harmonics toward octave alignment</strong><div className="small dim">Off by default: a peak at exactly twice another is often just its harmonic. If on, harmonic pairs are still marked as harmonic on screen. Applies from the next session.</div></span>
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={cfg.fitCoaching} onChange={(e) => settings.update({ fitCoaching: e.target.checked })} />
-          <span><strong>Check the headband before every session</strong><div className="small dim">Shows each sensor's contact and waits for a steady signal. You can always skip it.</div></span>
-        </label>
-        {cfg.fitCoaching ? (
-          <Field label={`Seconds of good signal needed: ${cfg.fitHoldS}`}>
-            <input type="range" min={3} max={30} step={1} value={cfg.fitHoldS} onChange={(e) => settings.update({ fitHoldS: Number(e.target.value) })} />
+        <Card>
+          <h2>Picture and screen</h2>
+          <Field label="Picture quality" hint="Lower is lighter on a phone battery. It changes resolution only, not what is shown." group>
+            <Segmented label="Picture quality" value={cfg.vizQuality} onChange={(v) => settings.update({ vizQuality: v })} options={[{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }]} />
           </Field>
-        ) : null}
-        <Field label="Replay speed" group>
-          <Segmented label="Replay speed" value={String(cfg.replaySpeed)} onChange={(v) => settings.update({ replaySpeed: v === 'fast' ? 'fast' : (Number(v) as 1 | 4) })} options={[{ value: '1', label: '1x (with sound)' }, { value: '4', label: '4x' }, { value: 'fast', label: 'As fast as possible' }]} />
-        </Field>
-        <h3>The engine</h3>
-        <EngineParams />
-      </Card>
+          <Field label="Reduced motion" hint="Slower, calmer movement. The default follows your device's setting." group>
+            <Segmented label="Reduced motion" value={cfg.reducedMotion} onChange={(v) => settings.update({ reducedMotion: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={cfg.keepScreenOn} onChange={(e) => settings.update({ keepScreenOn: e.target.checked })} />
+            <span>Keep the screen on during a session</span>
+          </label>
+          <details style={{ marginTop: 8 }}>
+            <summary>Photosensitivity</summary>
+            <ul>{PHOTOSENSITIVITY.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
+          </details>
+        </Card>
+      </SettingsSection>
 
-      <CalibrationMindSettings />
+      <SettingsSection id="set-devices" title="Devices & sensors" sub="Headset tuning, headband fit check and Polar H10 chest strap.">
+        <Card>
+          <h2>Headset</h2>
+          <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
+          <h3 className="settings-sub">Headband fit check</h3>
+          <label className="check">
+            <input type="checkbox" checked={cfg.fitCoaching} onChange={(e) => settings.update({ fitCoaching: e.target.checked })} />
+            <span><strong>Check the headband before every session</strong><div className="small dim">Shows each sensor's contact and waits for a steady signal. You can always skip it.</div></span>
+          </label>
+          {cfg.fitCoaching ? (
+            <Field label={`Seconds of good signal needed: ${cfg.fitHoldS}`}>
+              <input type="range" min={3} max={30} step={1} value={cfg.fitHoldS} onChange={(e) => settings.update({ fitHoldS: Number(e.target.value) })} />
+            </Field>
+          ) : null}
+          <h3 className="settings-sub">Chest strap</h3>
+          <label className="check" data-info="Adds Polar H10 chest strap support: exact heart rate and variability, and the programs that need the strap.">
+            <input type="checkbox" checked={cfg.chestStrap} onChange={(e) => settings.update({ chestStrap: e.target.checked })} />
+            <span><strong>Chest strap (beta)</strong><div className="small dim">Enable Polar H10 heart-rate and HRV pairing.</div></span>
+          </label>
+          <h3 className="settings-sub">Connection diagnostics</h3>
+          <HeadsetLogPanel />
+        </Card>
+      </SettingsSection>
 
-      <StreamSettings />
+      <SettingsSection id="set-practice" title="Practice & routine" sub="Reminders, heart training goals, hands-free gestures and calibration.">
+        <Card>
+          <h2>Reminders</h2>
+          <ReminderSettings />
+        </Card>
 
-      <HeartSettings />
+        <HeartSettings />
 
-      <Card>
-        <h2>Headset</h2>
-        <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
-        <HeadsetLogPanel />
-      </Card>
+        <FoldCard title="Hands-free" sub="Jaw-clench actions while your eyes are closed" badge={handsFree.on ? 'On' : 'Off'}>
+          <HandsFreeSettingsView />
+        </FoldCard>
 
-      <Card>
-        <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>
-        <a className="btn" href="#/profiles">Manage people</a>
-      </Card>
+        <FoldCard title="Calibration and mind" sub="Calibration minute, mind index thresholds and fit limits" badge={`${cfg.calibration.lengthS} s`} info={MIND_COPY.what}>
+          <CalibrationMindSettings bare />
+        </FoldCard>
+      </SettingsSection>
 
-      <DataManagement />
+      <SettingsSection id="set-engine" title="Engine & measurement" sub="Signal processing, chance driver, replay and live WebSocket output.">
+        <Card>
+          <h2>Measurement</h2>
+          <Field label="Mains frequency" hint="The electrical supply frequency, removed from the signal. Auto detects it. Applies from the next connection." group>
+            <Segmented label="Mains frequency" value={String(cfg.mains)} onChange={(v) => settings.update({ mains: v === 'auto' ? 'auto' : (Number(v) as 50 | 60) })} options={[{ value: 'auto', label: 'Auto' }, { value: '50', label: '50 Hz' }, { value: '60', label: '60 Hz' }]} />
+          </Field>
+          <Field label="Alignment response speed" hint="Applies from the next session and is stored with it." group>
+            <Segmented label="Alignment response speed" value={cfg.responseSpeed} onChange={(v) => settings.update({ responseSpeed: v })} options={SPEEDS.map((x) => ({ value: x.value, label: x.label }))} />
+          </Field>
+          <p className="small dim" data-testid="speed-cost">{SPEEDS.find((x) => x.value === cfg.responseSpeed)?.cost}</p>
+          <Field label="Which chance level drives the hurricane and the sounds" hint="Chance A (random peaks) places the same number of peaks at random. Chance B (your own usual pattern) shifts each peak's own history in time against the others. A is the default. Both are always shown in the readout." group>
+            <Segmented label="Chance level" value={cfg.chanceDriver} onChange={(v) => settings.update({ chanceDriver: v })} options={[{ value: 'a', label: 'A (default)' }, { value: 'b', label: 'B' }]} />
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={cfg.harmonicsCount} onChange={(e) => settings.update({ harmonicsCount: e.target.checked })} />
+            <span><strong>Count harmonics toward octave alignment</strong><div className="small dim">Off by default: a peak at exactly twice another is often just its harmonic. If on, harmonic pairs are still marked as harmonic on screen. Applies from the next session.</div></span>
+          </label>
+          <h3 className="settings-sub">Replay</h3>
+          <Field label="Replay speed" group>
+            <Segmented label="Replay speed" value={String(cfg.replaySpeed)} onChange={(v) => settings.update({ replaySpeed: v === 'fast' ? 'fast' : (Number(v) as 1 | 4) })} options={[{ value: '1', label: '1x (with sound)' }, { value: '4', label: '4x' }, { value: 'fast', label: 'As fast as possible' }]} />
+          </Field>
+          <h3 className="settings-sub">The engine</h3>
+          <EngineParams />
+        </Card>
 
-      <Card>
-        <h2>About</h2>
-        <p>Cohereah {APP_VERSION}.</p>
-        <h3>Privacy</h3>
-        <ul>{PRIVACY.map((t) => <li key={t}>{t}</li>)}</ul>
-        <p><a href="#/learn">Learn</a> holds the tutorial, the science behind every program, safety and wellbeing, and the precise terms.</p>
-      </Card>
+        <StreamSettings />
+      </SettingsSection>
+
+      <SettingsSection id="set-account" title="People, data & about" sub="Profiles on this device, backups, storage and privacy.">
+        <Card>
+          <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>
+          <a className="btn" href="#/profiles">Manage people</a>
+        </Card>
+
+        <DataManagement />
+
+        <Card>
+          <h2>About</h2>
+          <p>Cohereah {APP_VERSION}.</p>
+          <h3 className="settings-sub">Privacy</h3>
+          <ul>{PRIVACY.map((t) => <li key={t}>{t}</li>)}</ul>
+          <p><a href="#/learn">Learn</a> holds the tutorial, the science behind every program, safety and wellbeing, and the precise terms.</p>
+        </Card>
+      </SettingsSection>
     </div>
   );
 }

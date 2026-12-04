@@ -53,6 +53,8 @@ export function AppearanceSettings() {
           </Field>
         </>
       ) : null}
+
+      <h3 className="settings-sub">Readouts &amp; readability</h3>
       <Field label="Readouts" hint="Minimal: the picture and one line with golden ratio, octave and chance. Standard: the usual panel. Full instrument: every panel. Independent of the theme." group>
         <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={DENSITY.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>

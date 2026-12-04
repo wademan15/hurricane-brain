@@ -3,8 +3,8 @@
  * Layout only: values live in AppSettings (`calibration`, `mind`, `fitCheck`).
  */
 import { CALIBRATION_LIMITS, MIND_LIMITS, SESSION_TYPES, type SessionType } from '../../mind';
-import { FIT_COPY, MIND_COPY } from '../copy';
-import { useProfileInfo, useServices, useSettings } from '../state/app';
+import { MIND_COPY } from '../copy';
+import { useServices, useSettings } from '../state/app';
 import { Card, Field, Segmented } from './kit';
 
 const TYPE_LABEL: Record<SessionType, string> = {
@@ -19,16 +19,14 @@ const TYPE_LABEL: Record<SessionType, string> = {
   sleep: 'Sleep',
 };
 
-export function CalibrationMindSettings() {
+export function CalibrationMindSettings({ bare = false }: { bare?: boolean }) {
   const { settings } = useServices();
   const cfg = useSettings();
-  const info = useProfileInfo();
   const cal = cfg.calibration;
   const mind = cfg.mind;
   const fit = cfg.fitCheck;
-  return (
-    <Card>
-      <h2 data-info={MIND_COPY.what}>Calibration and mind</h2>
+  const body = (
+    <>
       <h3 data-info="Sessions can start with a short stretch of letting the mind wander. It sets that session's own reference for calm and active, heart rate, movement and breathing, and is compared with your Discovery baseline.">Calibration minute</h3>
       <Field label={`Calibration length: ${cal.lengthS} s`}>
         <input type="range" min={CALIBRATION_LIMITS.lengthS[0]} max={CALIBRATION_LIMITS.lengthS[1]} step={5} value={cal.lengthS} onChange={(e) => settings.update({ calibration: { ...cal, lengthS: Number(e.target.value) } })} />
@@ -66,7 +64,7 @@ export function CalibrationMindSettings() {
       <h3>Fit check</h3>
       <label className="check">
         <input type="checkbox" checked={fit.required} onChange={(e) => settings.update({ fitCheck: { ...fit, required: e.target.checked } })} />
-        <span><strong>Require the fit check before sessions</strong><div className="small dim">The session starts only once the signal is good. {info.ageGroup === 'child' ? FIT_COPY.childSuggests : ''}</div></span>
+        <span><strong>Require the fit check before sessions</strong><div className="small dim">The session starts only once the signal is good.</div></span>
       </label>
       <Field label={`Muscle tension limit for "good": ${fit.maxEmgDb} dB`} hint="The engine's muscle level above the background. Lower is stricter.">
         <input type="range" min={3} max={20} step={1} value={fit.maxEmgDb} onChange={(e) => settings.update({ fitCheck: { ...fit, maxEmgDb: Number(e.target.value) } })} />
@@ -77,6 +75,13 @@ export function CalibrationMindSettings() {
       <Field label={`Low battery notice at: ${fit.lowBatteryPct}%`}>
         <input type="range" min={5} max={50} step={1} value={fit.lowBatteryPct} onChange={(e) => settings.update({ fitCheck: { ...fit, lowBatteryPct: Number(e.target.value) } })} />
       </Field>
+    </>
+  );
+  if (bare) return body;
+  return (
+    <Card>
+      <h2 data-info={MIND_COPY.what}>Calibration and mind</h2>
+      {body}
     </Card>
   );
 }
