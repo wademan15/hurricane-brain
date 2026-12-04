@@ -292,6 +292,12 @@ export const VIZ_STORM = {
   MAX_STEPS_PER_DRAW: 10,
   /** Measured session time the picture may fall behind before it is skipped, seconds. */
   BACKLOG_MAX_S: 2,
+  /** Keeping up: wall seconds per check of how much session time the storm had to skip. */
+  LAG_WINDOW_S: 6,
+  /** Share of a window's session time skipped at which the storm counts as falling behind. */
+  LAG_SHARE: 0.3,
+  /** Canvas resolution factor tried first when the storm falls behind; if it still falls behind, the fallback shows. */
+  LAG_SCALE: 0.6,
   /** Seconds between readings of the storm's own numbers (wind, pressure) for the readout. */
   READOUT_EVERY_S: 0.5,
   /** Smoothing of inputs that act on the wind (shear, travel, drag, seed, patchy air), session seconds. */

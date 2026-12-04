@@ -41,6 +41,9 @@ Not emergent, stated plainly:
   at the place the model's wind carried the air from, so it flows and stretches with the wind. Thin cloud
   shows as broken cloud, thick cloud as overcast. Where cloud is, and how it is drawn out, is the model's;
   the grain itself is not resolved convection.
+- **The sea shows the wind by a drawn ruffle.** Where the model's low wind blows, the sea is drawn with a
+  fixed ruffle pattern, carried by that wind and brighter where it is stronger. Still air draws nothing. It
+  makes a weak swirl visible before any cloud forms. The wind is the model's; the pattern is not waves.
 - **The eye clears by a rule about warm air.** The model's eye is calm and rain-free on its own. In the
   picture, cloud evaporates where the model's lower layer is pressed thin (its warm core), fast in the
   centre of a strong storm and hardly at all in a weak one. The warm core is the model's; the evaporation
@@ -81,6 +84,13 @@ one; with all three a hurricane. With both cascades and no fuel there is a weak 
 
 Golden ratio alignment is always read beside octave alignment and the chance level; both cascades count
 only by their excess over chance from the same procedure.
+
+## 3a. When the device cannot keep up
+
+The storm must advance one storm hour per session second. If the browser has no graphics chip (it draws in
+software), or the storm had to skip more than 30% of the session time in a 6 second window even after the
+picture was drawn coarser, the older drawn vortex is shown instead. That fallback is a drawing bound to the
+same measurements, not this model, and must be described as such.
 
 ## 4. Left out on purpose
 

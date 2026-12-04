@@ -20,7 +20,7 @@ import { textsFor, type Texts } from '../vortex/texts.ts';
 import { VortexTimeline } from '../vortex/timeline.ts';
 import { isRest, stormDrive, StormTimeline } from './inputs.ts';
 import { Storm, type StormDiagnosis, type StormGpu } from './solver.js';
-import { publishStorm } from './state.ts';
+import { publishStorm, publishStormPicture, type StormPicture } from './state.ts';
 import '../viz.css';
 import '../vortex/vortex.css';
 import './storm.css';
@@ -92,7 +92,7 @@ export function StormView({
   const glRef = useRef<HTMLDivElement>(null);
   const pictureRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<StormTimeline | null>(null);
-  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, floor: minStepsPerDraw, view: VIZ_STORM.VIEW_START as number, dirty: true });
+  const liveRef = useRef({ quality, reduced: false, slowGuard: fallbackWhenSlow, floor: minStepsPerDraw, view: VIZ_STORM.VIEW_START as number, dirty: true, scale: 1 });
   const [unsupported, setUnsupported] = useState(false);
   const [lost, setLost] = useState(false);
   const [stale, setStale] = useState(false);
@@ -171,6 +171,7 @@ export function StormView({
       const q = VIZ_QUALITY[live.quality];
       let dpr = Math.min(device, q.maxDpr, cssW < VIZ_VORTEX.NARROW_BELOW_PX ? VIZ_VORTEX.DPR_CAP_NARROW : VIZ_VORTEX.DPR_CAP_WIDE);
       if (cssW * cssH * dpr * dpr > q.maxPixels) dpr = Math.sqrt(q.maxPixels / Math.max(1, cssW * cssH));
+      dpr *= live.scale;
       if (canvas) {
         const w = Math.max(1, Math.round(cssW * dpr));
         const h = Math.max(1, Math.round(cssH * dpr));
@@ -204,6 +205,12 @@ export function StormView({
       sim = null;
       canvas = null;
     };
+    /** What this device is showing, for the plain readout in the session's More sheet. */
+    let chip = '';
+    let why: StormPicture['reason'] = 'no WebGL 2';
+    let kept: number | null = null;
+    const tell = (running: StormPicture['running'], reason: StormPicture['reason']) =>
+      publishStormPicture({ running, reason, chip, kept, coarse: live.scale < 1 });
     const build = (): boolean => {
       teardown();
       const c = document.createElement('canvas');
@@ -212,9 +219,19 @@ export function StormView({
       try {
         const gl = c.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
         if (!gl) throw new Error('no WebGL 2');
+        // No graphics chip (the browser is drawing in software): the model cannot keep up with the session, so
+        // the fallback is shown from the start instead of a picture that stays dark.
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+        if (live.slowGuard && /swiftshader|llvmpipe|software/i.test(chip)) {
+          why = 'no graphics chip (software drawing)';
+          throw new Error(why);
+        }
         sim = Storm.gpu(gl, Storm.create({ n: VIZ_STORM.N, rest: true }));
+        tell('model', '');
       } catch {
         sim = null;
+        tell('fallback', why);
         setUnsupported(true);
         return false;
       }
@@ -248,6 +265,9 @@ export function StormView({
     let lastTick: number | null = null;
     let lastStepTick: number | null = null;
     let slowSince: number | null = null;
+    /** Falling behind: session time skipped (timeline steps dropped) since the window opened. */
+    let lagAt = performance.now();
+    let lagDropped = 0;
     let lastRead = -Infinity;
     let shown: Texts = EMPTY_TEXTS;
     let shownStale = false;
@@ -299,12 +319,32 @@ export function StormView({
       if (stepped && lastStepTick !== null && now - lastStepTick > VIZ_VORTEX.SLOW_FRAME_MS && cap === 1) {
         slowSince ??= lastStepTick;
         if (live.slowGuard && now - slowSince > VIZ_VORTEX.SLOW_FALLBACK_S * 1000) {
+          tell('fallback', 'too slow to keep up');
           dispose();
           setUnsupported(true);
           return;
         }
       } else if (stepped) slowSince = null;
       lastStepTick = stepped ? now : null;
+      // The storm must keep up with the session. If more than LAG_SHARE of a window of session time had to be
+      // skipped, the picture is first drawn coarser; if that is not enough, the fallback takes over.
+      if (now - lagAt > VIZ_STORM.LAG_WINDOW_S * 1000) {
+        const lost = (tl.dropped - lagDropped) * tl.h;
+        const behind = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
+        if (stepped || lost > 0) kept = Math.max(0, Math.min(1, 1 - lost / ((now - lagAt) / 1000)));
+        lagAt = now;
+        lagDropped = tl.dropped;
+        if (behind && live.scale > VIZ_STORM.LAG_SCALE) {
+          live.scale = VIZ_STORM.LAG_SCALE;
+          size();
+          tell('model', '');
+        } else if (behind && live.slowGuard) {
+          tell('fallback', 'too slow to keep up');
+          dispose();
+          setUnsupported(true);
+          return;
+        } else tell('model', '');
+      }
       if (stepped || live.dirty) {
         draw();
         live.dirty = false;

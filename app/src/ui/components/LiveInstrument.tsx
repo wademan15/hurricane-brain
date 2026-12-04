@@ -16,8 +16,8 @@
  * picture alone and large first, then the look's own cascade view, then waves and bands, then heart
  * and contact. Nothing is drawn over the picture.
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -139,6 +139,18 @@ function Dots({ sig }: { sig: LiveSignal | null }) {
 }
 
 const PHONE_Q = '(max-width: 899px)';
+/** Which picture this device is showing, in plain words: the storm model or the older drawn spiral, and why. */
+function PictureLine() {
+  const pic = useSyncExternalStore(subscribeStormPicture, stormPicture, () => null);
+  if (!pic) return null;
+  const chip = pic.chip ? ` Graphics: ${pic.chip}.` : '';
+  const text =
+    pic.running === 'model'
+      ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
+      : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
+  return <p className="small dim picture-line" data-testid="picture-line" data-running={pic.running}>{text}</p>;
+}
+
 const phoneSub = (cb: () => void) => {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
   const m = window.matchMedia(PHONE_Q);
@@ -178,6 +190,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const full = p.view === 'full';
   const phone = usePhone();
   const [page, setPage] = useState(0);
+  // The page the session was started from may have been scrolled. Put it at the top before the first paint,
+  // at once, so the picture does not slide into place.
+  useLayoutEffect(() => {
+    if (!phone) return;
+    document.getElementById('main')?.scrollTo?.({ top: 0, behavior: 'instant' });
+    window.scrollTo?.({ top: 0, behavior: 'instant' });
+  }, [phone]);
   const pagerRef = useRef<HTMLDivElement>(null);
   const settleRef = useRef(0);
   const touchingRef = useRef(false);
@@ -258,12 +277,14 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <PictureLine />
             <SimScenePicker />
             <div className="inst-more-looks">
               <div className="deck-h">Vortex look</div>
               <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
             </div>
             {p.more}
+            <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
         </>
       ) : null}
@@ -360,9 +381,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         }}
         onTouchCancel={() => { touchingRef.current = false; }}>
           <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
+            {/* Page one is the picture and one line of fixed height under it. Nothing here changes size while the
+                session runs, so the picture never moves or rescales; every number is on the next pages. */}
             <div className="inst-page-pic">{p.picture}</div>
-            {calm ? <div className="inst-page-read inst-page-calm">{word}</div> : readout}
-            {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+            <div className="inst-page-line" role="status">
+              <span className={`w ${st.cls}`}>{st.word}</span>
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+            </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
             <div className="inst-page-pic inst-page-own">{ownView}</div>
@@ -497,6 +522,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
+            <PictureLine />
             <SimScenePicker />
             {p.more}
           </div>
