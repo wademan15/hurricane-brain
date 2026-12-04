@@ -1,5 +1,5 @@
 import { StateSoundList } from '../components/SoundMixer';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { sanitizeCueSettings, sanitizeHandsFree, sanitizeMediaFeedback, sanitizeVoiceGuide } from '../../cues';
 import { VIZ_SMOOTHING } from '../../viz';
@@ -271,6 +271,21 @@ function SettingsBody() {
   const setA = (key: keyof AudioSettings, v: number) => settings.updateAudio({ [key]: v } as Partial<AudioSettings>);
   const [active, setActive] = useState<string>(SECTIONS[0].id);
 
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return;
+    const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => el !== null);
+    if (!els.length) return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (hit?.target.id) setActive(hit.target.id);
+      },
+      { rootMargin: '-84px 0px -65% 0px', threshold: 0 },
+    );
+    for (const el of els) obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   const jumpTo = (id: string) => {
     setActive(id);
     const el = document.getElementById(id);
@@ -281,13 +296,15 @@ function SettingsBody() {
     <div className="settings-page">
       <PageHeader title="Settings" sub="Grouped by sound, look, devices, practice, engine and data." />
 
-      <nav className="settings-nav" aria-label="Settings sections">
-        {SECTIONS.map((s) => (
-          <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => jumpTo(s.id)}>
-            {s.label}
-          </button>
-        ))}
-      </nav>
+      <div className="settings-nav-wrap">
+        <nav className="settings-nav" aria-label="Settings sections">
+          {SECTIONS.map((s) => (
+            <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => jumpTo(s.id)}>
+              {s.label}
+            </button>
+          ))}
+        </nav>
+      </div>
 
       <SettingsSection id="set-sound" title="Sound & audio" sub="Session audio, state instruments, gentle cues, voice and fine tuning.">
         <Card>
