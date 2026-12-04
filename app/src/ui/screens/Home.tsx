@@ -93,10 +93,42 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               : muse.tone === 'bad' || muse.tone === 'warn'
                 ? muse.text
                 : HOME_COPY.rest;
-  const orbTap = () => {
-    if (ready && !st.session && busy === null) train.start(again);
-    else if (st.bluetooth && !connected && !museBusy && busy === null) void run('muse', () => controller.connectMuse());
-  };
+  // Single unified primary action shared by the orb (when shown) and the CTA button (when live data replaces the orb).
+  const primaryAction = st.session
+    ? {
+        label: 'Return',
+        sublabel: 'to session',
+        btnText: 'Return to the session',
+        disabled: false,
+        testId: 'home-return-session',
+        onClick: () => navigate('session'),
+      }
+    : connected
+      ? {
+          label: `Train ${TRAIN_STATE_BY_KEY[again].name}`,
+          sublabel: ready ? 'Tap to start' : 'Warming up',
+          btnText: `Train ${TRAIN_STATE_BY_KEY[again].name}`,
+          disabled: !ready || busy !== null,
+          testId: 'home-train-again',
+          onClick: () => train.start(again),
+        }
+      : st.rememberedMuse && !museBusy
+        ? {
+            label: 'Reconnect',
+            sublabel: st.rememberedMuse,
+            btnText: `Reconnect ${st.rememberedMuse}`,
+            disabled: !st.bluetooth || busy !== null,
+            testId: 'home-connect-orb',
+            onClick: () => void run('muse', () => controller.connectMuse({ remembered: true })),
+          }
+        : {
+            label: museBusy ? 'Connecting' : 'Connect',
+            sublabel: museBusy ? 'headset…' : 'headset',
+            btnText: museBusy ? 'Connecting' : 'Connect headset',
+            disabled: !st.bluetooth || museBusy || busy !== null,
+            testId: 'home-connect-orb',
+            onClick: () => void run('muse', () => controller.connectMuse()),
+          };
   // With data flowing and more than Calm chosen, the measurements take the orb's place, under the start button.
   const showData = !!sig && ap.readouts !== 'minimal';
   const hour = new Date().getHours();
@@ -111,29 +143,35 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         </span>
         {!st.session ? <InterruptedSessions onChange={() => { sessions.reload(); }} /> : null}
         {showData ? null : (
-          <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
-            <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
+          <div data-info="Your live orb. Tap to connect your headset or start training. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment.">
+            <Orb
+              sig={sig}
+              state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'}
+              onClick={primaryAction.onClick}
+              label={primaryAction.label}
+              sublabel={primaryAction.sublabel}
+              disabled={primaryAction.disabled}
+              testId={primaryAction.testId}
+            />
           </div>
         )}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>
-        <div className="cta">
-          {st.session ? (
-            <Button variant="primary" size="big" block onClick={() => navigate('session')}>Return to the session</Button>
-          ) : connected ? (
-            <Button variant="primary" size="big" block disabled={!ready || busy !== null} onClick={() => train.start(again)} data-testid="home-train-again">
-              <span aria-hidden="true">▶ </span>Train {TRAIN_STATE_BY_KEY[again].name}
+        {showData ? (
+          <div className="cta">
+            <Button
+              variant="primary"
+              size="big"
+              block
+              disabled={primaryAction.disabled}
+              onClick={primaryAction.onClick}
+              data-testid={primaryAction.testId}
+            >
+              {connected && !st.session ? <span aria-hidden="true">▶ </span> : null}
+              {primaryAction.btnText}
             </Button>
-          ) : st.rememberedMuse && !museBusy ? (
-            <Button variant="primary" size="big" block disabled={!st.bluetooth || busy !== null} onClick={() => run('muse', () => controller.connectMuse({ remembered: true }))}>
-              Reconnect {st.rememberedMuse}
-            </Button>
-          ) : (
-            <Button variant="primary" size="big" block disabled={!st.bluetooth || museBusy || busy !== null} onClick={() => run('muse', () => controller.connectMuse())}>
-              {museBusy ? 'Connecting' : 'Connect headset'}
-            </Button>
-          )}
-        </div>
+          </div>
+        ) : null}
         <div className="device-pills">
           <button
             type="button"

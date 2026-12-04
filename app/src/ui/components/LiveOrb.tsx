@@ -9,22 +9,26 @@ import type { OrbProps } from '../direction';
 const R = 36;
 const C = 2 * Math.PI * R;
 
-export function LiveOrb({ sig, state, onClick }: OrbProps) {
+export function LiveOrb({ sig, state, onClick, label, sublabel, disabled, testId }: OrbProps) {
   const n = sig?.sensors.length ?? 4;
   const gap = 4;
   const seg = C / n - gap;
   const phi = sig?.phi ?? 0;
   const oct = sig?.oct ?? 0;
+  const ariaLabel = label ? (sublabel ? `${label} ${sublabel}` : label) : undefined;
   return (
-    <div
-      className={`orb orb-${state} ${sig?.phiActive ? 'phi-on' : ''} ${sig?.octActive ? 'oct-on' : ''}`}
+    <button
+      type="button"
+      className={`orb orb-${state} ${sig?.phiActive ? 'phi-on' : ''} ${sig?.octActive ? 'oct-on' : ''}${label ? ' has-label' : ''}`}
       style={{ ['--o-phi' as string]: phi, ['--o-oct' as string]: oct }}
       onClick={onClick}
-      aria-hidden="true"
+      disabled={disabled}
+      aria-label={ariaLabel}
+      data-testid={testId}
     >
-      <div className="orb-halo" />
-      <div className="orb-core" />
-      <svg viewBox="0 0 100 100">
+      <div className="orb-halo" aria-hidden="true" />
+      <div className="orb-core" aria-hidden="true" />
+      <svg viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <radialGradient id="orb-glass" cx="50%" cy="30%" r="70%">
             <stop offset="0" stopColor="var(--surface-3)" stopOpacity="0.9" />
@@ -64,8 +68,14 @@ export function LiveOrb({ sig, state, onClick }: OrbProps) {
               />
             ))
           : <circle className="orb-ring" cx="50" cy="50" r={R} fill="none" strokeWidth="1.6" />}
-        <circle className="orb-point" cx="50" cy="50" r={4.2 + 1.6 * phi} />
+        <circle className="orb-point" cx="50" cy={label ? 36 : 50} r={4.2 + 1.6 * phi} />
       </svg>
-    </div>
+      {label ? (
+        <span className="orb-label">
+          <span className="orb-cta">{label}</span>
+          {sublabel ? <span className="orb-sub">{sublabel}</span> : null}
+        </span>
+      ) : null}
+    </button>
   );
 }

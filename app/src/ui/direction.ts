@@ -8,7 +8,17 @@
 import type { ComponentType } from 'react';
 import type { LiveSignal } from './state/liveSignal';
 
-export interface OrbProps { sig: LiveSignal | null; state: 'rest' | 'busy' | 'live'; onClick?: () => void }
+export interface OrbProps {
+  sig: LiveSignal | null;
+  state: 'rest' | 'busy' | 'live';
+  onClick?: () => void;
+  /** Primary action label integrated inside the orb button (e.g. "Connect", "Train Alpha"). */
+  label?: string;
+  /** Optional subtle second line under the primary label (e.g. "headset", device name). */
+  sublabel?: string;
+  disabled?: boolean;
+  testId?: string;
+}
 export interface HeadDiagramProps { usable: Record<string, boolean | undefined> }
 
 export interface HeroVisuals {
