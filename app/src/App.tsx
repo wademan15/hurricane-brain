@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { Logo } from './ui/components/Logo';
 import { Aurora } from './ui/components/Aurora';
 import { InfoModeProvider, InfoToggle } from './ui/components/InfoMode';
-import { DensityToggle } from './ui/components/Density';
 import { Button, Icon, Toast } from './ui/components/kit';
 import { useServices } from './ui/state/app';
 import { FitCheck } from './ui/screens/FitCheck';
@@ -230,7 +229,6 @@ export function App() {
         <header className="topbar" inert={covered}>
           <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
           <div className="row" style={{ gap: 8 }}>
-            <DensityToggle />
             <InfoToggle />
             <a href="#/profiles" className="who" aria-label={`Training as ${info.name}. Change person`} data-info="Who is training. Each person has their own sessions, settings and progress.">
               <span className="avatar" aria-hidden="true">{initial}</span>
@@ -265,7 +263,6 @@ export function App() {
             <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
             <InfoToggle />
           </div>
-          <div className="nav-density"><DensityToggle /></div>
           {NAV.map((n) => (
             <a key={n.to} href={`#/${n.to}`} aria-current={groupOf(section) === n ? 'page' : undefined}>
               <Icon name={n.icon} />

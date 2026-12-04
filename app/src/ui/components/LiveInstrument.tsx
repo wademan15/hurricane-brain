@@ -350,7 +350,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             ) : null}
           </div>
           <Dots sig={sig} />
-          <DensityToggle />
           <InfoToggle />
         </header>
 
