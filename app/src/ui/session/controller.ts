@@ -14,7 +14,7 @@
  */
 import { EegScope } from '../state/scope';
 import { createSimMuse, type SimMuse, type SimScene } from '../../device/sim/simMuse';
-import type { AudioEngine } from '../../audio';
+import type { AudioEngine, AudioSoundStatus } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
 import { headsetFeedbackToAudioPatch } from '../../audio/settings.ts';
@@ -900,6 +900,7 @@ export class SessionController {
 
   /** A sleep night: a session whose frames also go to the sleep adapter. */
   async startSleep(run: SleepRunHooks, opts: { soundscape?: string; fadeS?: number } = {}): Promise<void> {
+    this.primeAudio();
     const link = this.requireLive();
     await this.beginSession(link, { ...freeSessionSpec(), sessionType: 'sleep' }, this.nextSessionId(this.now(), null), 'live');
     const a = this.active;
@@ -1178,6 +1179,25 @@ export class SessionController {
       }
       if (this.link) this.syncPacer(this.link, a);
     }
+  }
+
+  /** Prime and unlock AudioContext synchronously inside a user tap gesture (before #/ready auto-start). */
+  primeAudio(): void {
+    if (!this.deps.getSettings().soundOn) return;
+    if (!this.audio) this.audio = this.deps.createAudio();
+    this.audio.prime?.();
+  }
+
+  /** Attempt to resume a browser-suspended AudioContext from a tap on the live sound-status notice. */
+  async unlockAudio(): Promise<boolean> {
+    if (!this.deps.getSettings().soundOn) return false;
+    if (!this.audio) await this.ensureAudio();
+    return (await this.audio?.unlock?.()) ?? false;
+  }
+
+  /** Live diagnostic state for why audio is playing or silent. */
+  soundStatus(): AudioSoundStatus {
+    return this.audio?.soundState?.() ?? { ctxState: 'none', loading: false, playing: [], error: null };
   }
 
   /** Called from a tap on the live screen to make sure sound is running (for example after a reload). */
@@ -1577,6 +1597,7 @@ export class SessionController {
    */
   async startReplay(bytes: Uint8Array | ParsedRecording, opts: { label: string; sessionId?: string | null; speed?: 1 | 4 | 'fast' } = { label: 'Recording' }): Promise<void> {
     if (this.active) throw new Error('Stop the session first.');
+    if ((opts.speed ?? this.deps.getSettings().replaySpeed) === 1) this.primeAudio();
     if (this.link) await this.disposeLink();
     const parsed = bytes instanceof Uint8Array ? readRecording(bytes) : bytes;
     const speed = opts.speed ?? this.deps.getSettings().replaySpeed;

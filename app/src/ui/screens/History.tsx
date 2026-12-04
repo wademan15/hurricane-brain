@@ -223,7 +223,7 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
             <dt>Alignment response speed</dt><dd>{s.settings.responseSpeed ?? 'steady'}</dd>
             <dt>Harmonics count toward octave alignment</dt><dd>{s.settings.harmonicsCount ? 'yes' : 'no'}</dd>
             <dt>Reduced motion</dt><dd>{s.settings.reducedMotion ?? 'system'}</dd>
-            <dt>Age group</dt><dd>{s.settings.ageGroup ?? 'not said'}</dd>
+            {s.settings.ageGroup ? <><dt>Age group</dt><dd>{s.settings.ageGroup}</dd></> : null}
             <dt>Visual smoothing</dt><dd>ramp {s.settings.viz.rampS} s, slow frames stale after {s.settings.viz.slowStaleS} s</dd>
             <dt>Pitch smoothing</dt><dd>{s.settings.audio.pitchTauS} s</dd>
             <dt>Loudness smoothing</dt><dd>{s.settings.audio.toneLoudnessTauS} s</dd>

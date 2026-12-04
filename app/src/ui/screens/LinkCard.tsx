@@ -88,7 +88,7 @@ export function LinkCard() {
     <Card>
       <h2 className="h-sm" data-info="The heart's slow 0.1 Hz wave against the brain's slowest waves, over the last minute, with the chance level from the same brain signal with its timing scrambled.">Brain-heart link</h2>
       <dl className="kv" data-testid="link-readout">
-        <dt>Heart from</dt>
+        <dt>Heart source</dt>
         <dd>{src}</dd>
         <dt>Mayer wave<div className="small dim">Heart rhythm near 0.1 Hz, and how much of it</div></dt>
         <dd>{f.f_lf.v === null ? notm(f.f_lf.why) : `${f.f_lf.v.toFixed(3)} Hz, ${num(f.mayer)}`}</dd>

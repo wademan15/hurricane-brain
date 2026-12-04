@@ -1,16 +1,14 @@
 /**
- * Night sounds: the app's soundscapes and sleep stories for nights without the headband.
- * Pick a sound, an optional story and a timer; everything arrives slowly and fades out slowly.
+ * Night sounds: real recorded nature loops and sleep stories for nights without the headband.
+ * Pick a recording, an optional story and a timer; everything arrives slowly and fades out slowly.
  * The player lives outside the screen, so it keeps playing while the person moves around the app.
- * A chosen listening sound, not feedback, so rule 1 does not apply (see the note in cues/night.ts).
  */
 
 import { useState, useSyncExternalStore } from 'react';
-import { SOUNDSCAPE_IDS, type SoundscapeId } from '../../audio/settings';
-import { NightPlayer } from '../../cues/night';
+import { librarySound, type LibraryId } from '../../audio/library/catalog';
+import { defaultNightSound, NightPlayer, nightSoundsList } from '../../cues/night';
 import { STORIES, storyById } from '../../cues/stories';
 import { sanitizeVoiceGuide } from '../../cues/voice';
-import { SOUNDSCAPE_LABEL } from '../components/HeadsetSoundSettings';
 import { Button, Card, Field, PageHeader, Segmented } from '../components/kit';
 import { useSettings } from '../state/app';
 
@@ -26,7 +24,7 @@ const TIMERS: { value: number; label: string }[] = [
   { value: 0, label: 'Until I stop' },
 ];
 
-const SCAPES = SOUNDSCAPE_IDS.filter((id) => id !== 'silence');
+const NATURE_SOUNDS = nightSoundsList();
 
 function clock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -35,25 +33,26 @@ function clock(ms: number): string {
 export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
   const cfg = useSettings();
   const st = useSyncExternalStore(nightPlayer.subscribe, nightPlayer.get, nightPlayer.get);
-  const [scape, setScape] = useState<SoundscapeId>(st.scape ?? 'rain');
+  const [soundId, setSoundId] = useState<LibraryId>(st.soundId ?? defaultNightSound());
   const [storyId, setStoryId] = useState<string | null>(st.storyId);
   const [minutes, setMinutes] = useState<number>(45);
   const [volume, setVolume] = useState(0.6);
   const voice = sanitizeVoiceGuide(cfg.voiceGuide);
   const story = storyById(storyId);
+  const activeSound = librarySound(st.soundId ?? soundId);
 
-  const play = (next: { scape?: SoundscapeId; storyId?: string | null; minutes?: number }) =>
+  const play = (next: { soundId?: LibraryId; storyId?: string | null; minutes?: number }) =>
     void nightPlayer.play({
-      scape: next.scape ?? scape,
+      soundId: next.soundId ?? soundId,
       storyId: next.storyId !== undefined ? next.storyId : storyId,
       minutes: (next.minutes ?? minutes) || null,
       volume,
       voice,
     });
 
-  const pickScape = (id: SoundscapeId) => {
-    setScape(id);
-    if (st.playing) play({ scape: id });
+  const pickSound = (id: LibraryId) => {
+    setSoundId(id);
+    if (st.playing) play({ soundId: id });
   };
   const pickStory = (id: string | null) => {
     setStoryId(id);
@@ -68,7 +67,7 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
     <div className="night">
       <PageHeader
         title="Night sounds"
-        sub="Rain, ocean, fire and sleep stories for nights without the headband. Everything fades in slowly and drifts away on its own."
+        sub="Recorded nature sounds and sleep stories for nights without the headband. Everything fades in slowly and drifts away on its own."
         actions={<Button size="small" variant="ghost" onClick={() => navigate('sleep')}>Sleep</Button>}
       />
 
@@ -76,12 +75,13 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
         <div className="night-now-line">
           {st.playing ? (
             <>
-              <strong>{SOUNDSCAPE_LABEL[st.scape ?? scape]}</strong>
+              <strong>{activeSound?.name ?? 'Nature recording'}</strong>
+              {st.loading ? <span className="small dim"> · loading…</span> : null}
               {st.storyId ? <span> with {storyById(st.storyId)?.title}</span> : null}
               <div className="small dim">{st.endsAt ? `Fades away at ${clock(st.endsAt)}.` : 'Plays until you stop it.'}</div>
             </>
           ) : (
-            <span className="dim">Choose a sound, then press play and put the phone down.</span>
+            <span className="dim">Choose a recording, then press play and put the phone down.</span>
           )}
         </div>
         <Field label={`Volume: ${Math.round(volume * 100)}%`}>
@@ -101,11 +101,11 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
       </Card>
 
       <Card>
-        <h2>Sound</h2>
-        <div className="night-grid" role="group" aria-label="Sound">
-          {SCAPES.map((id) => (
-            <button key={id} type="button" className="night-tile" aria-pressed={id === scape} onClick={() => pickScape(id)}>
-              {SOUNDSCAPE_LABEL[id]}
+        <h2>Recorded nature</h2>
+        <div className="night-grid" role="group" aria-label="Recorded nature">
+          {NATURE_SOUNDS.map((s) => (
+            <button key={s.id} type="button" className="night-tile" aria-pressed={s.id === soundId} onClick={() => pickSound(s.id)}>
+              {s.name}
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@ import { SynthCore } from '../../synth-core.ts';
 import { FrameBinder } from '../../bindings.ts';
 import { slowFrame } from '../../test/helpers.ts';
 import { EYE_PARAMS, LIBRARY, LIBRARY_PARAMS, isLibraryId, libraryByCategory, libraryFiles, librarySound } from '../catalog.ts';
-import { journeyMix } from '../player.ts';
+import { LibraryPlayer, journeyMix } from '../player.ts';
 import { HeadYaw, bandHz, breathSwell, eyeCalm, eyeInput, eyeMix, orbitRate } from '../eye.ts';
 import { CHORDS, LINES, MELODIES, PROGRESSIONS, chordAt, foldPitch, seeded, transposeFor, writePhrase, type ChordName } from '../phrases.ts';
 
@@ -304,5 +304,88 @@ describe('eye of the storm', () => {
     const again = new HeadYaw();
     again.push(rep([0, 0, 1], n), rep([0, 0, 30], n));
     expect(again.yaw).toBeGreaterThan(0);
+  });
+});
+
+describe('recorded sustained instruments obey AudioScheduledSourceNode lifecycle', () => {
+  function makeStrictContext() {
+    let startCalls = 0;
+    let stopCalls = 0;
+    const param = () => ({
+      value: 0,
+      setValueAtTime: () => {},
+      linearRampToValueAtTime: () => {},
+      setTargetAtTime: () => {},
+      cancelScheduledValues: () => {},
+    });
+    const node = () => ({
+      connect(dest: unknown) { return dest; },
+      disconnect() {},
+    });
+    const ctx = {
+      currentTime: 0,
+      sampleRate: 48000,
+      destination: node(),
+      createGain: () => ({ ...node(), gain: param() }),
+      createStereoPanner: () => ({ ...node(), pan: param() }),
+      createConvolver: () => ({ ...node(), buffer: null }),
+      createDynamicsCompressor: () => ({ ...node(), threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }),
+      createBuffer: (ch: number, len: number, sr: number) => {
+        const chans = Array.from({ length: ch }, () => new Float32Array(len));
+        return { duration: len / sr, sampleRate: sr, length: len, numberOfChannels: ch, getChannelData: (i: number) => chans[i] } as unknown as AudioBuffer;
+      },
+      createBufferSource: () => {
+        let started = false;
+        return {
+          ...node(),
+          buffer: null,
+          loop: false,
+          playbackRate: param(),
+          onended: null as (() => void) | null,
+          start() {
+            started = true;
+            startCalls++;
+          },
+          stop() {
+            if (!started) {
+              throw new DOMException(
+                "Failed to execute 'stop' on 'AudioScheduledSourceNode': cannot call stop without calling start first.",
+                'InvalidStateError',
+              );
+            }
+            stopCalls++;
+          },
+        };
+      },
+    };
+    return {
+      ctx: ctx as unknown as BaseAudioContext,
+      setTime: (t: number) => { ctx.currentTime = t; },
+      counts: () => ({ startCalls, stopCalls }),
+    };
+  }
+
+  it('calls start() before stop() on every sustained music instrument', async () => {
+    const sustained = LIBRARY.filter((s) => s.category === 'music' && s.kind === 'sustain');
+    expect(sustained.length).toBeGreaterThan(0);
+    const { ctx, setTime, counts } = makeStrictContext();
+    const fakeBuf = ctx.createBuffer(1, 48000 * 12, 48000);
+    const player = new LibraryPlayer(ctx, ctx.destination, {
+      baseUrl: '/sounds/',
+      loadBuffer: async () => fakeBuf,
+    });
+    for (const s of sustained) {
+      setTime(ctx.currentTime + 1);
+      player.previewSound(s.id, 6);
+      // Flush async buffer loading so voice.loaded becomes true before ticking.
+      await new Promise((r) => setTimeout(r, 0));
+      player.update({}, 160, 1, true);
+      setTime(ctx.currentTime + 0.5);
+      player.update({}, 160, 1, true);
+    }
+    const { startCalls, stopCalls } = counts();
+    expect(startCalls).toBeGreaterThan(0);
+    expect(stopCalls).toBeGreaterThan(0);
+    player.dispose();
   });
 });

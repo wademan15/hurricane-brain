@@ -21,6 +21,7 @@ export function useStarter(navigate: (to: string) => void) {
   const st = useController();
   const startNow = useCallback(
     async (p: PendingStart) => {
+      controller.primeAudio();
       pending.replace(null);
       if (p.kind === 'free') await controller.startFree({ first: p.first });
       else if (p.kind === 'mode') await controller.startMode(p.req);
@@ -32,13 +33,16 @@ export function useStarter(navigate: (to: string) => void) {
   );
   const begin = useCallback(
     async (p: PendingStart) => {
+      // Prime/unlock the AudioContext synchronously inside the user's tap gesture so mobile Chrome
+      // allows sound even if #/ready waits for headband fit and auto-starts later.
+      controller.primeAudio();
       const coach = (settings.fitCoaching || settings.fitCheck.required) && usesHeadset(p) && st.muse.state !== 'none' && !st.link?.heartOnly;
       if (coach) {
         pending.replace(p);
         navigate('ready');
       } else await startNow(p);
     },
-    [settings.fitCoaching, settings.fitCheck.required, st.muse.state, st.link?.heartOnly, pending, navigate, startNow],
+    [controller, settings.fitCoaching, settings.fitCheck.required, st.muse.state, st.link?.heartOnly, pending, navigate, startNow],
   );
   return { begin, startNow };
 }

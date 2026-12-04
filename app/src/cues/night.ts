@@ -1,25 +1,18 @@
 /**
- * Night sounds: the app's soundscapes and sleep stories for nights without the headband.
+ * Night sounds: real recorded nature loops and sleep stories for nights without the headband.
  * A timer fades everything out slowly; stories are read by the device's own voice, slower and
  * lower than speech, with long pauses between passages.
  *
  * Rule 1 (measured or null) does not apply here, by design. Night sounds is a listening player
- * the person chose for nights WITHOUT the headband (the owner asked for exactly that), not
- * feedback: nothing here stands for a measurement, nothing claims to, and no screen or tone moves
- * as if a measured value moved. It sits with the other chosen, labelled sounds (the breath guide,
- * sound previews). It still keeps the other rules: deterministic (seeded noise, fixed story text),
- * gentle (slow fades only, under the shared master volume and ceiling), and no entrainment
- * (broadband noise beds, no beats or pulses). The moment a headband session starts, feedback
- * sounds take over and follow rule 1 as usual.
+ * the person chose for nights WITHOUT the headband, not feedback: nothing here stands for a
+ * measurement. It uses only real recorded audio from the sound library (no synthesized drones or
+ * noise beds), gentle slow fades under the shared master volume and ceiling, and browser TTS.
  */
 
-import type { SoundscapeId } from '../audio/settings';
+import { libraryByCategory, librarySound, type LibraryId, type NatureSound } from '../audio/library/catalog';
 import { resumeSideBus, sideBus } from '../audio/side-bus';
-import workletUrl from './night-worklet.ts?worker&url';
 import { STORIES, type Story } from './stories';
 import { DEFAULT_VOICE_GUIDE, pickVoice, type VoiceGuideSettings } from './voice';
-
-const NIGHT_PROCESSOR = 'cohereah-night';
 
 export const NIGHT_PARAMS = {
   fadeInS: 8,
@@ -30,13 +23,24 @@ export const NIGHT_PARAMS = {
   storyPitchScale: 0.95,
   /** Pause between story passages, s. */
   passagePauseS: 3.5,
-  /** Soundscape level while a story is being read, relative to the chosen level. */
+  /** Sound level while a story is being read, relative to the chosen level. */
   underStory: 0.55,
 } as const;
 
+/** All real recorded nature sounds available for Night sounds. */
+export function nightSoundsList(): NatureSound[] {
+  return libraryByCategory('nature') as NatureSound[];
+}
+
+export function defaultNightSound(): LibraryId {
+  const list = nightSoundsList();
+  return (list.find((s) => s.id === 'nature-light-rain') ?? list.find((s) => s.id === 'nature-rain') ?? list[0])?.id ?? 'nature-rain';
+}
+
 export interface NightState {
   playing: boolean;
-  scape: SoundscapeId | null;
+  soundId: LibraryId | null;
+  loading: boolean;
   storyId: string | null;
   /** Index of the passage being read, or null. */
   passage: number | null;
@@ -44,15 +48,22 @@ export interface NightState {
   endsAt: number | null;
 }
 
-const moduleLoaded = new WeakSet<BaseAudioContext>();
+function soundsBase(): string {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return `${base}sounds/`;
+}
 
 export class NightPlayer {
   private ctx: AudioContext | null = null;
-  private node: AudioWorkletNode | null = null;
+  private gain: GainNode | null = null;
+  private src: AudioBufferSourceNode | null = null;
+  private fading = new Set<AudioBufferSourceNode>();
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private playToken = 0;
   private volume = 0.6;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private storyToken = 0;
-  private state: NightState = { playing: false, scape: null, storyId: null, passage: null, endsAt: null };
+  private state: NightState = { playing: false, soundId: null, loading: false, storyId: null, passage: null, endsAt: null };
   private listeners = new Set<() => void>();
 
   get = (): NightState => this.state;
@@ -67,37 +78,76 @@ export class NightPlayer {
     for (const l of [...this.listeners]) l();
   }
 
-  private async ensure(): Promise<AudioWorkletNode | null> {
-    if (this.node) return this.node;
-    // Through the shared bus, so the person's master volume and ceiling apply.
+  private ensureBus(): { ctx: AudioContext; gain: GainNode } | null {
     const bus = sideBus();
     if (!bus) return null;
-    const ctx = bus.ctx;
-    if (!moduleLoaded.has(ctx)) {
-      await ctx.audioWorklet.addModule(workletUrl);
-      moduleLoaded.add(ctx);
+    if (this.ctx !== bus.ctx || !this.gain) {
+      this.ctx = bus.ctx;
+      const g = bus.ctx.createGain();
+      g.gain.value = 0;
+      g.connect(bus.input);
+      this.gain = g;
     }
-    const node = new AudioWorkletNode(ctx, NIGHT_PROCESSOR, { numberOfInputs: 0, outputChannelCount: [2] });
-    node.connect(bus.input);
-    this.ctx = ctx;
-    this.node = node;
-    return node;
+    return { ctx: this.ctx, gain: this.gain };
+  }
+
+  private loadBuffer(ctx: AudioContext, file: string): Promise<AudioBuffer | null> {
+    const hit = this.buffers.get(file);
+    if (hit) return hit;
+    const p = fetch(`${soundsBase()}${file}`)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((ab) => (ab ? ctx.decodeAudioData(ab) : null))
+      .catch(() => null);
+    this.buffers.set(file, p);
+    return p;
   }
 
   private level(): number {
     return this.volume * (this.state.passage !== null ? NIGHT_PARAMS.underStory : 1);
   }
 
-  /** Start (or change) the soundscape, optionally with a story and a timer in minutes (null: until stopped). */
-  async play(opts: { scape: SoundscapeId; volume: number; minutes: number | null; storyId: string | null; voice?: VoiceGuideSettings }): Promise<void> {
-    const node = await this.ensure();
-    if (!node || !this.ctx) return;
+  private rampGain(target: number, overS: number): void {
+    if (!this.ctx || !this.gain) return;
+    const now = this.ctx.currentTime;
+    this.gain.gain.cancelScheduledValues(now);
+    this.gain.gain.setValueAtTime(this.gain.gain.value, now);
+    if (overS <= 0) this.gain.gain.setValueAtTime(target, now);
+    else this.gain.gain.linearRampToValueAtTime(target, now + overS);
+  }
+
+  private stopSource(): void {
+    for (const s of this.fading) {
+      try {
+        s.stop();
+        s.disconnect();
+      } catch {
+        // already stopped
+      }
+    }
+    this.fading.clear();
+    if (!this.src) return;
+    try {
+      this.src.stop();
+      this.src.disconnect();
+    } catch {
+      // already stopped
+    }
+    this.src = null;
+  }
+
+  /** Start (or change) the recorded nature loop, optionally with a story and a timer in minutes (null: until stopped). */
+  async play(opts: { soundId: LibraryId; volume: number; minutes: number | null; storyId: string | null; voice?: VoiceGuideSettings }): Promise<void> {
+    const entry = librarySound(opts.soundId);
+    if (!entry || entry.category !== 'nature') return;
+    const bus = this.ensureBus();
+    if (!bus) return;
     await resumeSideBus();
     this.volume = Math.min(1, Math.max(0, opts.volume));
-    if (opts.scape !== this.state.scape) node.port.postMessage({ type: 'scape', id: opts.scape, seed: 20261201 });
     const wasPlaying = this.state.playing;
-    this.set({ playing: true, scape: opts.scape });
-    node.port.postMessage({ type: 'level', level: this.level(), overS: wasPlaying ? 2 : NIGHT_PARAMS.fadeInS });
+    const changed = opts.soundId !== this.state.soundId || !this.src;
+    const token = ++this.playToken;
+    this.set({ playing: true, soundId: opts.soundId, loading: changed });
+
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     if (opts.minutes !== null) {
@@ -105,6 +155,27 @@ export class NightPlayer {
       this.timer = setTimeout(() => void this.stop(NIGHT_PARAMS.fadeOutS), ms);
       this.set({ endsAt: Date.now() + ms });
     } else this.set({ endsAt: null });
+
+    if (changed) {
+      const buf = await this.loadBuffer(bus.ctx, entry.file);
+      if (token !== this.playToken || !this.state.playing) return;
+      this.stopSource();
+      if (buf) {
+        const src = bus.ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(bus.gain);
+        src.start(bus.ctx.currentTime);
+        this.src = src;
+        this.rampGain(this.level(), wasPlaying ? 2 : NIGHT_PARAMS.fadeInS);
+        this.set({ loading: false });
+      } else {
+        this.set({ playing: false, loading: false });
+      }
+    } else {
+      this.rampGain(this.level(), 1.5);
+    }
+
     if (opts.storyId !== this.state.storyId || !wasPlaying) {
       const story = STORIES.find((s) => s.id === opts.storyId) ?? null;
       void this.tell(story, opts.voice ?? DEFAULT_VOICE_GUIDE);
@@ -113,7 +184,7 @@ export class NightPlayer {
 
   setVolume(v: number): void {
     this.volume = Math.min(1, Math.max(0, v));
-    this.node?.port.postMessage({ type: 'level', level: this.level(), overS: 1.5 });
+    this.rampGain(this.level(), 1.5);
   }
 
   private async tell(story: Story | null, voice: VoiceGuideSettings): Promise<void> {
@@ -125,34 +196,38 @@ export class NightPlayer {
     for (let i = 0; i < story.passages.length; i++) {
       if (token !== this.storyToken || !this.state.playing) return;
       this.set({ passage: i });
-      this.node?.port.postMessage({ type: 'level', level: this.level(), overS: 4 });
+      this.rampGain(this.level(), 4);
       await speak(story.passages[i], voice);
       await new Promise((r) => setTimeout(r, NIGHT_PARAMS.passagePauseS * 1000));
     }
     if (token !== this.storyToken) return;
     this.set({ passage: null });
-    this.node?.port.postMessage({ type: 'level', level: this.level(), overS: 10 });
+    this.rampGain(this.level(), 10);
   }
 
-  /** Fade out over `overS` seconds, then release the audio. */
+  /** Fade out over `overS` seconds, then stop the loop. */
   async stop(overS = 6): Promise<void> {
+    this.playToken++;
     this.storyToken++;
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const ctx = this.ctx;
-    const node = this.node;
-    this.set({ playing: false, passage: null, endsAt: null, storyId: null });
-    if (!ctx || !node) return;
-    node.port.postMessage({ type: 'level', level: 0, overS });
-    this.ctx = null;
-    this.node = null;
-    this.state = { ...this.state, scape: null };
+    this.set({ playing: false, loading: false, passage: null, endsAt: null, storyId: null });
+    if (!this.src || !this.ctx) return;
+    this.rampGain(0, overS);
+    const oldSrc = this.src;
+    this.src = null;
+    this.fading.add(oldSrc);
     setTimeout(() => {
-      // The shared context stays open for the other sounds; only this player's node is released.
-      node.port.postMessage({ type: 'level', level: 0, overS: 0 });
-      node.disconnect();
-    }, overS * 1000 + 500);
+      if (!this.fading.has(oldSrc)) return;
+      this.fading.delete(oldSrc);
+      try {
+        oldSrc.stop();
+        oldSrc.disconnect();
+      } catch {
+        // already stopped
+      }
+    }, overS * 1000 + 300);
   }
 }
 

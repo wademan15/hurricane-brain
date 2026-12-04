@@ -206,14 +206,14 @@ function CreateAnchor({ profile }: { profile: UserProfile }) {
     }
   };
   const create = async () => {
-    if (picked === null || !sig) return;
+    if (picked === null) return;
     const synth = cands[picked];
     const now = new Date();
     const anchor = createAnchor({
       id: `a_${now.toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)}`,
       name: name.trim() || `${emotionLabel(state)} anchor`,
       state,
-      signatureId: sig.id,
+      signatureId: sig?.id ?? `state:${state}`,
       createdAt: now.toISOString(),
       synth: synth as unknown as SynthParams,
       control: { id: `c_${now.getTime().toString(36)}`, synth: neutralControlFor(synth) as unknown as SynthParams },
@@ -233,8 +233,8 @@ function CreateAnchor({ profile }: { profile: UserProfile }) {
         </select>
       </Field>
       {!elig.eligible ? (
-        <Note tone="warn">
-          An anchor can be created only for a feeling with a reliable signature that you reach in most recent sessions:
+        <Note>
+          Tip: anchors pair best once a signature is learned across recent sessions, though you can create one now:
           <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{elig.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </Note>
       ) : null}
@@ -253,7 +253,7 @@ function CreateAnchor({ profile }: { profile: UserProfile }) {
       <p className="small dim">Use headphones. {st.session ? 'A session is running: listening here would mix with its sound.' : ''}</p>
       <Field label="Name"><input type="text" value={name} placeholder={`${emotionLabel(state)} anchor`} onChange={(e) => setName(e.target.value)} /></Field>
       <div className="row">
-        <Button variant="primary" disabled={!elig.eligible || picked === null || !!st.session} onClick={() => void create()}>Create anchor</Button>
+        <Button variant="primary" disabled={picked === null || !!st.session} onClick={() => void create()}>Create anchor</Button>
         <Button variant="ghost" onClick={() => controller.getAudio().stopAnchor()}>Stop sound</Button>
         <Button variant="ghost" onClick={() => { setRefresh((r) => r + 1); setPicked(null); }}>Different candidates</Button>
       </div>

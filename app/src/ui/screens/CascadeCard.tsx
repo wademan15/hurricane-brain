@@ -115,7 +115,7 @@ export function CascadeCard() {
         <dd data-testid="cascade-octave">{chainLine(c.octave)}</dd>
         <dt>Your golden ladder<div className="small dim">Steps of the golden ratio from your alpha peak</div></dt>
         <dd>{iaf && iaf.score.v !== null && iaf.f0.v !== null ? `${iaf.f0.v.toFixed(2)} Hz: ${iaf.score.v.toFixed(2)}, chance ${num(iaf.chance)}` : notm(iaf?.score.why ?? c.why)}</dd>
-        <dt>Strongest spacing, our version<div className="small dim">Log-scale 2nd-order spectrum (ours, not FlameInMind's)</div></dt>
+        <dt>Strongest harmonic spacing<div className="small dim">Log-scale 2nd-order spectrum</div></dt>
         <dd>{c.cepstrum_primary.value.v === null ? notm(c.cepstrum_primary.value.why) : `${c.cepstrum_primary.value.v.toFixed(2)} at ${c.cepstrum_primary.q.toFixed(2)}, chance ${num(c.cepstrum_primary.chance)}`}</dd>
         <dt>Muscle gate</dt>
         <dd>{num(c.emg_gate)}</dd>

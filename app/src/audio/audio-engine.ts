@@ -69,6 +69,13 @@ export interface AudioDebug {
   recordingKeyHz: number | null;
 }
 
+export interface AudioSoundStatus {
+  ctxState: AudioContextState | 'none';
+  loading: boolean;
+  playing: string[];
+  error: string | null;
+}
+
 export interface AudioEngineOptions {
   settings?: AudioSettingsPatch;
   /** For tests: supply a context factory. */
@@ -100,6 +107,8 @@ export class AudioEngine {
   private reinforcePrefer: ReinforceState | null = null;
   private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
   private reinforceHold = false;
+  private unlockCleanup: (() => void) | null = null;
+  private startError: string | null = null;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -131,20 +140,100 @@ export class AudioEngine {
   }
 
   /**
+   * Synchronously create and resume the AudioContext inside a user tap gesture (for example,
+   * tapping a Train tile before #/ready waits for headband fit and auto-starts outside a gesture).
+   */
+  prime(): void {
+    try {
+      const ctx = this.ctx ?? this.createContext();
+      this.ctx = ctx;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      this.watchUnlock();
+    } catch (err) {
+      this.startError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  /** Attempt to resume a suspended AudioContext (call from a tap on the live sound-status banner). */
+  async unlock(): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      try {
+        await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1200))]);
+      } catch {
+        // Browser still requires another user gesture.
+      }
+    }
+    return ctx.state === 'running';
+  }
+
+  /** Live diagnostic status for why audio is playing or silent. */
+  soundState(): AudioSoundStatus {
+    const ctxState: AudioContextState | 'none' = this.ctx ? this.ctx.state : 'none';
+    const voices = this.library?.debug() ?? [];
+    const loading = voices.some((v) => v.state !== 'preview' && v.held && !v.loaded);
+    const playing = voices.filter((v) => v.state !== 'preview' && v.held && v.loaded && v.level > 0.01).map((v) => v.sound);
+    return { ctxState, loading, playing, error: this.startError };
+  }
+
+  /** Retry ctx.resume() on any tap, key press, or tab return while a session is active. */
+  private watchUnlock(): void {
+    if (this.unlockCleanup || typeof window === 'undefined') return;
+    const kick = () => {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      if (ctx.state === 'running') {
+        this.unwatchUnlock();
+        return;
+      }
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    };
+    const onVis = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') kick();
+    };
+    window.addEventListener('pointerdown', kick, { passive: true });
+    window.addEventListener('keydown', kick, { passive: true });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    this.unlockCleanup = () => {
+      window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('keydown', kick);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
+  }
+
+  private unwatchUnlock(): void {
+    this.unlockCleanup?.();
+    this.unlockCleanup = null;
+  }
+
+  /**
    * Create the context and worklet. Call from a click or key handler (autoplay policy).
    * Each call begins a new session (reset()); the context is created only once.
    */
   start(opts: { fadeS?: number } = {}): Promise<void> {
     this.reset();
     if (this.node) {
+      if (this.ctx?.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+        this.watchUnlock();
+      }
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
       return Promise.resolve();
     }
     if (this.starting) return this.starting;
     const p = (async () => {
+      this.startError = null;
       const ctx = this.ctx ?? this.createContext();
       this.ctx = ctx;
-      if (ctx.state === 'suspended') await ctx.resume();
+      if (ctx.state === 'suspended') {
+        // Never hang indefinitely if started outside a user gesture (e.g. #/ready auto-start on mobile Chrome):
+        // race resume() briefly so worklet + library still wire up, and watchUnlock() wakes it on the next tap.
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
+        if (ctx.state === 'suspended') this.watchUnlock();
+      }
       await ctx.audioWorklet.addModule(workletUrl);
       const processorOptions: WorkletOptions = { settings: stripReadonly(this.settings), statusEveryS: 0.1 };
       const node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
@@ -173,6 +262,9 @@ export class AudioEngine {
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
     })();
+    p.catch((err) => {
+      this.startError = err instanceof Error ? err.message : String(err);
+    });
     this.starting = p;
     const clear = () => {
       this.starting = null;
@@ -439,6 +531,7 @@ export class AudioEngine {
 
   /** Fade everything, then close the context. */
   async stop(): Promise<void> {
+    this.unwatchUnlock();
     const node = this.node;
     const ctx = this.ctx;
     this.binder.reset();

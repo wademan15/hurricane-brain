@@ -2,49 +2,12 @@
  * Settings, Appearance (docs/design/theming.md). Everything here is stored for the active person
  * and travels with their profile export. None of it changes a measurement.
  */
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { Appearance } from '../../storage';
 import { useAppearance, useProfile, useServices } from '../state/app';
 import { LOOKS } from '../looks';
 import { DENSITY } from './Density';
 import { Button, Card, Field, Segmented } from './kit';
-
-/** People who have passed the grown-up gate in this tab (in memory only: a reload locks again). */
-const unlocked = new Set<string>();
-export const isUnlocked = (id: string | undefined): boolean => !id || unlocked.has(id);
-
-/** The grown-up lock is an arithmetic gate: add two numbers. A hold-to-unlock would pass for a determined child. */
-export function GrownUpGate({ userId, onPass }: { userId: string; onPass: () => void }) {
-  const [[a, b]] = useState(() => {
-    const r = crypto.getRandomValues(new Uint8Array(2));
-    return [6 + (r[0] % 7), 6 + (r[1] % 7)] as const;
-  });
-  const [v, setV] = useState('');
-  const [bad, setBad] = useState(false);
-  return (
-    <Card>
-      <h2 data-info="Settings are locked for this profile. To open them, add these two numbers.">Grown-ups only</h2>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (Number(v) === a + b) {
-            unlocked.add(userId);
-            onPass();
-          } else {
-            setBad(true);
-            setV('');
-          }
-        }}
-      >
-        <Field label={`What is ${a} + ${b}?`}>
-          <input type="text" inputMode="numeric" autoComplete="off" value={v} aria-invalid={bad} onChange={(e) => { setBad(false); setV(e.target.value); }} />
-        </Field>
-        {bad ? <p className="err" role="alert">Not quite. Try again.</p> : null}
-        <button type="submit" className="btn primary">Unlock settings</button>
-      </form>
-    </Card>
-  );
-}
 
 export function AppearanceSettings() {
   const { profile: store, controller } = useServices();
@@ -81,13 +44,15 @@ export function AppearanceSettings() {
       </div>
 
       {ap.look === 'still-water' ? (
-        <Field label="Light or dark" group>
-          <Segmented label="Light or dark" value={ap.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
-        </Field>
+        <>
+          <Field label="Light or dark" group>
+            <Segmented label="Light or dark" value={ap.mode} onChange={(v) => set({ mode: v })} options={[{ value: 'system', label: 'Follow device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+          </Field>
+          <Field label="Session screen" hint="Sessions are often used in a dim room, so Still Water keeps the session screen dark unless you choose otherwise." group>
+            <Segmented label="Session screen" value={ap.session} onChange={(v) => set({ session: v })} options={[{ value: 'dark', label: 'Always dark' }, { value: 'match', label: 'Match my mode' }, { value: 'candle', label: 'Candlelight' }]} />
+          </Field>
+        </>
       ) : null}
-      <Field label="Session screen" hint="Sessions are often used with eyes closed or in a dim room, so the session screen stays dark unless you choose otherwise." group>
-        <Segmented label="Session screen" value={ap.session} onChange={(v) => set({ session: v })} options={[{ value: 'dark', label: 'Always dark' }, { value: 'match', label: 'Match my mode' }, { value: 'candle', label: 'Candlelight' }]} />
-      </Field>
       <Field label="Readouts" hint="Minimal: the picture and one line with golden ratio, octave and chance. Standard: the usual panel. Full instrument: every panel. Independent of the theme." group>
         <Segmented label="Readouts" value={ap.readouts} onChange={(v) => set({ readouts: v })} options={DENSITY.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>

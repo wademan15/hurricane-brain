@@ -17,7 +17,7 @@
  * and contact. Nothing is drawn over the picture.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormForced, setStormForced, stormPicture, subscribeStormForced, subscribeStormPicture, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -141,13 +141,24 @@ const PHONE_Q = '(max-width: 899px)';
 /** Which picture this device is showing, in plain words: the storm model or the older drawn spiral, and why. */
 function PictureLine() {
   const pic = useSyncExternalStore(subscribeStormPicture, stormPicture, () => null);
+  const forced = useSyncExternalStore(subscribeStormForced, stormForced, () => false);
   if (!pic) return null;
   const chip = pic.chip ? ` Graphics: ${pic.chip}.` : '';
   const text =
     pic.running === 'model'
       ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
       : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
-  return <p className="small dim picture-line" data-testid="picture-line" data-running={pic.running}>{text}</p>;
+  const hardwareBlock = pic.reason === 'no WebGL 2' || pic.reason === 'no float colour buffer';
+  return (
+    <div className="picture-line" data-testid="picture-line" data-running={pic.running}>
+      <p className="small dim">{text}</p>
+      {pic.running === 'fallback' && !hardwareBlock ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(true)}>Run the storm model anyway</button>
+      ) : forced ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(false)}>Let the app choose again</button>
+      ) : null}
+    </div>
+  );
 }
 
 const phoneSub = (cb: () => void) => {
@@ -166,7 +177,26 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
   const [moreOpen, setMoreOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
+  const [soundStat, setSoundStat] = useState(() => controller.soundStatus());
   const session = useController().session;
+  useEffect(() => {
+    if (p.soundOn === null) return;
+    const read = () => setSoundStat(controller.soundStatus());
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [controller, p.soundOn]);
+  const audioPaused = p.soundOn === true && soundStat.ctxState === 'suspended';
+  const soundNote =
+    p.soundOn === null ? null
+      : p.soundOn === false ? 'Sound off'
+      : audioPaused ? 'Sound paused by browser'
+      : soundStat.error ? `Sound unavailable`
+      : soundStat.loading ? 'Loading sound…'
+      : soundStat.playing.length > 0 ? null
+      : p.target && !p.target.holding
+        ? (p.target.measured ? `Waiting for steady ${p.target.name.toLowerCase()} at ear sensors` : 'Waiting for clean signal at ear sensors')
+        : null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
@@ -277,10 +307,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
             <PictureLine />
             <SimScenePicker />
-            <div className="inst-more-looks">
-              <div className="deck-h">Vortex look</div>
-              <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
-            </div>
             {p.more}
             <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
@@ -329,6 +355,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         </header>
 
         <div className="inst-alerts">
+          {audioPaused ? (
+            <div className="inst-lost" role="status" data-testid="sound-unlock-banner">
+              <span>Sound is paused by the browser.</span>
+              <button type="button" className="btn small primary" onClick={() => void controller.unlockAudio().then(() => setSoundStat(controller.soundStatus()))}>Tap to enable sound</button>
+            </div>
+          ) : null}
           {p.lostS >= LOST_AFTER_S ? (
             <div className="inst-lost" role="status">
               <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
@@ -384,7 +416,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
@@ -440,6 +472,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       </header>
 
       <div className="inst-alerts">
+        {audioPaused ? (
+          <div className="inst-lost" role="status" data-testid="sound-unlock-banner">
+            <span>Sound is paused by the browser.</span>
+            <button type="button" className="btn small primary" onClick={() => void controller.unlockAudio().then(() => setSoundStat(controller.soundStatus()))}>Tap to enable sound</button>
+          </div>
+        ) : null}
         {p.lostS >= LOST_AFTER_S ? (
           <div className="inst-lost" role="status">
             <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
@@ -501,6 +539,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           </button>
         ) : null}
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
+        {soundNote ? <p className="inst-sound-status" data-testid="sound-status" role="status">{soundNote}</p> : null}
       </footer>
 
       {mixOpen ? (

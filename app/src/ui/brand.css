@@ -500,7 +500,7 @@ details > summary:hover { color: var(--accent); }
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "top" "alerts" "spec" "state" "chains" "waves" "low" "bot";
   grid-template-rows: auto auto minmax(190px, 38%) auto auto minmax(80px, 1fr) auto auto;
-  background: var(--look-backdrop, var(--bg)); color: var(--text); max-width: 1100px; margin: 0 auto;
+  background: var(--look-backdrop, var(--bg)); color: var(--text); width: 100%; max-width: 1100px; margin: 0 auto;
   /* the spectrum, the dial, the spectrogram and the storm all draw from the look's tokens */
   --hb-bg: color-mix(in srgb, var(--bg) 70%, var(--surface)); }
 .instrument[data-layout='dial'][data-view='full'] { grid-template-rows: auto auto minmax(210px, 38%) auto auto minmax(90px, 1fr) auto auto; }
@@ -767,13 +767,23 @@ details > summary:hover { color: var(--accent); }
 .mix-sound { font: inherit; font-size: 0.88rem; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .mix-sound[aria-expanded='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mix-pick { display: grid; gap: 8px; padding: 4px 0 8px; }
-.mix-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; grid-auto-rows: min-content; max-height: 256px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
-.mix-opt { font: inherit; text-align: left; display: grid; gap: 2px; align-content: center; min-height: 56px; min-width: 0; padding: 8px 12px; border: 0; border-radius: var(--radius-md, 14px); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; transition: box-shadow 200ms ease, background 200ms ease; }
+.mix-opts { display: grid; grid-template-columns: 1fr; gap: 6px; grid-auto-rows: min-content; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.mix-opt { font: inherit; text-align: left; display: grid; gap: 2px; align-content: center; min-height: 48px; min-width: 0; padding: 8px 12px; border: 0; border-radius: var(--radius-md, 14px); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; transition: box-shadow 200ms ease, background 200ms ease; }
 .mix-opt span { font-size: 0.92rem; }
 .mix-opt small { font-size: 0.74rem; color: var(--dim); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mix-opt:active { transform: scale(0.98); }
 .mix-opt[aria-checked='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--glass-2)); }
-.mix-opt.heard span::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.mix-opt-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 6px; border-radius: var(--radius-md, 14px); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); transition: box-shadow 200ms ease, background 200ms ease; overflow: hidden; }
+.mix-opt-row.selected { box-shadow: inset 0 0 0 1.5px var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--glass-2)); }
+.mix-opt-pick { font: inherit; text-align: left; display: grid; gap: 2px; align-content: center; min-height: 48px; min-width: 0; padding: 8px 12px; border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.mix-opt-pick span { font-size: 0.92rem; }
+.mix-opt-pick small { font-size: 0.74rem; color: var(--dim); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mix-opt-play { font: inherit; font-size: 0.8rem; font-weight: 600; min-width: 68px; min-height: 44px; padding: 0 12px; border: 0; border-left: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--surface) 45%, transparent); color: var(--text); cursor: pointer; white-space: nowrap; }
+.mix-opt-play.playing { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); color: var(--accent); }
+.mix-unlock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--glass-edge)); font-size: 0.88rem; }
+.inst-sound-note { flex: 1 1 auto; min-width: 0; text-align: right; font-size: 0.78rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.instrument:not(.inst-phone) .inst-bot { flex-wrap: wrap; }
+.inst-sound-status { flex: 1 0 100%; font-size: 0.78rem; color: var(--dim); margin: 0; text-align: center; }
 .mix-led { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ch); transition: background 600ms ease, box-shadow 600ms ease; }
 .mix-led.none { visibility: hidden; }
 .mix-ch.holding .mix-led { background: var(--ch); box-shadow: 0 0 12px 1px color-mix(in srgb, var(--ch) 70%, transparent); }
@@ -918,7 +928,7 @@ input.mix-level:disabled { opacity: 0.4; }
 .train-list > div, .train-list > .train-row, .train-list .train-row { width: 100%; }
 /* phone: nothing on the live screen changes height while a session runs, so the picture is one fixed size.
    The small viewport height does not change when the browser's address bar slides away. */
-.instrument.inst-phone { height: 100svh; position: relative; }
+.instrument.inst-phone { width: 100%; max-width: 100%; height: 100svh; position: relative; }
 .inst-phone > .inst-top { height: 48px; min-height: 48px; overflow: hidden; }
 .inst-phone > .inst-top .inst-title { position: relative; min-width: 0; }
 .inst-phone > .inst-top .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

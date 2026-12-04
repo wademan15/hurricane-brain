@@ -473,6 +473,7 @@ class MusicVoice implements Voice {
     src.playbackRate.value = rate;
     const g = ctx.createGain();
     const level = ev.gain * s.gain;
+    let stopAt: number | null = null;
     if (s.kind === 'sustain') {
       const att = ev.att ?? 1.2;
       const rel = ev.rel ?? 2;
@@ -483,7 +484,7 @@ class MusicVoice implements Voice {
       g.gain.setValueAtTime(level, at + dur);
       g.gain.linearRampToValueAtTime(level * 0.3, at + dur + rel * 0.5);
       g.gain.linearRampToValueAtTime(0, at + dur + rel);
-      src.stop(at + dur + rel + 0.05);
+      stopAt = at + dur + rel + 0.05;
     } else {
       g.gain.value = level;
     }
@@ -496,6 +497,7 @@ class MusicVoice implements Voice {
       pan.disconnect();
     };
     src.start(at);
+    if (stopAt !== null) src.stop(stopAt);
   }
   shutdown(): void {
     for (const s of this.live) {

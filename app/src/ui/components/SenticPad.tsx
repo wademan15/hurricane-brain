@@ -18,7 +18,6 @@ export interface PadProps {
   cueAt: number | null;
   /** Fidelity of the last press 0..1, shown as a soft ring. */
   lastScore: number | null;
-  kid: boolean;
   label: string;
   onPressStart: () => void;
   onPressMove: (v: number) => void;
@@ -79,7 +78,7 @@ export function SenticPad(props: PadProps) {
         const y = yb - v * yh;
         if (i) g.lineTo(x, y); else g.moveTo(x, y);
       });
-      g.lineWidth = p.kid ? 14 : 10;
+      g.lineWidth = 10;
       g.lineCap = 'round';
       g.lineJoin = 'round';
       g.strokeStyle = `hsla(${hue}, 40%, 62%, 0.22)`;
@@ -108,7 +107,7 @@ export function SenticPad(props: PadProps) {
     // Glow: size is the measured press depth right now.
     const depth = live.current && tr.length ? tr[tr.length - 1].v : 0;
     if (depth > 0) {
-      const r = (p.kid ? 60 : 40) + depth * Math.min(w, h) * 0.3;
+      const r = 40 + depth * Math.min(w, h) * 0.3;
       const grd = g.createRadialGradient(w / 2, h * 0.42, 0, w / 2, h * 0.42, r);
       grd.addColorStop(0, `hsla(${hue}, 70%, 72%, 0.55)`);
       grd.addColorStop(1, `hsla(${hue}, 70%, 50%, 0)`);
@@ -120,7 +119,7 @@ export function SenticPad(props: PadProps) {
 
     // Last press: a ring filled by its fidelity.
     if (p.lastScore !== null && !live.current && alpha > 0) {
-      const r = p.kid ? 54 : 36;
+      const r = 36;
       g.beginPath();
       g.arc(w / 2, h * 0.42, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.lastScore);
       g.lineWidth = 4;
@@ -167,7 +166,7 @@ export function SenticPad(props: PadProps) {
       className="sentic-pad"
       role="img"
       aria-label={props.label}
-      style={{ width: '100%', height: props.kid ? '60vh' : '52vh', touchAction: 'none', borderRadius: 'var(--radius-lg)', background: 'var(--surface)', display: 'block', cursor: 'pointer' }}
+      style={{ width: '100%', height: '52vh', touchAction: 'none', borderRadius: 'var(--radius-lg)', background: 'var(--surface)', display: 'block', cursor: 'pointer' }}
       onPointerDown={(e) => {
         if (live.current) return;
         e.currentTarget.setPointerCapture(e.pointerId);

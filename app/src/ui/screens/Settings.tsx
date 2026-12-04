@@ -1,6 +1,3 @@
-import { AudioEngine } from '../../audio/audio-engine';
-import { librarySound } from '../../audio/library/catalog';
-import type { StateSoundId } from '../../audio/settings';
 import { StateSoundList } from '../components/SoundMixer';
 import { useRef, useState } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
@@ -8,16 +5,14 @@ import { VIZ_SMOOTHING } from '../../viz';
 import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } from '../components/kit';
 import { HEADPHONES, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
-import { AppearanceSettings, GrownUpGate, isUnlocked } from '../components/AppearanceSettings';
+import { AppearanceSettings } from '../components/AppearanceSettings';
 import { HeartSettings } from '../components/HeartSettings';
-import { HeadsetSoundSettings } from '../components/HeadsetSoundSettings';
 import { HeadsetLogPanel } from '../components/HeadsetLog';
-import { SoundCharacterPicker } from '../components/SoundCharacterPicker';
 import { CueSoundSettings, HandsFreeSettingsView, MediaFeedbackSettingsView, ReminderSettings, VoiceGuideSettingsView } from '../components/CueSettings';
 import { fmtBytes } from '../measured';
 import { CalibrationMindSettings } from '../components/MindSettings';
 import { APP_VERSION } from '../session/controller';
-import { useAppearance, useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
+import { useAsync, useController, useProfile, useServices, useSettings } from '../state/app';
 
 interface Slider {
   key: keyof AudioSettings;
@@ -42,28 +37,11 @@ const SMOOTHING: Slider[] = [
 ];
 const LEVELS: Slider[] = [
   { key: 'masterDb', label: 'Master volume', min: -60, max: 6, step: 1, unit: 'dB' },
-  { key: 'ceilingDb', label: 'Loudest the sound can ever get', min: -40, max: -1, step: 1, unit: 'dBFS', help: 'A hard ceiling. Nothing exceeds it.' },
-  { key: 'rolloffStartHz', label: 'Gentle roll-off starts at', min: 200, max: 2000, step: 50, unit: 'Hz' },
-  { key: 'maxVoices', label: 'Most tones at once', min: 1, max: 8, step: 1, unit: '' },
-  { key: 'heartLatencyS', label: 'Heartbeat delay', min: 0, max: 2, step: 0.05, unit: 's', help: 'A beat is played this long after it is detected. Raise it if beats are being dropped.' },
-];
-const BLOOMS: { k: 'phi' | 'octave' | 'both'; label: string; help: string }[] = [
-  { k: 'phi', label: 'Golden ratio state', help: 'A soft doubling of each cascade member when the golden ratio state holds.' },
-  { k: 'octave', label: 'Octave state', help: 'Hollow upper octaves on each member when the octave state holds. It sounds different on purpose.' },
-  { k: 'both', label: 'Both at once', help: 'A slower gathering sound while both states hold together.' },
 ];
 const SPEEDS: { value: ResponseSpeed; label: string; cost: string }[] = [
   { value: 'quicker', label: 'Quicker (15 s)', cost: 'Follows changes sooner, but each reading is less certain: the uncertainty is wider, more pairs come back "unresolved", and the chance level is higher. It cannot make alignment easier to reach.' },
   { value: 'steady', label: 'Steady (30 s)', cost: 'The default. A slow, steady reading, matched to the slow warming of the sound.' },
   { value: 'slower', label: 'Slower (60 s)', cost: 'The most certain readings, but it takes about a minute to follow a change, and short alignments are missed.' },
-];
-const GAINS: { k: keyof AudioSettings['gains']; label: string }[] = [
-  { k: 'tones', label: 'Tracking tones' },
-  { k: 'bed', label: 'Alpha bed' },
-  { k: 'bloom', label: 'Alignment blooms' },
-  { k: 'heart', label: 'Heartbeat' },
-  { k: 'breath', label: 'Breath guide' },
-  { k: 'anchor', label: 'Anchor sound' },
 ];
 
 function Range({ s, value, onChange }: { s: Slider; value: number; onChange: (v: number) => void }) {
@@ -224,34 +202,7 @@ function EngineParams() {
 }
 
 export function Settings() {
-  const profile = useProfile();
-  const ap = useAppearance();
-  const [, setPassed] = useState(0);
-  if (ap.lock && profile && !isUnlocked(profile.userId)) {
-    return (
-      <div>
-        <PageHeader title="Settings" />
-        <GrownUpGate userId={profile.userId} onPass={() => setPassed((n) => n + 1)} />
-      </div>
-    );
-  }
   return <SettingsBody />;
-}
-
-/** One engine for hearing a state sound while choosing it here, started from the first tap. */
-let statePreviewEngine: AudioEngine | null = null;
-let statePreviewStop: ReturnType<typeof setTimeout> | null = null;
-function previewStateSound(id: StateSoundId | null): void {
-  if (!id || !librarySound(id)) { statePreviewEngine?.stopLibraryPreview(); return; }
-  if (!statePreviewEngine) statePreviewEngine = new AudioEngine();
-  const e = statePreviewEngine;
-  void e.start().then(() => e.previewLibrarySound(id, 8)).catch(() => undefined);
-  if (statePreviewStop) clearTimeout(statePreviewStop);
-  statePreviewStop = setTimeout(() => {
-    const x = statePreviewEngine;
-    statePreviewEngine = null;
-    void x?.stop().catch(() => undefined);
-  }, 11_000);
 }
 
 function SettingsBody() {
@@ -270,52 +221,14 @@ function SettingsBody() {
           <span><strong>Play sound during sessions</strong><div className="small dim">Sound follows your measurements only. Nothing sounds without one.</div></span>
         </label>
         <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
-        {LEVELS.slice(0, 1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
+        {LEVELS.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
         <h3 data-info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. A training session plays only the state you are training.">Your state sounds</h3>
-        <div className="settings-states"><StateSoundList preview={previewStateSound} /></div>
+        <div className="settings-states"><StateSoundList /></div>
         <h3>Breath guide</h3>
         <label className="check">
           <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />
           <span><strong>Play a breath guide during paced-breathing blocks</strong><div className="small dim">A slow swell of soft air at the pacer rate. Off by default.</div></span>
         </label>
-      </Card>
-
-      <Card>
-        <details>
-          <summary><h2 style={{ display: 'inline' }}>Classic synth sounds</h2>{' '}<span className="small dim">the engine's own voices, backdrops and fine levels</span></summary>
-        <details open>
-          <summary>More sound controls</summary>
-          {LEVELS.slice(1).map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
-        </details>
-        <h3>Loudness of each part</h3>
-        {GAINS.map((g) => (
-          <Field key={g.k} label={`${g.label}: ${audio.gains[g.k].toFixed(2)}`}>
-            <input type="range" min={0} max={2} step={0.05} value={audio.gains[g.k]} onChange={(e) => settings.updateAudio({ gains: { [g.k]: Number(e.target.value) } })} />
-          </Field>
-        ))}
-        <h3 data-info="Each state has its own sound. Mute it or set its level. All are on by default. A sound only plays while its state is measured as active.">Alignment sounds</h3>
-        {BLOOMS.map((b) => (
-          <div key={b.k} style={{ marginBottom: 10 }}>
-            <label className="check">
-              <input type="checkbox" checked={audio.blooms[b.k].on} onChange={(e) => settings.updateAudio({ blooms: { [b.k]: { on: e.target.checked } } })} />
-              <span><strong>{b.label}</strong><div className="small dim">{b.help}</div></span>
-            </label>
-            <Field label={`${b.label} level: ${audio.blooms[b.k].level.toFixed(2)}`}>
-              <input type="range" min={0} max={2} step={0.05} value={audio.blooms[b.k].level} disabled={!audio.blooms[b.k].on} onChange={(e) => settings.updateAudio({ blooms: { [b.k]: { level: Number(e.target.value) } } })} />
-            </Field>
-          </div>
-        ))}
-      <div>
-        <h3>Sound character</h3>
-        <SoundCharacterPicker />
-      </div>
-
-      <div>
-        <h3>Soundscapes and feedback</h3>
-        <HeadsetSoundSettings />
-      </div>
-
-        </details>
       </Card>
 
       <Card>

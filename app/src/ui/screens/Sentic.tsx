@@ -16,35 +16,30 @@ import { F } from '../../training/programs/common';
 import { deriveSeed } from '../../training';
 import { Button, Card, Field, Note, PageHeader, Segmented } from '../components/kit';
 import { SenticPad } from '../components/SenticPad';
-import { simpleViewOn } from '../session/child';
-import { useAppearance, useController, useProfile, useProfileInfo, useServices, useSettings } from '../state/app';
+import { useController, useProfile, useServices, useSettings } from '../state/app';
 
 type Stage = 'intro' | 'before' | 'cycle' | 'after' | 'done' | 'free';
 type CheckIn = { calm: number; energy: number };
 
-/** In the kid view, free touch speaks in the weather words and never names hate or desire. */
-const KID_WORD: Partial<Record<SenticFeelingId, SenticFeelingId>> = { anger: 'stormy', grief: 'rainy', love: 'hug', joy: 'bouncy', reverence: 'starry', awe: 'starry' };
-const KID_CANDIDATES: SenticFeelingId[] = ['neutral', 'anger', 'grief', 'love', 'joy', 'reverence'];
-
 const wall = () => performance.now() / 1000;
 const today = () => new Date().toISOString().slice(0, 10);
 
-function CheckInForm({ title, kid, value, onChange }: { title: string; kid: boolean; value: CheckIn; onChange: (v: CheckIn) => void }) {
+function CheckInForm({ title, value, onChange }: { title: string; value: CheckIn; onChange: (v: CheckIn) => void }) {
   const scale = [1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }));
   return (
     <div className="stack">
       <h2>{title}</h2>
-      <Field label={kid ? 'How calm is your body? (1 busy, 5 very calm)' : 'Calm (1 tense, 5 deeply calm)'} group>
+      <Field label="Calm (1 tense, 5 deeply calm)" group>
         <Segmented label="Calm" value={value.calm} options={scale} onChange={(calm) => onChange({ ...value, calm })} />
       </Field>
-      <Field label={kid ? 'How much energy? (1 sleepy, 5 full of beans)' : 'Energy (1 drained, 5 vibrant)'} group>
+      <Field label="Energy (1 drained, 5 vibrant)" group>
         <Segmented label="Energy" value={value.energy} options={scale} onChange={(energy) => onChange({ ...value, energy })} />
       </Field>
     </div>
   );
 }
 
-function SenticSettingsForm({ s, set, kid }: { s: SenticSettings; set: (p: Partial<SenticSettings>) => void; kid: boolean }) {
+function SenticSettingsForm({ s, set }: { s: SenticSettings; set: (p: Partial<SenticSettings>) => void }) {
   return (
     <details>
       <summary>Adjust</summary>
@@ -71,7 +66,7 @@ function SenticSettingsForm({ s, set, kid }: { s: SenticSettings; set: (p: Parti
         <Field label="Show the shape to press along with" group>
           <Segmented label="Show the shape" value={s.showForm ? 'on' : 'off'} onChange={(v) => set({ showForm: v === 'on' })} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
         </Field>
-        <Field label={kid ? 'Ask how I feel' : 'Check in before and after'} group>
+        <Field label="Check in before and after" group>
           <Segmented label="Check in" value={s.checkIn ? 'on' : 'off'} onChange={(v) => set({ checkIn: v === 'on' })} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
         </Field>
         <Field label="Sound level">
@@ -93,13 +88,10 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
   const services = useServices();
   const st = useController();
   const profile = useProfile();
-  const info = useProfileInfo();
-  const appearance = useAppearance();
   const app = useSettings();
   const s = resolveSenticSettings((app as { sentic?: Partial<SenticSettings> }).sentic);
   const setS = (p: Partial<SenticSettings>) => services.settings.update({ sentic: { ...s, ...p } } as never);
-  const kid = simpleViewOn(appearance, info.ageGroup);
-  const setId: CycleSetId = resolveCycleSet(s, info.ageGroup);
+  const setId: CycleSetId = resolveCycleSet(s, null);
   const headset = st.link?.kind === 'live' && st.engine === 'ready' && !st.link.heartOnly;
 
   const [stage, setStage] = useState<Stage>('intro');
@@ -200,11 +192,10 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
 
   const onFreePress = (a: Acton, src: PressSource) => {
     lastSource.current = src;
-    const r = kid ? recognise(actonShape(a), sentic.personal, KID_CANDIDATES) : recognise(actonShape(a), sentic.personal);
-    const shown = kid ? KID_WORD[r.best] ?? r.best : r.best;
-    setFreeFeeling(shown);
+    const r = recognise(actonShape(a), sentic.personal);
+    setFreeFeeling(r.best);
     setLastScore(r.score);
-    setFreeWord(FEELINGS[shown].name);
+    setFreeWord(FEELINGS[r.best].name);
   };
 
   const target = phase ? targetShape(phase.feeling, cycle.current?.personalForms()[phase.feeling] ?? null) : null;
@@ -219,16 +210,16 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
           <span className="dim">{phase.index + 1} of {feelings.length}</span>
           <span className="dim" aria-live="off">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
         </div>
-        <h1 style={{ marginTop: 0, fontSize: kid ? '2.2rem' : undefined }}>{fl.name}</h1>
-        <p style={{ fontSize: kid ? '1.25rem' : undefined }}>{fl.invite}</p>
+        <h1 style={{ marginTop: 0 }}>{fl.name}</h1>
+        <p>{fl.invite}</p>
         <SenticPad
-          feeling={phase.feeling} target={target} showForm={s.showForm} detector={detector} area={area.current} cueAt={cueAt} lastScore={lastScore} kid={kid}
+          feeling={phase.feeling} target={target} showForm={s.showForm} detector={detector} area={area.current} cueAt={cueAt} lastScore={lastScore}
           label={`Touch surface. Press when the glow swells, in the shape of ${fl.name}.`}
           onPressStart={() => pressStart(phase.feeling)} onPressMove={pressMove} onPress={onCyclePress} onPressEnd={() => { if (s.liveSound) voice.current.pressEnd(phase.feeling); }}
         />
         <div className="row split" style={{ marginTop: 12 }}>
-          <Button variant="ghost" onClick={skipFeeling}>{kid ? 'Next feeling' : 'Move on'}</Button>
-          <Button variant="ghost" onClick={() => { cycle.current?.end(); finish(); }}>{kid ? 'All done' : 'End here'}</Button>
+          <Button variant="ghost" onClick={skipFeeling}>Move on</Button>
+          <Button variant="ghost" onClick={() => { cycle.current?.end(); finish(); }}>End here</Button>
         </div>
       </div>
     );
@@ -238,10 +229,10 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     const fl = FEELINGS[freeFeeling];
     return (
       <div>
-        <PageHeader title="Free touch" sub={kid ? 'Press any feeling. Your finger tells the story.' : 'Press any feeling and let it be answered.'} />
+        <PageHeader title="Free touch" sub="Press any feeling and let it be answered." />
         <h2 aria-live="polite" style={{ minHeight: '1.5em' }}>{freeWord ?? ' '}</h2>
         <SenticPad
-          feeling={freeFeeling} target={null} showForm={false} detector={detector} area={area.current} cueAt={null} lastScore={lastScore} kid={kid}
+          feeling={freeFeeling} target={null} showForm={false} detector={detector} area={area.current} cueAt={null} lastScore={lastScore}
           label="Touch surface. Press with any feeling."
           onPressStart={() => pressStart(freeFeeling)} onPressMove={pressMove} onPress={onFreePress} onPressEnd={() => { if (s.liveSound) voice.current.pressEnd(fl.id); }}
         />
@@ -256,7 +247,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     return (
       <div>
         <Card>
-          <CheckInForm title={kid ? 'Before we start' : 'Before the cycle'} kid={kid} value={before} onChange={setBefore} />
+          <CheckInForm title="Before the cycle" value={before} onChange={setBefore} />
           <div className="row" style={{ marginTop: 16 }}>
             <Button variant="primary" size="big" onClick={() => void startCycle()}>Begin</Button>
             <Button variant="ghost" onClick={() => setStage('intro')}>Back</Button>
@@ -270,7 +261,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     return (
       <div>
         <Card>
-          <CheckInForm title={kid ? 'How do you feel now?' : 'After the cycle'} kid={kid} value={after} onChange={setAfter} />
+          <CheckInForm title="After the cycle" value={after} onChange={setAfter} />
           <div className="row" style={{ marginTop: 16 }}>
             <Button variant="primary" size="big" onClick={() => { void save(after); setStage('done'); }}>Save</Button>
           </div>
@@ -284,11 +275,11 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
     const withHead = usedHeadset.current;
     return (
       <div>
-        <PageHeader title={kid ? 'You did it' : 'Cycle complete'} sub={s.checkIn ? <span>{`Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.`}</span> : undefined} />
+        <PageHeader title="Cycle complete" sub={s.checkIn ? <span>{`Calm ${before.calm} to ${after.calm}, energy ${before.energy} to ${after.energy}.`}</span> : undefined} />
         <Card>
           <table className="table">
             <thead>
-              <tr><th>Feeling</th><th>Presses</th><th>{kid ? 'Match' : 'Shape match'}</th><th>{kid ? 'Same each time' : 'Steadiness'}</th>{withHead ? <><th>Heart vs stillness</th><th>Alpha vs stillness</th><th>Signature</th></> : null}</tr>
+              <tr><th>Feeling</th><th>Presses</th><th>Shape match</th><th>Steadiness</th>{withHead ? <><th>Heart vs stillness</th><th>Alpha vs stillness</th><th>Signature</th></> : null}</tr>
             </thead>
             <tbody>
               {records.map((r) => {
@@ -324,12 +315,12 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
   const sessions = sentic.sessions.length;
   return (
     <div>
-      <PageHeader title="Sentic" sub={kid ? 'Feelings have shapes. Show them with your finger.' : 'Every feeling has a shape in time. Express it by touch, and hear it answered.'} />
+      <PageHeader title="Sentic" sub="Every feeling has a shape in time. Express it by touch, and hear it answered." />
       <Card>
         <h2>{CYCLE_SETS[setId].name}</h2>
         <p>{feelings.map((f) => FEELINGS[f].name).join(' · ')}</p>
         <p className="dim">
-          About {Math.round((s.neutralS + (feelings.length - 1) * s.phaseMin * 60) / 60)} minutes. {headset ? (kid ? 'Your headband is listening too.' : 'Your headset is streaming: each feeling is woven into your signatures.') : (kid ? '' : 'Put on your headset to weave each feeling into your brain and heart signatures.')}
+          About {Math.round((s.neutralS + (feelings.length - 1) * s.phaseMin * 60) / 60)} minutes. {headset ? 'Your headset is streaming: each feeling is woven into your signatures.' : 'Put on your headset to weave each feeling into your brain and heart signatures.'}
         </p>
         <div className="row">
           <Button variant="primary" size="big" onClick={() => (s.checkIn ? setStage('before') : void startCycle())} disabled={!profile}>Begin the cycle</Button>
@@ -339,7 +330,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
         {sessions ? <p className="dim" style={{ marginTop: 12 }}>{sessions} cycle{sessions === 1 ? '' : 's'} so far.</p> : null}
       </Card>
       <Card>
-        <SenticSettingsForm s={s} set={setS} kid={kid} />
+        <SenticSettingsForm s={s} set={setS} />
       </Card>
       <p style={{ marginTop: 4 }}>
         <a href="#/learn/sentics">How Sentic touch works</a>
