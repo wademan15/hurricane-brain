@@ -60,7 +60,7 @@ export interface LiveInstrumentProps {
   /** The elapsed time line, e.g. "2:31 of 10:00". */
   time: string;
   /** A training session's target: its name leads the readout, with how long it has held (measured). */
-  target?: { name: string; holding: boolean; heldS: number; measured: boolean } | null;
+  target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -202,7 +202,13 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   // Holds count from this session's start at the earliest.
   const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
   const st = p.target
-    ? { word: p.target.name, cls: p.target.holding ? 'target on' : 'target', sub: !p.target.measured ? 'Not measured yet' : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}` }
+    ? {
+        word: p.target.name,
+        cls: p.target.holding ? 'target on' : 'target',
+        sub: !p.target.measured
+          ? 'Not measured yet'
+          : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}${p.target.longestS && p.target.longestS >= 1 ? ` · best ${fmtHold(p.target.longestS)}` : ''}`,
+      }
     : stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   // The stage shows the vortex or the look's own picture; the choice is kept on this device.

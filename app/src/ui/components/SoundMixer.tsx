@@ -27,6 +27,10 @@ const STATES: { k: SoundStateKey; label: string; glyph: string; cls: string; hol
   { k: 'delta', label: 'Delta', glyph: 'δ', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
   { k: 'beta', label: 'Beta', glyph: 'β', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
   { k: 'gamma', label: 'Gamma', glyph: 'γ', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+  { k: 'flow', label: 'In the flow', glyph: '⇄', cls: 'flow', hold: null, info: 'Plays while your back-of-head spectrum leads your forehead with alpha, theta, or cascade alignment.' },
+  { k: 'link', label: 'Brain-heart link', glyph: '∿', cls: 'link', hold: null, info: 'Plays while your slow brain waves lock with the heart rhythm near 0.1 Hz above chance.' },
+  { k: 'sync', label: 'Hemisphere sync', glyph: '≡', cls: 'sync', hold: null, info: 'Plays while left and right ear alpha peaks lock on the same frequency with symmetric spectra.' },
+  { k: 'blood', label: 'Blood flow', glyph: 'O₂', cls: 'blood', hold: null, info: 'Plays while prefrontal oxygenation holds above baseline on Muse S Athena.' },
 ];
 
 const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
@@ -43,15 +47,32 @@ const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[
 
 /** One row per state: its level and its sound, with the picker under the open row. Used in the session mixer and in Settings. */
 export function StateSoundList({ holding = null, only }: { holding?: HoldingState | null; preview?: (id: StateSoundId | null) => void; only?: SoundStateKey }) {
-  const { settings } = useServices();
+  const { settings, controller } = useServices();
   const cfg = useSettings();
   const audio = mergeSettings(DEFAULT_AUDIO_SETTINGS, cfg.audio);
   const [open, setOpen] = useState<SoundStateKey | null>(only ?? null);
+  const [heldVoices, setHeldVoices] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const read = () => {
+      if (!controller.hasAudio()) {
+        setHeldVoices((prev) => (prev.size ? new Set() : prev));
+        return;
+      }
+      const next = new Set<string>();
+      for (const v of controller.getAudio().getDebug().library) {
+        if (v.state !== 'preview' && v.held) next.add(v.state);
+      }
+      setHeldVoices(next);
+    };
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [controller]);
   return (
     <>
       {ORDER.map((k) => STATES.find((c) => c.k === k)!).filter((c) => !only || c.k === only).map((c) => {
         const set = audio.stateSounds[c.k];
-        const live = c.hold !== null && holding === c.hold;
+        const live = (c.hold !== null && holding === c.hold) || heldVoices.has(c.k);
         const isOpen = open === c.k;
         return (
           <div key={c.k} className="mix-state" data-info={c.info}>
@@ -71,7 +92,7 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
     </>
   );
 }
-const ORDER: SoundStateKey[] = ['delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both'];
+const ORDER: SoundStateKey[] = ['delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both', 'flow', 'link', 'sync', 'blood'];
 
 const TABS: { value: LibraryCategory; label: string }[] = LIBRARY_CATEGORIES.map((c) => ({ value: c.id, label: c.name }));
 

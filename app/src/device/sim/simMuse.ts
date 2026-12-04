@@ -29,11 +29,13 @@
 import type { BluetoothLike } from '../ble';
 import { createHeadset, LINK } from './headset';
 import { SIM_LINK, SIM_SEED } from './params';
+import { createAthenaHeadset } from './simAthena';
 
 const SIG = (n: number) => `0000${n.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`;
 const MU = (n: number) => `273e${n.toString(16).padStart(4, '0')}-4c4d-454d-96be-f03bac821358`;
 
 export const SIM_DEVICE_NAME = 'Cohereah Simulator';
+export const SIM_ATHENA_NAME = 'Cohereah Athena Simulator';
 
 class Char extends EventTarget {
   readonly uuid: string;
@@ -75,9 +77,12 @@ export const SIM_SCENES: readonly { id: SimScene; label: string }[] = [
   { id: 'tour', label: 'Tour' },
 ];
 
+export type SimModel = 'classic' | 'athena';
+
 export interface SimMuse {
   bluetooth: BluetoothLike;
   readonly scene: SimScene;
+  readonly model: SimModel;
   /** Change what the head plays, while streaming. */
   setScene(scene: SimScene): void;
   stop(): void;
@@ -85,8 +90,20 @@ export interface SimMuse {
 
 const personaOf = (scene: SimScene) => (scene === 'realistic' ? 'resting' : scene);
 
-export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
+export function createSimMuse(opts: { scene?: SimScene; model?: SimModel } = {}): SimMuse {
   let scene: SimScene = opts.scene ?? 'realistic';
+  const model: SimModel = opts.model ?? 'classic';
+  const isAthena = model === 'athena';
+  const athena = isAthena
+    ? createAthenaHeadset({
+        name: SIM_ATHENA_NAME,
+        seed: SIM_SEED,
+        persona: personaOf(scene),
+        blinks: scene !== 'tour' && scene !== 'harmony',
+        muscle: true,
+        batteryPercent: 88,
+      })
+    : null;
   const headset = createHeadset({
     name: SIM_DEVICE_NAME,
     seed: SIM_SEED,
@@ -100,10 +117,10 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let running = false;
   let last = 0;
-  const codes = [1, 3, 4, 5, 6, 7, 9, 10, 11, 0x0f, 0x10, 0x11];
+  const codes = isAthena ? [1, 0x13, 0x14] : [1, 3, 4, 5, 6, 7, 9, 10, 11, 0x0f, 0x10, 0x11];
   const chars = new Map<number, Char>();
   const onControl = (bytes: Uint8Array) => {
-    const reply = headset.command(bytes);
+    const reply = athena ? athena.command(bytes) : headset.command(bytes);
     if (reply) setTimeout(() => { for (const r of reply) chars.get(1)!.notify(r); }, LINK.replyDelayMs);
   };
   for (const c of codes) chars.set(c, new Char(c, onControl));
@@ -117,11 +134,12 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
     },
   };
   const device = new EventTarget() as EventTarget & { name: string; id: string; gatt: Record<string, unknown> };
-  device.name = SIM_DEVICE_NAME;
-  device.id = 'cohereah-sim';
+  device.name = isAthena ? SIM_ATHENA_NAME : SIM_DEVICE_NAME;
+  device.id = isAthena ? 'cohereah-sim-athena' : 'cohereah-sim';
   const drop = () => {
     gatt.connected = false;
     headset.reset();
+    athena?.reset();
     for (const c of chars.values()) c.notifying = false;
     device.dispatchEvent(new Event('gattserverdisconnected'));
   };
@@ -154,7 +172,13 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
     const now = performance.now();
     const dt = now - last;
     last = now;
-    if (gatt.connected) for (const n of headset.advance(dt)) chars.get(n.code)!.notify(n.bytes);
+    if (gatt.connected) {
+      if (athena) {
+        for (const bytes of athena.advance(dt)) chars.get(0x13)!.notify(bytes);
+      } else {
+        for (const n of headset.advance(dt)) chars.get(n.code)!.notify(n.bytes);
+      }
+    }
     timer = setTimeout(event, gap());
   };
   function start() {
@@ -177,9 +201,10 @@ export function createSimMuse(opts: { scene?: SimScene } = {}): SimMuse {
   return {
     bluetooth,
     get scene() { return scene; },
+    get model() { return model; },
     setScene(next: SimScene) {
       scene = next;
-      const s = headset.signal;
+      const s = athena ? athena.signal : headset.signal;
       s.persona = personaOf(next);
       s.blinks = next !== 'tour' && next !== 'harmony';
       s.tourFrom = s.t;

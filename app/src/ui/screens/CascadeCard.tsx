@@ -7,7 +7,8 @@
  */
 import { useEffect, useState } from 'react';
 import type { CascadeFrame, ChainScore, Hemispheres, InTheFlow, Measured } from '../../engine/frames';
-import { Card } from '../components/kit';
+import { flowStrength, syncStrength } from '../../audio/bio-states';
+import { Badge, Card } from '../components/kit';
 import { useServices } from '../state/app';
 
 const STALE_S = 1.5;
@@ -52,6 +53,34 @@ const UNIFORMS: [keyof CascadeFrame['uniforms'], string, string][] = [
   ['thermal_floor', 'Warmth', 'Slow delta share'],
 ];
 
+function BalanceBar({ v, leftLabel, rightLabel, label }: { v: number | null; leftLabel: string; rightLabel: string; label: string }) {
+  if (v === null || !Number.isFinite(v)) return null;
+  const clamped = Math.max(-1, Math.min(1, v));
+  const pct = 50 + clamped * 50;
+  return (
+    <div style={{ marginTop: 6 }}>
+      <div className="row split small dim" style={{ fontSize: '0.74rem', marginBottom: 3 }}>
+        <span>{leftLabel}</span>
+        <span>{rightLabel}</span>
+      </div>
+      <div role="img" aria-label={`${label}: ${clamped.toFixed(2)}`} style={{ position: 'relative', height: 8, borderRadius: 4, background: 'var(--surface-3)', overflow: 'hidden' }}>
+        <div style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 1, background: 'var(--control-border)' }} />
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: clamped >= 0 ? '50%' : `${pct.toFixed(1)}%`,
+            width: `${Math.abs(clamped * 50).toFixed(1)}%`,
+            background: clamped >= 0 ? 'var(--ok)' : 'var(--warn)',
+            borderRadius: 4,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function Hemi({ h }: { h: Hemispheres }) {
   const hz = (m: Measured) => (m.v === null ? notm(m.why) : `${m.v.toFixed(2)} Hz`);
   const dom = h.alpha_dominance.v === null ? notm(h.alpha_dominance.why) : Math.abs(h.alpha_dominance.v) < 0.05 ? 'even' : `${h.alpha_dominance.v > 0 ? 'left' : 'right'} stronger by ${Math.round(Math.abs(h.alpha_dominance.v) * 100)}%`;
@@ -64,9 +93,12 @@ function Hemi({ h }: { h: Hemispheres }) {
         <dt>Symmetry in alpha peaks<div className="small dim">Both on the same frequency</div></dt>
         <dd>{h.alpha_sync.v === null ? notm(h.alpha_sync.why) : h.alpha_sync.v >= 1 ? 'yes, in sync' : 'not in sync'}</dd>
         <dt>Dominance</dt>
-        <dd>{dom}</dd>
+        <dd>
+          {dom}
+          <BalanceBar v={h.alpha_dominance.v !== null ? -h.alpha_dominance.v : null} leftLabel="Left ear" rightLabel="Right ear" label="Left and right balance" />
+        </dd>
         <dt>Symmetry in spectrum<div className="small dim">From the 2nd-order spectra</div></dt>
-        <dd>{h.spectrum_symmetry_pct.v === null ? notm(h.spectrum_symmetry_pct.why) : `${Math.round(h.spectrum_symmetry_pct.v)}%`}</dd>
+        <dd>{h.spectrum_symmetry_pct.v === null ? notm(h.spectrum_symmetry_pct.why) : `${Math.round(h.spectrum_symmetry_pct.v)}%`}<Bar v={h.spectrum_symmetry_pct.v !== null ? h.spectrum_symmetry_pct.v / 100 : null} label="Spectrum symmetry" /></dd>
       </dl>
     </>
   );
@@ -74,12 +106,16 @@ function Hemi({ h }: { h: Hemispheres }) {
 
 function Flow({ f }: { f: InTheFlow }) {
   const hz = (m: Measured) => (m.v === null ? 'none' : `${m.v.toFixed(2)} Hz`);
+  const centered = f.size_bar.v !== null ? (f.size_bar.v - 0.5) * 2 : null;
   return (
     <>
       <h3 style={{ marginTop: 12 }}>In the flow</h3>
       <dl className="kv" data-testid="cascade-in-the-flow">
         <dt>Back over front<div className="small dim">Spectrum size, behind the ears over the forehead</div></dt>
-        <dd>{f.size_ratio_db.v === null ? notm(f.size_ratio_db.why) : `${f.size_ratio_db.v >= 0 ? '+' : ''}${f.size_ratio_db.v.toFixed(1)} dB`}<Bar v={f.size_bar.v} label="Back over front" /></dd>
+        <dd>
+          {f.size_ratio_db.v === null ? notm(f.size_ratio_db.why) : `${f.size_ratio_db.v >= 0 ? '+' : ''}${f.size_ratio_db.v.toFixed(1)} dB`}
+          <BalanceBar v={centered} leftLabel="Forehead Effort" rightLabel="Back-brain Flow" label="Back over front balance" />
+        </dd>
         <dt>Alpha and theta peaks</dt>
         <dd>{f.alpha_hz.v === null && f.theta_hz.v === null && f.summary.v === null ? notm(f.summary.why) : `alpha ${hz(f.alpha_hz)}, theta ${hz(f.theta_hz)}`}</dd>
         <dt>Back-brain cascade</dt>
@@ -88,6 +124,54 @@ function Flow({ f }: { f: InTheFlow }) {
         <dd>{num(f.summary)}<Bar v={f.summary.v} label="Flow" /></dd>
       </dl>
     </>
+  );
+}
+
+export function InTheFlowCard() {
+  const c = useCascade();
+  const f = c?.in_the_flow;
+  const s = flowStrength(c);
+  const holding = s !== null && s >= 0.12;
+  return (
+    <Card data-testid="flow-widget">
+      <div className="row split">
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="Compares your posterior ear sensors (TP9, TP10) against your forehead sensors (AF7, AF8), together with alpha, theta and back-brain cascade alignment.">In the flow</h2>
+        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'In flow' : 'Forehead active'}</Badge>
+      </div>
+      {!c ? (
+        <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to read front-against-back balance.</p>
+      ) : c.why !== 'ok' ? (
+        <p className="small dim" style={{ marginTop: 8 }}>{c.blink ? 'Paused for a blink.' : notm(c.why)}</p>
+      ) : f ? (
+        <Flow f={f} />
+      ) : (
+        <p className="small dim" style={{ marginTop: 8 }}>{notm('no_data')}</p>
+      )}
+    </Card>
+  );
+}
+
+export function HemispheresCard() {
+  const c = useCascade();
+  const h = c?.hemispheres;
+  const s = syncStrength(c);
+  const holding = s !== null && s >= 0.12;
+  return (
+    <Card data-testid="hemispheres-widget">
+      <div className="row split">
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="Left ear (TP9) against right ear (TP10): dominant alpha frequencies, whether both sides sit on the same peak, and 2nd-order spectrum symmetry.">Hemisphere symmetry</h2>
+        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'In sync' : 'Listening'}</Badge>
+      </div>
+      {!c ? (
+        <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to compare left and right hemispheres.</p>
+      ) : c.why !== 'ok' ? (
+        <p className="small dim" style={{ marginTop: 8 }}>{c.blink ? 'Paused for a blink.' : notm(c.why)}</p>
+      ) : h ? (
+        <Hemi h={h} />
+      ) : (
+        <p className="small dim" style={{ marginTop: 8 }}>{notm('no_data')}</p>
+      )}
+    </Card>
   );
 }
 

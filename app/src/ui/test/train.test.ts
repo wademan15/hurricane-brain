@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
+import type { CascadeFrame, HeartFrame, LinkFrame } from '../../engine/frames';
+import { buildSessionResults, withHistory } from '../../results';
 import { slowFrame } from '../../training/test-fixtures';
+import { DEFAULT_DASHBOARD_WIDGETS, moveDashboardWidget, sanitizeWidgetList, toggleDashboardWidget } from '../dashboard/prefs';
 import { TargetTracker, targetStrength } from '../session/target';
-import { trainSessionSpec } from '../session/plan';
+import { freeSessionSpec, trainSessionSpec } from '../session/plan';
 import { TRAIN_STATES, trainingAudioPatch } from '../train/states';
 import { SOUND_STATE_KEYS } from '../../audio/settings';
 import { OFFERED_BAND_PROGRAMS, DELTA_DEEP_REST, GAMMA_CLARITY } from '../../training/programs/bands';
@@ -10,7 +14,8 @@ const alphaOn = (t: number) => slowFrame(t, { bands: { alpha: 4, theta: 1, beta:
 const alphaNoPeak = (t: number) => slowFrame(t, { bands: { alpha: 4, theta: 1, beta: 0 } });
 
 describe('training: one entry per state', () => {
-  it('has the eight states, one per state sound', () => {
+  it('has all twelve states, one per state sound', () => {
+    expect(TRAIN_STATES.length).toBe(12);
     expect(TRAIN_STATES.map((s) => s.key).sort()).toEqual([...SOUND_STATE_KEYS].sort());
   });
   it('a training session plays only its target, with a sound until the person chooses one', () => {
@@ -55,5 +60,114 @@ describe('target hold, measured or null', () => {
     tr.push(alphaOn(0));
     tr.push(alphaOn(10));
     expect(tr.heldS).toBe(0);
+  });
+
+  it('biofeedback targets (flow, link, sync, blood) require confirmed above-chance/baseline readings', () => {
+    expect(flowStrength(null)).toBeNull();
+    expect(linkStrength(null)).toBeNull();
+    expect(syncStrength(null)).toBeNull();
+    expect(bloodStrength(null)).toBeNull();
+
+    const flowFrame = (t: number, db: number, summary: number) =>
+      ({
+        kind: 'cascade',
+        t,
+        why: 'ok',
+        blink: false,
+        in_the_flow: {
+          size_ratio_db: { v: db, why: 'ok' },
+          size_bar: { v: 0.7, why: 'ok' },
+          alpha_hz: { v: 10, why: 'ok' },
+          theta_hz: { v: 6, why: 'ok' },
+          cascade: { v: 0.5, why: 'ok' },
+          summary: { v: summary, why: 'ok' },
+        },
+        hemispheres: {
+          alpha_left_hz: { v: 10.1, why: 'ok' },
+          alpha_right_hz: { v: 10.1, why: 'ok' },
+          alpha_sync: { v: 1, why: 'ok' },
+          alpha_dominance: { v: 0, why: 'ok' },
+          spectrum_symmetry_pct: { v: 82, why: 'ok' },
+        },
+      }) as unknown as CascadeFrame;
+
+    expect(flowStrength(flowFrame(1, -2, 0.7))).toBe(0); // Forehead stronger -> not in flow
+    expect(flowStrength(flowFrame(1, 3.5, 0.72))).toBeGreaterThan(0.5);
+    expect(syncStrength(flowFrame(1, 3.5, 0.72))).toBeGreaterThan(0.5);
+
+    const tr = new TargetTracker('flow', 0);
+    for (let t = 0; t <= 5; t++) tr.pushCascade(flowFrame(t, 3.0, 0.75));
+    expect(tr.heldS).toBe(5);
+    expect(tr.longestS).toBe(5);
+
+    const linkGood = {
+      kind: 'link',
+      t: 2,
+      heart_source: 'headset_ppg',
+      index: { v: 0.32, why: 'ok' },
+      plv: { v: 0.68, why: 'ok' },
+      plv_chance: { v: 0.35, why: 'ok' },
+      coherence: { v: 0.61, why: 'ok' },
+      coherence_chance: { v: 0.30, why: 'ok' },
+    } as unknown as LinkFrame;
+    const linkBelowChance = {
+      ...linkGood,
+      plv: { v: 0.25, why: 'ok' },
+    } as unknown as LinkFrame;
+    expect(linkStrength(linkBelowChance)).toBe(0);
+    expect(linkStrength(linkGood)).toBeGreaterThan(0.4);
+
+    const heartBoost = {
+      kind: 'heart',
+      t: 3,
+      optics: {
+        motion: false,
+        focus: { active: true, level: { v: 78, why: 'ok' } },
+      },
+    } as unknown as HeartFrame;
+    expect(bloodStrength(heartBoost)).toBeGreaterThan(0.5);
+    expect(bloodStrength({ ...heartBoost, optics: { ...heartBoost.optics!, focus: { active: false, level: { v: 78, why: 'ok' } } } } as unknown as HeartFrame)).toBe(0);
+  });
+
+  it('tracks personal-best longest unbroken holds in withHistory and supports timed Free play', () => {
+    expect(freeSessionSpec({ durationS: 900 }).freeDurationS).toBe(900);
+    expect(freeSessionSpec({}).freeDurationS).toBeUndefined();
+
+    const baseMeta = {
+      profileId: 'p1',
+      startedAt: '2026-12-04T00:00:00Z',
+      endedAt: '2026-12-04T00:10:00Z',
+      kind: 'free' as const,
+      programId: null,
+      programName: 'In the flow',
+      sessionType: 'free' as const,
+      completed: true,
+      tStart: 0,
+      tEnd: 600,
+    };
+    const r1 = buildSessionResults({
+      meta: { ...baseMeta, sessionId: 's1' },
+      mind: null,
+      collector: null,
+      target: { state: 'flow', heldS: 40, longestS: 18, measuredS: 500 },
+    });
+    const r2 = buildSessionResults({
+      meta: { ...baseMeta, sessionId: 's2' },
+      mind: null,
+      collector: null,
+      target: { state: 'flow', heldS: 75, longestS: 32, measuredS: 500 },
+    });
+    const enriched = withHistory(r2, [r1]);
+    expect(enriched.target?.previousBestLongestS).toBe(18);
+    expect(enriched.target?.newLongestBest).toBe(true);
+  });
+
+  it('dashboard widget preferences toggle, reorder, and never allow zero widgets', () => {
+    const list = sanitizeWidgetList(['storm', 'unknown', 'flow', 'storm']);
+    expect(list).toEqual(['storm', 'flow']);
+    expect(moveDashboardWidget(list, 'flow', -1)).toEqual(['flow', 'storm']);
+    const single = toggleDashboardWidget(['storm'], 'storm');
+    expect(single).toEqual(['storm']);
+    expect(sanitizeWidgetList(null)).toEqual([...DEFAULT_DASHBOARD_WIDGETS]);
   });
 });

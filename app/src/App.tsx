@@ -33,18 +33,22 @@ import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { Signal } from './ui/screens/Signal';
 import { Coupling } from './ui/screens/Coupling';
 import { NightSounds } from './ui/screens/NightSounds';
+import { Dashboard } from './ui/screens/Dashboard';
+import { BloodFlow } from './ui/screens/BloodFlow';
+import { SpaceScanner } from './ui/screens/SpaceScanner';
 import { useRoute } from './ui/state/router';
 
 /**
- * Four destinations on every screen size. Home: connect, check your headset, and go. Train: every
- * way to practise and explore states. Journey: progress and past sessions. You: settings, people
- * and Learn. Screens reached from inside a destination keep it lit and show a way back; only You
- * and Journey have a tab row, because their places are peers.
+ * Five top-level destinations on every screen size:
+ * Home: connect and launch quickly. Train: every way to practise states and Free play.
+ * Lab: custom live dashboard, blood flow fNIRS, room & field scanner, and signal diagnostics.
+ * Journey: progress and past sessions. You: settings, people and Learn.
  */
 type NavItem = { to: string; label: string; icon: string; places: { to: string; label: string }[]; members: string[] };
 const NAV: NavItem[] = [
-  { to: 'home', label: 'Home', icon: 'home', places: [], members: ['lab', 'signal', 'first-contact', 'fit', 'record'] },
-  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling', 'heart', 'depths'] },
+  { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
+  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready'] },
+  { to: 'lab', label: 'Lab', icon: 'lab', places: [], members: ['dashboard', 'blood', 'space', 'signal', 'first-contact', 'fit', 'record', 'coupling', 'heart', 'depths'] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
   { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }], members: [] },
 ];
@@ -53,14 +57,14 @@ const groupOf = (section: string) => NAV.find((n) => n.to === section || n.place
 const BACK: Record<string, { to: string; label: string }> = {
   sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
   discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' },
-  coupling: { to: 'train', label: 'Train' }, heart: { to: 'train', label: 'Train' }, depths: { to: 'train', label: 'Train' },
-  lab: { to: 'home', label: 'Home' },
-  signal: { to: 'lab', label: 'Headset & signal' }, 'first-contact': { to: 'lab', label: 'Headset & signal' }, fit: { to: 'lab', label: 'Headset & signal' }, record: { to: 'lab', label: 'Headset & signal' },
+  dashboard: { to: 'lab', label: 'Lab' }, blood: { to: 'lab', label: 'Lab' }, space: { to: 'lab', label: 'Lab' },
+  coupling: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' },
+  signal: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
 };
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Headset & signal', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', dashboard: 'Custom dashboard', blood: 'Prefrontal blood flow', space: 'Space & field', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -156,6 +160,15 @@ export function App() {
       break;
     case 'lab':
       screen = <Lab navigate={navigate} />;
+      break;
+    case 'dashboard':
+      screen = <Dashboard navigate={navigate} />;
+      break;
+    case 'blood':
+      screen = <BloodFlow navigate={navigate} />;
+      break;
+    case 'space':
+      screen = <SpaceScanner navigate={navigate} />;
       break;
     case 'record':
       screen = <RecordCalibration navigate={navigate} />;

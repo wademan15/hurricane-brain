@@ -252,24 +252,44 @@ export function buildSessionResults(args: {
   return { ...base, totals: totalsOf(base) };
 }
 
-/** Add the person's earlier heart-rate high and low (from their earlier results) to this record. Pure. */
+/** Add the person's earlier heart-rate extremes and target-state longest-hold bests to this record. Pure. */
 export function withHistory(r: SessionResults, earlier: readonly SessionResults[]): SessionResults {
-  if (!r.heart) return r;
-  const prior = earlier.filter((x) => x.profileId === r.profileId && x.sessionId !== r.sessionId && x.heart);
-  if (!prior.length) return { ...r, heart: { ...r.heart, history: { highBpm: null, lowBpm: null, sessions: 0 }, newHigh: false, newLow: false } };
-  const highs = prior.map((x) => x.heart!.highBpm).filter((v): v is number => v !== null);
-  const lows = prior.map((x) => x.heart!.lowBpm).filter((v): v is number => v !== null);
-  const high = highs.length ? Math.max(...highs) : null;
-  const low = lows.length ? Math.min(...lows) : null;
-  return {
-    ...r,
-    heart: {
-      ...r.heart,
-      history: { highBpm: high, lowBpm: low, sessions: prior.length },
-      newHigh: high !== null && r.heart.highBpm !== null && r.heart.highBpm > high,
-      newLow: low !== null && r.heart.lowBpm !== null && r.heart.lowBpm < low,
-    },
-  };
+  let out = r;
+  if (r.heart) {
+    const prior = earlier.filter((x) => x.profileId === r.profileId && x.sessionId !== r.sessionId && x.heart);
+    if (!prior.length) {
+      out = { ...out, heart: { ...r.heart, history: { highBpm: null, lowBpm: null, sessions: 0 }, newHigh: false, newLow: false } };
+    } else {
+      const highs = prior.map((x) => x.heart!.highBpm).filter((v): v is number => v !== null);
+      const lows = prior.map((x) => x.heart!.lowBpm).filter((v): v is number => v !== null);
+      const high = highs.length ? Math.max(...highs) : null;
+      const low = lows.length ? Math.min(...lows) : null;
+      out = {
+        ...out,
+        heart: {
+          ...r.heart,
+          history: { highBpm: high, lowBpm: low, sessions: prior.length },
+          newHigh: high !== null && r.heart.highBpm !== null && r.heart.highBpm > high,
+          newLow: low !== null && r.heart.lowBpm !== null && r.heart.lowBpm < low,
+        },
+      };
+    }
+  }
+  if (r.target) {
+    const priorTargets = earlier
+      .filter((x) => x.profileId === r.profileId && x.sessionId !== r.sessionId && x.target?.state === r.target!.state && (x.target.measuredS ?? 0) > 0)
+      .map((x) => x.target!.longestS);
+    const prevBest = priorTargets.length ? Math.max(...priorTargets) : null;
+    out = {
+      ...out,
+      target: {
+        ...r.target,
+        previousBestLongestS: prevBest,
+        newLongestBest: prevBest !== null && r.target.longestS > prevBest && r.target.longestS >= 5,
+      },
+    };
+  }
+  return out;
 }
 
 export function reflectionLabel(feeling: number | null): Reflection['label'] {

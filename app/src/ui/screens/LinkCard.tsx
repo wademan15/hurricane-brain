@@ -6,7 +6,8 @@
  */
 import { useEffect, useState } from 'react';
 import type { LinkDisplay, LinkFrame, Measured } from '../../engine/frames';
-import { Card } from '../components/kit';
+import { linkStrength } from '../../audio/bio-states';
+import { Badge, Card } from '../components/kit';
 import { useServices } from '../state/app';
 
 const STALE_S = 2;
@@ -15,7 +16,7 @@ const num = (m: Measured, dp = 2) => (m.v === null ? notm(m.why) : m.v.toFixed(d
 const vsChance = (v: Measured, c: Measured, p?: Measured) =>
   v.v === null ? notm(v.why) : `${v.v.toFixed(2)}, chance ${num(c)}${p && p.v !== null ? (p.v < 0.05 ? ', above chance' : ', within chance') : ''}`;
 
-function useLink(): LinkFrame | null {
+export function useLink(): LinkFrame | null {
   const { controller } = useServices();
   const [, setN] = useState(0);
   useEffect(() => {
@@ -61,32 +62,53 @@ function LinkTraces({ d, fLf, fBrain }: { d: LinkDisplay; fLf: Measured; fBrain:
   const cpm = (m: Measured | undefined) => (m && m.v !== null ? `${(m.v * 60).toFixed(1)} a minute` : 'none');
   return (
     <div data-testid="link-traces" style={{ marginTop: 12 }}>
-      <div className="small dim">Last {secs} s: heart in red, brain (back of the head, drawn upside down) in white</div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow waves over the last minute" style={{ background: 'var(--surface-3)', borderRadius: 6 }}>
+      <div className="row split small dim" style={{ marginBottom: 4 }}>
+        <span>Last {secs} s slow waves</span>
+        <span className="row" style={{ gap: 10 }}>
+          <span style={{ color: '#e0605a' }}>● Heart</span>
+          <span style={{ color: '#f2f2f2' }}>● Brain (inverted)</span>
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow waves over the last minute" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--line, #888)" strokeOpacity="0.3" />
-        <path d={tracePath(d.hrv_trace)} fill="none" stroke="#e0605a" strokeWidth="1.6" />
-        <path d={tracePath(d.brain_trace)} fill="none" stroke="#f2f2f2" strokeWidth="1.4" />
+        <path d={tracePath(d.hrv_trace)} fill="none" stroke="#e0605a" strokeWidth="1.8" />
+        <path d={tracePath(d.brain_trace)} fill="none" stroke="#f2f2f2" strokeWidth="1.5" />
       </svg>
-      <div className="small dim" style={{ marginTop: 8 }}>Slow rhythms, 0 to {(maxHz * 60).toFixed(0)} a minute: heart peak {cpm(fLf)}, brain peak {cpm(fBrain)}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow-wave spectra" style={{ background: 'var(--surface-3)', borderRadius: 6 }}>
-        <path d={specPath(d.hrv_spectrum)} fill="none" stroke="#e0605a" strokeWidth="1.6" />
-        <path d={specPath(d.brain_spectrum)} fill="none" stroke="#f2f2f2" strokeWidth="1.4" />
+      <div className="small dim" style={{ marginTop: 8, marginBottom: 4 }}>Slow rhythms, 0 to {(maxHz * 60).toFixed(0)} a minute: heart peak {cpm(fLf)}, brain peak {cpm(fBrain)}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow-wave spectra" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
+        <path d={specPath(d.hrv_spectrum)} fill="none" stroke="#e0605a" strokeWidth="1.8" />
+        <path d={specPath(d.brain_spectrum)} fill="none" stroke="#f2f2f2" strokeWidth="1.5" />
       </svg>
     </div>
   );
 }
 
-export function LinkCard() {
+export function LinkCard({ alwaysShow = false }: { alwaysShow?: boolean } = {}) {
   const f = useLink();
   const { controller } = useServices();
-  if (!f) return null;
+  if (!f) {
+    return alwaysShow ? (
+      <Card>
+        <div className="row split">
+          <h2 className="h-sm" style={{ margin: 0 }}>Brain-heart link</h2>
+          <Badge>Waiting for pulse & EEG</Badge>
+        </div>
+        <p className="small dim" style={{ marginTop: 8 }}>Connect a headset with pulse sensing (or add a chest strap) to measure 0.1 Hz slow-wave coupling between heart and brain.</p>
+      </Card>
+    ) : null;
+  }
   // The display arrays come once a second; shown only while they belong to the current second.
   const ld = controller.hub.latestLinkDisplay?.() ?? null;
   const disp = ld && f.t - ld.t <= 1.5 ? ld.display : null;
   const src = f.heart_source === 'chest_strap' ? 'chest strap' : f.heart_source === 'headset_ppg' ? 'headset pulse' : 'no heart signal';
+  const s = linkStrength(f);
+  const locked = s !== null && s >= 0.12;
   return (
     <Card>
-      <h2 className="h-sm" data-info="The heart's slow 0.1 Hz wave against the brain's slowest waves, over the last minute, with the chance level from the same brain signal with its timing scrambled.">Brain-heart link</h2>
+      <div className="row split" style={{ marginBottom: 8 }}>
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="The heart's slow 0.1 Hz wave against the brain's slowest waves, over the last minute, with the chance level from the same brain signal with its timing scrambled.">Brain-heart link</h2>
+        <Badge tone={locked ? 'ok' : 'default'}>{s === null ? 'Warming up' : locked ? 'Locked above chance' : 'Listening'}</Badge>
+      </div>
       <dl className="kv" data-testid="link-readout">
         <dt>Heart source</dt>
         <dd>{src}</dd>

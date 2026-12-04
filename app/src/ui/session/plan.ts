@@ -43,6 +43,8 @@ export interface SessionSpec {
   firstRun?: boolean;
   /** A training session from the Train screen: the state it targets and its length. */
   train?: TrainSpec | null;
+  /** Optional bounded length for a multi-state Free play session (seconds; null runs until stopped). */
+  freeDurationS?: number | null;
 }
 
 /** One tap on a Train tile: the state to train and how long (null runs until stopped). */
@@ -178,8 +180,12 @@ export function prepareProgramSession(req: ProgramRequest, ctx: PrepareContext):
   return { kind: 'program', programId: program.id, instantiate, runner };
 }
 
-export function freeSessionSpec(opts: { first?: boolean } = {}): SessionSpec {
-  const spec: SessionSpec = { kind: 'free', programId: null, instantiate: null, runner: null };
+export function freeSessionSpec(opts: { first?: boolean; durationS?: number | null } = {}): SessionSpec {
+  const lim = MODE_DURATION_LIMITS_MIN;
+  const durationS = opts.durationS === undefined || opts.durationS === null || !Number.isFinite(opts.durationS)
+    ? null
+    : Math.round(Math.min(lim[1] * 60, Math.max(lim[0] * 60, opts.durationS)));
+  const spec: SessionSpec = { kind: 'free', programId: null, instantiate: null, runner: null, ...(durationS !== null ? { freeDurationS: durationS } : {}) };
   return opts.first ? { ...spec, firstRun: true } : spec;
 }
 

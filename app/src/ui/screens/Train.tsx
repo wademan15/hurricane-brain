@@ -1,24 +1,20 @@
 /**
  * Train: the one place every kind of practice starts.
  *
- *  1. The eight states (delta, theta, alpha, beta, gamma, octave, golden ratio, harmony). One tap
- *     starts a session that trains that state: the storm on screen, the person's sound for that
- *     state playing while it holds, silence when it does not.
- *  2. Heart, breath and body: the headset modes, same length, one tap.
- *  3. Rest and sleep, and the deeper practices (guided programs, heart and brain together,
- *     finding your way in, feelings, personal anchors).
- *
- * Layout only: the controller starts the session and sets the sound.
+ *  1. Free play: open-ended or timed multi-state session where ALL enabled sound alerts in the
+ *     Sound Mixer play and harmonise together, with direct access to the Custom Dashboard.
+ *  2. Twelve 1-tap state trainers across Brainwaves, Alignment, and Flow / Heart / Blood Flow.
+ *  3. Heart, breath and body headset modes, Rest and sleep, and Go deeper courses.
  */
 import { useEffect, useState } from 'react';
-import type { SoundStateKey } from '../../audio/settings';
-import type { BreathPatternId } from '../../audio/settings';
-import { Button, Icon, Note, PageHeader, Segmented } from '../components/kit';
+import type { BreathPatternId, SoundStateKey } from '../../audio/settings';
+import { Button, Card, Icon, Note, PageHeader, Segmented } from '../components/kit';
+import { SoundMixer } from '../components/SoundMixer';
 import { BREATH_PATTERN_LABEL, MODE_TAGS, SESSION_MODE_COPY } from '../copy';
 import { MODE_ICON } from '../components/modeLook';
 import { MODE_NAMES, type SessionModeId } from '../session/plan';
 import { modeAvailability } from '../state/modes';
-import { useController, useServices } from '../state/app';
+import { useController, useServices, useSettings } from '../state/app';
 import { useStarter } from '../state/start';
 import { TrainTiles } from '../train/TrainTiles';
 import { TRAIN_LENGTHS_MIN } from '../train/states';
@@ -32,14 +28,19 @@ export function useTrainStart(navigate: (to: string) => void) {
   const st = useController();
   const { controller } = useServices();
   const { begin } = useStarter(navigate);
-  const [want, setWant] = useState<SoundStateKey | null>(null);
+  const [want, setWant] = useState<SoundStateKey | 'free' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const ready = st.link?.kind === 'live' && st.engine === 'ready' && /streaming/.test(st.muse.state) && !st.link.heartOnly;
-  const go = (k: SoundStateKey) => {
+  const go = (k: SoundStateKey | 'free') => {
     setError(null);
-    setLastTrained(k);
     const m = trainMinutes();
-    begin({ kind: 'train', req: { target: k, durationS: m === null ? null : m * 60 } }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    const durationS = m === null ? null : m * 60;
+    if (k === 'free') {
+      begin({ kind: 'free', durationS }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      return;
+    }
+    setLastTrained(k);
+    begin({ kind: 'train', req: { target: k, durationS } }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
   useEffect(() => {
     if (want && ready && !st.session) {
@@ -51,22 +52,32 @@ export function useTrainStart(navigate: (to: string) => void) {
   const start = (k: SoundStateKey) => {
     if (st.session) { navigate('session'); return; }
     if (ready) { go(k); return; }
-    // Not connected: this same tap connects (Bluetooth needs the tap), and the session starts once the signal is ready.
     setWant(k);
     setError(null);
     const remembered = !!st.rememberedMuse;
     controller.connectMuse(remembered ? { remembered: true } : {}).catch((e: unknown) => { setWant(null); setError(e instanceof Error ? e.message : String(e)); });
   };
-  return { start, error, waiting: want, ready };
+  const startFreePlay = () => {
+    if (st.session) { navigate('session'); return; }
+    if (ready) { go('free'); return; }
+    setWant('free');
+    setError(null);
+    const remembered = !!st.rememberedMuse;
+    controller.connectMuse(remembered ? { remembered: true } : {}).catch((e: unknown) => { setWant(null); setError(e instanceof Error ? e.message : String(e)); });
+  };
+  return { start, startFreePlay, error, waiting: want === 'free' ? null : want, waitingFree: want === 'free', ready };
 }
 
 export function Train({ navigate }: { navigate: (to: string) => void }) {
   const st = useController();
+  const settings = useSettings();
+  const { controller, settings: settingsStore } = useServices();
   const { begin } = useStarter(navigate);
-  const { start, error, waiting } = useTrainStart(navigate);
+  const { start, startFreePlay, error, waiting, waitingFree } = useTrainStart(navigate);
   const [minutes, setMinutes] = useState<number | null>(trainMinutes());
   const [pattern, setPattern] = useState<BreathPatternId>('resonance');
   const [modeError, setModeError] = useState<string | null>(null);
+  const [mixOpen, setMixOpen] = useState(false);
   const avail = modeAvailability(st);
 
   const startMode = (mode: SessionModeId) => {
@@ -77,7 +88,7 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Train" sub="Pick a state. One tap and the storm begins." />
+      <PageHeader title="Train" sub="Pick a state for focused training, or launch Free play to hear every chosen indicator harmonise at once." />
       {st.session ? (
         <Note>A session is running. <Button size="small" variant="primary" onClick={() => navigate('session')}>Return to it</Button></Note>
       ) : null}
@@ -90,13 +101,40 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
           options={TRAIN_LENGTHS_MIN.map((m) => ({ value: m === null ? 'open' : m, label: m === null ? 'Open' : `${m} min` }))}
         />
       </div>
-      {waiting ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
+      {waiting || waitingFree ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
       {error ? <Note tone="bad">{error}</Note> : null}
+
+      <Card className="free-play-card" data-testid="free-play-card">
+        <div className="row split">
+          <div style={{ flex: '1 1 220px' }}>
+            <span className="eyebrow gold">Multi-state sandbox</span>
+            <h2 style={{ margin: '0 0 4px' }}>Free play</h2>
+            <p className="small dim" style={{ margin: 0 }}>
+              Every state sound you arm in Sound alerts plays and harmonises in key as your brainwaves, flow, heart link, and blood flow move.
+            </p>
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <Button variant="primary" onClick={startFreePlay} aria-busy={waitingFree} data-testid="start-free-play">
+              Start free play
+            </Button>
+            <Button size="small" variant="ghost" onClick={() => setMixOpen(true)} data-testid="train-sound-alerts">
+              Sound alerts
+            </Button>
+            <Button size="small" variant="ghost" onClick={() => navigate('dashboard')} data-testid="train-open-dashboard">
+              Custom dashboard
+            </Button>
+          </div>
+        </div>
+      </Card>
 
       <div className="section-title"><h2>Brainwaves</h2></div>
       <TrainTiles group="wave" onStart={start} busy={waiting} />
+
       <div className="section-title"><h2>Alignment</h2></div>
       <TrainTiles group="align" onStart={start} busy={waiting} />
+
+      <div className="section-title"><h2>Flow, heart & blood flow</h2></div>
+      <TrainTiles group="bridge" onStart={start} busy={waiting} />
 
       <div className="section-title"><h2>Heart, breath and body</h2></div>
       {modeError ? <Note tone="bad">{modeError}</Note> : null}
@@ -129,14 +167,23 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
         <Row icon="discover" title="Find your way in" line="Calibration, and which techniques move your brain" to="discover" navigate={navigate} />
         <Row icon="sentic" title="Feelings" line="Express a feeling by touch and see its shape" to="sentic" navigate={navigate} />
         <Row icon="anchor" title="Personal anchors" line="Your own sound signatures for your best states" to="signatures" navigate={navigate} />
+        <Row icon="lab" title="Open Lab instruments" line="Custom dashboard, blood flow studio, room hum scanner, and heart-brain lab" to="lab" navigate={navigate} />
       </div>
 
-      <div className="section-title"><h2>Explore live</h2></div>
-      <div className="train-list">
-        <Row icon="coupling" title="Heart and brain together" line="Every heart and brain rhythm on one line, with golden and octave arcs" to="coupling" navigate={navigate} />
-        <Row icon="heart" title="Heart lab" line="Vagal tone, coherence and the heart-brain ratio map" to="heart" navigate={navigate} />
-        <Row icon="depths" title="Depths" line="Richness, layering, the edge and nesting, against your own start" to="depths" navigate={navigate} />
-      </div>
+      {mixOpen ? (
+        <SoundMixer
+          soundOn={settings.soundOn}
+          onSound={() => {
+            const next = !settings.soundOn;
+            settingsStore.update({ soundOn: next });
+            controller.setSoundOn(next);
+          }}
+          onClose={() => setMixOpen(false)}
+          sessionType="free"
+          sessionName="Free play"
+          holding=""
+        />
+      ) : null}
     </div>
   );
 }

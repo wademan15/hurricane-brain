@@ -13,7 +13,8 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
-import { createSimMuse, type SimMuse, type SimScene } from '../../device/sim/simMuse';
+import { loadRoomProfile, roomFilterActive, RoomNotchBank } from '../../space/scanner';
+import { createSimMuse, type SimModel, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine, AudioSoundStatus } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -163,6 +164,7 @@ export interface SessionView {
   /** A training session's target state, and its measured hold (ui/session/target.ts). */
   target?: SoundStateKey | null;
   targetHeldS?: number;
+  targetLongestS?: number;
   targetHolding?: boolean;
   targetMeasured?: boolean;
 }
@@ -308,6 +310,7 @@ export class SessionController {
   readonly hub: FrameHub;
   /** The last few seconds of raw EEG per sensor (Full data view). */
   readonly scope = new EegScope();
+  private readonly roomNotch = new RoomNotchBank();
   private sim: SimMuse | null = null;
   private readonly deps: ControllerDeps;
   private audio: AudioEngine | null = null;
@@ -554,9 +557,20 @@ export class SessionController {
   get simScene(): SimScene | null {
     return this.sim?.scene ?? null;
   }
+  /** The simulator's hardware model ('classic' | 'athena'), or null when not simulating. */
+  get simModel(): SimModel | null {
+    return this.sim?.model ?? null;
+  }
   setSimScene(scene: SimScene): void {
     this.sim?.setScene(scene);
     this.set({});
+  }
+  /** Switch the running simulator between Classic Muse 2 and Muse S Athena 16-channel fNIRS. */
+  async setSimModel(model: SimModel): Promise<void> {
+    if (this.active) throw new Error('Stop the session before switching simulator hardware.');
+    const scene = this.sim?.scene ?? 'realistic';
+    await this.disposeLink();
+    await this.connectMuse({ simulate: scene, simModel: model });
   }
 
   /**
@@ -564,7 +578,7 @@ export class SessionController {
    * scene, or a scene). `remembered`: connect the headset offered as `rememberedMuse` without
    * Chrome's list; if that fails, Chrome's list opens instead.
    */
-  async connectMuse(opts: { simulate?: boolean | SimScene; remembered?: boolean } = {}): Promise<void> {
+  async connectMuse(opts: { simulate?: boolean | SimScene; simModel?: SimModel; remembered?: boolean } = {}): Promise<void> {
     // A source left idle (chooser closed), stopped or failed does not block a new try.
     if (this.link?.sources.some((s) => s.kind === 'muse' && !DEAD_STATES.has(s.state))) return;
     const link = this.ensureLiveLink(false);
@@ -572,7 +586,10 @@ export class SessionController {
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
-      this.sim = createSimMuse(typeof opts.simulate === 'string' ? { scene: opts.simulate } : {});
+      this.sim = createSimMuse({
+        ...(typeof opts.simulate === 'string' ? { scene: opts.simulate } : {}),
+        ...(opts.simModel ? { model: opts.simModel } : {}),
+      });
     }
     const device = opts.remembered && !opts.simulate ? (this.rememberedMuseDevice ?? undefined) : undefined;
     const dev = opts.simulate
@@ -637,13 +654,19 @@ export class SessionController {
         const t = (e.firstIndex + e.nSamples) / link.eegRate;
         if (t > link.eegT) link.eegT = t;
         this.lastDataWall = performance.now();
+        // Raw tap sees untouched device microvolts (Space & Field Scanner).
+        this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
+        // Optional narrowband room-hum notch bank (Q=35) captured in Space & Field Scanner.
+        const rp = link.kind === 'live' && roomFilterActive() ? loadRoomProfile() : null;
+        const eegSamples = rp && rp.humLinesHz.length > 0
+          ? this.roomNotch.process(e.samples, e.nChannels, link.eegRate, rp.humLinesHz)
+          : e.samples;
         if (link.streams.eeg) {
           this.scope.configure(link.streams.eeg.channels, link.streams.eeg.rate_hz);
-          this.scope.push(e.firstIndex, e.nSamples, e.samples);
+          this.scope.push(e.firstIndex, e.nSamples, eegSamples);
         }
-        if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, e.samples);
-        this.push(link, (en) => en.pushEeg(e.firstIndex, e.samples));
-        this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
+        if (this.streamRaw()) this.stream?.handleEeg(e.firstIndex, eegSamples);
+        this.push(link, (en) => en.pushEeg(e.firstIndex, eegSamples));
         this.set({ clockS: link.eegT });
       }),
       src.on('ppg', (e) => {
@@ -747,6 +770,7 @@ export class SessionController {
     this.link = null;
     this.lastMuseConfig = null;
     this.scope.clear();
+    this.roomNotch.reset();
     this.sim?.stop();
     this.sim = null;
     if (this.replayTimer) clearInterval(this.replayTimer);
@@ -794,12 +818,22 @@ export class SessionController {
   /** Cascade frames and their five uniforms: straight to the hub (storm, sound and readouts). */
   private onCascade(link: Link, c: CascadeFrame): void {
     if (this.link !== link || this.replayClosed === link) return;
+    const a = this.active;
+    if (a && !a.finishing) {
+      a.target?.pushCascade(c);
+    }
+    if (this.audioActive && this.audio) this.audio.handleCascade?.(c);
     this.hub.emitCascade(c);
   }
 
   /** Brain-heart link frames: straight to the hub (storm, sound and readouts). */
   private onLink(link: Link, l: LinkFrame): void {
     if (this.link !== link || this.replayClosed === link) return;
+    const a = this.active;
+    if (a && !a.finishing) {
+      a.target?.pushLink(l);
+    }
+    if (this.audioActive && this.audio) this.audio.handleLink?.(l);
     this.hub.emitLink(l);
   }
 
@@ -819,6 +853,9 @@ export class SessionController {
     if (sf?.kind === 'slow' && a && !a.finishing) {
       a.cascades.push(sf);
       a.target?.push(sf);
+    }
+    if (f.kind === 'heart' && a && !a.finishing) {
+      a.target?.pushHeart(f);
     }
     if (sf && a && !a.finishing) this.pushMind(a, sf);
     if (sf && a && !a.finishing && this.sleepRun) this.sleepRun.push(sf);
@@ -864,7 +901,7 @@ export class SessionController {
   }
 
   /** A free session. `first`: the hand-off from the first run (no calibration minute, fixed length, guided cues). */
-  async startFree(opts: { first?: boolean } = {}): Promise<void> {
+  async startFree(opts: { first?: boolean; durationS?: number | null } = {}): Promise<void> {
     const link = this.requireLive();
     const now = this.now();
     await this.beginSession(link, freeSessionSpec(opts), this.nextSessionId(now, null), 'live');
@@ -977,8 +1014,8 @@ export class SessionController {
     const modeSpec: ModeSpec | null = spec.mode ?? null;
     a.view.sessionType = sessionType;
     a.view.sessionMode = modeSpec?.mode ?? null;
-    a.view.durationS = modeSpec?.durationS ?? null;
-    a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : null;
+    a.view.durationS = modeSpec?.durationS ?? spec.freeDurationS ?? null;
+    a.endAtT = modeSpec?.durationS ? t0 + modeSpec.durationS : spec.freeDurationS ? t0 + spec.freeDurationS : null;
     if (spec.firstRun) {
       a.view.firstRun = true;
       a.view.durationS = TRAINING_PARAMS.firstSessionS;
@@ -994,6 +1031,7 @@ export class SessionController {
       a.target = new TargetTracker(spec.train.target, t0);
       a.view.target = spec.train.target;
       a.view.targetHeldS = 0;
+      a.view.targetLongestS = 0;
       a.view.targetHolding = false;
       a.view.targetMeasured = false;
       a.view.guidance = TRAIN_STATE_BY_KEY[spec.train.target]?.how ?? null;
@@ -1331,7 +1369,7 @@ export class SessionController {
     const tether = a.view.tether && t > a.tetherUntil ? null : a.view.tether;
     a.view = { ...a.view, tether, elapsedS: Math.max(0, t - a.tStart) };
     if (a.mind) a.view = { ...a.view, mind: a.mind.view() };
-    if (a.target) a.view = { ...a.view, targetHeldS: a.target.heldS, targetHolding: a.target.holding, targetMeasured: a.target.strength !== null };
+    if (a.target) a.view = { ...a.view, targetHeldS: a.target.heldS, targetLongestS: a.target.longestS, targetHolding: a.target.holding, targetMeasured: a.target.strength !== null };
     if (this.active === a) this.set({ session: a.view });
   }
 

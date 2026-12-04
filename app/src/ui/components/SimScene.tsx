@@ -7,8 +7,9 @@ const SHORT: Record<SimScene, string> = { realistic: 'Real', alpha: 'Alpha', gol
 
 export function SimScenePicker({ compact = false }: { compact?: boolean }) {
   const { controller } = useServices();
-  useSyncExternalStore(controller.subscribe, controller.getState);
+  const st = useSyncExternalStore(controller.subscribe, controller.getState);
   const scene = controller.simScene;
+  const model = controller.simModel;
   if (scene === null) return null;
   return (
     <div className={`sim-scene${compact ? ' compact' : ''}`} role="radiogroup" aria-label="Simulator scene" data-info="The simulator plays a made-up brain through the real engine. Realistic is an ordinary resting person; Alpha is one rhythm alone; Golden and Octave plant a partner at that ratio; Tour passes through every state over five minutes.">
@@ -18,6 +19,17 @@ export function SimScenePicker({ compact = false }: { compact?: boolean }) {
           {compact ? SHORT[s.id] : s.label}
         </button>
       ))}
+      {!compact && !st.session ? (
+        <button
+          type="button"
+          aria-pressed={model === 'athena'}
+          title="Toggle 16-channel Muse S Athena fNIRS optical simulation"
+          onClick={() => void controller.setSimModel(model === 'athena' ? 'classic' : 'athena')}
+          data-testid="sim-model-toggle"
+        >
+          {model === 'athena' ? 'Athena fNIRS' : 'Muse 2 PPG'}
+        </button>
+      ) : null}
     </div>
   );
 }

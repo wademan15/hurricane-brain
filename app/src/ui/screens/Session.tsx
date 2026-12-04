@@ -279,6 +279,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           {s.pacerBpm === null ? 'Breath guide (6/min)' : 'Breath guide on'}
         </button>
       ) : null}
+      <button type="button" onClick={() => navigate('dashboard')}>Custom dashboard</button>
     </div>
   ) : null;
 
@@ -288,7 +289,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         sig={liveSig}
         name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
         time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` / ${fmtDuration(s.durationS)}` : ''}`}
-        target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, measured: !!s.targetMeasured } : null}
+        target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, longestS: s.targetLongestS ?? 0, measured: !!s.targetMeasured } : null}
         titleRef={titleRef}
         view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
         layout={look.layout}

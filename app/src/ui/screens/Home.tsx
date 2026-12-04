@@ -219,7 +219,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
       </div>
 
       <div className="section-title"><h2>Train</h2><a href="#/train" className="small">Everything</a></div>
-      <TrainTiles compact onStart={train.start} busy={train.waiting} />
+      <TrainTiles compact groups={['wave', 'align']} onStart={train.start} busy={train.waiting} />
       {train.waiting ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
       {train.error ? <Note tone="bad">{train.error}</Note> : null}
 

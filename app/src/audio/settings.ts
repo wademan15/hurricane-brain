@@ -82,8 +82,11 @@ export const STATE_KEYS: readonly StateKey[] = ['alpha', 'theta', 'phi', 'octave
  */
 export type BandStateKey = 'delta' | 'beta' | 'gamma';
 export const BAND_STATE_KEYS: readonly BandStateKey[] = ['delta', 'beta', 'gamma'];
-export type SoundStateKey = StateKey | BandStateKey;
-export const SOUND_STATE_KEYS: readonly SoundStateKey[] = [...STATE_KEYS, ...BAND_STATE_KEYS];
+/** Cross-system biofeedback channels driven by cascade, brain-heart link, and prefrontal optics frames. */
+export type BioStateKey = 'flow' | 'link' | 'sync' | 'blood';
+export const BIO_STATE_KEYS: readonly BioStateKey[] = ['flow', 'link', 'sync', 'blood'];
+export type SoundStateKey = StateKey | BandStateKey | BioStateKey;
+export const SOUND_STATE_KEYS: readonly SoundStateKey[] = [...STATE_KEYS, ...BAND_STATE_KEYS, ...BIO_STATE_KEYS];
 export type BuiltinStateSoundId = 'default' | 'none' | Exclude<SoundscapeId, 'silence'>;
 /** A library sound (recorded instruments, pure tones, chimes, nature: see library/catalog.ts) or one of the engine's own. */
 export type StateSoundId = BuiltinStateSoundId | LibraryId;
@@ -95,7 +98,7 @@ const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
 };
 export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
 /** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
-export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none', delta: 'none', beta: 'none', gamma: 'none' };
+export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none', delta: 'none', beta: 'none', gamma: 'none', flow: 'none', link: 'none', sync: 'none', blood: 'none' };
 export interface StateSoundSetting {
   sound: StateSoundId;
   /** 0..1 of the sound's design level. */
@@ -415,7 +418,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   steadyTauS: 8,
   bedPitchTauS: 4,
   rootSettleS: 30,
-  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false } },
+  stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false }, flow: { sound: DEFAULT_STATE_SOUNDS.flow, level: 1, invert: false }, link: { sound: DEFAULT_STATE_SOUNDS.link, level: 1, invert: false }, sync: { sound: DEFAULT_STATE_SOUNDS.sync, level: 1, invert: false }, blood: { sound: DEFAULT_STATE_SOUNDS.blood, level: 1, invert: false } },
   reinforce: { ...DEFAULT_REINFORCE },
   eye: DEFAULT_EYE,
   stateSoundTauS: 3,

@@ -15,9 +15,10 @@
  * clock does not run. Deterministic: the tracker only sums frame-time gaps, so a replay gives the
  * same totals.
  */
-import type { SlowFrame, Track } from '../../engine/frames';
+import type { CascadeFrame, HeartFrame, LinkFrame, SlowFrame, Track } from '../../engine/frames';
+import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog';
-import type { SoundStateKey } from '../../audio/settings';
+import { BIO_STATE_KEYS, type BioStateKey, type SoundStateKey } from '../../audio/settings';
 import { alignedStatus, bothStatus } from '../stateStatus';
 
 /** Provisional numbers (rule 9; mirrored in spec section 14). */
@@ -63,7 +64,9 @@ export interface TargetSummary {
   measuredS: number;
 }
 
-/** Sums held time from slow frames, in frame order. */
+const isBioTarget = (k: SoundStateKey): k is BioStateKey => (BIO_STATE_KEYS as readonly string[]).includes(k);
+
+/** Sums held time from engine frames, in frame order. */
 export class TargetTracker {
   private held = false;
   private lastT: number | null = null;
@@ -81,10 +84,9 @@ export class TargetTracker {
     this.startT = startT;
   }
 
-  push(f: SlowFrame): void {
-    if (f.t < this.startT) return;
-    const v = targetStrength(f, this.target);
-    const dt = this.lastT === null ? 0 : f.t - this.lastT;
+  private step(t: number, v: number | null): void {
+    if (t < this.startT) return;
+    const dt = this.lastT === null ? 0 : t - this.lastT;
     const counted = dt > 0 && dt <= TARGET_PARAMS.maxGapS;
     if (counted && this.strength !== null) this.measuredS += dt;
     if (counted && this.held) {
@@ -92,11 +94,29 @@ export class TargetTracker {
       this.run += dt;
       if (this.run > this.longestS) this.longestS = this.run;
     }
-    this.lastT = f.t;
+    this.lastT = t;
     this.strength = v;
     const was = this.held;
     this.held = v !== null && (was ? v >= LIBRARY_PARAMS.offAt : v >= LIBRARY_PARAMS.onAt);
     if (!this.held) this.run = 0;
+  }
+
+  push(f: SlowFrame): void {
+    if (isBioTarget(this.target)) return;
+    this.step(f.t, targetStrength(f, this.target));
+  }
+
+  pushCascade(c: CascadeFrame): void {
+    if (this.target === 'flow') this.step(c.t, flowStrength(c));
+    else if (this.target === 'sync') this.step(c.t, syncStrength(c));
+  }
+
+  pushLink(l: LinkFrame): void {
+    if (this.target === 'link') this.step(l.t, linkStrength(l));
+  }
+
+  pushHeart(h: HeartFrame): void {
+    if (this.target === 'blood') this.step(h.t, bloodStrength(h));
   }
 
   get holding(): boolean {

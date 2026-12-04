@@ -13,8 +13,9 @@
 import the shared core.
  */
 
-import type { Frame, SlowFrame, StimulusRecord } from '../engine/frames.ts';
+import type { CascadeFrame, Frame, LinkFrame, SlowFrame, StimulusRecord } from '../engine/frames.ts';
 import type { AnchorSynthParams } from './anchors.ts';
+import { BIO_STALE_S, bloodStrength, flowStrength, linkStrength, syncStrength } from './bio-states.ts';
 import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.ts';
 import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
@@ -22,7 +23,7 @@ import type { FeedbackInputs } from './feedback-types.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
 import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
-import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
+import { type AudioSettings, type AudioSettingsPatch, type BioStateKey, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
 import { setWebCharacter } from './web-voice.ts';
 import workletUrl from './worklet.ts?worker&url';
@@ -98,6 +99,12 @@ export class AudioEngine {
   private library: LibraryPlayer | null = null;
   private keyAlphaHz: number | null = null;
   private bands: NonNullable<SynthControl['bands']> | null = null;
+  private bio: Record<BioStateKey, { v: number | null; at: number }> = {
+    flow: { v: null, at: -Infinity },
+    link: { v: null, at: -Infinity },
+    sync: { v: null, at: -Infinity },
+    blood: { v: null, at: -Infinity },
+  };
   private cycle = new ReinforceCycle();
   private stimulusSink: ((rec: StimulusRecord) => void) | null = null;
   /** From the newest slow frame: its time, whether a beat touched it, and each state's own rhythm from untouched frames. */
@@ -135,6 +142,12 @@ export class AudioEngine {
     this.cleanRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
+    this.bio = {
+      flow: { v: null, at: -Infinity },
+      link: { v: null, at: -Infinity },
+      sync: { v: null, at: -Infinity },
+      blood: { v: null, at: -Infinity },
+    };
     this.feedbackBinder.reset();
     this.post({ type: 'reset' });
   }
@@ -280,10 +293,26 @@ export class AudioEngine {
     const f = status.feedback;
     const open = f.outputMode === 'full' && !status.watchdog ? 1 : 0;
     const gain = open * f.sessionGain * f.sleep.gain * Math.pow(10, this.settings.masterDb / 20);
-    // Delta, beta and gamma come straight from the binder; the watchdog (no fresh frames) closes `gain`, so a stale value is never heard.
+    // Delta, beta, gamma and the four cross-system channels come from live frames; freshness + watchdog close stale channels.
     const b = this.bands;
+    const now = this.coreNow();
     const band = (v: number | null | undefined) => (v === null || v === undefined ? { presence: 0, strength: 0 } : { presence: 1, strength: v });
-    const states = status.states ? { ...status.states, delta: band(b?.delta), beta: band(b?.beta), gamma: band(b?.gamma) } : null;
+    const bioSlot = (k: BioStateKey) => {
+      const e = this.bio[k];
+      return now - e.at <= BIO_STALE_S ? band(e.v) : { presence: 0, strength: 0 };
+    };
+    const states = status.states
+      ? {
+          ...status.states,
+          delta: band(b?.delta),
+          beta: band(b?.beta),
+          gamma: band(b?.gamma),
+          flow: bioSlot('flow'),
+          link: bioSlot('link'),
+          sync: bioSlot('sync'),
+          blood: bioSlot('blood'),
+        }
+      : null;
     lib.update(states, status.bed.rootHz, gain, open === 1);
     this.driveReinforce(lib, open === 1 && gain > 0 && states !== null);
   }
@@ -424,10 +453,25 @@ export class AudioEngine {
     this.post({ type: 'control', control: { voices, bed: { on: false, warmth: 0, artifact: false } } });
   }
 
+  /** Feed cascade frames for the In the flow and Hemisphere sync sound channels. */
+  handleCascade(c: CascadeFrame): void {
+    const now = this.coreNow();
+    this.bio.flow = { v: flowStrength(c), at: now };
+    this.bio.sync = { v: syncStrength(c), at: now };
+  }
+
+  /** Feed brain-heart link frames for the 0.1 Hz Brain-heart link sound channel. */
+  handleLink(l: LinkFrame): void {
+    this.bio.link = { v: linkStrength(l), at: this.coreNow() };
+  }
+
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
     if (frame.kind === 'slow') this.noteSlow(frame);
-    if (frame.kind === 'heart') this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
+    if (frame.kind === 'heart') {
+      this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
+      this.bio.blood = { v: bloodStrength(frame), at: this.coreNow() };
+    }
     const out = this.binder.handleFrame(frame, this.coreNow());
     this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
@@ -536,6 +580,12 @@ export class AudioEngine {
     const ctx = this.ctx;
     this.binder.reset();
     this.bands = null;
+    this.bio = {
+      flow: { v: null, at: -Infinity },
+      link: { v: null, at: -Infinity },
+      sync: { v: null, at: -Infinity },
+      blood: { v: null, at: -Infinity },
+    };
     this.node = null;
     this.ctx = null;
     this.status = null;

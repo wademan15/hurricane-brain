@@ -7,17 +7,31 @@ import { STATE_SOUND_NAMES } from '../../audio/settings';
 import { useSettings } from '../state/app';
 import { TRAIN_STATES, trainingSoundId, type TrainState } from './states';
 
-const GLYPH: Record<SoundStateKey, string> = { delta: 'δ', theta: 'θ', alpha: 'α', beta: 'β', gamma: 'γ', octave: '2:1', phi: 'φ', both: 'φ·2' };
+const GLYPH: Record<SoundStateKey, string> = {
+  delta: 'δ',
+  theta: 'θ',
+  alpha: 'α',
+  beta: 'β',
+  gamma: 'γ',
+  octave: '2:1',
+  phi: 'φ',
+  both: 'φ·2',
+  flow: '⇄',
+  link: '∿',
+  sync: '≡',
+  blood: 'O₂',
+};
 
-export function TrainTiles({ onStart, disabled, busy, group, compact }: {
+export function TrainTiles({ onStart, disabled, busy, group, groups, compact }: {
   onStart: (k: SoundStateKey) => void;
   disabled?: boolean;
   busy?: SoundStateKey | null;
   group?: TrainState['group'];
+  groups?: readonly TrainState['group'][];
   compact?: boolean;
 }) {
   const cfg = useSettings();
-  const list = TRAIN_STATES.filter((s) => !group || s.group === group);
+  const list = TRAIN_STATES.filter((s) => (groups ? groups.includes(s.group) : !group || s.group === group));
   return (
     <div className={`train-tiles${compact ? ' compact' : ''}`} data-group={group}>
       {list.map((s) => {
