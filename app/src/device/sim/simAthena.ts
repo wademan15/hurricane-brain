@@ -101,10 +101,10 @@ export function createAthenaHeadset(opts: {
     signal.ppg(p3);
     // Extract cardiac pulse waveform (-0.5..+1.5) from simulated IR channel.
     const pulseWave = (p3[1] - SIM.ppgDc[1]) / Math.max(1, SIM.ppgPulse[1]);
-    // Mayer 0.095 Hz vascular wave + slow prefrontal task oxygenation wave after 16 s baseline.
+    // Mayer 0.095 Hz vascular wave + slow prefrontal task oxygenation wave after the 60 s auto-baseline locks.
     const mayer = 0.38 * Math.sin(2 * Math.PI * SIM.slowWaveHz * timeS);
-    const effortEnv = timeS <= 16 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (timeS - 16) / 14));
-    const wave = Math.sin(2 * Math.PI * 0.022 * (timeS - 16));
+    const effortEnv = timeS <= 62 ? 0 : 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, (timeS - 62) / 14));
+    const wave = Math.sin(2 * Math.PI * 0.022 * Math.max(0, timeS - 62));
     const cortexBoost = effortEnv * (1.35 + 0.55 * wave);
     const superficial = 0.35 * mayer + 0.22 * effortEnv;
 

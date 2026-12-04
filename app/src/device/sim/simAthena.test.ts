@@ -63,4 +63,26 @@ describe('Athena 16-channel fNIRS simulator', () => {
     expect(athena.scene).toBe('octave');
     athena.stop();
   });
+
+  it('decodes cleanly when MuseDevice selects default preset p1041', () => {
+    const hs = createAthenaHeadset({ seed: 99, persona: 'golden' });
+    expect(hs.command(cmdBytes('p1041'))).not.toBeNull();
+    expect(hs.command(cmdBytes('dc001'))).not.toBeNull();
+    const events: { type: string; ev: unknown }[] = [];
+    const clock = new SessionClock({ eegRateHz: 256 });
+    const pipe = new MusePipeline((type, ev) => events.push({ type, ev }), { clock, settleSamples: 128 });
+    pipe.push({ type: 'link', state: 'connected', slot: DeviceSlot.MUSE, tUs: 0, config: { name: hs.name, protocol: 'athena', preset: 'p1041' } });
+    let tUs = 10_000;
+    for (let step = 0; step < 20; step++) {
+      for (const bytes of hs.advance(100)) {
+        const split = splitAthenaNotification(bytes);
+        expect(split.droppedBytes).toBe(0);
+        tUs += 15_000;
+        pipe.push({ type: 'raw', slot: DeviceSlot.MUSE, char: MuseChar.ATHENA_DATA, tUs, bytes });
+      }
+    }
+    const streamsEv = events.find((e) => e.type === 'streams')?.ev as { eeg: { channels: string[] } | null; ppg: { channels: string[] } | null } | undefined;
+    expect(streamsEv?.eeg?.channels).toEqual(['TP9', 'AF7', 'AF8', 'TP10']);
+    expect(streamsEv?.ppg?.channels).toEqual(ATHENA_OPTICS_16);
+  });
 });

@@ -66,18 +66,18 @@ function LinkTraces({ d, fLf, fBrain }: { d: LinkDisplay; fLf: Measured; fBrain:
         <span>Last {secs} s slow waves</span>
         <span className="row" style={{ gap: 10 }}>
           <span style={{ color: '#e0605a' }}>● Heart</span>
-          <span style={{ color: '#f2f2f2' }}>● Brain (inverted)</span>
+          <span style={{ color: 'var(--text)' }}>● Brain (inverted)</span>
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow waves over the last minute" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--line, #888)" strokeOpacity="0.3" />
         <path d={tracePath(d.hrv_trace)} fill="none" stroke="#e0605a" strokeWidth="1.8" />
-        <path d={tracePath(d.brain_trace)} fill="none" stroke="#f2f2f2" strokeWidth="1.5" />
+        <path d={tracePath(d.brain_trace)} fill="none" stroke="var(--text)" strokeWidth="1.5" />
       </svg>
       <div className="small dim" style={{ marginTop: 8, marginBottom: 4 }}>Slow rhythms, 0 to {(maxHz * 60).toFixed(0)} a minute: heart peak {cpm(fLf)}, brain peak {cpm(fBrain)}</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Heart and brain slow-wave spectra" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
         <path d={specPath(d.hrv_spectrum)} fill="none" stroke="#e0605a" strokeWidth="1.8" />
-        <path d={specPath(d.brain_spectrum)} fill="none" stroke="#f2f2f2" strokeWidth="1.5" />
+        <path d={specPath(d.brain_spectrum)} fill="none" stroke="var(--text)" strokeWidth="1.5" />
       </svg>
     </div>
   );

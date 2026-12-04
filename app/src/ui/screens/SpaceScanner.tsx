@@ -14,16 +14,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   buildRoomProfile,
-  loadRoomProfile,
   PLANCK_PHI_HZ,
-  roomFilterActive,
+  roomProfileSnapshot,
   saveRoomProfile,
   SCHUMANN_HZ,
   SCHUMANN_PHI_HZ,
   setRoomFilterActive,
   SpaceAnalyzer,
   subscribeRoomProfile,
-  type RoomProfile,
   type SpaceSnapshot,
 } from '../../space/scanner';
 import { fmtDateTime } from '../measured';
@@ -33,12 +31,6 @@ import { useController, useServices } from '../state/app';
 export type SpaceMode = 'room' | 'sacred' | 'tree';
 
 const CAPTURE_DURATION_S = 15;
-
-function useRoomStore(): { profile: RoomProfile | null; active: boolean } {
-  const [, setTick] = useState(0);
-  useEffect(() => subscribeRoomProfile(() => setTick((n) => n + 1)), []);
-  return { profile: loadRoomProfile(), active: roomFilterActive() };
-}
 
 function SpectrumPlot({
   snap,
@@ -65,6 +57,7 @@ function SpectrumPlot({
   const idxMax = snap.freqsHz.findIndex((f) => f > maxHz);
   const end = idxMax === -1 ? snap.freqsHz.length : Math.max(2, idxMax);
   const freqs = snap.freqsHz.slice(0, end);
+  if (freqs.length < 2) return null;
   const db = snap.psdDb.slice(0, end);
   const bg = snap.bgDb.slice(0, end);
 
@@ -123,8 +116,8 @@ function SpectrumPlot({
         {showSchumann
           ? SCHUMANN_HZ.filter((f) => f <= maxHz).map((f) => (
               <g key={`s-${f}`}>
-                <line x1={xOf(f)} x2={xOf(f)} y1={padT} y2={H - padB} stroke="#6fe0d2" strokeOpacity="0.45" strokeDasharray="3 3" />
-                <text x={xOf(f) + 2} y={padT + 9} fontSize="8.5" fill="#6fe0d2">
+                <line x1={xOf(f)} x2={xOf(f)} y1={padT} y2={H - padB} stroke="var(--accent)" strokeOpacity="0.55" strokeDasharray="3 3" />
+                <text x={xOf(f) + 2} y={padT + 9} fontSize="8.5" fill="var(--accent)">
                   {f}
                 </text>
               </g>
@@ -135,9 +128,9 @@ function SpectrumPlot({
         {showPlanckPhi
           ? [...PLANCK_PHI_HZ, ...SCHUMANN_PHI_HZ.slice(2)].filter((f) => f <= maxHz).map((f, idx) => (
               <g key={`p-${f}-${idx}`}>
-                <line x1={xOf(f)} x2={xOf(f)} y1={padT} y2={H - padB} stroke="#e2ba68" strokeOpacity="0.45" strokeDasharray="2 3" />
+                <line x1={xOf(f)} x2={xOf(f)} y1={padT} y2={H - padB} stroke="var(--gold)" strokeOpacity="0.55" strokeDasharray="2 3" />
                 {idx < 5 ? (
-                  <text x={xOf(f) + 2} y={padT + 19} fontSize="8.5" fill="#e2ba68">
+                  <text x={xOf(f) + 2} y={padT + 19} fontSize="8.5" fill="var(--gold)">
                     {f}
                   </text>
                 ) : null}
@@ -197,9 +190,7 @@ function RawWavesCard({ waves }: { waves: SpaceSnapshot['waves'] }) {
 export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
   const { controller } = useServices();
   const st = useController();
-  const room = useSyncExternalStore(subscribeRoomProfile, () => JSON.stringify({ p: loadRoomProfile(), a: roomFilterActive() }));
-  void room;
-  const { profile, active: filterOn } = useRoomStore();
+  const { profile, active: filterOn } = useSyncExternalStore(subscribeRoomProfile, roomProfileSnapshot);
 
   const [mode, setMode] = useState<SpaceMode>('room');
   const [previewNotch, setPreviewNotch] = useState(false);
@@ -243,8 +234,9 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
   }, [controller]);
 
   // 15-second Room Hum Capture timer
+  const isCapturing = capturing !== null;
   useEffect(() => {
-    if (capturing === null) return;
+    if (!isCapturing) return;
     const id = setInterval(() => {
       const t0 = captureStartRef.current;
       if (t0 === null) return;
@@ -262,7 +254,7 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
       }
     }, 250);
     return () => clearInterval(id);
-  }, [capturing]);
+  }, [isCapturing]);
 
   const beginCapture = () => {
     setPreviewNotch(false);

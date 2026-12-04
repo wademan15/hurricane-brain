@@ -4,7 +4,7 @@
  * (Room Hum Capture, Sacred Space, Tree contact), Heart & Brain benches, and headset diagnostics.
  */
 import { useState, useSyncExternalStore } from 'react';
-import { loadRoomProfile, roomFilterActive, subscribeRoomProfile } from '../../space/scanner';
+import { roomProfileSnapshot, subscribeRoomProfile } from '../../space/scanner';
 import { deviceText } from '../components/bits';
 import { Badge, Button, Card, Icon, Note, PageHeader } from '../components/kit';
 import { useController, useServices } from '../state/app';
@@ -27,10 +27,7 @@ const DIAGNOSTICS: { to: string; icon: string; title: string; line: string }[] =
 export function Lab({ navigate }: { navigate: (to: string) => void }) {
   const { controller } = useServices();
   const st = useController();
-  const roomSnap = useSyncExternalStore(subscribeRoomProfile, () => JSON.stringify({ p: loadRoomProfile(), a: roomFilterActive() }));
-  void roomSnap;
-  const room = loadRoomProfile();
-  const roomOn = roomFilterActive();
+  const { profile: room, active: roomOn } = useSyncExternalStore(subscribeRoomProfile, roomProfileSnapshot);
 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

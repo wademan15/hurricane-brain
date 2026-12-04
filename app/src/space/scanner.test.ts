@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activeRoomNotchLines,
   buildRoomProfile,
   PHI,
   RoomNotchBank,
+  roomProfileSnapshot,
+  saveRoomProfile,
   scoreHarmonicChain,
+  setRoomFilterActive,
   SpaceAnalyzer,
 } from './scanner';
 
@@ -88,5 +92,26 @@ describe('SpaceAnalyzer & RoomNotchBank', () => {
     const unrelated = [5.1, 11.9, 29.3];
     const gMiss = scoreHarmonicChain(unrelated, PHI, 42);
     expect(gMiss.aboveChance).toBe(false);
+  });
+
+  it('caches room profile snapshot and active notch lines without re-parsing', () => {
+    saveRoomProfile(null);
+    setRoomFilterActive(false);
+    const snap0 = roomProfileSnapshot();
+    expect(snap0.active).toBe(false);
+    expect(activeRoomNotchLines()).toEqual([]);
+    expect(roomProfileSnapshot()).toBe(snap0);
+
+    saveRoomProfile({ version: 1, capturedAt: '2026-12-04T12:00:00Z', durationS: 15, mainsHz: 60, humLinesHz: [60, 120], rmsUv: 18.2 });
+    expect(activeRoomNotchLines()).toEqual([]);
+    setRoomFilterActive(true);
+    const snap1 = roomProfileSnapshot();
+    expect(snap1.active).toBe(true);
+    expect(activeRoomNotchLines()).toEqual([60, 120]);
+    expect(roomProfileSnapshot()).toBe(snap1);
+
+    saveRoomProfile(null);
+    setRoomFilterActive(false);
+    expect(activeRoomNotchLines()).toEqual([]);
   });
 });

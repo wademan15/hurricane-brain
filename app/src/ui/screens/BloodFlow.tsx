@@ -148,7 +148,7 @@ function HboTrace({ points }: { points: TracePoint[] }) {
   return (
     <div data-testid="blood-trace" style={{ marginTop: 12 }}>
       <div className="row split small dim" style={{ marginBottom: 4 }}>
-        <span>{valid.length >= 2 ? `Relative haemoglobin (±${maxAbs.toFixed(1)} µM)` : 'Collecting 15 s baseline before plotting HbO / HbR'}</span>
+        <span>{valid.length >= 2 ? `Relative haemoglobin (±${maxAbs.toFixed(1)} µM)` : 'Collecting 60 s baseline before plotting HbO / HbR'}</span>
         <span className="row" style={{ gap: 10 }}>
           <span style={{ color: '#e06b65' }}>● Left HbO</span>
           <span style={{ color: '#e2ba68' }}>● Right HbO</span>
@@ -175,7 +175,7 @@ function baselineBadge(opt: Optics): { label: string; tone: 'default' | 'ok' | '
     case 'set':
       return { label: opt.focus.active ? 'Focus boost active' : 'Baseline locked', tone: opt.focus.active ? 'ok' : 'default' };
     case 'collecting':
-      return { label: 'Collecting 15 s baseline', tone: 'warn' };
+      return { label: 'Collecting 60 s baseline', tone: 'warn' };
     case 'insufficient':
       return { label: 'Baseline needs steady contact', tone: 'warn' };
     default:
@@ -325,12 +325,7 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
               </Button>
             ) : null}
             {optics && !classicOnly ? (
-              <Button size="small" variant="ghost" onClick={() => {
-                const now = st.clockS ?? 0;
-                // Re-mark a fresh 15 s baseline window starting now if live
-                void now;
-                navigate('dashboard');
-              }}>
+              <Button size="small" variant="ghost" onClick={() => navigate('dashboard')}>
                 Open in dashboard
               </Button>
             ) : null}

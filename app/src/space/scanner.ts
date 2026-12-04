@@ -93,18 +93,17 @@ const ROOM_PROFILE_KEY = 'cohereah.roomProfile.v1';
 const ROOM_ACTIVE_KEY = 'cohereah.roomFilterActive.v1';
 const roomListeners = new Set<() => void>();
 
-function emitRoomChange(): void {
-  for (const fn of [...roomListeners]) fn();
+export interface RoomStoreSnapshot {
+  profile: RoomProfile | null;
+  active: boolean;
+  humLinesHz: readonly number[];
 }
 
-export function subscribeRoomProfile(fn: () => void): () => void {
-  roomListeners.add(fn);
-  return () => {
-    roomListeners.delete(fn);
-  };
-}
+const EMPTY_HUM: readonly number[] = Object.freeze([]);
+let cacheLoaded = false;
+let cachedSnap: RoomStoreSnapshot = { profile: null, active: false, humLinesHz: EMPTY_HUM };
 
-export function loadRoomProfile(): RoomProfile | null {
+function readRoomProfileFromStorage(): RoomProfile | null {
   try {
     const raw = localStorage.getItem(ROOM_PROFILE_KEY);
     if (!raw) return null;
@@ -126,6 +125,64 @@ export function loadRoomProfile(): RoomProfile | null {
   }
 }
 
+function readRoomActiveFromStorage(): boolean {
+  try {
+    return localStorage.getItem(ROOM_ACTIVE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function hydrateRoomCache(): RoomStoreSnapshot {
+  const profile = readRoomProfileFromStorage();
+  const active = profile !== null && readRoomActiveFromStorage();
+  cachedSnap = {
+    profile,
+    active,
+    humLinesHz: active && profile ? profile.humLinesHz : EMPTY_HUM,
+  };
+  cacheLoaded = true;
+  return cachedSnap;
+}
+
+function ensureRoomCache(): RoomStoreSnapshot {
+  return cacheLoaded ? cachedSnap : hydrateRoomCache();
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (ev) => {
+    if (ev.key === null || ev.key === ROOM_PROFILE_KEY || ev.key === ROOM_ACTIVE_KEY) {
+      hydrateRoomCache();
+      emitRoomChange();
+    }
+  });
+}
+
+function emitRoomChange(): void {
+  for (const fn of [...roomListeners]) fn();
+}
+
+export function subscribeRoomProfile(fn: () => void): () => void {
+  roomListeners.add(fn);
+  return () => {
+    roomListeners.delete(fn);
+  };
+}
+
+/** Referentially stable snapshot for React `useSyncExternalStore` without JSON re-parsing. */
+export function roomProfileSnapshot(): RoomStoreSnapshot {
+  return ensureRoomCache();
+}
+
+/** O(1) hot-path accessor for active room notch frequencies (zero localStorage/JSON work per packet). */
+export function activeRoomNotchLines(): readonly number[] {
+  return ensureRoomCache().humLinesHz;
+}
+
+export function loadRoomProfile(): RoomProfile | null {
+  return ensureRoomCache().profile;
+}
+
 export function saveRoomProfile(profile: RoomProfile | null): void {
   try {
     if (!profile) localStorage.removeItem(ROOM_PROFILE_KEY);
@@ -133,15 +190,18 @@ export function saveRoomProfile(profile: RoomProfile | null): void {
   } catch {
     /* localStorage may be unavailable */
   }
+  const active = profile !== null && readRoomActiveFromStorage();
+  cachedSnap = {
+    profile,
+    active,
+    humLinesHz: active && profile ? profile.humLinesHz : EMPTY_HUM,
+  };
+  cacheLoaded = true;
   emitRoomChange();
 }
 
 export function roomFilterActive(): boolean {
-  try {
-    return localStorage.getItem(ROOM_ACTIVE_KEY) === '1' && loadRoomProfile() !== null;
-  } catch {
-    return false;
-  }
+  return ensureRoomCache().active;
 }
 
 export function setRoomFilterActive(on: boolean): void {
@@ -150,6 +210,14 @@ export function setRoomFilterActive(on: boolean): void {
   } catch {
     /* localStorage may be unavailable */
   }
+  const profile = ensureRoomCache().profile;
+  const active = on && profile !== null;
+  cachedSnap = {
+    profile,
+    active,
+    humLinesHz: active && profile ? profile.humLinesHz : EMPTY_HUM,
+  };
+  cacheLoaded = true;
   emitRoomChange();
 }
 

@@ -70,17 +70,17 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
   const { begin } = useStarter(navigate);
 
   const profileId = profile?.userId ?? 'default';
-  const [widgets, setWidgets] = useState<DashboardWidgetId[]>(() => loadDashboardWidgets(profileId));
+  const [widgetState, setWidgetState] = useState<{ profileId: string; list: DashboardWidgetId[] }>(() => ({
+    profileId,
+    list: loadDashboardWidgets(profileId),
+  }));
+  const widgets = widgetState.profileId === profileId ? widgetState.list : loadDashboardWidgets(profileId);
   const [editing, setEditing] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => {
-    setWidgets(loadDashboardWidgets(profileId));
-  }, [profileId]);
-
   const updateWidgets = (next: DashboardWidgetId[]) => {
-    setWidgets(next);
+    setWidgetState({ profileId, list: next });
     saveDashboardWidgets(profileId, next);
   };
 
@@ -108,6 +108,7 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
 
   const startFreePlay = async () => {
     setErr(null);
+    controller.primeAudio();
     try {
       if (st.muse.state !== 'streaming' && st.strap.state !== 'streaming') {
         await controller.connectMuse(st.rememberedMuse ? { remembered: true } : {});

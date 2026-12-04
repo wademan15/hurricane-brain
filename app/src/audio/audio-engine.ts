@@ -271,6 +271,12 @@ export class AudioEngine {
       this.library = makeLibrary(ctx, this.settings);
       this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
+      this.bio = {
+        flow: { v: null, at: -Infinity },
+        link: { v: null, at: -Infinity },
+        sync: { v: null, at: -Infinity },
+        blood: { v: null, at: -Infinity },
+      };
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
@@ -299,7 +305,8 @@ export class AudioEngine {
     const band = (v: number | null | undefined) => (v === null || v === undefined ? { presence: 0, strength: 0 } : { presence: 1, strength: v });
     const bioSlot = (k: BioStateKey) => {
       const e = this.bio[k];
-      return now - e.at <= BIO_STALE_S ? band(e.v) : { presence: 0, strength: 0 };
+      const age = now - e.at;
+      return age >= -0.5 && age <= BIO_STALE_S ? band(e.v) : { presence: 0, strength: 0 };
     };
     const states = status.states
       ? {

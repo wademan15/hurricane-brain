@@ -13,7 +13,7 @@
  * The controller computes no measurement. It does not smooth, hold or fill in frames.
  */
 import { EegScope } from '../state/scope';
-import { loadRoomProfile, roomFilterActive, RoomNotchBank } from '../../space/scanner';
+import { activeRoomNotchLines, RoomNotchBank } from '../../space/scanner';
 import { createSimMuse, type SimModel, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine, AudioSoundStatus } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
@@ -657,9 +657,9 @@ export class SessionController {
         // Raw tap sees untouched device microvolts (Space & Field Scanner).
         this.tapRaw({ kind: 'eeg', link: link.kind, firstIndex: e.firstIndex, nChannels: e.nChannels, samples: e.samples, rateHz: link.eegRate, channels: link.streams.eeg?.channels ?? [] });
         // Optional narrowband room-hum notch bank (Q=35) captured in Space & Field Scanner.
-        const rp = link.kind === 'live' && roomFilterActive() ? loadRoomProfile() : null;
-        const eegSamples = rp && rp.humLinesHz.length > 0
-          ? this.roomNotch.process(e.samples, e.nChannels, link.eegRate, rp.humLinesHz)
+        const notchLines = link.kind === 'live' ? activeRoomNotchLines() : [];
+        const eegSamples = notchLines.length > 0
+          ? this.roomNotch.process(e.samples, e.nChannels, link.eegRate, notchLines)
           : e.samples;
         if (link.streams.eeg) {
           this.scope.configure(link.streams.eeg.channels, link.streams.eeg.rate_hz);
@@ -1042,7 +1042,10 @@ export class SessionController {
     a.view.programName = programName;
     this.lastSleepScape = null;
     this.active = a;
-    if (this.audio) this.audio.setSettings(modeAudioPatch(sessionType, modeSpec, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
+    if (this.audio) {
+      this.audio.setSettings(modeAudioPatch(sessionType, modeSpec, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
+      if (a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, settings.audio?.stateSounds));
+    }
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
       link.sessions.push({ sessionId: id, kind: spec.kind, programId: spec.programId, programName, tStart: t0, tEnd: null });

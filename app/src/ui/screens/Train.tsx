@@ -51,6 +51,7 @@ export function useTrainStart(navigate: (to: string) => void) {
   }, [want, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- start once, when the headset becomes ready
   const start = (k: SoundStateKey) => {
     if (st.session) { navigate('session'); return; }
+    controller.primeAudio();
     if (ready) { go(k); return; }
     setWant(k);
     setError(null);
@@ -59,6 +60,7 @@ export function useTrainStart(navigate: (to: string) => void) {
   };
   const startFreePlay = () => {
     if (st.session) { navigate('session'); return; }
+    controller.primeAudio();
     if (ready) { go('free'); return; }
     setWant('free');
     setError(null);
