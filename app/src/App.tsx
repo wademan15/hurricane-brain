@@ -45,16 +45,17 @@ import { useRoute } from './ui/state/router';
 type NavItem = { to: string; label: string; icon: string; places: { to: string; label: string }[]; members: string[] };
 const NAV: NavItem[] = [
   { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
-  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling'] },
+  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling', 'heart', 'depths'] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
-  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'depths', 'heart', 'first-contact', 'fit', 'record'] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'first-contact', 'fit', 'record'] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
 /** Where the back link of a screen inside a destination leads. */
 const BACK: Record<string, { to: string; label: string }> = {
   sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
-  discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' }, coupling: { to: 'train', label: 'Train' },
-  signal: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
+  discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' },
+  coupling: { to: 'train', label: 'Train' }, heart: { to: 'train', label: 'Train' }, depths: { to: 'train', label: 'Train' },
+  signal: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
 };
 
 const TITLES: Record<string, string> = {
@@ -246,7 +247,7 @@ export function App() {
                 </div>
               </div>
             ) : null}
-            {!live && BACK[section] && !(section === 'programs' && path[1]) && !(section === 'sleep' && path[1]) ? (
+            {!live && BACK[section] && !(section === 'programs' && path[1]) && !(section === 'sleep' && path[1]) && !(section === 'heart' && path[1]) ? (
               <a className="back-link" href={`#/${BACK[section].to}`}><span aria-hidden="true">‹</span> {BACK[section].label}</a>
             ) : null}
             {!live && (groupOf(section)?.places.length ?? 0) > 1 && groupOf(section)!.places.some((p) => p.to === section) ? (

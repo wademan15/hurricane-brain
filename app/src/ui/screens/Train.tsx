@@ -126,10 +126,16 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
       <div className="section-title"><h2>Go deeper</h2></div>
       <div className="train-list">
         <Row icon="programs" title="Guided programs" line="Block-by-block courses with adaptive targets" to="programs" navigate={navigate} />
-        <Row icon="coupling" title="Heart and brain together" line="Every heart and brain rhythm on one line" to="coupling" navigate={navigate} />
         <Row icon="discover" title="Find your way in" line="Calibration, and which techniques move your brain" to="discover" navigate={navigate} />
         <Row icon="sentic" title="Feelings" line="Express a feeling by touch and see its shape" to="sentic" navigate={navigate} />
         <Row icon="anchor" title="Personal anchors" line="Your own sound signatures for your best states" to="signatures" navigate={navigate} />
+      </div>
+
+      <div className="section-title"><h2>Explore live</h2></div>
+      <div className="train-list">
+        <Row icon="coupling" title="Heart and brain together" line="Every heart and brain rhythm on one line, with golden and octave arcs" to="coupling" navigate={navigate} />
+        <Row icon="heart" title="Heart lab" line="Vagal tone, coherence and the heart-brain ratio map" to="heart" navigate={navigate} />
+        <Row icon="depths" title="Depths" line="Richness, layering, the edge and nesting, against your own start" to="depths" navigate={navigate} />
       </div>
     </div>
   );
