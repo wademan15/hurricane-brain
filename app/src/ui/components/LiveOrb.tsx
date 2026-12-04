@@ -9,17 +9,16 @@ import type { OrbProps } from '../direction';
 const R = 36;
 const C = 2 * Math.PI * R;
 
-export function LiveOrb({ sig, state, onClick, label, sublabel, disabled, testId }: OrbProps) {
+export function LiveOrb({ sig, state, onClick, ariaLabel, disabled, testId }: OrbProps) {
   const n = sig?.sensors.length ?? 4;
   const gap = 4;
   const seg = C / n - gap;
   const phi = sig?.phi ?? 0;
   const oct = sig?.oct ?? 0;
-  const ariaLabel = label ? (sublabel ? `${label} ${sublabel}` : label) : undefined;
   return (
     <button
       type="button"
-      className={`orb orb-${state} ${sig?.phiActive ? 'phi-on' : ''} ${sig?.octActive ? 'oct-on' : ''}${label ? ' has-label' : ''}`}
+      className={`orb orb-${state} ${sig?.phiActive ? 'phi-on' : ''} ${sig?.octActive ? 'oct-on' : ''}`}
       style={{ ['--o-phi' as string]: phi, ['--o-oct' as string]: oct }}
       onClick={onClick}
       disabled={disabled}
@@ -70,8 +69,6 @@ export function LiveOrb({ sig, state, onClick, label, sublabel, disabled, testId
           : <circle className="orb-ring" cx="50" cy="50" r={R} fill="none" strokeWidth="1.6" />}
         <circle className="orb-point" cx="50" cy="50" r={4.2 + 1.6 * phi} />
       </svg>
-      {label ? <span className="orb-cta">{label}</span> : null}
-      {sublabel ? <span className="orb-sub">{sublabel}</span> : null}
     </button>
   );
 }

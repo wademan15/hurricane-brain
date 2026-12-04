@@ -96,8 +96,6 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
   // Single unified primary action shared by the orb (when shown) and the CTA button (when live data replaces the orb).
   const primaryAction = st.session
     ? {
-        label: 'Return',
-        sublabel: 'to session',
         btnText: 'Return to the session',
         disabled: false,
         testId: 'home-return-session',
@@ -105,8 +103,6 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
       }
     : connected
       ? {
-          label: `Train ${TRAIN_STATE_BY_KEY[again].name}`,
-          sublabel: ready ? 'Tap to start' : 'Warming up',
           btnText: `Train ${TRAIN_STATE_BY_KEY[again].name}`,
           disabled: !ready || busy !== null,
           testId: 'home-train-again',
@@ -114,16 +110,12 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         }
       : st.rememberedMuse && !museBusy
         ? {
-            label: 'Reconnect',
-            sublabel: st.rememberedMuse,
             btnText: `Reconnect ${st.rememberedMuse}`,
             disabled: !st.bluetooth || busy !== null,
             testId: 'home-connect-orb',
             onClick: () => void run('muse', () => controller.connectMuse({ remembered: true })),
           }
         : {
-            label: museBusy ? 'Connecting' : 'Connect',
-            sublabel: museBusy ? 'headset…' : 'headset',
             btnText: museBusy ? 'Connecting' : 'Connect headset',
             disabled: !st.bluetooth || museBusy || busy !== null,
             testId: 'home-connect-orb',
@@ -148,8 +140,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               sig={sig}
               state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'}
               onClick={primaryAction.onClick}
-              label={primaryAction.label}
-              sublabel={primaryAction.sublabel}
+              ariaLabel={primaryAction.btnText}
               disabled={primaryAction.disabled}
               testId={primaryAction.testId}
             />

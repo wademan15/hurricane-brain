@@ -12,10 +12,8 @@ export interface OrbProps {
   sig: LiveSignal | null;
   state: 'rest' | 'busy' | 'live';
   onClick?: () => void;
-  /** Primary action label integrated inside the orb button (e.g. "Connect", "Train Alpha"). */
-  label?: string;
-  /** Optional subtle second line under the primary label (e.g. "headset", device name). */
-  sublabel?: string;
+  /** Accessible button label (no text overlaid on the logo mark). */
+  ariaLabel?: string;
   disabled?: boolean;
   testId?: string;
 }
