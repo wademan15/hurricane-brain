@@ -268,6 +268,7 @@ export function StormView({
     /** Falling behind: session time skipped (timeline steps dropped) since the window opened. */
     let lagAt = performance.now();
     let lagDropped = 0;
+    let lateBefore = false;
     let lastRead = -Infinity;
     let shown: Texts = EMPTY_TEXTS;
     let shownStale = false;
@@ -291,8 +292,10 @@ export function StormView({
       }
       if (lastTick !== null) {
         const gap = now - lastTick;
-        if (gap > 40 && cap > live.floor) cap--;
-        else if (gap < 22 && cap < VIZ_STORM.MAX_STEPS_PER_DRAW) cap++;
+        // Phones in power saving draw at 30 frames a second, so the step budget follows the frame time, not a
+        // fixed count per frame: it only shrinks when frames come slower than SLOW_GAP_MS.
+        if (gap > VIZ_STORM.SLOW_GAP_MS && cap > live.floor) cap = Math.max(live.floor, cap - 2);
+        else if (gap < VIZ_STORM.FAST_GAP_MS && cap < VIZ_STORM.MAX_STEPS_PER_DRAW) cap++;
       }
       lastTick = now;
       tl.dropBacklog();
@@ -330,7 +333,10 @@ export function StormView({
       // skipped, the picture is first drawn coarser; if that is not enough, the fallback takes over.
       if (now - lagAt > VIZ_STORM.LAG_WINDOW_S * 1000) {
         const lost = (tl.dropped - lagDropped) * tl.h;
-        const behind = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
+        const late = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
+        // One late window (shader set-up, a screenshot, the tab coming back) is not a slow device: two in a row are.
+        const behind = late && lateBefore;
+        lateBefore = late;
         if (stepped || lost > 0) kept = Math.max(0, Math.min(1, 1 - lost / ((now - lagAt) / 1000)));
         lagAt = now;
         lagDropped = tl.dropped;

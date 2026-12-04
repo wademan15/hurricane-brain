@@ -1,8 +1,8 @@
 import { TRAIN_STATE_BY_KEY } from '../train/states';
 import { useTrainStart } from './Train';
 import type { SoundStateKey } from '../../audio/settings';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { HurricaneView, SpectrumView, StormView } from '../../viz';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { HurricaneView, SpectrumView, StormView, stormForced, subscribeStormForced } from '../../viz';
 import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { CascadeStates, StateStrip } from '../components/Cascades';
@@ -276,7 +276,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
     [view, settings.vizQuality, settings.chanceDriver, motion, ap.technicalNames],
   );
   // Test rigs with a software renderer set this so the picture under test is never swapped out.
-  const forceVortex = useMemo(() => { try { return localStorage.getItem('cohereah.vortex.force') === '1'; } catch { return false; } }, []);
+  const forceVortex = useSyncExternalStore(subscribeStormForced, stormForced, () => false);
   // Test rigs with a software renderer also set a floor on storm steps per drawn frame, so a storm can form in the time a test has.
   const stormFloor = useMemo(() => { try { return Math.max(1, Math.min(10, Number(localStorage.getItem('cohereah.storm.floor')) || 1)); } catch { return 1; } }, []);
   // On a phone the vortex has a page to itself: no frequency labels on the picture (they are on the other pages).
@@ -285,6 +285,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const picture = useMemo(
     () => (
       <StormView
+        key={forceVortex ? 'forced' : 'auto'}
         source={view}
         depth={view}
         link={controller.hub}

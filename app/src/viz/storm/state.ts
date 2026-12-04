@@ -76,3 +76,29 @@ export function publishStormPicture(p: StormPicture | null): void {
   picture = p;
   for (const cb of picSubs) cb();
 }
+
+/** "Run the storm model anyway": the person asked for the model even where it was judged too slow. Kept on the device. */
+const FORCE_KEY = 'cohereah.vortex.force';
+const forceSubs = new Set<() => void>();
+export function stormForced(): boolean {
+  try {
+    return localStorage.getItem(FORCE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function subscribeStormForced(cb: () => void): () => void {
+  forceSubs.add(cb);
+  return () => {
+    forceSubs.delete(cb);
+  };
+}
+export function setStormForced(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(FORCE_KEY, '1');
+    else localStorage.removeItem(FORCE_KEY);
+  } catch {
+    // Storage is blocked: nothing to remember.
+  }
+  for (const cb of forceSubs) cb();
+}

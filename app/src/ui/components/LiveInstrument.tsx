@@ -17,7 +17,7 @@
  * and contact. Nothing is drawn over the picture.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, stormForced, setStormForced, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
@@ -148,7 +148,16 @@ function PictureLine() {
     pic.running === 'model'
       ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
       : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
-  return <p className="small dim picture-line" data-testid="picture-line" data-running={pic.running}>{text}</p>;
+  return (
+    <div className="picture-line" data-testid="picture-line" data-running={pic.running}>
+      <p className="small dim">{text}</p>
+      {pic.running === 'fallback' && pic.reason !== 'no WebGL 2' ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(true)}>Run the storm model anyway</button>
+      ) : stormForced() ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(false)}>Let the app choose again</button>
+      ) : null}
+    </div>
+  );
 }
 
 const phoneSub = (cb: () => void) => {
