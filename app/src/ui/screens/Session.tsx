@@ -287,7 +287,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
       <LiveInstrument
         sig={liveSig}
         name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
-        time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` of ${fmtDuration(s.durationS)}` : ''}`}
+        time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` / ${fmtDuration(s.durationS)}` : ''}`}
         target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, measured: !!s.targetMeasured } : null}
         titleRef={titleRef}
         view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}

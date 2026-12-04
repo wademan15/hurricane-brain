@@ -18,15 +18,15 @@ import { useServices, useSettings } from '../state/app';
 /** Which state is holding now, from the live readout ('' when none). */
 export type HoldingState = '' | 'phi' | 'oct' | 'both';
 
-const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState | null; info: string }[] = [
-  { k: 'alpha', label: 'Alpha', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
-  { k: 'theta', label: 'Theta', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
-  { k: 'phi', label: 'Golden ratio', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
-  { k: 'octave', label: 'Octave', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
-  { k: 'both', label: 'Harmony', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
-  { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
-  { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
-  { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+const STATES: { k: SoundStateKey; label: string; glyph: string; cls: string; hold: HoldingState | null; info: string }[] = [
+  { k: 'alpha', label: 'Alpha', glyph: 'α', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
+  { k: 'theta', label: 'Theta', glyph: 'θ', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
+  { k: 'phi', label: 'Golden ratio', glyph: 'φ', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
+  { k: 'octave', label: 'Octave', glyph: '2:1', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
+  { k: 'both', label: 'Harmony', glyph: 'φ·2', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
+  { k: 'delta', label: 'Delta', glyph: 'δ', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
+  { k: 'beta', label: 'Beta', glyph: 'β', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
+  { k: 'gamma', label: 'Gamma', glyph: 'γ', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
 ];
 
 const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
@@ -56,7 +56,7 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
         return (
           <div key={c.k} className="mix-state" data-info={c.info}>
             <div className={`mix-ch ${c.cls}${live ? ' holding' : ''}`}>
-              <i className={`mix-led${c.hold === null ? ' none' : ''}`} aria-hidden="true" />
+              <span className="mix-glyph" aria-hidden="true">{c.glyph}</span>
               <span className="mix-name">{c.label}{live ? <span className="sr-only"> (holding now)</span> : null}</span>
               <Level label={`${c.label} level`} value={set.level} max={1} disabled={set.sound === 'none'} onChange={(v) => settings.updateAudio({ stateSounds: { [c.k]: { level: v } } })} />
               <button type="button" className="mix-sound" aria-expanded={isOpen} aria-label={`${c.label} sound: ${STATE_SOUND_NAMES[set.sound] ?? 'Silence'}`} onClick={() => setOpen(isOpen ? null : c.k)}>
@@ -266,7 +266,6 @@ export function SoundMixer(p: SoundMixerProps) {
 
           <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
             <div className="mix-ch eye">
-              <i className="mix-led none" aria-hidden="true" />
               <span className="mix-name">Scene</span>
               <Level label="Eye of the storm level" value={audio.eye.level} max={1} disabled={!audio.eye.on} onChange={(v) => settings.updateAudio({ eye: { level: v } })} />
               <Switch label="Eye of the storm" on={audio.eye.on} onChange={(on) => settings.updateAudio({ eye: { on } })} />

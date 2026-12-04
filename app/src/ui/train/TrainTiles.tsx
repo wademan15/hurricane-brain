@@ -19,7 +19,7 @@ export function TrainTiles({ onStart, disabled, busy, group, compact }: {
   const cfg = useSettings();
   const list = TRAIN_STATES.filter((s) => !group || s.group === group);
   return (
-    <div className={`train-tiles${compact ? ' compact' : ''}`}>
+    <div className={`train-tiles${compact ? ' compact' : ''}`} data-group={group}>
       {list.map((s) => {
         const sound = STATE_SOUND_NAMES[trainingSoundId(s.key, cfg.audio?.stateSounds)] ?? 'Silence';
         return (
