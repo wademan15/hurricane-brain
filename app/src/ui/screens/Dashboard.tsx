@@ -47,7 +47,7 @@ function HeartVagalWidget() {
       <HeartRow />
       {h ? (
         <dl className="kv" style={{ marginTop: 10 }}>
-          <dt>Vagal tone (`0–100`)</dt>
+          <dt>Vagal tone (0–100)</dt>
           <dd>{h.vagal?.vagal_index.v != null ? Math.round(h.vagal.vagal_index.v) : `not measured (${(h.vagal?.vagal_index.why ?? 'warming_up').replace(/_/g, ' ')})`}</dd>
           <dt>Heart coherence</dt>
           <dd>{h.coherence?.score.v != null ? h.coherence.score.v.toFixed(2) : `not measured (${(h.coherence?.score.why ?? 'warming_up').replace(/_/g, ' ')})`}</dd>
@@ -135,7 +135,7 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
                 <Badge>{connected ? 'Streaming' : 'Idle'}</Badge>
               )}
             </div>
-            <div className="dash-storm-box">{stormPic}</div>
+            <div className="dash-storm-box dash-viz">{stormPic}</div>
           </Card>
         );
       case 'flow':
@@ -150,7 +150,7 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
         return (
           <Card key={id} className="dash-wide" data-testid="dash-spectrum-widget">
             <h2 className="h-sm" style={{ margin: '0 0 8px' }}>Spectrum & cascades</h2>
-            <div style={{ height: 210, position: 'relative' }}>
+            <div className="dash-viz" style={{ height: 210, position: 'relative' }}>
               <SpectrumView source={controller.hub} site="temporal" labels="short" trace={look.trace} />
             </div>
             <div style={{ marginTop: 8 }}>

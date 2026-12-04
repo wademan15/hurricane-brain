@@ -379,7 +379,7 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
               <dd>{fmtDateTime(profile.capturedAt)} · {profile.rmsUv.toFixed(1)} µV RMS</dd>
               <dt>Mains grid line</dt>
               <dd>{profile.mainsHz ? `${profile.mainsHz} Hz` : 'none dominant'}</dd>
-              <dt>Notched hum lines<div className="small dim">High-Q (`Q = 35`) narrowband biquad notches</div></dt>
+              <dt>Notched hum lines<div className="small dim">High-Q (Q = 35) narrowband biquad notches</div></dt>
               <dd>{profile.humLinesHz.length ? profile.humLinesHz.map((f) => `${f.toFixed(1)} Hz`).join(', ') : 'no narrowband spikes above 8 dB'}</dd>
             </dl>
           ) : null}
@@ -411,7 +411,7 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
         <Card data-testid="space-tree-card">
           <h2 className="h-sm" style={{ margin: 0 }}>Tree & living field contact</h2>
           <p className="small dim" style={{ margin: '6px 0 0' }}>
-            Wrap or press the ear sensors (`TP9`, `TP10`) and center forehead reference (`FPz`) lightly against living bark or a stem. Step back at least one metre after placing so your own body does not couple mains hum into the electrodes.
+            Wrap or press the ear sensors (TP9, TP10) and center forehead reference (FPz) lightly against living bark or a stem. Step back at least one metre after placing so your own body does not couple mains hum into the electrodes.
           </p>
           {snap && snap.mainsRatio > 0.35 ? (
             <div style={{ marginTop: 10 }}>
@@ -442,17 +442,17 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
               <dd>{snap.mainsHz ? `${snap.mainsHz} Hz` : 'none dominant'} · {Math.round(snap.mainsRatio * 100)}% of 1–100 Hz power</dd>
               <dt>Electro-smog narrowband excess</dt>
               <dd>{snap.electroSmogDb.toFixed(2)} dB · {snap.humLines.length ? snap.humLines.map((h) => `${h.hz} Hz (+${h.prominenceDb} dB)`).join(', ') : 'clean'}</dd>
-              <dt>`1/f` spectral slope (`1–40 Hz`)</dt>
+              <dt>1/f spectral slope (1–40 Hz)</dt>
               <dd>{snap.slope1f !== null ? `${snap.slope1f.toFixed(2)}` : 'warming up'}</dd>
-              <dt>Confirmed peaks (`0.75–46 Hz`)</dt>
+              <dt>Confirmed peaks (0.75–46 Hz)</dt>
               <dd>{snap.peaks.length ? snap.peaks.map((p) => `${p.hz.toFixed(2)} Hz`).join(', ') : 'none above 4.2 dB'}</dd>
-              <dt>Golden ratio chain (`×1.618`)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
+              <dt>Golden ratio chain (×1.618)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
               <dd data-testid="space-golden">
                 {snap.golden.score !== null && snap.golden.chance !== null
                   ? `${snap.golden.score.toFixed(2)}, chance ${snap.golden.chance.toFixed(2)}${snap.golden.aboveChance ? ', above chance' : ', within chance'}`
                   : 'needs at least 2 confirmed peaks'}
               </dd>
-              <dt>Octave chain (`×2.0`)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
+              <dt>Octave chain (×2.0)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
               <dd data-testid="space-octave">
                 {snap.octave.score !== null && snap.octave.chance !== null
                   ? `${snap.octave.score.toFixed(2)}, chance ${snap.octave.chance.toFixed(2)}${snap.octave.aboveChance ? ', above chance' : ', within chance'}`

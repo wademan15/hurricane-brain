@@ -81,13 +81,13 @@ function BalanceBar({ v, leftLabel, rightLabel, label }: { v: number | null; lef
   );
 }
 
-function Hemi({ h }: { h: Hemispheres }) {
+function Hemi({ h, showHeading = true }: { h: Hemispheres; showHeading?: boolean }) {
   const hz = (m: Measured) => (m.v === null ? notm(m.why) : `${m.v.toFixed(2)} Hz`);
   const dom = h.alpha_dominance.v === null ? notm(h.alpha_dominance.why) : Math.abs(h.alpha_dominance.v) < 0.05 ? 'even' : `${h.alpha_dominance.v > 0 ? 'left' : 'right'} stronger by ${Math.round(Math.abs(h.alpha_dominance.v) * 100)}%`;
   return (
     <>
-      <h3 style={{ marginTop: 12 }}>Left and right</h3>
-      <dl className="kv" data-testid="cascade-hemispheres">
+      {showHeading ? <h3 style={{ marginTop: 12 }}>Left and right</h3> : null}
+      <dl className="kv" data-testid="cascade-hemispheres" style={showHeading ? undefined : { marginTop: 10 }}>
         <dt>Alpha peaks<div className="small dim">Left ear, right ear</div></dt>
         <dd>{hz(h.alpha_left_hz)}, {hz(h.alpha_right_hz)}</dd>
         <dt>Symmetry in alpha peaks<div className="small dim">Both on the same frequency</div></dt>
@@ -104,13 +104,13 @@ function Hemi({ h }: { h: Hemispheres }) {
   );
 }
 
-function Flow({ f }: { f: InTheFlow }) {
+function Flow({ f, showHeading = true }: { f: InTheFlow; showHeading?: boolean }) {
   const hz = (m: Measured) => (m.v === null ? 'none' : `${m.v.toFixed(2)} Hz`);
   const centered = f.size_bar.v !== null ? (f.size_bar.v - 0.5) * 2 : null;
   return (
     <>
-      <h3 style={{ marginTop: 12 }}>In the flow</h3>
-      <dl className="kv" data-testid="cascade-in-the-flow">
+      {showHeading ? <h3 style={{ marginTop: 12 }}>In the flow</h3> : null}
+      <dl className="kv" data-testid="cascade-in-the-flow" style={showHeading ? undefined : { marginTop: 10 }}>
         <dt>Back over front<div className="small dim">Spectrum size, behind the ears over the forehead</div></dt>
         <dd>
           {f.size_ratio_db.v === null ? notm(f.size_ratio_db.why) : `${f.size_ratio_db.v >= 0 ? '+' : ''}${f.size_ratio_db.v.toFixed(1)} dB`}
@@ -143,7 +143,7 @@ export function InTheFlowCard() {
       ) : c.why !== 'ok' ? (
         <p className="small dim" style={{ marginTop: 8 }}>{c.blink ? 'Paused for a blink.' : notm(c.why)}</p>
       ) : f ? (
-        <Flow f={f} />
+        <Flow f={f} showHeading={false} />
       ) : (
         <p className="small dim" style={{ marginTop: 8 }}>{notm('no_data')}</p>
       )}
@@ -167,7 +167,7 @@ export function HemispheresCard() {
       ) : c.why !== 'ok' ? (
         <p className="small dim" style={{ marginTop: 8 }}>{c.blink ? 'Paused for a blink.' : notm(c.why)}</p>
       ) : h ? (
-        <Hemi h={h} />
+        <Hemi h={h} showHeading={false} />
       ) : (
         <p className="small dim" style={{ marginTop: 8 }}>{notm('no_data')}</p>
       )}

@@ -30,37 +30,51 @@ interface TracePoint {
   hbr: number | null;
 }
 
+const opticsStores = new WeakMap<object, { rows: TracePoint[]; lastT: number; listeners: Set<() => void> }>();
+
+function opticsStore(hub: { subscribe: (fn: (f: { kind: string }) => void) => () => void; latest: () => { heart: HeartFrame | null } }) {
+  let st = opticsStores.get(hub);
+  if (!st) {
+    const s2 = { rows: [] as TracePoint[], lastT: -Infinity, listeners: new Set<() => void>() };
+    const push = (f: HeartFrame) => {
+      const opt = f.optics;
+      if (!opt) return;
+      if (f.t < s2.lastT - 2) s2.rows = [];
+      if (f.t <= s2.lastT) return;
+      s2.lastT = f.t;
+      s2.rows = [
+        ...s2.rows.slice(-119),
+        { t: f.t, leftHbo: opt.left.hbo_um.v, rightHbo: opt.right.hbo_um.v, hbr: opt.hbr_um.v },
+      ];
+      s2.listeners.forEach((l) => l());
+    };
+    const latest = hub.latest().heart;
+    if (latest) push(latest);
+    hub.subscribe((f) => {
+      if (f.kind === 'heart') push(f as HeartFrame);
+    });
+    opticsStores.set(hub, s2);
+    st = s2;
+  }
+  return st;
+}
+
 export function useOptics(): { heart: HeartFrame | null; optics: Optics | null; history: TracePoint[] } {
   const { controller } = useServices();
-  const [history, setHistory] = useState<TracePoint[]>([]);
+  const store = opticsStore(controller.hub);
+  const [history, setHistory] = useState<TracePoint[]>(() => store.rows);
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    const pushFrame = (f: HeartFrame) => {
-      const opt = f.optics;
-      if (!opt) return;
-      setHistory((prev) => {
-        if (prev.length && f.t <= prev[prev.length - 1].t) return prev.slice(-119);
-        const next: TracePoint = {
-          t: f.t,
-          leftHbo: opt.left.hbo_um.v,
-          rightHbo: opt.right.hbo_um.v,
-          hbr: opt.hbr_um.v,
-        };
-        return [...prev.slice(-119), next];
-      });
-    };
-    const latest = controller.hub.latest();
-    if (latest.heart) pushFrame(latest.heart);
-    const off = controller.hub.subscribe((f) => {
-      if (f.kind === 'heart') pushFrame(f);
-    });
+    const on = () => setHistory(store.rows);
+    store.listeners.add(on);
+    on();
     const id = setInterval(() => setTick((n) => n + 1), 500);
     return () => {
-      off();
+      store.listeners.delete(on);
       clearInterval(id);
     };
-  }, [controller]);
+  }, [store]);
 
   const l = controller.hub.latest();
   const fresh = l.heart && l.heartAt !== null && performance.now() / 1000 - l.heartAt <= STALE_S ? l.heart : null;
@@ -107,7 +121,6 @@ function AsymmetryBar({ um }: { um: number | null }) {
 
 function HboTrace({ points }: { points: TracePoint[] }) {
   const valid = points.filter((p) => p.leftHbo !== null || p.rightHbo !== null || p.hbr !== null);
-  if (valid.length < 2) return null;
   const W = 320;
   const H = 96;
   let maxAbs = 0.8;
@@ -125,7 +138,7 @@ function HboTrace({ points }: { points: TracePoint[] }) {
         pen = false;
         return;
       }
-      const x = (i / Math.max(1, points.length - 1)) * W;
+      const x = points.length === 1 ? W / 2 : (i / Math.max(1, points.length - 1)) * W;
       const yy = H / 2 - (y / maxAbs) * (H / 2 - 8);
       d += `${pen ? 'L' : 'M'}${x.toFixed(1)} ${yy.toFixed(1)} `;
       pen = true;
@@ -135,7 +148,7 @@ function HboTrace({ points }: { points: TracePoint[] }) {
   return (
     <div data-testid="blood-trace" style={{ marginTop: 12 }}>
       <div className="row split small dim" style={{ marginBottom: 4 }}>
-        <span>Relative haemoglobin (±{maxAbs.toFixed(1)} µM)</span>
+        <span>{valid.length >= 2 ? `Relative haemoglobin (±${maxAbs.toFixed(1)} µM)` : 'Collecting 15 s baseline before plotting HbO / HbR'}</span>
         <span className="row" style={{ gap: 10 }}>
           <span style={{ color: '#e06b65' }}>● Left HbO</span>
           <span style={{ color: '#e2ba68' }}>● Right HbO</span>
@@ -144,9 +157,13 @@ function HboTrace({ points }: { points: TracePoint[] }) {
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Prefrontal HbO and HbR changes over time" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--line, #888)" strokeOpacity="0.3" />
-        <path d={pathOf((p) => p.hbr)} fill="none" stroke="#6aa7d9" strokeWidth="1.3" strokeDasharray="3 2" />
-        <path d={pathOf((p) => p.rightHbo)} fill="none" stroke="#e2ba68" strokeWidth="1.6" />
-        <path d={pathOf((p) => p.leftHbo)} fill="none" stroke="#e06b65" strokeWidth="1.8" />
+        {valid.length >= 2 ? (
+          <>
+            <path d={pathOf((p) => p.hbr)} fill="none" stroke="#6aa7d9" strokeWidth="1.3" strokeDasharray="3 2" />
+            <path d={pathOf((p) => p.rightHbo)} fill="none" stroke="#e2ba68" strokeWidth="1.6" />
+            <path d={pathOf((p) => p.leftHbo)} fill="none" stroke="#e06b65" strokeWidth="1.8" />
+          </>
+        ) : null}
       </svg>
     </div>
   );
@@ -195,10 +212,10 @@ export function BloodFlowCard({ onOpenStudio }: { onOpenStudio?: () => void }) {
       ) : classicOnly ? (
         <div style={{ marginTop: 10 }}>
           <p className="small dim">
-            Connected headset uses a single-site classic pulse sensor (`{optics.layout}`). Multi-site prefrontal `HbO`/`HbR` requires Muse S Athena (`LO`, `LI`, `RI`, `RO` near-infrared channels).
+            Connected headset uses a single-site classic pulse sensor ({optics.layout}). Multi-site prefrontal HbO/HbR requires Muse S Athena (LO, LI, RI, RO near-infrared channels).
           </p>
           <dl className="kv">
-            <dt>Blood oxygen (`SpO₂`)</dt>
+            <dt>Blood oxygen (SpO₂)</dt>
             <dd>{fmtNum(optics.spo2.pct, 1, '%')}</dd>
             <dt>Perfusion index</dt>
             <dd>{fmtNum(optics.spo2.perfusion_pct, 2, '%')}</dd>
@@ -219,9 +236,9 @@ export function BloodFlowCard({ onOpenStudio }: { onOpenStudio?: () => void }) {
               {fmtNum(optics.focus.level, 0, ' / 100')}
               <MeterBar value={optics.focus.level.v} max={100} color={optics.focus.active ? 'var(--ok)' : 'var(--accent)'} label="Focus level" />
             </dd>
-            <dt>Prefrontal `HbO` / `HbR`</dt>
+            <dt>Prefrontal HbO / HbR</dt>
             <dd>{fmtUm(optics.hbo_um)} · {fmtUm(optics.hbr_um)}</dd>
-            <dt>Deep cortex (`Left` / `Right`)</dt>
+            <dt>Deep cortex (Left / Right)</dt>
             <dd>{fmtUm(optics.left.hbo_deep_um)} · {fmtUm(optics.right.hbo_deep_um)}</dd>
             <dt>Left-right balance</dt>
             <dd>
@@ -329,11 +346,11 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
             <Card>
               <h3>Left vs right forehead</h3>
               <dl className="kv" data-testid="blood-sides">
-                <dt>Left `HbO` / `HbR` / `HbT`</dt>
+                <dt>Left HbO / HbR / HbT</dt>
                 <dd>{fmtUm(optics.left.hbo_um)} · {fmtUm(optics.left.hbr_um)} · {fmtUm(optics.left.hbt_um)}</dd>
                 <dt>Left deep cortex<div className="small dim">Outer minus inner superficial regression</div></dt>
                 <dd>{fmtUm(optics.left.hbo_deep_um)}</dd>
-                <dt>Right `HbO` / `HbR` / `HbT`</dt>
+                <dt>Right HbO / HbR / HbT</dt>
                 <dd>{fmtUm(optics.right.hbo_um)} · {fmtUm(optics.right.hbr_um)} · {fmtUm(optics.right.hbt_um)}</dd>
                 <dt>Right deep cortex<div className="small dim">Outer minus inner superficial regression</div></dt>
                 <dd>{fmtUm(optics.right.hbo_deep_um)}</dd>
@@ -348,10 +365,10 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
                 {optics.sites.map((s) => (
                   <div key={s.site} style={{ display: 'contents' }}>
                     <dt>{s.site}<div className="small dim">{s.wavelengths.join(' + ') || 'no fit'}</div></dt>
-                    <dd>{fmtUm(s.hbo_um)} `HbO` · {fmtUm(s.hbr_um)} `HbR`</dd>
+                    <dd>{fmtUm(s.hbo_um)} HbO · {fmtUm(s.hbr_um)} HbR</dd>
                   </div>
                 ))}
-                <dt>Blood oxygen (`SpO₂`)</dt>
+                <dt>Blood oxygen (SpO₂)</dt>
                 <dd>{fmtNum(optics.spo2.pct, 1, '%')} {optics.spo2.site ? `(${optics.spo2.site})` : ''}</dd>
                 <dt>Pulse waveform quality</dt>
                 <dd>{fmtNum(optics.spo2.quality, 2)} · perfusion {fmtNum(optics.spo2.perfusion_pct, 2, '%')}</dd>
@@ -362,7 +379,7 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
           {optics.nvc.length > 0 ? (
             <Card>
               <h3>Brain-to-blood coupling</h3>
-              <p className="small dim">Coupling between EEG rhythms and slow prefrontal `HbO` waves, each paired with time-shifted surrogates.</p>
+              <p className="small dim">Coupling between EEG rhythms and slow prefrontal HbO waves, each paired with time-shifted surrogates.</p>
               <dl className="kv" data-testid="blood-nvc">
                 {optics.nvc.map((c, i) => <NvcRow key={`${c.brain}-${c.measure}-${i}`} c={c} />)}
               </dl>
