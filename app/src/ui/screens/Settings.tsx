@@ -374,7 +374,10 @@ function SettingsBody() {
       <SettingsSection id="set-devices" title="Devices & sensors" sub="Headset tuning, headband fit check and Polar H10 chest strap.">
         <Card>
           <h2>Headset</h2>
-          <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
+          <div className="row">
+            <a className="btn" href="#/lab" data-testid="settings-headset-signal">Headset &amp; signal</a>
+            <a className="btn" href="#/first-contact" data-testid="settings-tune-in" data-info="A short guided check of a new headset: link, contact, alpha, heart and a drop. Its results and the recording can be saved and sent back.">Tune in step by step</a>
+          </div>
           <h3 className="settings-sub">Headband fit check</h3>
           <label className="check">
             <input type="checkbox" checked={cfg.fitCoaching} onChange={(e) => settings.update({ fitCoaching: e.target.checked })} />

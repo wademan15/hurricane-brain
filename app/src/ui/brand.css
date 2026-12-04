@@ -320,6 +320,11 @@ details > summary:hover { color: var(--accent); }
 .mode-tile:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .device-pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0 0; }
 .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: var(--radius-pill); background: var(--glass-2); border: 1px solid var(--glass-edge); font-size: 0.85rem; color: var(--dim); }
+.pill.pill-btn { font-family: inherit; cursor: pointer; transition: border-color var(--t-tap) ease, background var(--t-tap) ease, color var(--t-tap) ease, transform var(--t-tap) var(--ease); }
+.pill.pill-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-edge)); background: var(--surface-3); }
+.pill.pill-btn:active { transform: scale(0.97); }
+.pill.pill-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pill .pill-chev { color: var(--faint); font-size: 1.05em; line-height: 1; margin-left: 2px; }
 .pill .led { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .pill.ok .led { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 .pill.warn .led { background: var(--warn); box-shadow: 0 0 10px var(--warn); }

@@ -36,17 +36,17 @@ import { NightSounds } from './ui/screens/NightSounds';
 import { useRoute } from './ui/state/router';
 
 /**
- * Four destinations on every screen size. Home: connect and go. Train: every way to practise,
- * starting with one tile per state. Journey: progress and past sessions. You: settings, sounds,
- * people, the lab instruments and Learn. Screens reached from inside a destination keep it lit
- * and show a way back; only You and Journey have a tab row, because their places are peers.
+ * Four destinations on every screen size. Home: connect, check your headset, and go. Train: every
+ * way to practise and explore states. Journey: progress and past sessions. You: settings, people
+ * and Learn. Screens reached from inside a destination keep it lit and show a way back; only You
+ * and Journey have a tab row, because their places are peers.
  */
 type NavItem = { to: string; label: string; icon: string; places: { to: string; label: string }[]; members: string[] };
 const NAV: NavItem[] = [
-  { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
+  { to: 'home', label: 'Home', icon: 'home', places: [], members: ['lab', 'signal', 'first-contact', 'fit', 'record'] },
   { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling', 'heart', 'depths'] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
-  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'first-contact', 'fit', 'record'] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }], members: [] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
 /** Where the back link of a screen inside a destination leads. */
@@ -54,12 +54,13 @@ const BACK: Record<string, { to: string; label: string }> = {
   sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
   discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' },
   coupling: { to: 'train', label: 'Train' }, heart: { to: 'train', label: 'Train' }, depths: { to: 'train', label: 'Train' },
-  signal: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
+  lab: { to: 'home', label: 'Home' },
+  signal: { to: 'lab', label: 'Headset & signal' }, 'first-contact': { to: 'lab', label: 'Headset & signal' }, fit: { to: 'lab', label: 'Headset & signal' }, record: { to: 'lab', label: 'Headset & signal' },
 };
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Headset & signal', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
