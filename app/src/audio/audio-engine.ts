@@ -111,6 +111,7 @@ export class AudioEngine {
   private slowT: number | null = null;
   private slowTagged = false;
   private cleanRate: Record<ReinforceState, number | null> = perState(() => null);
+  private liveRate: Record<ReinforceState, number | null> = perState(() => null);
   private reinforcePrefer: ReinforceState | null = null;
   private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
   private reinforceHold = false;
@@ -140,6 +141,7 @@ export class AudioEngine {
     this.slowT = null;
     this.slowTagged = false;
     this.cleanRate = perState(() => null);
+    this.liveRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
     this.bio = {
@@ -334,7 +336,12 @@ export class AudioEngine {
     const rf = this.settings.reinforce;
     // A two-ear beat needs each ear to get its own channel: not on speakers, and not through the scene's placed seats.
     const twoEarsLost = this.settings.eye.output === 'speakers' || this.settings.eye.on;
-    const st = (k: ReinforceState) => ({ ...lib.reinforceState(k), rateHz: this.cleanRate[k] });
+    const trackLive = this.settings.reinforceTrackLive !== false;
+    const activeBeat = this.reinforceNow.phase === 'on';
+    const st = (k: ReinforceState) => ({
+      ...lib.reinforceState(k),
+      rateHz: activeBeat && trackLive ? (this.liveRate[k] ?? this.cleanRate[k]) : this.cleanRate[k],
+    });
     const out = this.cycle.step({
       now: ctx.currentTime,
       frameT: this.slowT,
@@ -343,6 +350,7 @@ export class AudioEngine {
       settings: { ...rf, enabled: rf.enabled && !this.reinforceHold, method: rf.method === 'binaural' && twoEarsLost ? 'monaural' : rf.method },
       states: perState(st),
       prefer: this.reinforcePrefer,
+      trackLive,
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
     lib.setBeat(out.beat, rf.enabled ? REINFORCE_STATES : []);
@@ -370,6 +378,11 @@ export class AudioEngine {
     return this.reinforceNow;
   }
 
+  /** Latest confirmed measured peak rates (Hz) for each beat-capable state, for live beat readouts. */
+  getLiveRates(): Record<ReinforceState, number | null> {
+    return { ...this.liveRate };
+  }
+
   /**
    * No beat while a reference is being taken (the calibration minute, a baseline block): a beat there
    * would become part of what later scores are judged against. A beat already playing fades out.
@@ -391,7 +404,6 @@ export class AudioEngine {
   private noteSlow(f: SlowFrame): void {
     this.slowT = f.t;
     this.slowTagged = f.stimulus !== undefined && f.stimulus !== null;
-    if (this.slowTagged) return;
     const good = (t: SlowFrame['tracks'][number]) => (t.state === 'confirmed' || t.state === 'fading') && !t.at_stimulus && !t.low_confidence;
     const height = (t: SlowFrame['tracks'][number]) => t.height_db.v ?? -Infinity;
     const max = this.cycle.maxRateHz;
@@ -401,7 +413,9 @@ export class AudioEngine {
       const pool = k === 'phi' || k === 'octave' ? f.tracks.filter((t) => f.cascades[k].tracks.includes(t.id)) : f.tracks.filter((t) => t.band === k);
       const tr = pool.filter((t) => good(t) && (t.freq_integrated.v ?? t.freq.v ?? Infinity) <= max).sort((a, b) => height(b) - height(a))[0];
       const v = tr ? (tr.freq_integrated.v ?? tr.freq.v) : null;
-      this.cleanRate[k] = v !== null && Number.isFinite(v) ? v : null;
+      const hz = v !== null && Number.isFinite(v) ? v : null;
+      this.liveRate[k] = hz;
+      if (!this.slowTagged) this.cleanRate[k] = hz;
     }
   }
 

@@ -10,6 +10,7 @@ import { BandHistory, ChainLine, EegTraces, HeartRow } from '../components/DataD
 import { Badge, Button, Card, Note, PageHeader } from '../components/kit';
 import { SimScenePicker } from '../components/SimScene';
 import { SoundMixer } from '../components/SoundMixer';
+import { StateLights } from '../components/StateLights';
 import {
   DASHBOARD_WIDGETS,
   DEFAULT_DASHBOARD_WIDGETS,
@@ -231,6 +232,12 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
           <SimScenePicker />
         </div>
       </Card>
+
+      {ap.stateLights ? (
+        <div style={{ marginBottom: 14 }}>
+          <StateLights />
+        </div>
+      ) : null}
 
       {editing ? (
         <Card data-testid="dash-picker">

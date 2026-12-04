@@ -11,7 +11,7 @@
 import { type EyeSetting, SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
 import { EYE_PARAMS, LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
 import { EyeScene, type EyeInput, eyeInput } from './eye.ts';
-import { BeatStage } from './beat-stage.ts';
+import { BEAT_PARAMS, BeatStage, type BeatStrength } from './beat-stage.ts';
 import type { CycleBeat, ReinforceState, StateInput } from './beat-cycle.ts';
 import { chordAt, foldPitch, seeded, transposeFor, writePhrase } from './phrases.ts';
 
@@ -310,9 +310,17 @@ export class LibraryPlayer {
       if (wanted && slot.stage === null) this.addStage(slot);
       if (slot.stage && slot.running && slot.level > 0.01) slot.stage.listen(now);
       if (!mine) {
+        if (slot.voice instanceof ToneVoice) slot.voice.setDirectBeat(now, null);
         slot.stage?.drive(now, null);
         continue;
       }
+      if (beat.method === 'binaural' && slot.voice instanceof ToneVoice) {
+        // Pure tones use exact stereo carrier separation (L = f + peakHz, R = f) with zero Hilbert ripple.
+        slot.stage?.drive(now, null);
+        slot.voice.setDirectBeat(now, { rateHz: beat.rateHz, strength: beat.strength, env: beat.env });
+        continue;
+      }
+      if (slot.voice instanceof ToneVoice) slot.voice.setDirectBeat(now, null);
       if (slot.stage === null) continue;
       const sound = librarySound(slot.id);
       const toneHz = sound?.category === 'tone' ? (sound.fixedHz ?? this.rootHz * 2) * Math.min(...sound.partials.map(([m]) => m)) : undefined;
@@ -512,11 +520,17 @@ class MusicVoice implements Voice {
   }
 }
 
-/** Pure tones on the alpha note (or a fixed pitch). The slot's own gain is the only thing that moves them. */
+/** Pure tones on the alpha note (or a fixed pitch). Supports direct true-stereo binaural carrier splitting. */
 class ToneVoice implements Voice {
   loaded = true;
   private osc: OscillatorNode[] = [];
-  private mix: GainNode | null = null;
+  private shiftOsc: OscillatorNode[] = [];
+  private rMix: GainNode | null = null;
+  private lDry: GainNode | null = null;
+  private lShift: GainNode | null = null;
+  private merge: ChannelMergerNode | null = null;
+  private lastF0 = 320;
+  private beatHz = 0;
   readonly sound: ToneSound;
   private env: VoiceEnv;
   constructor(sound: ToneSound, env: VoiceEnv) {
@@ -533,11 +547,23 @@ class ToneVoice implements Voice {
   tick(now: number, rootHz: number): void {
     const { ctx } = this.env;
     const f0 = this.base(rootHz);
-    if (this.mix === null) {
+    this.lastF0 = f0;
+    if (this.rMix === null) {
       const sum = Math.sqrt(this.sound.partials.reduce((a, [, lv]) => a + lv * lv, 0));
-      this.mix = ctx.createGain();
-      this.mix.gain.value = P.toneLevel / sum;
-      this.mix.connect(this.env.out);
+      const baseGain = P.toneLevel / sum;
+      this.rMix = ctx.createGain();
+      this.rMix.gain.value = baseGain;
+      this.lDry = ctx.createGain();
+      this.lDry.gain.value = 1;
+      this.lShift = ctx.createGain();
+      this.lShift.gain.value = 0;
+      this.merge = ctx.createChannelMerger(2);
+      // Right ear always hears unshifted partials; left ear crossfades cleanly to shifted partials during binaural beats.
+      this.rMix.connect(this.merge, 0, 1);
+      this.rMix.connect(this.lDry);
+      this.lDry.connect(this.merge, 0, 0);
+      this.lShift.connect(this.merge, 0, 0);
+      this.merge.connect(this.env.out);
       for (const [mult, lv] of this.sound.partials) {
         const o = ctx.createOscillator();
         o.type = 'sine';
@@ -545,16 +571,57 @@ class ToneVoice implements Voice {
         const g = ctx.createGain();
         // Higher tones are turned down a little so the ear hears them as equally soft.
         g.gain.value = lv * Math.min(1, Math.sqrt(330 / (f0 * mult)));
-        o.connect(g).connect(this.mix);
+        o.connect(g).connect(this.rMix);
         o.start(now);
         this.osc.push(o);
       }
       return;
     }
-    this.sound.partials.forEach(([mult], i) => this.osc[i].frequency.setTargetAtTime(f0 * mult, now, P.toneGlideTauS));
+    this.sound.partials.forEach(([mult], i) => {
+      const f = f0 * mult;
+      this.osc[i]?.frequency.setTargetAtTime(f, now, P.toneGlideTauS);
+      this.shiftOsc[i]?.frequency.setTargetAtTime(f + this.beatHz, now, BEAT_PARAMS.tauS);
+    });
+  }
+  setDirectBeat(now: number, beat: { rateHz: number; strength: BeatStrength; env: number } | null): void {
+    if (!this.rMix || !this.lDry || !this.lShift) return;
+    const tau = BEAT_PARAMS.tauS;
+    if (!beat || beat.env <= 0 || !(beat.rateHz > 0)) {
+      this.beatHz = 0;
+      this.lDry.gain.setTargetAtTime(1, now, tau);
+      this.lShift.gain.setTargetAtTime(0, now, tau);
+      this.env.wet.gain.setTargetAtTime(0.15, now, tau);
+      return;
+    }
+    const { ctx } = this.env;
+    this.beatHz = beat.rateHz;
+    if (this.shiftOsc.length === 0) {
+      const sum = Math.sqrt(this.sound.partials.reduce((a, [, lv]) => a + lv * lv, 0));
+      const baseGain = P.toneLevel / sum;
+      for (const [mult, lv] of this.sound.partials) {
+        const f = this.lastF0 * mult;
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f + beat.rateHz;
+        const g = ctx.createGain();
+        g.gain.value = baseGain * lv * Math.min(1, Math.sqrt(330 / f));
+        o.connect(g).connect(this.lShift);
+        o.start(now);
+        this.shiftOsc.push(o);
+      }
+    } else {
+      this.sound.partials.forEach(([mult], i) => {
+        this.shiftOsc[i]?.frequency.setTargetAtTime(this.lastF0 * mult + beat.rateHz, now, tau);
+      });
+    }
+    const depth = Math.min(1, beat.env) * BEAT_PARAMS.strength[beat.strength];
+    this.lDry.gain.setTargetAtTime(1 - depth, now, tau);
+    this.lShift.gain.setTargetAtTime(depth, now, tau);
+    // Reduce shared reverb while direct stereo binaural is active so ear separation stays crisp.
+    this.env.wet.gain.setTargetAtTime(0.15 * (1 - depth), now, tau);
   }
   shutdown(): void {
-    for (const o of this.osc) {
+    for (const o of [...this.osc, ...this.shiftOsc]) {
       try {
         o.stop();
         o.disconnect();
@@ -563,8 +630,16 @@ class ToneVoice implements Voice {
       }
     }
     this.osc = [];
-    this.mix?.disconnect();
-    this.mix = null;
+    this.shiftOsc = [];
+    this.rMix?.disconnect();
+    this.lDry?.disconnect();
+    this.lShift?.disconnect();
+    this.merge?.disconnect();
+    this.rMix = null;
+    this.lDry = null;
+    this.lShift = null;
+    this.merge = null;
+    this.beatHz = 0;
   }
 }
 

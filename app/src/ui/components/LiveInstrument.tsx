@@ -19,13 +19,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormForced, setStormForced, stormPicture, subscribeStormForced, subscribeStormPicture, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
-import { useController, useServices } from '../state/app';
+import { useAppearance, useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
 import { BandHistory, ChainLine, EegTraces, HarmonyLine, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
 import { SimScenePicker } from './SimScene';
 import { SoundMixer, type HoldingState } from './SoundMixer';
+import { StateLights } from './StateLights';
 
 const fmtHold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const num = (v: number | null) => (v === null ? <span aria-label="not measured">–</span> : v.toFixed(2));
@@ -175,6 +176,7 @@ export function usePhone(): boolean {
 
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
+  const ap = useAppearance();
   const [moreOpen, setMoreOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
   const [soundStat, setSoundStat] = useState(() => controller.soundStatus());
@@ -334,6 +336,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
           <HarmonyLine h={sig?.harmony ?? null} />
         </div>
+        {ap.stateLights ? <StateLights /> : null}
       </div>
     );
     const go = (i: number) => {
@@ -421,7 +424,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
@@ -537,6 +540,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       ) : null}
 
       <footer className="inst-bot">
+        {ap.stateLights ? <div className="inst-lights-row"><StateLights /></div> : null}
         {p.soundOn !== null ? (
           <button type="button" className={`btn small inst-sound${p.soundOn ? '' : ' off'}`} aria-expanded={mixOpen} aria-haspopup="dialog" onClick={() => setMixOpen(!mixOpen)} data-info="Opens the sound mixer: choose the training sound, what happens when you reach your target, and the sound of each cascade. Changes play at once.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2.2" /><circle cx="12" cy="9" r="2.2" /><circle cx="18" cy="15" r="2.2" /></svg>

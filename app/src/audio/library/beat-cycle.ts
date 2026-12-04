@@ -87,6 +87,8 @@ export interface CycleInput {
   states: Record<ReinforceState, StateInput>;
   /** The state this session trains, if any: it gets the beat before the others. */
   prefer?: ReinforceState | null;
+  /** When true, smoothly retune an active beat to follow live peak shifts (tagging changes in the engine). */
+  trackLive?: boolean;
 }
 
 export interface CycleBeat {
@@ -118,6 +120,7 @@ export class ReinforceCycle {
   private restAt = 0;
   private kept = true;
   private lastT = 0;
+  private lastTaggedRateHz = 0;
 
   constructor(params: ReinforceParams = DEFAULT_REINFORCE_PARAMS) {
     this.p = params;
@@ -150,6 +153,20 @@ export class ReinforceCycle {
       if (!i.settings.enabled || !usable(this.cur.state)) {
         this.kept = false;
         this.endAt = Math.min(this.endAt, i.live ? e + p.fadeS * env(e) : e);
+      } else if (i.trackLive) {
+        const liveRate = i.states[this.cur.state].rateHz;
+        if (liveRate !== null && liveRate > 0 && liveRate <= p.maxRateHz) {
+          const nextRate = Math.round(liveRate * 100) / 100;
+          const nextStrength = nextRate > p.gentleAboveHz ? 'light' : i.settings.strength;
+          const nextMethod: StimulusMethod = i.states[this.cur.state].swellOnly ? 'isochronic' : i.settings.method;
+          if (nextRate !== this.cur.rateHz || nextStrength !== this.cur.strength || nextMethod !== this.cur.method) {
+            this.cur = { ...this.cur, rateHz: nextRate, strength: nextStrength, method: nextMethod };
+            if (Math.abs(nextRate - this.lastTaggedRateHz) >= 0.15) {
+              this.lastTaggedRateHz = nextRate;
+              records.push({ t: this.lastT, method: nextMethod, rate_hz: nextRate, depth: BEAT_PARAMS.strength[nextStrength], state: this.cur.state });
+            }
+          }
+        }
       }
       if (e < this.endAt) return { beat: { ...this.cur, env: env(e) }, records, phase: 'on' };
       records.push(this.off());
@@ -210,6 +227,7 @@ export class ReinforceCycle {
     const rateHz = Math.round(rate * 100) / 100;
     const strength = rateHz > this.p.gentleAboveHz ? 'light' : i.settings.strength;
     this.cur = { state: s, method, rateHz, strength };
+    this.lastTaggedRateHz = rateHz;
     this.phase = 'on';
     this.onAt = i.now;
     this.endAt = this.p.onS;

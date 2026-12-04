@@ -74,6 +74,7 @@ export class BeatStage {
   private ls: GainNode;
   private nodes: AudioNode[] = [];
   private drivers: AudioScheduledSourceNode[] = [];
+  private oscs: OscillatorNode[] = [];
   private playing: { method: BeatMethod; rateHz: number } | null = null;
   private ear: AnalyserNode;
   private bins: Float32Array<ArrayBuffer>;
@@ -212,9 +213,13 @@ export class BeatStage {
       if (this.playing) this.release(now);
       return;
     }
-    if (!this.playing || this.playing.method !== d.method || this.playing.rateHz !== d.rateHz) {
+    if (!this.playing || this.playing.method !== d.method) {
       this.release(now);
       this.begin(now, d);
+    } else if (this.playing.rateHz !== d.rateHz) {
+      // Smoothly glide the live beat frequency without stopping or clicking the oscillators.
+      for (const osc of this.oscs) osc.frequency.setTargetAtTime(d.rateHz, now, tau);
+      this.playing = { method: d.method, rateHz: d.rateHz };
     }
     const env = Math.min(1, d.env);
     const s = P.strength[d.strength];
@@ -258,6 +263,7 @@ export class BeatStage {
       this.rDry.gain.setValueAtTime(1, now);
       sin.start(now);
       cos.start(now);
+      this.oscs = [sin, cos];
       this.drivers = [sin, cos];
     } else {
       // gain = 1 + depth * (sin - 1): never above the sound's own level.
@@ -270,6 +276,7 @@ export class BeatStage {
         n.connect(this.swellDepth);
         n.start(now);
       }
+      this.oscs = [osc];
       this.drivers = [osc, one];
     }
     this.playing = { method: d.method, rateHz: d.rateHz };
@@ -284,6 +291,7 @@ export class BeatStage {
         // already stopped
       }
     }
+    this.oscs = [];
     this.drivers = [];
     this.playing = null;
     this.dry.gain.setValueAtTime(1, now);

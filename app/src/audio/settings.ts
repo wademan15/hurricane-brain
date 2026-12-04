@@ -327,6 +327,8 @@ export interface AudioSettings {
   stateSounds: Record<SoundStateKey, StateSoundSetting>;
   /** Reinforce (spec section 16): an optional soft beat laid into a held state's sound. Off by default. */
   reinforce: ReinforceSettings;
+  /** Continuously retune an active Reinforce beat to follow the live measured peak frequency (default on). */
+  reinforceTrackLive: boolean;
   eye: EyeSetting;
   /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
   stateSoundTauS: number;
@@ -420,6 +422,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   rootSettleS: 30,
   stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false }, flow: { sound: DEFAULT_STATE_SOUNDS.flow, level: 1, invert: false }, link: { sound: DEFAULT_STATE_SOUNDS.link, level: 1, invert: false }, sync: { sound: DEFAULT_STATE_SOUNDS.sync, level: 1, invert: false }, blood: { sound: DEFAULT_STATE_SOUNDS.blood, level: 1, invert: false } },
   reinforce: { ...DEFAULT_REINFORCE },
+  reinforceTrackLive: true,
   eye: DEFAULT_EYE,
   stateSoundTauS: 3,
   tuning: 'stack',
@@ -511,6 +514,7 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
     stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
     reinforce: mergeReinforce(base.reinforce, patch.reinforce),
+    reinforceTrackLive: m.reinforceTrackLive !== false,
     eye: mergeEye({ ...base.eye, ...patch.eye }),
     stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
     tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,

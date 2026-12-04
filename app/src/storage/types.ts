@@ -53,6 +53,8 @@ export interface Appearance {
   lock: boolean;
   /** The calm / revved-up / low state ladder on the session screen, and which names it uses. Kid view always uses kid names. */
   stateLadder: 'off' | 'plain' | 'polyvagal';
+  /** Show live state indicator lights (e.g. Alpha, Theta, Golden ratio) on session & dashboard displays. */
+  stateLights: boolean;
   /** Quiet prompts for a grown-up sitting with a child. Automatic means on in the kid view. */
   coregPrompts: 'auto' | 'on' | 'off';
 }
@@ -71,6 +73,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   technicalNames: false,
   lock: false,
   stateLadder: 'plain',
+  stateLights: true,
   coregPrompts: 'auto',
 };
 

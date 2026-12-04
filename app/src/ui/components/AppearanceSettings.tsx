@@ -62,6 +62,10 @@ export function AppearanceSettings() {
         <input type="checkbox" checked={ap.showNumbers} onChange={(e) => set({ showNumbers: e.target.checked })} />
         <span><strong>Show numbers</strong><div className="small dim">Off shows words such as "high, well above chance" instead of values. The words come from the measured values; the precise numbers stay one tap away in Details.</div></span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={ap.stateLights} onChange={(e) => set({ stateLights: e.target.checked })} />
+        <span><strong>Live state lights</strong><div className="small dim">Shows labeled indicator lights (Alpha, Theta, Golden ratio, Flow, and more) that light up when each state triggers and plays.</div></span>
+      </label>
       <Field label="Text size" hint="On top of your device's own font size." group>
         <Segmented label="Text size" value={ap.textSize} onChange={(v) => set({ textSize: v })} options={[{ value: 'device', label: 'Device' }, { value: 'larger', label: 'Larger' }, { value: 'largest', label: 'Largest' }]} />
       </Field>
