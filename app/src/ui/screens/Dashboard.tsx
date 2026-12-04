@@ -312,6 +312,7 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
           sessionType={st.session?.sessionType ?? 'free'}
           sessionName={st.session?.programName ?? 'Free play'}
           holding={holdingNow}
+          portal
         />
       ) : null}
     </div>

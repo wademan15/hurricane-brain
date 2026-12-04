@@ -786,9 +786,9 @@ details > summary:hover { color: var(--accent); }
 .mix-ch.alpha { --ch: var(--accent); --ch-accent: var(--accent); } .mix-ch.theta, .mix-ch.delta, .mix-ch.beta, .mix-ch.gamma, .mix-ch.flow, .mix-ch.sync { --ch: var(--accent); --ch-accent: var(--accent); }
 .mix-ch.link { --ch: var(--bad); --ch-accent: var(--bad); } .mix-ch.blood { --ch: var(--gold); --ch-accent: var(--gold); }
 .mix-state { display: grid; gap: 6px; }
-.mix-state .mix-ch { grid-template-columns: 22px 5.6em minmax(60px, 1fr) minmax(0, 7.6em); gap: 8px; }
+.mix-state .mix-ch { grid-template-columns: 22px 5.6em minmax(52px, 1fr) minmax(0, 8.4em); gap: 8px; }
 @media (min-width: 460px) { .mix-state .mix-ch { grid-template-columns: 24px 6.2em minmax(0, 1fr) minmax(0, 8.8em); gap: 10px; } }
-.mix-sound { font: inherit; font-size: 0.88rem; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.mix-sound { font: inherit; font-size: 0.85rem; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .mix-sound[aria-expanded='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mix-pick { display: grid; gap: 8px; padding: 4px 0 8px; }
 .mix-opts { display: grid; grid-template-columns: 1fr; gap: 6px; grid-auto-rows: min-content; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }

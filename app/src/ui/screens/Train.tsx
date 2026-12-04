@@ -184,6 +184,7 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
           sessionType="free"
           sessionName="Free play"
           holding=""
+          portal
         />
       ) : null}
     </div>

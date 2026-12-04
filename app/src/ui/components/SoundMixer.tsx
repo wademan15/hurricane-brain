@@ -7,6 +7,7 @@
  */
 import { TRAINING_FALLBACK_SOUNDS } from '../train/states';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { libraryPreviewState, stopLibraryPreview, subscribeLibraryPreview, toggleLibraryPreview } from '../../audio/library/preview';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type SoundStateKey, type StateSoundId } from '../../audio/settings';
@@ -196,6 +197,8 @@ export interface SoundMixerProps {
   sessionType: SessionType | null;
   sessionName: string | null;
   holding: HoldingState;
+  /** Portal to document.body when opened from scrolling screens inside `.screen-enter` (escapes transform containing block). */
+  portal?: boolean;
 }
 
 export function SoundMixer(p: SoundMixerProps) {
@@ -259,7 +262,7 @@ export function SoundMixer(p: SoundMixerProps) {
   // Master volume as 0..1 on the slider, -40..+6 dB underneath (the Settings slider's own range, top part).
   const volPos = (audio.masterDb + 40) / 46;
 
-  return (
+  const sheet = (
     <>
       <div className="mix-scrim" onClick={p.onClose} aria-hidden="true" />
       <div className="mix-sheet" role="dialog" aria-label="Sound" data-testid="sound-mixer">
@@ -338,4 +341,5 @@ export function SoundMixer(p: SoundMixerProps) {
       </div>
     </>
   );
+  return p.portal && typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
 }
