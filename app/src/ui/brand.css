@@ -1052,6 +1052,22 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
   --hb-storm-pulse: var(--bad);
   --hb-storm-combined: var(--both);
 }
+/* In light themes, render the dashboard storm inside a deep-water portal so both StormView and fallback stay vivid. */
+:root[data-mode='light'] .dash-storm-box.dash-viz,
+:root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) .dash-storm-box.dash-viz {
+  --bg: #0c1422;
+  --surface: #152238;
+  --surface-3: #1b2c47;
+  --text: #eef4fa;
+  --dim: #9db2cc;
+  --hb-bg: #0c1422;
+  --hb-ink: #eef4fa;
+  --hb-ink-dim: #9db2cc;
+  --hb-storm-water: #0c1422;
+  --hb-storm-water-ripple: #182b46;
+  --hb-storm-cloud-dark: #4f7ea8;
+  --hb-storm-cloud-light: #eef4fa;
+}
 .grid2 .kv { grid-template-columns: minmax(0, 11em) minmax(0, 1fr); }
 @media (max-width: 820px) { .grid2 .kv { grid-template-columns: 1fr; gap: 0; } .grid2 .kv dd { margin-bottom: 8px; } }
 @media (min-width: 760px) {
