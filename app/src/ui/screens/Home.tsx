@@ -164,18 +164,20 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
           </div>
         ) : null}
         <div className="device-pills">
-          <button
-            type="button"
-            className={`pill pill-btn ${muse.tone}`}
-            onClick={() => navigate('lab')}
-            data-testid="home-headset-pill"
-            data-info={`${muse.text}. Tap to check headband fit, inspect raw signal, tune in, or record calibration data. ${WIRED_NOTE}`}
-          >
-            <i className="led" aria-hidden="true" />
-            {st.muse.name ?? 'Headset'}
-            {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
-            <span className="pill-chev" aria-hidden="true">›</span>
-          </button>
+          {st.muse.state !== 'none' && st.muse.state !== 'idle' ? (
+            <button
+              type="button"
+              className={`pill pill-btn ${muse.tone}`}
+              onClick={() => navigate('lab')}
+              data-testid="home-headset-pill"
+              data-info={`${muse.text}. Tap to check headband fit, inspect raw signal, tune in, or record calibration data. ${WIRED_NOTE}`}
+            >
+              <i className="led" aria-hidden="true" />
+              {st.muse.name ?? 'Headset'}
+              {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
+              <span className="pill-chev" aria-hidden="true">›</span>
+            </button>
+          ) : null}
           {!settings.chestStrap && (st.strap.state === 'none' || st.strap.state === 'idle') ? null : st.strap.state === 'none' || st.strap.state === 'idle' ? (
             <Button size="small" variant="ghost" disabled={!st.bluetooth || strapBusy || busy !== null} onClick={() => run('strap', () => controller.connectStrap())} data-info="A Polar H10 chest strap adds exact heart rate and heart rate variability. Optional.">
               + Connect chest strap
