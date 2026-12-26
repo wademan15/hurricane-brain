@@ -403,7 +403,8 @@ export const VIZ_STORM = {
   /** Share of the model's width shown across the picture, and the zoom limits. */
   VIEW_START: 0.5,
   VIEW_MIN: 0.25,
-  VIEW_MAX: 1,
+  /** Not all of it: the outer sea is where the model lets waves out, and its cloud ends there. */
+  VIEW_MAX: 0.8,
 } as const;
 
 /**
