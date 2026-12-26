@@ -15,7 +15,6 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { DepthFrame, LinkFrame, SlowFrame } from '../../engine/frames.ts';
 import type { FrameSource } from '../frameStore.ts';
 import { VIZ_QUALITY, VIZ_STORM, VIZ_VORTEX, type ChanceDriver, type Motion, type Quality } from '../params.ts';
-import { paletteFromTokens, type Rgb } from '../vortex/palette.ts';
 import { textsFor, type Texts } from '../vortex/texts.ts';
 import { VortexTimeline } from '../vortex/timeline.ts';
 import { isRest, stormDrive, StormTimeline } from './inputs.ts';
@@ -62,6 +61,9 @@ interface Readout {
   radius: string;
   hours: string;
 }
+
+/** The storm is seen as a satellite sees it, so its sea and cloud are the same in every look of the app. */
+const SEA_AND_CLOUD = { sea: [0.016, 0.085, 0.17], cloud: [0.965, 0.975, 0.985], sheen: [0.12, 0.36, 0.46] };
 
 const readoutOf = (d: StormDiagnosis): Readout => ({
   stage: stormStage(d.vmax),
@@ -148,21 +150,10 @@ export function StormView({
     let epoch = tl.epoch;
     let cssW = 0;
     let cssH = 0;
-    let colours: { sea?: Rgb; cloud?: Rgb; sheen?: Rgb } = {};
-    const readColours = () => {
-      const pal = paletteFromTokens((name) => getComputedStyle(host).getPropertyValue(name));
-      if (pal.paper) {
-        // A light look: the sea is the page's own clay a shade down, cloud is white.
-        colours = { sea: [pal.paper[0] * 0.8, pal.paper[1] * 0.85, pal.paper[2] * 0.9], cloud: [1, 1, 1], sheen: pal.ink ?? pal.accent };
-      } else {
-        colours = { sea: pal.sea ?? pal.space, sheen: pal.accent };
-      }
-      live.dirty = true;
-    };
     const draw = () => {
       if (!sim || !canvas) return;
       const k = canvas.width / Math.max(1, cssW);
-      sim.draw({ view: live.view, radius: (Math.min(cssW, cssH) / 2) * k, ...colours });
+      sim.draw({ view: live.view, radius: (Math.min(cssW, cssH) / 2) * k, ...SEA_AND_CLOUD });
     };
     const size = () => {
       const rect = picture.getBoundingClientRect();
@@ -256,11 +247,8 @@ export function StormView({
       tlRef.current = null;
       return;
     }
-    readColours();
     const ro = new ResizeObserver(size);
     ro.observe(picture);
-    const lookWatch = new MutationObserver(readColours);
-    lookWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-mode', 'data-contrast'] });
 
     let raf = 0;
     /** Storm steps owed by timeline steps already taken (a fraction carries over). */
@@ -496,7 +484,6 @@ export function StormView({
       picture!.removeEventListener('pointerup', up);
       picture!.removeEventListener('pointercancel', up);
       ro.disconnect();
-      lookWatch.disconnect();
       offFrames();
       offDepth?.();
       offLink?.();
