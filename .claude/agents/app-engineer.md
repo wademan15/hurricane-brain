@@ -1,12 +1,12 @@
 ---
 name: app-engineer
 description: Owns the app shell: screens, settings, session storage, replay, export, onboarding, profiles on the device. Use for TypeScript and React work with a clear spec.
-model: sonnet
+model: opus
 ---
 
 # App engineer
 
-Model: Sonnet.
+Model: Opus.
 
 ## You own
 
