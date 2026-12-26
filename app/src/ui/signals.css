@@ -1,0 +1,35 @@
+/* One signal, one colour (docs/design/one-work-of-art.md, law 3). The bands run from deep water to
+   ice cloud, slow to fast; gold is only ever the golden ratio and violet only ever the octave, so
+   those two come from the look. Light screens use darker shades of the same families.
+   Pictures read these through viz/signals.ts. */
+:root, .theme-scope[data-mode='dark'], .live[data-pal='dark'], .live[data-pal='candle'] {
+  --sig-delta: #5C8CF0;
+  --sig-theta: #3FB4E8;
+  --sig-alpha: #3FD0B4;
+  --sig-beta: #A3D65C;
+  --sig-gamma: #EAF4FF;
+  --sig-heart: #FF7A6B;
+  --sig-flow: #8FE6E0;
+  --sig-sync: #A9B8FF;
+  --sig-blood: #FF9F5A;
+}
+:root[data-mode='light'], .theme-scope[data-mode='light'], .live[data-pal='light'],
+:root:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) .live,
+.theme-scope:is([data-look='porcelain'], [data-look='tide'], [data-look='daybreak']) {
+  --sig-delta: #1F4FB8;
+  --sig-theta: #0B6A94;
+  --sig-alpha: #0B6B5C;
+  --sig-beta: #4C6410;
+  --sig-gamma: #46586E;
+  --sig-heart: #B0352A;
+  --sig-flow: #1C6B73;
+  --sig-sync: #4450A8;
+  --sig-blood: #95450A;
+}
+/* The aliases resolve where they are used, so a look's own gold and violet apply. */
+:root, .theme-scope, .live {
+  --sig-phi: var(--gold);
+  --sig-octave: var(--octave);
+  --sig-both: var(--both);
+  --sig-link: var(--sig-heart);
+}
