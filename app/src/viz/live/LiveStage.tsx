@@ -141,6 +141,7 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
     let last: number | null = null;
     let turn = 0;
     let moved = false;
+    let drew = false;
     let shown = EMPTY;
     let shownStale = false;
     let seen: SlowFrame | null = null;
@@ -150,12 +151,15 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
       raf = requestAnimationFrame(tick);
       const gap = last === null ? 0 : now - last;
       last = now;
-      if (gap && governor.push(gap)) size();
+      // A still picture is never redrawn at another resolution: nothing was drawn, so nothing was slow.
+      if (gap && drew && governor.push(gap)) size();
+      drew = false;
       if (live.advance(pacer.advance(gap / 1000, live.pending()) * (reduced && live.pending() < 1 ? VIZ_VORTEX.REDUCED_MOTION_RATE : 1))) moved = true;
       turn = (turn + 1) % governor.every;
       if (act && canvas && (dirty || (moved && turn === 0))) {
         act.draw(live.state, cam, canvas.width, canvas.height);
         dirty = moved = false;
+        drew = true;
       }
       const slow = live.latest();
       if (slow !== seen || stopped !== shownStale) {
