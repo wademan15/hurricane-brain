@@ -691,3 +691,12 @@ air, The order) and the sound world (Orchestra, Weather, Pure tones, Bells). Eac
 written reason per state, tied to what the storm shows for it (`docs/design/one-work-of-art.md`).
 Harmony has a voice in every world, and while it sounds every other voice falls to
 `LIBRARY_PARAMS.harmonyThin` of its level.
+
+## The session's own voice (2026-12-26)
+
+Mind, Heart, Body, Breath, Focus and program sessions are about a measure no state sound follows,
+and the soundscape that used to carry it ships as silence. So those sessions were heard only when
+alpha or theta happened to be up. `session-goal.ts` turns the session's own measure into 0..1 and the
+library player plays one recorded voice for it (`AudioSettings.sessionSound`, mixer row "Session
+goal"), with the same gate and timing as the state sounds. Null or stale (`feedback.watchdogS`):
+silent. Free play, state training, Timer and Sleep have no goal voice.

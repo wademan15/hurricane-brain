@@ -51,6 +51,7 @@ import { TRAIN_STATE_BY_KEY, trainingAudioPatch } from '../train/states';
 import type { SoundStateKey } from '../../audio/settings';
 import { breathTimingFor, eventKindsFor, FeedbackTracker, modeAudioPatch, pacerPattern, sleepSoundscapeId } from './feedback';
 import type { FeedbackInputs } from '../../audio/feedback-types';
+import { sessionGoal } from '../../audio/session-goal';
 import { mergeHeadsetFeedback } from '../../audio/settings';
 import type { SleepSoundCommand } from '../../sleep/control';
 import { MindSession, mindConfigFor, sessionTypeOf, type MindEvent, type MindView, type SessionType } from '../../mind';
@@ -1158,7 +1159,9 @@ export class SessionController {
     if (f.t >= a.tStart && (fb.due(f.t) || programLive)) {
       const built = fb.build(f.t, a.mind?.view() ?? null);
       const out = a.runner && a.view.sessionType === 'program' ? a.runner.output() : null;
-      const inputs = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
+      const measured = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
+      // A training session is heard through its target state alone; every other goal has its own voice.
+      const inputs = { ...measured, goal: a.spec.train ? null : sessionGoal(a.view.sessionType ?? 'free', measured) };
       if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
       for (const l of [...this.feedbackListeners]) l(inputs);
     }

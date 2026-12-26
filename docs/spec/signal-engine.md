@@ -1123,6 +1123,13 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | `fallbackSite` | all | Site read when the bound site has no usable spectrum |
 | `harmonyThin` | 0.55 | Share of its level every other state voice falls to while Harmony sounds (`LIBRARY_PARAMS`) |
 
+### Session goal voice (app, `app/src/audio/session-goal.ts`)
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `halfAt` | 0.5 | Stillness, breath harmony and focus count from here; strength grows from 0 there to 1 at the top |
+| `heartFullBpm` | 6 | Heart rate this far below the calibration minute is full strength, bpm |
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.

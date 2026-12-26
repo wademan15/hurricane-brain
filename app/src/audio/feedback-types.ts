@@ -62,6 +62,8 @@ export interface FeedbackInputs {
   programReward?: number | null;
   /** true while the program's gate holds the reward (artifact, motion, no data): the soundscape fades out. */
   programGated?: boolean | null;
+  /** How well the session meets its own goal, 0..1 (session-goal.ts). Drives the session's own recorded voice. Null: silent. */
+  goal?: number | null;
   /** Sleep state from the sleep module (package D). */
   sleep?: SleepFeedback | null;
 }

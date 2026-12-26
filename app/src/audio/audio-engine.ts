@@ -98,6 +98,8 @@ export class AudioEngine {
   private starting: Promise<void> | null = null;
   private library: LibraryPlayer | null = null;
   private keyAlphaHz: number | null = null;
+  /** The session's own goal (session-goal.ts) and when it was last measured; stale after feedback.watchdogS. */
+  private goal: { v: number | null; at: number } = { v: null, at: -Infinity };
   private bands: NonNullable<SynthControl['bands']> | null = null;
   private bio: Record<BioStateKey, { v: number | null; at: number }> = {
     flow: { v: null, at: -Infinity },
@@ -144,6 +146,7 @@ export class AudioEngine {
     this.liveRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
+    this.goal = { v: null, at: -Infinity };
     this.bio = {
       flow: { v: null, at: -Infinity },
       link: { v: null, at: -Infinity },
@@ -317,6 +320,7 @@ export class AudioEngine {
           link: bioSlot('link'),
           sync: bioSlot('sync'),
           blood: bioSlot('blood'),
+          session: now - this.goal.at <= this.settings.feedback.watchdogS ? band(this.goal.v) : { presence: 0, strength: 0 },
         }
       : null;
     lib.update(states, status.bed.rootHz, gain, open === 1);
@@ -503,7 +507,7 @@ export class AudioEngine {
     this.settings = mergeSettings(this.settings, patch);
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
-    this.library?.setSounds(this.settings.stateSounds);
+    this.library?.setSounds(this.settings.stateSounds, this.settings.sessionSound);
     this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
   }
@@ -517,6 +521,7 @@ export class AudioEngine {
   setFeedback(inputs: FeedbackInputs): void {
     const control = this.feedbackBinder.handle(inputs);
     this.post({ type: 'feedback', control });
+    this.goal = { v: inputs.goal ?? null, at: this.coreNow() };
   }
 
   /**
@@ -598,6 +603,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     this.binder.reset();
     this.bands = null;
+    this.goal = { v: null, at: -Infinity };
     this.bio = {
       flow: { v: null, at: -Infinity },
       link: { v: null, at: -Infinity },
@@ -684,7 +690,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     if (typeof ctx.createConvolver !== 'function') return null;
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
-    lib.setSounds(settings.stateSounds);
+    lib.setSounds(settings.stateSounds, settings.sessionSound);
     lib.setEye(settings.eye);
     return lib;
   } catch {

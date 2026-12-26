@@ -20,7 +20,9 @@ import { useAppearance, useProfile, useServices, useSettings } from '../state/ap
 /** Which state is holding now, from the live readout ('' when none). */
 export type HoldingState = '' | 'phi' | 'oct' | 'both';
 
-const STATES: { k: SoundStateKey; label: string; glyph: string; cls: string; hold: HoldingState | null; info: string }[] = [
+/** A mixer row: one state, or the session's own goal. */
+type RowKey = SoundStateKey | 'session';
+const STATES: { k: RowKey; label: string; glyph: string; cls: string; hold: HoldingState | null; info: string }[] = [
   { k: 'alpha', label: 'Alpha', glyph: 'α', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
   { k: 'theta', label: 'Theta', glyph: 'θ', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
   { k: 'phi', label: 'Golden ratio', glyph: 'φ', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
@@ -33,6 +35,7 @@ const STATES: { k: SoundStateKey; label: string; glyph: string; cls: string; hol
   { k: 'link', label: 'Brain-heart link', glyph: '∿', cls: 'link', hold: null, info: 'Plays while your slow brain waves lock with the heart rhythm near 0.1 Hz above chance.' },
   { k: 'sync', label: 'Hemisphere sync', glyph: '≡', cls: 'sync', hold: null, info: 'Plays while left and right ear alpha peaks lock on the same frequency with symmetric spectra.' },
   { k: 'blood', label: 'Blood flow', glyph: 'O₂', cls: 'blood', hold: null, info: 'Plays while prefrontal oxygenation holds above baseline on Muse S Athena.' },
+  { k: 'session', label: 'Session goal', glyph: '◎', cls: 'goal', hold: null, info: 'Plays in Heart, Breath, Body, Mind, Focus and guided programs while you are meeting that session\'s own goal: a slower heart, breath in step, stillness, calm, focus, or the program\'s target.' },
 ];
 
 const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
@@ -54,7 +57,7 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
   const cfg = useSettings();
   const audio = mergeSettings(DEFAULT_AUDIO_SETTINGS, cfg.audio);
   const prev = useSyncExternalStore(subscribeLibraryPreview, libraryPreviewState, libraryPreviewState);
-  const [open, setOpen] = useState<SoundStateKey | null>(only ?? null);
+  const [open, setOpen] = useState<RowKey | null>(only ?? null);
   const [heldVoices, setHeldVoices] = useState<Set<string>>(() => new Set());
   useEffect(() => () => stopLibraryPreview(), []);
   useEffect(() => {
@@ -110,7 +113,8 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
         </>
       ) : null}
       {ORDER.map((k) => STATES.find((c) => c.k === k)!).filter((c) => !only || c.k === only).map((c) => {
-        const set = audio.stateSounds[c.k];
+        const set = c.k === 'session' ? audio.sessionSound : audio.stateSounds[c.k];
+        const change = (v: { sound?: StateSoundId; level?: number }) => settings.updateAudio(c.k === 'session' ? { sessionSound: v } : { stateSounds: { [c.k]: v } });
         const live = (c.hold !== null && holding === c.hold) || heldVoices.has(c.k);
         const isOpen = open === c.k;
         const canPreview = set.sound !== 'none' && librarySound(set.sound) !== null;
@@ -122,7 +126,7 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
             <div className={`mix-ch ${c.cls}${live ? ' holding' : ''}`}>
               <span className="mix-glyph" aria-hidden="true">{c.glyph}</span>
               <span className="mix-name">{c.label}{live ? <span className="sr-only"> (holding now)</span> : null}</span>
-              <Level label={`${c.label} level`} value={set.level} max={1} disabled={set.sound === 'none'} onChange={(v) => settings.updateAudio({ stateSounds: { [c.k]: { level: v } } })} />
+              <Level label={`${c.label} level`} value={set.level} max={1} disabled={set.sound === 'none'} onChange={(v) => change({ level: v })} />
               <button
                 type="button"
                 className={`mix-quick-play${isPlaying ? ' playing' : ''}`}
@@ -139,16 +143,16 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
                 {soundName}
               </button>
             </div>
-            {cfg.audio?.stateSounds?.[c.k]?.sound === undefined && set.sound === 'none' ? <span className="small dim mix-train-note">Training {c.label} plays {STATE_SOUND_NAMES[TRAINING_FALLBACK_SOUNDS[c.k]]}</span> : null}
+            {c.k !== 'session' && cfg.audio?.stateSounds?.[c.k]?.sound === undefined && set.sound === 'none' ? <span className="small dim mix-train-note">Training {c.label} plays {STATE_SOUND_NAMES[TRAINING_FALLBACK_SOUNDS[c.k]]}</span> : null}
             {isOpen && soundReason(c.k, set.sound) ? <p className="mix-reason">{soundReason(c.k, set.sound)}</p> : null}
-            {isOpen ? <SoundPicker value={set.sound} onPick={(id) => settings.updateAudio({ stateSounds: { [c.k]: { sound: id } } })} /> : null}
+            {isOpen ? <SoundPicker value={set.sound} onPick={(id) => change({ sound: id })} /> : null}
           </div>
         );
       })}
     </>
   );
 }
-const ORDER: SoundStateKey[] = ['delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both', 'flow', 'link', 'sync', 'blood'];
+const ORDER: RowKey[] = ['session', 'delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both', 'flow', 'link', 'sync', 'blood'];
 
 const TABS: { value: LibraryCategory; label: string }[] = LIBRARY_CATEGORIES.map((c) => ({ value: c.id, label: c.name }));
 

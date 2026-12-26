@@ -21,7 +21,7 @@ export interface StateStrength {
   /** 0..1: how far the state has formed. */
   strength: number;
 }
-export type LibraryStates = Partial<Record<SoundStateKey, StateStrength>>;
+export type LibraryStates = Partial<Record<SoundStateKey | 'session', StateStrength>>;
 
 export interface LibraryPlayerOptions {
   /** Folder the sound files are served from, ending in a slash. */
@@ -32,7 +32,7 @@ export interface LibraryPlayerOptions {
 }
 
 export interface LibraryVoiceDebug {
-  state: SoundStateKey | 'preview';
+  state: SoundStateKey | 'session' | 'preview';
   sound: string;
   held: boolean;
   level: number;
@@ -54,7 +54,7 @@ interface Voice {
 }
 
 interface Slot {
-  key: SoundStateKey | 'preview';
+  key: SoundStateKey | 'session' | 'preview';
   id: string;
   voice: Voice | null;
   out: GainNode;
@@ -118,6 +118,7 @@ export class LibraryPlayer {
     ret.gain.value = P.roomLevel;
     this.room.connect(ret).connect(this.master);
     for (const key of KEYS) this.slots.push(this.makeSlot(key));
+    this.slots.push(this.makeSlot('session'));
     this.preview = this.makeSlot('preview');
   }
 
@@ -130,9 +131,13 @@ export class LibraryPlayer {
   }
 
   /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
-  setSounds(s: Record<SoundStateKey, StateSoundSetting>): void {
+  setSounds(s: Record<SoundStateKey, StateSoundSetting>, session?: StateSoundSetting): void {
     for (const slot of this.slots) {
       if (slot.key === 'preview') continue;
+      if (slot.key === 'session') {
+        if (session) slot.setting = session;
+        continue;
+      }
       slot.setting = s[slot.key];
     }
   }
@@ -212,7 +217,7 @@ export class LibraryPlayer {
     const summitUp = summit && summit.voice !== null && summit.setting.level > 0 ? Math.min(1, summit.level / summit.setting.level) : 0;
     const thin = 1 - (1 - P.harmonyThin) * summitUp;
     for (const slot of this.slots) {
-      const key = slot.key as SoundStateKey;
+      const key = slot.key as SoundStateKey | 'session';
       const set = slot.setting;
       const st = states?.[key];
       const v = st ? (set.invert ? Math.max(0, st.presence - st.strength) : st.strength) : 0;

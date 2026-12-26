@@ -99,6 +99,8 @@ const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
 export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
 /** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
 export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'music-piano-grand', delta: 'none', beta: 'none', gamma: 'none', flow: 'none', link: 'none', sync: 'none', blood: 'none' };
+/** The recorded voice of a session's own goal (Heart, Breath, Body, Mind, Focus, programs): session-goal.ts. */
+export const DEFAULT_SESSION_SOUND: StateSoundId = 'music-harp-folk';
 export interface StateSoundSetting {
   sound: StateSoundId;
   /** 0..1 of the sound's design level. */
@@ -325,6 +327,8 @@ export interface AudioSettings {
   noteFadeS: number;
   /** The sound each measured state plays (see StateSoundSetting). */
   stateSounds: Record<SoundStateKey, StateSoundSetting>;
+  /** The voice of the session's own goal: plays while the goal is measurably met. */
+  sessionSound: StateSoundSetting;
   /** Reinforce (spec section 16): an optional soft beat laid into a held state's sound. Off by default. */
   reinforce: ReinforceSettings;
   /** Continuously retune an active Reinforce beat to follow the live measured peak frequency (default on). */
@@ -421,6 +425,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   bedPitchTauS: 4,
   rootSettleS: 30,
   stateSounds: { alpha: { sound: DEFAULT_STATE_SOUNDS.alpha, level: 1, invert: false }, theta: { sound: DEFAULT_STATE_SOUNDS.theta, level: 1, invert: false }, phi: { sound: DEFAULT_STATE_SOUNDS.phi, level: 1, invert: false }, octave: { sound: DEFAULT_STATE_SOUNDS.octave, level: 1, invert: false }, both: { sound: DEFAULT_STATE_SOUNDS.both, level: 1, invert: false }, delta: { sound: DEFAULT_STATE_SOUNDS.delta, level: 1, invert: false }, beta: { sound: DEFAULT_STATE_SOUNDS.beta, level: 1, invert: false }, gamma: { sound: DEFAULT_STATE_SOUNDS.gamma, level: 1, invert: false }, flow: { sound: DEFAULT_STATE_SOUNDS.flow, level: 1, invert: false }, link: { sound: DEFAULT_STATE_SOUNDS.link, level: 1, invert: false }, sync: { sound: DEFAULT_STATE_SOUNDS.sync, level: 1, invert: false }, blood: { sound: DEFAULT_STATE_SOUNDS.blood, level: 1, invert: false } },
+  sessionSound: { sound: DEFAULT_SESSION_SOUND, level: 1, invert: false },
   reinforce: { ...DEFAULT_REINFORCE },
   reinforceTrackLive: true,
   eye: DEFAULT_EYE,
@@ -462,10 +467,11 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
 };
 
 /** Input to setSettings: any subset, gains and breath guide may be partial too. */
-export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds' | 'reinforce' | 'eye'>> & {
+export type AudioSettingsPatch = Partial<Omit<AudioSettings, 'gains' | 'breathGuide' | 'blooms' | 'pitchMultiplier' | 'feedback' | 'space' | 'turbulence' | 'stateSounds' | 'sessionSound' | 'reinforce' | 'eye'>> & {
   reinforce?: Partial<ReinforceSettings>;
   eye?: Partial<EyeSetting>;
   stateSounds?: { [K in SoundStateKey]?: Partial<StateSoundSetting> };
+  sessionSound?: Partial<StateSoundSetting>;
   space?: Partial<SpaceSettings>;
   turbulence?: Partial<TurbulenceSettings>;
   gains?: Partial<LayerGains>;
@@ -513,6 +519,7 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     steadyTauS: clamp(m.steadyTauS, 1, 60, d.steadyTauS),
     bedPitchTauS: clamp(m.bedPitchTauS, 1, 60, d.bedPitchTauS),
     stateSounds: mergeStateSounds(patch.stateSounds, base.stateSounds ?? d.stateSounds),
+    sessionSound: mergeOneSound(patch.sessionSound, base.sessionSound ?? d.sessionSound),
     reinforce: mergeReinforce(base.reinforce, patch.reinforce),
     reinforceTrackLive: m.reinforceTrackLive !== false,
     eye: mergeEye({ ...base.eye, ...patch.eye }),
@@ -661,12 +668,13 @@ function mergeEye(e: Partial<EyeSetting>): EyeSetting {
 function mergeStateSounds(m: unknown, d: Record<SoundStateKey, StateSoundSetting>): Record<SoundStateKey, StateSoundSetting> {
   const src = (m && typeof m === 'object' ? m : {}) as Partial<Record<SoundStateKey, Partial<StateSoundSetting>>>;
   const out = {} as Record<SoundStateKey, StateSoundSetting>;
-  for (const k of SOUND_STATE_KEYS) {
-    const v = src[k] ?? {};
-    const level = typeof v.level === 'number' && Number.isFinite(v.level) ? Math.min(1, Math.max(0, v.level)) : d[k].level;
-    out[k] = { sound: STATE_SOUND_IDS.includes(v.sound as StateSoundId) ? (v.sound as StateSoundId) : d[k].sound, level, invert: v.invert === true };
-  }
+  for (const k of SOUND_STATE_KEYS) out[k] = mergeOneSound(src[k], d[k]);
   return out;
+}
+
+function mergeOneSound(v: Partial<StateSoundSetting> | undefined, d: StateSoundSetting): StateSoundSetting {
+  const level = typeof v?.level === 'number' && Number.isFinite(v.level) ? Math.min(1, Math.max(0, v.level)) : d.level;
+  return { sound: STATE_SOUND_IDS.includes(v?.sound as StateSoundId) ? (v!.sound as StateSoundId) : d.sound, level, invert: v?.invert === true };
 }
 
 /**
