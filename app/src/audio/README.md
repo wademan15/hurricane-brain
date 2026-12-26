@@ -711,3 +711,12 @@ start, then how close the goal is), and two session cues (`src/cues`) say the sa
 `listening`, once, when the session's signal is first measured, and `ready`, once, when its own sound
 can start. They are ordinary cues: same limits, same settings screen, each with its own switch,
 silent with the sound off. They play on a measured event, never on a timer.
+
+## The calm eye (2026-12-26)
+
+The sound reads one number from the storm on screen: `StormNow.eye`, 0 to 1, how open the model's own
+eye is. As it opens, one voice leads (Harmony, else the session's goal, else the strongest state), the
+others step back, everything is a little softer and the room is wider. In the Eye of the storm scene
+the wall falls back by the same number. The eye starts no sound: silence stays silence, and the rain
+sings no further than the measured lock. With no storm in view the scene opens by the lock alone, as
+before. Because it follows what was drawn, it can differ slightly between devices; scores never read it.

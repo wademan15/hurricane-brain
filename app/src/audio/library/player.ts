@@ -75,10 +75,36 @@ interface Slot {
   stage: BeatStage | null;
 }
 
+/**
+ * The voice that stays when the eye opens: Harmony, else the session's own goal, else the strongest
+ * state. It keeps the lead while it is held, so the music does not hand itself round.
+ */
+export function leadVoice<K extends string>(slots: readonly { key: K; held: boolean }[], was: K | null, strength: (k: Exclude<K, 'preview'>) => number): K | null {
+  const held = slots.filter((s) => s.held);
+  for (const k of ['both', 'session']) {
+    const s = held.find((x) => x.key === k);
+    if (s) return s.key;
+  }
+  if (was !== null && held.some((s) => s.key === was)) return was;
+  let best: K | null = null;
+  let top = -1;
+  for (const s of held) {
+    const v = strength(s.key as Exclude<K, 'preview'>);
+    if (v > top) [best, top] = [s.key, v];
+  }
+  return best;
+}
+
+/** Share of its level a voice keeps at an eye this open (0..1). `thin` is what Harmony leaves it. */
+export function eyeShare(open: number, leads: boolean, thin: number): number {
+  return leads ? thin * (1 - (1 - P.eyeLead) * open) : Math.min(thin, 1 - (1 - P.eyeOthers) * open);
+}
+
 export class LibraryPlayer {
   private ctx: BaseAudioContext;
   private master: GainNode;
   private room: ConvolverNode;
+  private roomReturn: GainNode;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private slots: Slot[] = [];
   private preview: Slot;
@@ -94,6 +120,9 @@ export class LibraryPlayer {
   /** The key the recordings play in: the calibrated alpha note, else the root as it stood when the first recording sounded. Never moves within a session. */
   private keyHz: number | null = null;
   private heldKeyHz: number | null = null;
+  private shownEye: number | null = null;
+  private eyeOpen = 0;
+  private lead: Slot['key'] | null = null;
   private eyePreviewFrom = -Infinity;
   private eyePreviewUntil = -Infinity;
 
@@ -114,7 +143,7 @@ export class LibraryPlayer {
     this.master.connect(limit).connect(dest);
     this.room = ctx.createConvolver();
     this.room.buffer = roomImpulse(ctx, this.seed);
-    const ret = ctx.createGain();
+    const ret = (this.roomReturn = ctx.createGain());
     ret.gain.value = P.roomLevel;
     this.room.connect(ret).connect(this.master);
     for (const key of KEYS) this.slots.push(this.makeSlot(key));
@@ -153,8 +182,8 @@ export class LibraryPlayer {
     this.keyHz = hz !== null && hz > 4 && hz < 16 ? hz * 16 : null;
   }
   /** Measured breath and head motion, for the Eye of the storm scene. */
-  setBreath(phase: number | null, rsaBpm: number | null): void {
-    this.eye?.setBreath(phase, rsaBpm);
+  setBreath(phase: number | null, rsaBpm: number | null, share: number | null = null): void {
+    this.eye?.setBreath(phase, rsaBpm, share);
   }
   headMotion(acc: ArrayLike<number>, gyro: ArrayLike<number>): void {
     this.eye?.headMotion(acc, gyro);
@@ -170,6 +199,11 @@ export class LibraryPlayer {
   }
   eyePreviewing(): boolean {
     return this.ctx.currentTime < this.eyePreviewUntil;
+  }
+
+  /** How open the eye on screen is, 0..1 (null: no storm in view). It makes the music simpler, softer and wider. */
+  setShownEye(eye: number | null): void {
+    this.shownEye = eye;
   }
 
   private driveEye(states: LibraryStates | null, live: boolean, now: number): void {
@@ -188,7 +222,7 @@ export class LibraryPlayer {
       const lock = t < 0.1 ? 0 : t < 0.8 ? 1 : 0;
       input = { lock, shear: 0, octave: 0, floor: 0, canopy: lock, turn: 1 };
     }
-    this.eye.update(now, input, this.rootHz, sampling ? Math.max(0.4, set.level) : set.on ? set.level : 0);
+    this.eye.update(now, input, this.rootHz, sampling ? Math.max(0.4, set.level) : set.on ? set.level : 0, sampling ? null : this.shownEye);
     // The chosen state sounds take their places in the circle while the scene is on.
     this.slots.forEach((slot, i) => {
       if (set.on && !slot.seat) {
@@ -216,6 +250,10 @@ export class LibraryPlayer {
     const summit = this.slots.find((x) => x.key === 'both');
     const summitUp = summit && summit.voice !== null && summit.setting.level > 0 ? Math.min(1, summit.level / summit.setting.level) : 0;
     const thin = 1 - (1 - P.harmonyThin) * summitUp;
+    // The calm eye sounds calm: as the storm's eye opens, one voice leads and the rest step back.
+    this.eyeOpen += (Math.min(1, Math.max(0, this.shownEye ?? 0)) - this.eyeOpen) * (1 - Math.exp(-0.1 / P.eyeTauS));
+    this.lead = leadVoice(this.slots, this.lead, (k) => states?.[k]?.strength ?? 0);
+    this.roomReturn.gain.setTargetAtTime(P.roomLevel * (1 + (P.eyeRoom - 1) * this.eyeOpen), now, 0.4);
     for (const slot of this.slots) {
       const key = slot.key as SoundStateKey | 'session';
       const set = slot.setting;
@@ -225,8 +263,8 @@ export class LibraryPlayer {
       slot.stateOn = slot.stateOn ? raw >= P.offAt : raw >= P.onAt;
       if (librarySound(set.sound)?.category === 'journey') {
         // A journey sounds for as long as the session is measuring: rough weather is the state being away.
-        this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.min(1, v / P.journeyFullAt));
-      } else this.drive(slot, set.sound, v, key === 'both' ? set.level : set.level * thin, now);
+        this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.max(this.eyeOpen, Math.min(1, v / P.journeyFullAt)));
+      } else this.drive(slot, set.sound, v, set.level * eyeShare(this.eyeOpen, slot.key === this.lead, key === 'both' ? 1 : thin), now);
     }
     if (this.preview.id !== 'none') {
       const on = now < this.previewUntil;

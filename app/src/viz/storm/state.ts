@@ -18,6 +18,11 @@ export interface StormNow {
   hours: number;
   /** Stage name as shown ('Still air' ... 'Hurricane, category 5'). */
   stage: string;
+  /**
+   * How open and calm the eye is, 0..1, read from the model's own fields: 0 with no eye, 1 for a clear,
+   * still centre inside a strong ring. The sound calms by it. Absent or null: not worked out.
+   */
+  eye?: number | null;
   /** The smoothed measured inputs of the last step (each strength 0..1). */
   inputs: StormInputs;
 }
