@@ -10,7 +10,7 @@ A brainwave and heart biofeedback app for Muse headsets and the Polar H10. Web a
 ## Rules for all work
 
 1. Measured or null. Nothing on screen or in the headphones moves unless a measured value moved. No idle animation, no decorative randomness, no held or invented values.
-2. No peak without confirmation against the background. No tone without a confirmed peak.
+2. No peak without confirmation against the background. No tone without a rhythm confirmed against the background: a confirmed peak, or, for theta, alpha and beta, band power that clears the background by the engine's own standard error (`app/src/audio/band-gate.ts`). Delta and gamma need a peak.
 3. Golden ratio alignment is always shown beside octave alignment and the chance level, and the chance level is computed by the same procedure.
 4. Deterministic. The same recorded session gives the same output every time.
 5. Sound is gentle. No beeps or sudden changes. The user chooses the sound of each state (music, pure tone, chime or bell, nature, or silence); it plays while the state holds and fades when it ends. With no state held there is silence, unless the user switched on a weather journey or the Eye of the storm scene, where rough weather is the state being away. Chimes and bells play only where the user chose them.

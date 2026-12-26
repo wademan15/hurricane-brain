@@ -26,6 +26,8 @@ export interface SoundPackPreset {
   sounds: Record<SoundStateKey, StateSoundId>;
   /** Why each state has this sound: what the storm shows for the same state. */
   why: Record<SoundStateKey, string>;
+  /** The voice of the session's own goal (heart, breath, body, mind, focus, programs), and why. */
+  session: { sound: StateSoundId; why: string };
 }
 
 const NO_WHY = Object.fromEntries(SOUND_STATE_KEYS.map((k) => [k, ''])) as Record<SoundStateKey, string>;
@@ -33,6 +35,7 @@ const NO_WHY = Object.fromEntries(SOUND_STATE_KEYS.map((k) => [k, ''])) as Recor
 export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
   {
     id: 'music',
+    session: { sound: 'music-harp-folk', why: 'Your goal itself: a small, close harp, rippling while you are meeting it.' },
     label: 'Orchestra',
     desc: 'Recorded instruments in your own alpha key, low to high like the storm',
     sounds: {
@@ -66,6 +69,7 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
   },
   {
     id: 'nature',
+    session: { sound: 'nature-river', why: 'Your goal itself: a river, running while you are meeting it.' },
     label: 'Weather',
     desc: 'Field recordings: each state is the part of the storm it drives',
     sounds: {
@@ -99,6 +103,7 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
   },
   {
     id: 'tone',
+    session: { sound: 'tone-open-chord', why: 'Your goal itself: an open chord, there while you are meeting it.' },
     label: 'Pure tones',
     desc: 'Plain tones on your alpha note: the ratios themselves, nothing added',
     sounds: {
@@ -132,6 +137,7 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
   },
   {
     id: 'chime',
+    session: { sound: 'chime-singing-bowl', why: 'Your goal itself: a singing bowl, ringing while you are meeting it.' },
     label: 'Bells',
     desc: 'One soft strike as a state arrives, and again while it holds',
     sounds: {
@@ -165,6 +171,7 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
   },
   {
     id: 'silence',
+    session: { sound: 'none', why: '' },
     label: 'Silence all',
     desc: 'Clear every voice so you can switch on only the states you want',
     sounds: Object.fromEntries(SOUND_STATE_KEYS.map((k) => [k, 'none'])) as Record<SoundStateKey, StateSoundId>,
@@ -197,7 +204,7 @@ export const LISTEN_PRESETS: readonly ListenPreset[] = [
 ];
 
 type Board = Record<SoundStateKey, Pick<StateSoundSetting, 'sound'>>;
-type SoundPatch = { stateSounds: { [K in SoundStateKey]: { sound: StateSoundId } } };
+type SoundPatch = { stateSounds: { [K in SoundStateKey]: { sound: StateSoundId } }; sessionSound?: { sound: StateSoundId } };
 
 const pack = (id: SoundPackId): SoundPackPreset => SOUND_PACK_PRESETS.find((p) => p.id === id) ?? SOUND_PACK_PRESETS[0];
 
@@ -233,7 +240,7 @@ export function soundPackPatch(id: SoundPackId, current?: Board): SoundPatch {
   const keep = id !== 'silence' && voiced.length > 0 ? new Set<SoundStateKey>(voiced) : null;
   const stateSounds = {} as SoundPatch['stateSounds'];
   for (const k of SOUND_STATE_KEYS) stateSounds[k] = { sound: keep && !keep.has(k) ? 'none' : preset.sounds[k] };
-  return { stateSounds };
+  return { stateSounds, sessionSound: { sound: preset.session.sound } };
 }
 
 /**
@@ -253,8 +260,9 @@ export function listenPatch(id: ListenId, current: Board): SoundPatch {
 }
 
 /** Why this state has this sound, when the sound is the one a world gives it. Empty otherwise. */
-export function soundReason(state: SoundStateKey, sound: StateSoundId): string {
+export function soundReason(state: SoundStateKey | 'session', sound: StateSoundId): string {
   if (sound === 'none') return '';
+  if (state === 'session') return SOUND_PACK_PRESETS.find((p) => p.session.sound === sound)?.session.why ?? '';
   for (const p of SOUND_PACK_PRESETS) if (p.sounds[state] === sound) return p.why[state];
   return '';
 }
