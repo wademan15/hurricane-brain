@@ -12,6 +12,7 @@ import { StateLadderPanel } from '../components/StateLadder';
 import { useLive } from '../components/LiveReadout';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
 import { LiveInstrument, useLostFor, usePhone } from '../components/LiveInstrument';
+import { LivePicture, usePicture } from '../components/PicturePicker';
 import { lookOf } from '../looks';
 import { useLiveSignal } from '../state/liveSignal';
 import { fmtDuration } from '../measured';
@@ -174,8 +175,11 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   // On a phone the vortex has a page to itself: no frequency labels on the picture (they are on the other pages).
   const phone = usePhone();
   const vortexDensity = ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'full' && !phone ? 'data' : 'balanced';
+  const chosen = usePicture();
   const picture = useMemo(
-    () => (
+    () => chosen !== 'storm' ? (
+      <LivePicture id={chosen} source={view} hub={controller.hub} density={vortexDensity} quality={settings.vizQuality} chance={settings.chanceDriver} motion={motion} fallback={hurricane} />
+    ) : (
       <StormView
         key={forceVortex ? 'forced' : 'auto'}
         source={view}
@@ -190,7 +194,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         minStepsPerDraw={stormFloor}
       />
     ),
-    [view, controller, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, stormFloor],
+    [chosen, view, controller, vortexDensity, settings.vizQuality, settings.chanceDriver, motion, hurricane, forceVortex, stormFloor],
   );
 
   // A live session that has ended shows its summary and journal. A replay keeps the live screen.

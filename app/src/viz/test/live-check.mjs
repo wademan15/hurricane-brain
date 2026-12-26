@@ -46,7 +46,7 @@ await Promise.all((views.length ? views : ['brain', 'spiral', 'water', 'aurora']
   const page = await open(`?view=${v}`);
   const run = (s) => page.evaluate((x) => window.__live.run(x), s);
   await run('null');
-  await sleep(1500);
+  await sleep(3000); // the first frames change the words over the picture
   const n1 = await shot(page, `${v}-null`);
   await sleep(1200);
   check(`${v} (a) nothing measured: still`, n1 === await shot(page, `${v}-null`));
