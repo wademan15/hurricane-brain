@@ -302,6 +302,27 @@ export const VIZ_STORM = {
   LAG_SHARE: 0.3,
   /** Canvas resolution factor tried first when the storm falls behind; if it still falls behind, the fallback shows. */
   LAG_SCALE: 0.6,
+  /** Playing measured time out evenly (storm/pace.ts): the depth of measured, not yet shown time to hold, session seconds (one report is 0.25). */
+  PACE_BUFFER_S: 0.25,
+  /** Wall seconds over which the depth is averaged, so that one report arriving does not change the speed. */
+  PACE_TAU_S: 0.6,
+  /** Speed added per second of depth beyond that, and further beyond twice that (fast replays, after a stall). */
+  PACE_GAIN: 0.5,
+  PACE_CATCH_UP: 2.5,
+  PACE_MIN: 0.75,
+  PACE_MAX: 6,
+  /** A drawn frame counts for at most this many wall seconds. */
+  PACE_GAP_MAX_S: 0.1,
+  /** Frame governor: seconds per check, how many times the screen's frame time is late, and the share of late frames (two checks running) that acts. */
+  GOVERN_WINDOW_S: 1.5,
+  GOVERN_LATE: 1.6,
+  GOVERN_SHARE: 0.08,
+  /** Screens with a shorter frame time than this (ms) are first drawn every second frame. */
+  GOVERN_FAST_SCREEN_MS: 9,
+  /** Resolution kept at each further action (never below LAG_SCALE). */
+  GOVERN_SCALE_STEP: 0.85,
+  /** Even windows in a row after which one step finer is tried again. */
+  GOVERN_EVEN_WINDOWS: 5,
   /** Seconds between readings of the storm's own numbers (wind, pressure) for the readout. */
   READOUT_EVERY_S: 0.5,
   /** Smoothing of inputs that act on the wind (shear, travel, drag, seed, patchy air), session seconds. */

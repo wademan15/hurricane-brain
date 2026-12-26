@@ -85,7 +85,19 @@ one; with all three a hurricane. With both cascades and no fuel there is a weak 
 Golden ratio alignment is always read beside octave alignment and the chance level; both cascades count
 only by their excess over chance from the same procedure.
 
-## 3a. When the device cannot keep up
+## 3a. When the storm is shown
+
+The engine reports four times a second. Each report's quarter second is played out evenly until the next one
+arrives (`pace.ts`), about a quarter of a second behind the measurement, so the storm moves in every drawn
+frame. Pacing decides only when measured time is shown: the steps, their inputs and their order are the same.
+Cloud is drawn on between cloud passes by the model's own winds. When reports stop, the storm plays what was
+measured and stands still.
+
+When frames come late the picture is drawn less often on a fast screen, then coarser, and finer again once
+frames are even. The model's steps are never thinned. `app/src/viz/test/storm-bench.mjs` measures all of this
+in a real Chrome window.
+
+## 3b. When the device cannot keep up
 
 The storm must advance one storm hour per session second. If the browser has no graphics chip (it draws in
 software), or the storm had to skip more than 30% of the session time in a 6 second window even after the
