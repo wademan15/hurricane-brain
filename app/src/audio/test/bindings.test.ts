@@ -46,10 +46,40 @@ describe('FrameBinder', () => {
     expect(out.control.voices.map((v) => v.octave)).toEqual([0, 0, 0]);
   });
 
+  it('a band with no peak opens on power clear of the background by two standard errors, and no less', () => {
+    const b = new FrameBinder({ warmthRangeDb: 6 });
+    const bed = (spec: Parameters<typeof slowFrame>[1]) => b.handleFrame(slowFrame(0, spec), 0).control.bed;
+    // 3 dB above background, standard error 0.5 dB: confirmed, at the conservative margin of 2 dB.
+    const rise = bed({ alphaDb: 3, bandSe: 0.5, tracks: [] });
+    expect(rise.on).toBe(true);
+    expect(rise.warmth).toBeCloseTo(2 / 6, 9);
+    expect(rise.freqHz).toBeNull();
+    expect(b.traceAll().find((x) => x.element === 'bed')?.fields['gate.by']).toBe('rise');
+    // The same power with a standard error that reaches the background: not confirmed.
+    expect(bed({ alphaDb: 3, bandSe: 1.6, tracks: [] }).on).toBe(false);
+    // No standard error reported: only a peak can confirm.
+    expect(bed({ alphaDb: 3, tracks: [] }).on).toBe(false);
+    // With a peak the full power counts, as before.
+    expect(bed({ alphaDb: 3, bandSe: 0.5, tracks: [{ id: 1, freq: 10 }] }).warmth).toBeCloseTo(0.5, 9);
+  });
+
+  it('theta and beta may open on band rise; delta and gamma need a peak', () => {
+    const out = new FrameBinder({ warmthRangeDb: 6 }).handleFrame(slowFrame(0, { alphaDb: 0, thetaDb: 4, bandDb: { delta: 4, beta: 4, gamma: 4 }, bandSe: 0.5, tracks: [] }), 0).control;
+    expect(out.theta).toBeCloseTo(0.5, 9);
+    expect(out.bands).toEqual({ delta: null, beta: 0.5, gamma: null });
+  });
+
+  it('with no spectrum at the bound site, the gate reads every sensor that touches', () => {
+    const b = new FrameBinder({ warmthRangeDb: 6 });
+    const out = b.handleFrame(slowFrame(0, { alphaDb: 6, specSite: 'all', tracks: [{ id: 1, freq: 10, site: 'AF7' }] }), 0);
+    expect(out.control.bed.on).toBe(true);
+    expect(out.control.bed.warmth).toBe(1);
+  });
+
   it('warmth is relative to the baseline', () => {
     const b = new FrameBinder({ warmthRangeDb: 6 });
     b.setBaseline({ alphaAboveBgDbMean: 2 });
-    const out = b.handleFrame(slowFrame(0, { alphaDb: 5 }), 0);
+    const out = b.handleFrame(slowFrame(0, { alphaDb: 5, tracks: [{ id: 1, freq: 10 }] }), 0);
     expect(out.control.bed.warmth).toBeCloseTo(0.5, 10);
   });
 

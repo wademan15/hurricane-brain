@@ -3,10 +3,10 @@
  *
  * One procedure for every target, the same one the state sounds use (audio/bindings.ts and
  * audio/library/player.ts), so the time shown as "held" is the time the state's sound played:
- *  - a brain rhythm (delta, theta, alpha, beta, gamma): power above background at the sound's
- *    site, counted only while that site has a confirmed (or fading) peak in the band (rule 2);
- *    a delta peak the engine marks low confidence does not count. Strength = dB above background
- *    over the sound's warmth range, 0..1.
+ *  - a brain rhythm (delta, theta, alpha, beta, gamma): the band gate in audio/band-gate.ts. The
+ *    band is confirmed against the background by a tracked peak, or (theta, alpha, beta) by its
+ *    power clearing the background by the engine's standard error. Strength 0..1 over the sound's
+ *    warmth range.
  *  - golden ratio, octave and harmony (both at once): the engine's own state, holding or not.
  *    These already carry their chance comparison (rule 3); nothing is recomputed here.
  * Held from LIBRARY_PARAMS.onAt, released below offAt, exactly as the sound does.
@@ -15,7 +15,8 @@
  * clock does not run. Deterministic: the tracker only sums frame-time gaps, so a replay gives the
  * same totals.
  */
-import type { CascadeFrame, HeartFrame, LinkFrame, SlowFrame, Track } from '../../engine/frames';
+import type { CascadeFrame, HeartFrame, LinkFrame, SlowFrame } from '../../engine/frames';
+import { bandGate, siteMatches, type GateBand } from '../../audio/band-gate';
 import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog';
 import { BIO_STATE_KEYS, type BioStateKey, type SoundStateKey } from '../../audio/settings';
@@ -32,10 +33,9 @@ export const TARGET_PARAMS = {
   maxGapS: 2,
 } as const;
 
-const COMPOSITE: Record<string, readonly string[]> = { temporal: ['TP9', 'TP10', 'temporal'], frontal: ['AF7', 'AF8', 'Fpz', 'frontal'] };
-export const siteOk = (want: string, got: string) => want === got || (COMPOSITE[want] ?? []).includes(got);
+/** Does a track followed at `got` count for the site `want`? (The band gate's own rule.) */
+export const siteOk = (want: string, got: string) => siteMatches(want, got);
 
-type Band = 'delta' | 'theta' | 'alpha' | 'beta' | 'gamma';
 const BANDS: readonly string[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
 
 /** Measured strength of the target, 0..1, or null when it cannot be measured right now. */
@@ -45,14 +45,7 @@ export function targetStrength(slow: SlowFrame | null | undefined, target: Sound
   if (target === 'octave') return alignedStatus(slow.states.octave) === 'holding' ? 1 : 0;
   if (target === 'both') return bothStatus(slow.states) === 'holding' ? 1 : 0;
   if (!BANDS.includes(target)) return null;
-  const band = target as Band;
-  const spec = slow.spectra.find((x) => x.site === p.site);
-  const m = spec?.bands?.[band]?.above_bg_db;
-  const db = m && m.v !== null && m.v !== undefined && Number.isFinite(m.v) ? m.v : null;
-  if (db === null) return null;
-  const track = slow.tracks.find((t: Track) => t.band === band && t.low_confidence !== true && (t.state === 'confirmed' || t.state === 'fading') && siteOk(p.site, t.site));
-  if (!track) return 0;
-  return Math.min(1, Math.max(0, db / p.rangeDb));
+  return bandGate(slow, target as GateBand, p.site, p.rangeDb).strength;
 }
 
 export interface TargetSummary {

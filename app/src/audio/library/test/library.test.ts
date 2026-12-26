@@ -388,4 +388,25 @@ describe('recorded sustained instruments obey AudioScheduledSourceNode lifecycle
     expect(stopCalls).toBeGreaterThan(0);
     player.dispose();
   });
+
+  it('while Harmony sounds, every other voice steps back to the declared share, and returns after', async () => {
+    const { ctx, setTime } = makeStrictContext();
+    const fakeBuf = ctx.createBuffer(1, 48000 * 12, 48000);
+    const player = new LibraryPlayer(ctx, ctx.destination, { baseUrl: '/sounds/', loadBuffer: async () => fakeBuf });
+    player.setSounds(mergeSettings(DEFAULT_AUDIO_SETTINGS, { stateSounds: { alpha: { sound: 'music-piano-upright' }, both: { sound: 'music-piano-grand' } } }).stateSounds);
+    const on = { presence: 1, strength: 1 };
+    const off = { presence: 1, strength: 0 };
+    const run = (both: typeof on, s: number) => {
+      for (let i = 0; i < s * 10; i++) {
+        setTime(ctx.currentTime + 0.1);
+        player.update({ alpha: on, both } as never, 160, 1, true);
+      }
+      return player.debug().find((v) => v.state === 'alpha')!.level;
+    };
+    await new Promise((r) => setTimeout(r, 0));
+    expect(run(off, 12)).toBeCloseTo(1, 2);
+    expect(run(on, 20)).toBeCloseTo(LIBRARY_PARAMS.harmonyThin, 2);
+    expect(run(off, 25)).toBeCloseTo(1, 2);
+    player.dispose();
+  });
 });

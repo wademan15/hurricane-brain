@@ -33,6 +33,8 @@ function bandApproach(f: SlowFrame, band: 'delta' | 'theta' | 'alpha' | 'beta' |
   const here = f.tracks.filter((t) => t.band === band && t.low_confidence !== true && siteOk(TARGET_PARAMS.site, t.site));
   const peak = here.find((t) => t.state !== 'new');
   if (!peak) {
+    // Held on band power alone (band-gate.ts): the band stands clear of the background with no narrow peak.
+    if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: `${band[0].toUpperCase()}${band.slice(1)} power above background` };
     return here.length ? { rung: 1, of, line: `${band === 'alpha' ? 'An' : 'A'} ${band} peak is forming` } : { rung: 0, of, line: `No ${band} peak yet` };
   }
   const hz = val(peak.freq);

@@ -16,8 +16,10 @@ describe('approach to a target', () => {
     expect(slowApproach(slowFrame(1, { bands: { alpha: null } }), 'alpha')).toEqual({ rung: 0, of: 3, line: 'Waiting for a clear signal' });
   });
   it('climbs from no peak, to forming, to faint, to held, and the last rung is exactly "held"', () => {
-    expect(slowApproach(slowFrame(1, { bands: { alpha: 4 } }), 'alpha')!.rung).toBe(0);
-    const forming = alpha(1);
+    expect(slowApproach(slowFrame(1, { bands: { alpha: 0.3 } }), 'alpha')!.rung).toBe(0);
+    // Band power clear of the background with no peak is held too (band-gate.ts), and says so.
+    expect(slowApproach(slowFrame(1, { bands: { alpha: 4 } }), 'alpha')).toEqual({ rung: 3, of: 3, line: 'Alpha power above background' });
+    const forming = alpha(1, 8, 0.3);
     forming.tracks = forming.tracks.map((t: Track) => ({ ...t, state: 'new' as const }));
     expect(slowApproach(forming, 'alpha')!.rung).toBe(1);
     expect(slowApproach(alpha(1, 8, 0.3), 'alpha')!.rung).toBe(2);

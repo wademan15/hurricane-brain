@@ -71,16 +71,23 @@ export interface SlowSpec {
   both?: boolean;
   /** Excess against chance B (defaults to the same as excess_a). */
   excessB?: { phi?: number; octave?: number };
+  /**
+   * Standard error of every band's power above background, dB. Default: none reported, so a band
+   * can only be confirmed by a tracked peak (the band-rise path of band-gate.ts stays shut).
+   */
+  bandSe?: number;
+  /** Site the spectrum is reported at (default 'temporal'). */
+  specSite?: string;
 }
 
 export function slowFrame(t: number, spec: SlowSpec): SlowFrame {
-  const band = (v: number | null) => ({ above_bg_db: v === null ? nul('insufficient_clean') : ok(v), power: ok(1) });
+  const band = (v: number | null) => ({ above_bg_db: v === null ? nul('insufficient_clean') : spec.bandSe === undefined ? ({ v, why: 'ok' } as Measured) : ({ v, se: spec.bandSe, why: 'ok' } as Measured), power: ok(1) });
   const spectra: SiteSpectrum[] =
     spec.alphaDb === undefined
       ? []
       : [
           {
-            site: 'temporal',
+            site: spec.specSite ?? 'temporal',
             why: 'ok',
             f0: 0,
             df: 0.25,

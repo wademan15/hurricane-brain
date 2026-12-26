@@ -26,6 +26,7 @@ import type { Approach } from '../session/approach';
 import { BandHistory, ChainLine, EegTraces, HarmonyLine, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
+import { PictureButton, PICTURES, usePicture } from './PicturePicker';
 import { SimScenePicker } from './SimScene';
 import { SoundMixer, type HoldingState } from './SoundMixer';
 import { StateLights } from './StateLights';
@@ -237,6 +238,8 @@ export function LiveInstrument(p: LiveInstrumentProps) {
     try { localStorage.setItem(STAGE_KEY, v); } catch { /* storage may be blocked */ }
   };
   const showVortex = stage === 'vortex';
+  const chosen = usePicture();
+  const pic = PICTURES.find((x) => x.id === chosen)!;
   const ownName = p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : calm ? 'Dial' : 'Spectrum';
   const full = p.view === 'full';
   const phone = usePhone();
@@ -291,7 +294,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       ? 'The spectrogram: frequency up the side, time across, brighter where a rhythm stands above your background. Gold and violet lines are the golden ratio and octave cascade peaks; a line that holds is a cascade that holds.'
       : 'Your brainwave spectrum. Each white dot is a peak confirmed against your background. Gold arcs marked ×1.62 join peaks in golden ratio, the violet rail marked ×2 joins octave pairs. Bold means that alignment is locked now; a dashed step is still forming.';
   const stageInfo = showVortex
-    ? 'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade, and grey patches are activity that fits neither.'
+    ? pic.info
     : stageInfoOwn;
 
   const ownView = p.layout === 'dial' ? <CascadeDial source={controller.hub} site="temporal" trace={p.trace} />
@@ -299,11 +302,15 @@ export function LiveInstrument(p: LiveInstrumentProps) {
     : <SpectrumView source={controller.hub} site="temporal" labels="short" trace={p.trace} />;
   // Phone pages by density: Calm is the picture alone, Balanced adds the look's own view, Full data all four.
   const pages = [
-    { id: 'vortex', name: 'Vortex' },
+    { id: 'vortex', name: pic.name },
     { id: 'cascade', name: p.layout === 'dial' ? 'Dial' : p.layout === 'gram' ? 'Spectrogram' : 'Spectrum' },
     { id: 'waves', name: 'Waves' },
     { id: 'body', name: 'Bands' },
   ].slice(0, calm ? 1 : full ? 4 : 2);
+  const showPicture = () => {
+    setStage('vortex');
+    pagerRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
+  };
   const bottomBar = (
     <footer className="inst-bot">
       {p.soundOn !== null ? (
@@ -312,6 +319,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           {p.soundOn ? 'Sound' : 'Sound off'}
         </button>
       ) : null}
+      <PictureButton onChoose={showPicture} />
       <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
     </footer>
   );
@@ -332,7 +340,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
-            <PictureLine />
+            {chosen === 'storm' ? <PictureLine /> : null}
             <SimScenePicker />
             {p.more}
             <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
@@ -437,7 +445,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           settleRef.current = window.setTimeout(() => settle(el), 120);
         }}
         onTouchCancel={() => { touchingRef.current = false; }}>
-          <section className="inst-page" aria-label="Vortex" data-info={'The vortex: your rhythms as one fluid. Each ring is a confirmed peak, at a radius set by its frequency. Gold arms wind in while a golden ratio cascade holds, a broad ring forms for an octave cascade. Swipe for your spectrum, waves and heart.'}>
+          <section className="inst-page" aria-label={pic.name} data-info={`${pic.info} Swipe for your spectrum, waves and heart.`}>
             {/* Page one is the picture and one line of fixed height under it. Nothing here changes size while the
                 session runs, so the picture never moves or rescales; every number is on the next pages. */}
             <div className="inst-page-pic">{p.picture}</div>
@@ -519,7 +527,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         <div className="inst-spec-plot">{picture}</div>
         {(
           <div className="inst-stage-switch" role="group" aria-label="Picture" data-info="Switch the main picture between the vortex and this look's own view. Both are drawn from the same measurements.">
-            <button type="button" aria-pressed={stage === 'vortex'} onClick={() => setStage('vortex')}>Vortex</button>
+            <button type="button" aria-pressed={stage === 'vortex'} onClick={() => setStage('vortex')}>{pic.name}</button>
             <button type="button" aria-pressed={stage === 'own'} onClick={() => setStage('own')}>{ownName}</button>
           </div>
         )}
@@ -566,6 +574,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             {p.soundOn ? 'Sound' : 'Sound off'}
           </button>
         ) : null}
+        <PictureButton onChoose={showPicture} />
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
         {soundNote ? <p className="inst-sound-status" data-testid="sound-status" role="status">{soundNote}</p> : null}
       </footer>
@@ -586,7 +595,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <div className="nav-scrim" onClick={() => setMoreOpen(false)} aria-hidden="true" />
           <div className="inst-more" role="dialog" aria-label="More">
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
-            <PictureLine />
+            {chosen === 'storm' ? <PictureLine /> : null}
             <SimScenePicker />
             {p.more}
           </div>

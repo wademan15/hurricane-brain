@@ -115,6 +115,11 @@ export const LIBRARY_PARAMS = {
   swapTauS: 0.3,
   /** Level at the weakest held strength, as a share of the level at full strength. */
   floorLevel: 0.6,
+  /**
+   * While Harmony (golden ratio and octave together) sounds, every other state voice falls to
+   * this share of its level. The summit of a session is fewer, softer voices and more space.
+   */
+  harmonyThin: 0.55,
   /** A voice is shut down this long after its state left, seconds. */
   tailS: 8,
   /** The shared chord moves on every this many seconds, so every voice changes chord together. */

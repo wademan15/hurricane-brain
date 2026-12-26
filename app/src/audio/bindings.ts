@@ -10,6 +10,7 @@
  * subtraction) and freshness checks.
  */
 
+import { bandGate } from './band-gate';
 import type { FastFrame, Frame, HeartFrame, Measured, Reason, SlowFrame, Track } from '../engine/frames.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, mergeSettings } from './settings.ts';
 import type { SynthControl, VoiceControl } from './synth-core.ts';
@@ -55,18 +56,6 @@ export interface BinderOutput {
    * `sessionJumpS`). The caller must call `SynthCore.newSession()` before applying `control`.
    */
   reset: boolean;
-}
-
-/** Composite sites and the channels they contain. */
-const COMPOSITES: Record<string, string[]> = {
-  temporal: ['TP9', 'TP10', 'temporal'],
-  frontal: ['AF7', 'AF8', 'Fpz', 'frontal'],
-};
-
-/** Does a track followed at `trackSite` count for the bound `site`? */
-function siteMatches(site: string, trackSite: string): boolean {
-  if (site === 'all' || trackSite === site) return true;
-  return (COMPOSITES[site] ?? []).includes(trackSite);
 }
 
 const CLOCK_WINDOW = 320; // ~10 s of fast frames
@@ -280,34 +269,35 @@ export class FrameBinder {
     }
 
     // ---- bed ----
-    const spec = slow ? slow.spectra.find((x) => x.site === s.bedSite) : undefined;
-    const alpha = spec ? num(spec.bands.alpha.above_bg_db) : null;
+    // The bed follows the alpha gate (band-gate.ts): a confirmed alpha peak, or alpha power
+    // standing clear of the background by the engine's own standard error. Both are comparisons
+    // with the background (CLAUDE.md rule 2); a band that is merely measurable is not enough.
     const ref = this.baseline ? this.baseline.alphaAboveBgDbMean : 0;
-    const warmth = alpha !== null ? clamp01((alpha - ref) / s.warmthRangeDb) : 0;
+    const ag = bandGate(slow, 'alpha', s.bedSite, s.warmthRangeDb, ref);
+    const alpha = ag.db;
+    const warmth = ag.strength ?? 0;
     const artifact = !!fast && fast.artifact;
-    // The bed needs a confirmed alpha peak at the bound site: a measurable band power alone is
-    // not a rhythm (CLAUDE.md rule 2). Confirmed or in its hold time ('fading') both count.
-    const alphaTrack = slow
-      ? slow.tracks.find((t) => t.band === 'alpha' && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
-      : undefined;
-    const bedOn = alpha !== null && alphaTrack !== undefined;
-    // The bed is tuned to that rhythm's measured frequency (null: it keeps its last tuning).
+    const alphaTrack = ag.track;
+    const bedOn = ag.by !== null;
+    // The bed is tuned to the rhythm's measured frequency when a peak is tracked (else it keeps its last tuning).
     const bedFreq = alphaTrack ? num(alphaTrack.freq) : null;
     traces.push({
       element: 'bed',
       on: bedOn,
       fields: {
-        [`slow.spectra[site=${s.bedSite}].bands.alpha.above_bg_db.v`]: alpha,
+        [`slow.spectra[site=${ag.site ?? s.bedSite}].bands.alpha.above_bg_db.v`]: alpha,
+        'gate.by': ag.by,
+        'gate.db': ag.gateDb,
         'slow.tracks[band=alpha].id': alphaTrack ? alphaTrack.id : null,
         'slow.tracks[band=alpha].state': alphaTrack ? alphaTrack.state : null,
         'slow.tracks[band=alpha].freq.v': bedFreq,
         'baseline.alphaAboveBgDbMean': this.baseline ? this.baseline.alphaAboveBgDbMean : null,
       },
       mapping: bedOn
-        ? `warmth ${(warmth * 100).toFixed(0)}% = (${alpha!.toFixed(2)} - ${ref.toFixed(2)} dB) / ${s.warmthRangeDb} dB${this.baseline ? '' : ' (no baseline set: relative to background)'}`
+        ? `warmth ${(warmth * 100).toFixed(0)}% = (${ag.gateDb!.toFixed(2)} - ${ref.toFixed(2)} dB) / ${s.warmthRangeDb} dB, confirmed by ${ag.by}${this.baseline ? '' : ' (no baseline set: relative to background)'}`
         : `fading out over ${s.bedFadeS} s`,
       smoothing: `warmth one-pole tau ${s.warmthTauS} s; steadiness (hold) tau ${s.steadyTauS} s; tuning one-pole tau ${s.bedPitchTauS} s; presence fade ${s.bedFadeS} s`,
-      why: bedOn ? 'ok' : !slow ? 'stale' : !spec ? 'no_data' : alpha === null ? spec.bands.alpha.above_bg_db.why : 'not_confirmed',
+      why: ag.why as BindingTrace['why'],
     });
     traces.push({
       element: 'bed_thin',
@@ -345,21 +335,13 @@ export class FrameBinder {
       why: s.breathGuide.enabled ? 'ok' : 'disabled',
     });
 
-    // Theta state: theta power above background at the bed site, only with a confirmed theta rhythm there (rule 2).
-    const thetaDb = spec ? num(spec.bands.theta.above_bg_db) : null;
-    const thetaTrack = slow
-      ? slow.tracks.find((t) => t.band === 'theta' && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
-      : undefined;
-    const theta = thetaDb !== null && thetaTrack !== undefined ? clamp01(thetaDb / s.warmthRangeDb) : null;
-
-    // Delta, beta, gamma: the same procedure. A delta track the engine marks low confidence (below 2 Hz, mostly eyes on a Muse) does not count.
-    const bandState = (band: 'delta' | 'beta' | 'gamma'): number | null => {
-      const db = spec ? num(spec.bands[band].above_bg_db) : null;
-      const track = slow
-        ? slow.tracks.find((t) => t.band === band && t.low_confidence !== true && (t.state === 'confirmed' || t.state === 'fading') && siteMatches(s.bedSite, t.site))
-        : undefined;
-      return db !== null && track !== undefined ? clamp01(db / s.warmthRangeDb) : null;
+    // Theta, delta, beta, gamma: the same gate. Theta and beta may open on band rise; delta and
+    // gamma need a real peak (broadband delta is mostly eyes on a Muse, broadband gamma mostly muscle).
+    const bandState = (band: 'delta' | 'theta' | 'beta' | 'gamma'): number | null => {
+      const g = bandGate(slow, band, s.bedSite, s.warmthRangeDb);
+      return g.by !== null ? g.strength : null;
     };
+    const theta = bandState('theta');
     const bands = { delta: bandState('delta'), beta: bandState('beta'), gamma: bandState('gamma') };
 
     this.traces = traces;
