@@ -61,10 +61,16 @@ export interface StormDrawOptions {
 
 export interface StormGpu {
   P: StormParams;
+  /** One step. The drive is uploaded when it is a different object from last time: pass a new one for new values. */
   step(drive?: StormDrive | number): void;
   draw(o?: StormDrawOptions): void;
-  /** Read every field back (slow: for readouts and checks, not every frame). */
+  /** Read every field back at once. Waits for the graphics card: for checks only. */
   read(): StormState;
+  /** Ask for every field without waiting; `pollRead` gives it once it has arrived, else null. Its arrays are reused. */
+  requestRead(): void;
+  pollRead(): StormState | null;
+  /** Back to the state it was made with, without compiling anything again. */
+  reset(): void;
   destroy(): void;
   time(): number;
 }

@@ -7,7 +7,7 @@
  *   moist or dry air, shear, the storm's travel, rough ground. Whether a storm forms, where its wall
  *   of rain sits and whether an eye opens is the model's answer.
  * - The model has no clock of its own. It is stepped only across session time that slow frames
- *   have covered (StormTimeline), and redrawn only after a step or a change of view.
+ *   have covered (StormTimeline), played out evenly between reports (pace.ts), and redrawn only after a step or a change of view.
  * - If this device cannot run it, the `fallback` is shown instead.
  * - The picture is never needed: the same state is given as text and in a live region.
  */
@@ -19,6 +19,7 @@ import { paletteFromTokens, type Rgb } from '../vortex/palette.ts';
 import { textsFor, type Texts } from '../vortex/texts.ts';
 import { VortexTimeline } from '../vortex/timeline.ts';
 import { isRest, stormDrive, StormTimeline } from './inputs.ts';
+import { FrameGovernor, Pacer } from './pace.ts';
 import { Storm, type StormDiagnosis, type StormGpu } from './solver.js';
 import { publishStorm, publishStormPicture, type StormPicture } from './state.ts';
 import '../viz.css';
@@ -217,7 +218,7 @@ export function StormView({
       c.className = 'hb-vortex-canvas';
       c.setAttribute('aria-hidden', 'true');
       try {
-        const gl = c.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
+        const gl = c.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false });
         if (!gl) throw new Error('no WebGL 2');
         // No graphics chip (the browser is drawing in software): the model cannot keep up with the session, so
         // the fallback is shown from the start instead of a picture that stays dark.
@@ -264,6 +265,15 @@ export function StormView({
     let raf = 0;
     /** Storm steps owed by timeline steps already taken (a fraction carries over). */
     let owed = 0;
+    /** The drive of the last step, kept so that the same inputs are not worked out and uploaded again. */
+    let drove: ReturnType<typeof stormDrive> | null = null;
+    /** Session seconds the pacer has released and the storm has not yet used. */
+    let credit = 0;
+    const pacer = new Pacer();
+    let governor = new FrameGovernor();
+    let drawTurn = 0;
+    /** The storm has moved since it was last drawn. */
+    let moved = false;
     /** Steps allowed per drawn frame: lowered while frames come slowly, raised again when they do not. */
     let cap: number = VIZ_STORM.MAX_STEPS_PER_DRAW;
     let lastTick: number | null = null;
@@ -288,14 +298,22 @@ export function StormView({
       if (tl.epoch !== epoch) {
         // A new session clock or an unmeasured gap: the time between was not measured, so the storm starts again.
         epoch = tl.epoch;
-        build();
+        sim.reset();
+        atRest = true;
+        live.dirty = true;
         owed = 0;
+        credit = 0;
+        pacer.reset();
         setReadout(null);
         publishStorm(null);
-        if (!sim) return;
       }
+      const gapMs = lastTick === null ? 0 : now - lastTick;
       if (lastTick !== null) {
-        const gap = now - lastTick;
+        const gap = gapMs;
+        if (!atRest && governor.push(gap)) {
+          live.scale = governor.scale;
+          size();
+        }
         // Phones in power saving draw at 30 frames a second, so the step budget follows the frame time, not a
         // fixed count per frame: it only shrinks when frames come slower than SLOW_GAP_MS.
         if (gap > VIZ_STORM.SLOW_GAP_MS && cap > live.floor) cap = Math.max(live.floor, cap - 2);
@@ -304,24 +322,38 @@ export function StormView({
       lastTick = now;
       tl.dropBacklog();
       const rate = (live.reduced ? VIZ_VORTEX.REDUCED_MOTION_RATE : 1) * VIZ_STORM.STORM_S_PER_S;
+      /** Session seconds one storm step covers. */
+      const cost = sim.P.dt / rate;
+      credit += pacer.advance(gapMs / 1000, tl.pendingS() + owed * cost);
+      // Test harness on software graphics: run at least this many steps whatever the pace.
+      const least = live.floor > 1 ? live.floor : 0;
       let ran = 0;
       let drive = null;
-      while (ran < cap) {
+      while (ran < cap && (credit >= cost || ran < least)) {
         if (owed < 1) {
           const step = tl.next();
-          if (!step) break;
+          if (!step) {
+            credit = 0; // nothing measured is left: nothing moves, and no time is saved up
+            break;
+          }
           // Still air under inputs that force nothing stays still: no work to do, nothing moves.
-          if (atRest && isRest(step.inputs)) continue;
+          if (atRest && isRest(step.inputs)) {
+            credit -= step.ds;
+            continue;
+          }
           drive = stormDrive(step.inputs, sim.P);
           owed += (step.ds * rate) / sim.P.dt;
           if (owed < 1) continue;
         }
-        drive ??= stormDrive(tl.current(), sim.P);
+        drive ??= drove ?? stormDrive(tl.current(), sim.P);
+        drove = drive;
         sim.step(drive);
         owed -= 1;
+        credit -= cost;
         ran++;
         atRest = false;
       }
+      credit = Math.min(Math.max(credit, 0), cap * cost);
       const stepped = ran > 0;
       if (stepped && lastStepTick !== null && now - lastStepTick > VIZ_VORTEX.SLOW_FRAME_MS && cap === 1) {
         slowSince ??= lastStepTick;
@@ -355,13 +387,21 @@ export function StormView({
           return;
         } else tell('model', '');
       }
-      if (stepped || live.dirty) {
+      if (stepped) moved = true;
+      drawTurn = (drawTurn + 1) % governor.every;
+      if (live.dirty || (moved && drawTurn === 0)) {
         draw();
         live.dirty = false;
+        moved = false;
       }
       if (stepped && now - lastRead > VIZ_STORM.READOUT_EVERY_S * 1000) {
         lastRead = now;
-        const dg = Storm.diagnose(sim.read());
+        sim.requestRead();
+      }
+      // The numbers arrive a frame or more later; waiting for them would hold the picture up.
+      const state = sim.pollRead();
+      if (state) {
+        const dg = Storm.diagnose(state);
         const r = readoutOf(dg);
         publishStorm({ windMs: dg.vmax, ringKm: dg.rmw, pressureFallHpa: Math.abs(dg.dp), hours: dg.hours, stage: r.stage, inputs: tl.current() });
         setReadout((p) => (p && p.stage === r.stage && p.wind === r.wind && p.fall === r.fall && p.radius === r.radius && p.hours === r.hours ? p : r));
