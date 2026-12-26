@@ -4,6 +4,7 @@
  * Words only: what is measured is decided in ui/session/target.ts.
  */
 import type { SoundStateKey, StateSoundId } from '../../audio/settings';
+import { signalVar } from '../../viz/signals';
 
 export interface TrainState {
   key: SoundStateKey;
@@ -12,24 +13,24 @@ export interface TrainState {
   feel: string;
   /** The one instruction shown when the session starts. */
   how: string;
-  /** Tile tint (theme accent mix). */
+  /** The state's own colour, the same everywhere (viz/signals.ts). */
   tint: string;
   group: 'wave' | 'align' | 'bridge';
 }
 
 export const TRAIN_STATES: readonly TrainState[] = [
-  { key: 'delta', name: 'Delta', feel: 'Deep, heavy rest', how: 'Lie back, eyes closed, head heavy and still. Sink a little further with every breath out.', tint: '#5b6fd6', group: 'wave' },
-  { key: 'theta', name: 'Theta', feel: 'Dreamy, drifting', how: 'Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware.', tint: '#7d63d1', group: 'wave' },
-  { key: 'alpha', name: 'Alpha', feel: 'Calm and present', how: 'Eyes closed, face soft. Let your attention rest without holding on to anything.', tint: '#3aa6a0', group: 'wave' },
-  { key: 'beta', name: 'Beta', feel: 'Clear focus', how: 'Eyes open on one point. Count something in silence, face and jaw soft, body still.', tint: '#d9a441', group: 'wave' },
-  { key: 'gamma', name: 'Gamma', feel: 'Bright, wide awareness', how: 'Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort.', tint: '#d9736a', group: 'wave' },
-  { key: 'octave', name: 'Octave', feel: 'Rhythms in step', how: 'Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.', tint: '#6aa7d9', group: 'align' },
-  { key: 'phi', name: 'Golden ratio', feel: 'Rhythms in golden steps', how: 'Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase.', tint: '#d4af37', group: 'align' },
-  { key: 'both', name: 'Harmony', feel: 'Golden and octave at once', how: 'Eyes closed, very still. Let everything settle; both kinds of alignment form together.', tint: '#e2c56b', group: 'align' },
-  { key: 'flow', name: 'In the flow', feel: 'Quiet forehead, bright back brain', how: 'Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.', tint: '#4cb8a8', group: 'bridge' },
-  { key: 'link', name: 'Brain-heart link', feel: 'Slow brain waves in step with heart', how: 'Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.', tint: '#e06b65', group: 'bridge' },
-  { key: 'sync', name: 'Hemisphere sync', feel: 'Left and right ears in step', how: 'Listen evenly to both ears at once, balanced in the middle of the head.', tint: '#7b8ce8', group: 'bridge' },
-  { key: 'blood', name: 'Blood flow', feel: 'Rising prefrontal oxygenation', how: 'Hold steady, unhurried concentration on one mental task while keeping face and jaw still. Uses Muse S Athena optics.', tint: '#d9825b', group: 'bridge' },
+  { key: 'delta', name: 'Delta', feel: 'Deep, heavy rest', how: 'Lie back, eyes closed, head heavy and still. Sink a little further with every breath out.', tint: signalVar('delta'), group: 'wave' },
+  { key: 'theta', name: 'Theta', feel: 'Dreamy, drifting', how: 'Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware.', tint: signalVar('theta'), group: 'wave' },
+  { key: 'alpha', name: 'Alpha', feel: 'Calm and present', how: 'Eyes closed, face soft. Let your attention rest without holding on to anything.', tint: signalVar('alpha'), group: 'wave' },
+  { key: 'beta', name: 'Beta', feel: 'Clear focus', how: 'Eyes open on one point. Count something in silence, face and jaw soft, body still.', tint: signalVar('beta'), group: 'wave' },
+  { key: 'gamma', name: 'Gamma', feel: 'Bright, wide awareness', how: 'Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort.', tint: signalVar('gamma'), group: 'wave' },
+  { key: 'octave', name: 'Octave', feel: 'Rhythms in step', how: 'Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.', tint: signalVar('octave'), group: 'align' },
+  { key: 'phi', name: 'Golden ratio', feel: 'Rhythms in golden steps', how: 'Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase.', tint: signalVar('phi'), group: 'align' },
+  { key: 'both', name: 'Harmony', feel: 'Golden and octave at once', how: 'Eyes closed, very still. Let everything settle; both kinds of alignment form together.', tint: signalVar('both'), group: 'align' },
+  { key: 'flow', name: 'In the flow', feel: 'Quiet forehead, bright back brain', how: 'Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.', tint: signalVar('flow'), group: 'bridge' },
+  { key: 'link', name: 'Brain-heart link', feel: 'Slow brain waves in step with heart', how: 'Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.', tint: signalVar('link'), group: 'bridge' },
+  { key: 'sync', name: 'Hemisphere sync', feel: 'Left and right ears in step', how: 'Listen evenly to both ears at once, balanced in the middle of the head.', tint: signalVar('sync'), group: 'bridge' },
+  { key: 'blood', name: 'Blood flow', feel: 'Rising prefrontal oxygenation', how: 'Hold steady, unhurried concentration on one mental task while keeping face and jaw still. Uses Muse S Athena optics.', tint: signalVar('blood'), group: 'bridge' },
 ];
 
 export const TRAIN_STATE_BY_KEY: Record<SoundStateKey, TrainState> = Object.fromEntries(TRAIN_STATES.map((s) => [s.key, s])) as Record<SoundStateKey, TrainState>;

@@ -123,7 +123,7 @@
   --border: transparent; --control-border: #8F89C0;
   --text: #EDE9FF; --dim: #B4AED6; --faint: #ABA5CF;
   --accent: #F2B89A; --accent-ink: #2A1810;
-  --gold: #F2D27A; --octave: #6EC4AC; --both: #D3B5F5; --state-ink: #23213A;
+  --gold: #F2D27A; --octave: #A9A2FF; --both: #D3B5F5; --state-ink: #23213A;
   --ok: #8EDDA8; --warn: #F2C27A; --bad: #F29A8A;
 }
 /* palette: night-garden light */
@@ -133,7 +133,7 @@
   --border: transparent; --control-border: #7A72A8;
   --text: #2A2548; --dim: #5A5380; --faint: #5F5886;
   --accent: #9A4A22; --accent-ink: #FFFFFF;
-  --gold: #7A5410; --octave: #144D41; --both: #6B3FB0; --state-ink: #FFFFFF;
+  --gold: #7A5410; --octave: #3B3596; --both: #6B3FB0; --state-ink: #FFFFFF;
   --ok: #1E7845; --warn: #8A5A0B; --bad: #A53A28;
 }
 /* palette: candlelight (the warm dark of Dawn Journal, used by the live screen whatever the theme) */
@@ -199,7 +199,7 @@
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 
@@ -255,7 +255,7 @@
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 :root[data-theme='dawn-journal'] .live[data-pal='light'] .live-stage {
@@ -309,7 +309,7 @@
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 :root[data-theme='calm-instrument'] .live[data-pal='light'] .live-stage {
@@ -363,7 +363,7 @@
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 :root[data-theme='night-garden'] .live[data-pal='light'] .live-stage {
@@ -371,7 +371,7 @@
   --border: transparent; --control-border: #8F89C0;
   --text: #EDE9FF; --dim: #B4AED6; --faint: #ABA5CF;
   --accent: #F2B89A; --accent-ink: #2A1810;
-  --gold: #F2D27A; --octave: #6EC4AC; --both: #D3B5F5; --state-ink: #23213A;
+  --gold: #F2D27A; --octave: #A9A2FF; --both: #D3B5F5; --state-ink: #23213A;
   --ok: #8EDDA8; --warn: #F2C27A; --bad: #F29A8A;
 
   --live-bg: var(--bg);
@@ -417,7 +417,7 @@
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 

@@ -75,7 +75,7 @@ function readColors(el: Element): SpecColors {
     flat: v('--hb-spec-flat', '#d6e2f2'),
     peak: v('--hb-spec-peak', '#ffffff'),
     phi: v('--hb-gold', '#e2b86b'),
-    octave: v('--hb-octave', '#6fc7c0'),
+    octave: v('--hb-octave', '#8F8CEE'),
     band: [v('--hb-spec-band', 'rgba(120,140,190,0.07)'), 'rgba(0,0,0,0)'],
     font: `${v('--hb-font-size-small', '12px')} ${v('--hb-font', 'system-ui, sans-serif')}`,
   };

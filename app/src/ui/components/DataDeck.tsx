@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BandName, SlowFrame } from '../../engine/frames';
 import { SpectrumView } from '../../viz';
+import { signalColour } from '../../viz/signals';
 import { reasonPlain, type UiReason } from '../measured';
 import { useServices } from '../state/app';
 import { FIT_GAP_S } from '../state/fit';
@@ -214,13 +215,7 @@ export function BandHistory({ since = null }: { since?: number | null }) {
     const plotW = w - 50;
     const step = plotW / Math.max(hist.length - 1, 40);
     const x0 = 0;
-    const colors: Record<BandName, string> = {
-      delta: css(c, '--octave', '#8F8CEE'),
-      theta: css(c, '--both', '#CDB2F8'),
-      alpha: css(c, '--gold', '#E2BA68'),
-      beta: css(c, '--accent', '#6FE0D2'),
-      gamma: css(c, '--ok', '#7FD6A2'),
-    };
+    const colors = Object.fromEntries(BANDS.map((b) => [b, signalColour(c, b)])) as Record<BandName, string>;
     for (const b of BANDS) {
       ctx.strokeStyle = colors[b];
       ctx.lineWidth = b === 'alpha' ? 1.8 : 1.3;
@@ -253,7 +248,7 @@ export function BandHistory({ since = null }: { since?: number | null }) {
     }
   }, [hist]);
   return (
-    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last four minutes. Gold is alpha, violet is delta, lilac is theta, teal is beta, green is gamma.">
+    <div className="deck-card deck-bands" data-info="Each brainwave band's power above your own background, over the last four minutes. From deep water to high cloud: delta deep blue, theta light blue, alpha teal, beta green, gamma white.">
       <div className="deck-h">Bands over time{hist.length > 1 ? <span className="deck-sub"> · last {fmtSpan(hist.length * 0.25)}</span> : null}</div>
       <canvas ref={ref} className="bands-canvas" role="img" aria-label="Band power above background over time" />
       <ul className="bands-key" aria-hidden="true">

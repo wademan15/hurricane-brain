@@ -363,7 +363,7 @@ textarea { resize: vertical; }
 .coupling-line .cl-arc-g.octave .cl-arc-label { fill: var(--octave); }
 .coupling-line .cl-lead { stroke: var(--border); stroke-width: 1; }
 .coupling-line .cl-node circle { stroke: var(--surface); stroke-width: 3; }
-.coupling-line .cl-node.heart circle { fill: var(--bad); }
+.coupling-line .cl-node.heart circle { fill: var(--sig-heart); }
 .coupling-line .cl-node.brain circle { fill: var(--accent); }
 .coupling-line .cl-node-hz { fill: var(--text); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
 .coupling-line .cl-node-name { fill: var(--dim); font-size: 12px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }

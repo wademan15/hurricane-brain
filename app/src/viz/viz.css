@@ -17,7 +17,7 @@
   --hb-probe: rgba(220, 230, 245, 0.7);
   /* Meaning colours (golden ratio and octave are always told apart) */
   --hb-gold: #e2b86b;
-  --hb-octave: #6fc7c0;
+  --hb-octave: #8f8cee;
   /* Type */
   --hb-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --hb-font-mono: ui-monospace, 'Cascadia Mono', Menlo, monospace;
