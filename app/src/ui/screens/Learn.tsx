@@ -30,9 +30,10 @@ const TOPICS: { id: string; title: string; blurb: string }[] = [
 ];
 
 function Topic({ id, open, title, children }: { id: string; open: boolean; title: string; children: ReactNode }) {
+  const blurb = TOPICS.find((t) => t.id === id)?.blurb;
   return (
     <details className="card learn-topic" id={`learn-${id}`} open={open}>
-      <summary><h2 style={{ display: 'inline', margin: 0 }}>{title}</h2></summary>
+      <summary><span><h2>{title}</h2>{blurb ? <small className="dim">{blurb}</small> : null}</span></summary>
       <div className="stack" style={{ marginTop: 12 }}>{children}</div>
     </details>
   );
@@ -63,11 +64,6 @@ export function Learn({ path }: { path: string[] }) {
   return (
     <div>
       <PageHeader title="Learn" sub="How to use the app, and the science behind every part of it." />
-      <nav aria-label="Learn topics" className="tag-row" style={{ marginBottom: 16 }}>
-        {TOPICS.map((t) => <a key={t.id} className="btn small" href={`#/learn/${t.id}`}>{t.title}</a>)}
-        {EXTRA_TOPICS.map((t) => <a key={t.id} className="btn small" href={`#/learn/${t.id}`}>{t.title}</a>)}
-      </nav>
-
       <Topic id="start" open={topic === 'start' || topic === ''} title="Getting started">
         <h3>Fitting the band</h3>
         <ol>{FIT_STEPS.map((s) => <li key={s.title} style={{ marginBottom: 8 }}><strong>{s.title}.</strong> {s.text}</li>)}</ol>

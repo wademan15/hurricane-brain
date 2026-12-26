@@ -2,6 +2,7 @@
  * Sleep screens: start a night (with its settings), the quiet in-progress view, past nights, and
  * the night's results. Layout only: every number comes from the stored night or the adapter.
  */
+import { ConnectHere } from '../../ui/components/ConnectHere';
 import { Fragment, useState } from 'react';
 import { Button, Card, download, Field, Note, PageHeader } from '../../ui/components/kit';
 import { fmtDateTime } from '../../ui/measured';
@@ -140,7 +141,7 @@ export function SleepHome({ navigate }: { navigate: (to: string) => void }) {
       <Card>
         <h2>Tonight</h2>
         <SleepSettingsForm />
-        {!headset ? <Note tone="warn">Connect the headband on Home first. A soft fit (Muse S band) works best for sleep.</Note> : null}
+        <ConnectHere>Connect the headband here before you lie down. A soft fit (Muse S band) works best for sleep.</ConnectHere>
         {st.session ? <Note tone="warn">A session is running. End it before starting a night.</Note> : null}
         <Button variant="primary" size="big" block disabled={!headset || busy || !!st.session} onClick={() => void start()}>Start sleep tracking</Button>
       </Card>

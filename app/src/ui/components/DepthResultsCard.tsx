@@ -1,15 +1,14 @@
 /** The depth readings of one finished session (results page). Measured or "not measured". */
 import { DEPTH_MEASURES, DIRECTION_WORD, directionOf, DEPTH_PARAMS, MEASURE_NAME, bridgeWords, pairWords, type DepthResults } from '../../depth';
 import { fmtDuration } from '../measured';
-import { Card } from './kit';
+import { FoldCard } from './kit';
 
 const num = (v: number | null | undefined, dp = 2) => (v === null || v === undefined ? 'not measured' : v.toFixed(dp));
 
 export function DepthResultsCard({ d }: { d: DepthResults }) {
   if (!d.seconds) return null;
   return (
-    <Card>
-      <h3>Depths</h3>
+    <FoldCard title="Depths" sub={`Slow rhythms, nesting and balance, read for ${fmtDuration(d.seconds)}`}>
       <dl className="kv">
         {DEPTH_MEASURES.map((m) => {
           const dir = directionOf(d.endZ[m], DEPTH_PARAMS.movedZ);
@@ -34,6 +33,6 @@ export function DepthResultsCard({ d }: { d: DepthResults }) {
         ))}
       </dl>
       <p className="small dim">Read for {fmtDuration(d.seconds)}. Each reading is compared with your own first minute.</p>
-    </Card>
+    </FoldCard>
   );
 }

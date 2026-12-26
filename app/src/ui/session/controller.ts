@@ -44,6 +44,7 @@ import type { KeyRow } from '../../storage';
 import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, trainSessionSpec, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec, type TrainRequest } from './plan';
+import type { Approach } from './approach';
 import { TargetTracker } from './target';
 import { TRAIN_STATE_BY_KEY, trainingAudioPatch } from '../train/states';
 import type { SoundStateKey } from '../../audio/settings';
@@ -167,6 +168,8 @@ export interface SessionView {
   targetLongestS?: number;
   targetHolding?: boolean;
   targetMeasured?: boolean;
+  /** How close to the target, and what is missing (ui/session/approach.ts). */
+  targetApproach?: Approach | null;
 }
 
 export interface FinishedView {
@@ -922,15 +925,15 @@ export class SessionController {
   /** One tap on a Train tile: a session that trains one state, with only that state's sound. */
   async startTraining(req: TrainRequest): Promise<void> {
     const link = this.requireLive();
-    if (link.heartOnly || !this.state.muse.state.match(/streaming|reconnecting/)) throw new Error('Training needs the headset. Connect it on Home first.');
+    if (link.heartOnly || !this.state.muse.state.match(/streaming|reconnecting/)) throw new Error('Training needs the headset. Connect it first.');
     await this.beginSession(link, trainSessionSpec(req), this.nextSessionId(this.now(), null), 'live');
   }
 
   private checkModeRequirements(mode: SessionModeId, link: Link): void {
     const museOn = !!this.state.muse.state.match(/streaming|reconnecting/);
     const strapOn = !!this.state.strap.state.match(/streaming|reconnecting/);
-    if (mode === 'mind' && (link.heartOnly || !museOn)) throw new Error('Mind sessions need the headset. Connect it on Home first.');
-    if ((mode === 'body' || mode === 'breath' || mode === 'focus' || mode === 'timer') && !museOn) throw new Error('Connect the headset on Home first.');
+    if (mode === 'mind' && (link.heartOnly || !museOn)) throw new Error('Mind sessions need the headset. Connect it first.');
+    if ((mode === 'body' || mode === 'breath' || mode === 'focus' || mode === 'timer') && !museOn) throw new Error('Connect the headset first.');
     if (mode === 'heart' && !strapOn && !(museOn && link.streams.ppg)) throw new Error('Heart sessions need a pulse. Connect a headset with a pulse sensor.');
     if (mode === 'focus' && !(link.streams.ppg?.channels ?? []).some((c) => /NIR/i.test(c))) throw new Error('Focus sessions need a Muse S Athena headset.');
   }
@@ -1029,6 +1032,7 @@ export class SessionController {
       a.view.durationS = spec.train.durationS;
       a.endAtT = spec.train.durationS ? t0 + spec.train.durationS : null;
       a.target = new TargetTracker(spec.train.target, t0);
+      a.sampler.target = a.target;
       a.view.target = spec.train.target;
       a.view.targetHeldS = 0;
       a.view.targetLongestS = 0;
@@ -1372,7 +1376,7 @@ export class SessionController {
     const tether = a.view.tether && t > a.tetherUntil ? null : a.view.tether;
     a.view = { ...a.view, tether, elapsedS: Math.max(0, t - a.tStart) };
     if (a.mind) a.view = { ...a.view, mind: a.mind.view() };
-    if (a.target) a.view = { ...a.view, targetHeldS: a.target.heldS, targetLongestS: a.target.longestS, targetHolding: a.target.holding, targetMeasured: a.target.strength !== null };
+    if (a.target) a.view = { ...a.view, targetHeldS: a.target.heldS, targetLongestS: a.target.longestS, targetHolding: a.target.holding, targetMeasured: a.target.strength !== null, targetApproach: a.target.approach };
     if (this.active === a) this.set({ session: a.view });
   }
 

@@ -35,7 +35,7 @@ const MIN = Number(process.argv[3] || 20);
     if (await page.locator('[data-testid=live-session]').count()) break;
     const b = page.getByRole('button', { name: 'Start session', exact: true });
     if (await b.count() && await b.first().isEnabled()) { await b.first().click(); continue; }
-    if (i === 30) await page.getByRole('button', { name: 'Skip the check and start' }).click().catch(() => {});
+    if (i === 30) await page.getByRole('button', { name: 'Skip check' }).click().catch(() => {});
   }
   const live = await page.locator('[data-testid=live-session]').count();
   const samples = [];

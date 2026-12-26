@@ -94,7 +94,8 @@ th { color: var(--dim); font-weight: 600; font-size: 0.8rem; }
 .val { font-variant-numeric: tabular-nums; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; font-size: 0.95rem; overflow-wrap: anywhere; }
 .kv dd { min-width: 0; }
-@media (max-width: 480px) { .kv { grid-template-columns: 1fr; gap: 0; } .kv dd { margin-bottom: 8px; } }
+/* On a phone the label keeps the left and the value the right, one line each, so a card reads as a list. */
+@media (max-width: 480px) { .kv { grid-template-columns: minmax(0, 1fr) minmax(0, max-content); gap: 0 14px; overflow-wrap: break-word; } .kv dt, .kv dd { padding: 7px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 7%, transparent); } .kv dd { text-align: right; max-width: 40vw; } .kv dd:last-child, .kv dt:nth-last-child(2) { border-bottom: 0; } }
 .kv dt { color: var(--dim); } .kv dd { margin: 0; }
 .meter { height: 10px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
 .meter > i { display: block; height: 100%; background: var(--accent); }

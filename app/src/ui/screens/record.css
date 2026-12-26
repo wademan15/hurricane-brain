@@ -1,8 +1,6 @@
 /* Record calibration session. Uses the look's tokens only. */
 .rec { max-width: 640px; }
 .rec-h2 { font-size: 1rem; font-weight: 500; margin: 22px 0 8px; color: var(--dim); }
-.rec-connect { padding: 14px 16px; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-edge); margin-bottom: 8px; }
-.rec-connect p { margin: 0 0 10px; }
 .rec-linked { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: var(--dim); }
 .rec-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .rec-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }

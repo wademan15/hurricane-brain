@@ -58,7 +58,7 @@ function ReadinessCard({ navigate }: { navigate: (to: string) => void }) {
         <span className="small dim">Tag today (used by your personal experiments):</span>
         <div className="tag-row" role="group" aria-label="Tags for today">
           {SUGGESTED_TAGS.map((t) => (
-            <button key={t} type="button" className="badge" aria-pressed={tags.includes(t)} onClick={() => void progress.setTags(today, tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>
+            <button key={t} type="button" className="tag-btn" aria-pressed={tags.includes(t)} onClick={() => void progress.setTags(today, tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>
               {tags.includes(t) ? `✓ ${t}` : t}
             </button>
           ))}
