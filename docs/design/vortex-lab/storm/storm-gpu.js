@@ -172,7 +172,7 @@ void main(){
 vec4 soft(sampler2D T, vec2 p){ vec2 e = 0.5 / vec2(textureSize(T, 0)); return 0.25 * (textureLod(T, p + e, 0.0) + textureLod(T, p - e, 0.0) + textureLod(T, p + vec2(e.x, -e.y), 0.0) + textureLod(T, p + vec2(-e.x, e.y), 0.0)); }
 `;
   const FS_CLOUD = HEAD + SOFT + `
-uniform sampler2D Cl, D0, D1, W0, W1, W2; uniform float dtT, tauLo, tauHi, kLo, kHi, kB, cMax, cMaxHi, kS, dWarm, tauWarm, r0, r1;
+uniform sampler2D Cl, D0, D1, W0, W1, W2, G; uniform float ph0, rFull, clK, dtT, tauLo, tauHi, kLo, kHi, kB, cMax, cMaxHi, kS, dWarm, tauWarm, r0, r1;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 void main(){
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(Cl, 0));
@@ -185,9 +185,17 @@ void main(){
   // The warm core: where the lower layer is pressed thin the column is warm and dry, and cloud evaporates
   // (fast in the centre of a strong storm, hardly at all in a weak one or far out).
   float warm = max(0.0, -b.g) / dWarm, ev = exp(-dtT / tauWarm * warm * warm * warm * warm);
+  // Weak rain is not a sheet: it falls from separate cloud clusters some tens of km wide that cover part of the sea,
+  // more of it the harder it rains. The model gives how much rain; a fixed pattern carried by its wind gives where
+  // the clusters stand, and each lasts as long as the pattern does. Heavy rain, as in an eyewall, covers everything.
+  float w0 = 1.0 - abs(2.0 * ph0 - 1.0), full = 1.0 - exp(-rain / rFull);
+  #define CL(D, c) textureLod(G, (clK * (uv - lo + texture(D, uv - lo).xy) + c) / 2.0, 4.0).rg
+  vec2 c2 = mix(CL(D1, 0.37), CL(D0, 0.0), w0);
+  float spot = 0.65 * c2.g + 0.35 * c2.r, q = mix(0.52, -0.25, full);
+  rain *= mix(smoothstep(q - 0.10, q + 0.12, spot) / max(0.3, full), 1.0, full);
   // Showers smaller than a cell of the model: they rise where the surface air is warmer and moister than around
   // it, so they line up along the arms the model winds. Fair-weather cloud gathers there too, and clears between.
-  float arm = clamp(b.b / 1.2, -1.0, 1.0), shower = moist > 0.0 ? smoothstep(0.25, 1.0, arm) * min(1.0, moist / 4.0) : 0.0;
+  float arm = clamp(b.b / 1.2, -1.0, 1.0), shower = moist > 0.0 ? smoothstep(0.25, 1.0, arm) * min(1.0, moist / 4.0) * smoothstep(8.0, 17.0, a.r) : 0.0;
   float fair = kB * moist * max(0.0, 0.35 + 1.1 * arm);
   float thin = exp(-0.5 * dtT * max(0.0, a.b) * 1e-4);
   o0 = vec4(edge * (cl * exp(-dtT / tauLo) * ev + dtT * (kLo * rain + fair + kS * shower) * max(0.0, 1.0 - cl / cMax)), edge * (ch * exp(-dtT / tauHi) * ev * thin + dtT * (kHi * rain + 0.35 * kS * shower) * max(0.0, 1.0 - ch / cMaxHi)), 0.0, 1.0);
@@ -369,10 +377,10 @@ void main(){
 
     // The cloud pass's own constants.
     gl.useProgram(pCloud);
-    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 64000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 2.5e-3, cMaxHi: P.cMaxHi || 5, kS: P.kS || 2e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
+    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 50000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.1e-3, cMaxHi: P.cMaxHi || 5, rFull: P.rFull || 1.2, clK: P.clK || 3, kS: P.kS || 2e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
     for (const k in cloudC) gl.uniform1f(locs.get(pCloud)[k], cloudC[k]);
     // The grain's two records are cleared in turn, each once per GRAIN_PASSES cloud passes, half a period apart.
-    const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 5400) / (2 * CLOUD_EVERY * P.dt)));
+    const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 32400) / (2 * CLOUD_EVERY * P.dt)));
 
     /** The cloud tops of the last picture, made to the canvas's size. */
     let tops = null;
@@ -423,8 +431,9 @@ void main(){
       if (++count % CLOUD_EVERY === 0) {
         cpass++;
         wind();
-        bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(6, W.t[2]);
+        bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(6, W.t[2]); bind(5, grain.t[0]);
         gl.useProgram(pCloud);
+        gl.uniform1f(locs.get(pCloud).ph0, (cpass % GRAIN_PASSES) / GRAIN_PASSES);
         gl.uniform1f(locs.get(pCloud).r0, cpass % GRAIN_PASSES === 0 ? 1 : 0); gl.uniform1f(locs.get(pCloud).r1, (cpass + GRAIN_PASSES / 2) % GRAIN_PASSES === 0 ? 1 : 0);
         run(pCloud, cl2);
         const x = cl; cl = cl2; cl2 = x;

@@ -401,7 +401,7 @@ export const VIZ_STORM = {
   PATCH_MAX: 3e-4,
   PATCH_RADII_M: [240000, 180000, 120000, 70000] as number[],
   /** Share of the model's width shown across the picture, and the zoom limits. */
-  VIEW_START: 0.5,
+  VIEW_START: 0.42,
   VIEW_MIN: 0.25,
   /** Not all of it: the outer sea is where the model lets waves out, and its cloud ends there. */
   VIEW_MAX: 0.8,
