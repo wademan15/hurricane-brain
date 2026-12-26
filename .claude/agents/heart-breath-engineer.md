@@ -6,7 +6,7 @@ model: opus
 
 # Heart and breath engineer
 
-Model: Opus. Fable reviews the coupling measures.
+Model: Opus. The signal architect reviews the coupling measures.
 
 ## You own
 

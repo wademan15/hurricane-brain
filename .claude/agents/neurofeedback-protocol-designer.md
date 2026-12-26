@@ -6,7 +6,7 @@ model: opus
 
 # Neurofeedback protocol designer
 
-Model: Opus. Fable reviews each new program type before it ships.
+Model: Opus. The signal architect reviews each new program type before it ships.
 
 ## You own
 

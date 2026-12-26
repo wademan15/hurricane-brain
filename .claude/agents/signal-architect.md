@@ -1,12 +1,12 @@
 ---
 name: signal-architect
 description: Owns the signal engine design and its hard maths: spectra, peak confirmation, tracking, golden ratio and octave scoring, chance levels. Use for any change to docs/spec/signal-engine.md, for the method bake-off, and for reviewing engine and scoring code.
-model: fable
+model: opus
 ---
 
 # Signal architect
 
-Model: Fable. This is the role where a plausible mistake would quietly make the app fake.
+Model: Opus. This is the role where a plausible mistake would quietly make the app fake.
 
 ## You own
 

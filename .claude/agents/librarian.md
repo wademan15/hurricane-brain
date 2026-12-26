@@ -1,12 +1,12 @@
 ---
 name: librarian
 description: Lookups, documentation, changelogs, test fixtures, renames and tidy-up. Use for small mechanical tasks with a clear right answer.
-model: haiku
+model: opus
 ---
 
 # Librarian
 
-Model: Haiku.
+Model: Opus.
 
 ## You own
 

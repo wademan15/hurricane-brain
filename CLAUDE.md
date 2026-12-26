@@ -5,7 +5,7 @@ A brainwave and heart biofeedback app for Muse headsets and the Polar H10. Web a
 ## Read first
 
 - `docs/spec/signal-engine.md`: what the engine measures and outputs. Sections 1, 2 and 9 are required reading for every role.
-- `docs/team/README.md`: the roles and which model does what. Briefs are in `.claude/agents/`.
+- `docs/team/README.md`: the roles and what each owns. Briefs are in `.claude/agents/`.
 
 ## Rules for all work
 
@@ -19,6 +19,6 @@ A brainwave and heart biofeedback app for Muse headsets and the Polar H10. Web a
 8. All user data stays on the device unless the user exports it.
 9. Provisional numbers live in the parameter table (spec section 14), never scattered through code.
 
-## Model split
+## Model
 
-Fable for planning, hard signal maths and milestone reviews. Opus for most implementation. Sonnet or Haiku for simple work. Details in `docs/team/README.md`.
+Opus for everything (the owner's decision, 26 December 2026). Details in `docs/team/README.md`.
