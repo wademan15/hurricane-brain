@@ -43,6 +43,9 @@ Not emergent, stated plainly:
   the sea, more of it the harder it rains (`rFull`). Where the clusters stand is a fixed pattern carried by the model's
   low wind and replaced over about nine storm hours, so a turning storm winds them into arms. The pattern is the same
   every time and is not a measurement; the rain, and the winding, are the model's.
+- **No false eye.** The fixed pattern can leave a gap over the middle of a weak storm that looks like an eye. So
+  clusters favour places where the model rains much harder than about 50 km around (`kMid`), until the centre has
+  deepened to winds of about 8 to 13 m/s. From there on an eye is the model's own.
 - **A young storm starts with small, low cloud.** The lightest rain comes from many small clouds, which gather into
   fewer, larger clusters as it grows. Where air rises but rains little it makes low cloud (`kLow`); only harder rain
   reaches the ice and makes high cloud (half of it at `rDeep`). The order is what real storms do; the numbers are chosen.
