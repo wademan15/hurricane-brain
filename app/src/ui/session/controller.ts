@@ -26,6 +26,7 @@ import {
 } from '../../device';
 import type { EngineClient } from '../../engine/client';
 import type { CascadeFrame, DepthFrame, EngineConfig, Frame, LinkFrame, Marker, StimulusRecord, StreamDescription, WaveFrame } from '../../engine/frames';
+import { cycleSeconds, pacerAt, sameTiming, type BreathTiming, type PacerPhase } from '../../audio/breath-pacer.ts';
 import { reinforceParams } from '../../audio/library/beat-cycle.ts';
 import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
@@ -146,6 +147,8 @@ export interface SessionView {
   tether: string | null;
   checkFit: boolean;
   pacerBpm: number | null;
+  /** The breath guide running now: its timing, and when its first breath began (performance.now(), ms). */
+  breathGuide: { timing: BreathTiming; startMs: number } | null;
   /** True when a block asks for a breath guide and the guide sound is off. */
   guideOffNotice: boolean;
   ratingRequest: { blockIndex: number; keys: RatingKey[] } | null;
@@ -1004,7 +1007,7 @@ export class SessionController {
     this.finishedCtx = null;
     const view: SessionView = {
       id, kind: spec.kind, mode, programId: spec.programId, programName, tStart: t0, elapsedS: 0, output: null, blockTitle: null,
-      guidance: null, tether: null, checkFit: false, pacerBpm: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
+      guidance: null, tether: null, checkFit: false, pacerBpm: null, breathGuide: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
     };
     const a: ActiveSession = {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
@@ -1074,7 +1077,7 @@ export class SessionController {
       // The engine measures breath harmony against the pacer the person hears.
       if (sessionType === 'breath') {
         a.view.pacerBpm = null;
-        this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, null)) });
+        this.guideBreath(link, a, this.breathTimingNow(a, null));
       }
       // Focus sessions: the whole session is the effort, so the score counts all of it.
       if (sessionType === 'focus') this.engineCall(link, { op: 'optics_effort', effort: true });
@@ -1103,11 +1106,28 @@ export class SessionController {
     return breathTimingFor(hf.breath.pattern, hf.breath.custom, defBpm);
   }
 
+  /** Start, change or stop the breath guide, for the engine that measures against it and the screen that shows it. */
+  private guideBreath(link: Link, a: ActiveSession, timing: BreathTiming | null): void {
+    this.engineCall(link, { op: 'pacer_pattern', pattern: timing && pacerPattern(timing) });
+    const was = a.view.breathGuide;
+    if (timing && was && sameTiming(was.timing, timing)) return;
+    a.view.breathGuide = timing && a.mode === 'live' ? { timing, startMs: performance.now() } : null;
+  }
+
+  /** Where the breath guide is now: the sound's own clock while it plays, else the time since it began. */
+  breathNow(): PacerPhase | null {
+    const g = this.active?.view.breathGuide;
+    if (!g || this.active?.finishing) return null;
+    const heard = this.audioActive ? this.audio?.getPacer() : null;
+    if (heard?.enabled && sameTiming(heard.timing, g.timing)) return heard;
+    return pacerAt(g.timing, (performance.now() - g.startMs) / 1000 / cycleSeconds(g.timing));
+  }
+
   /** Keep the engine's pacer in step with the guide sound (breath sessions, and any running guide). */
   private syncPacer(link: Link, a: ActiveSession): void {
     if (a.mode !== 'live' || a.finishing) return;
-    if (a.view.sessionType === 'breath') this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, null)) });
-    else if (a.view.pacerBpm !== null) this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, a.view.pacerBpm)) });
+    if (a.view.sessionType === 'breath') this.guideBreath(link, a, this.breathTimingNow(a, null));
+    else if (a.view.pacerBpm !== null) this.guideBreath(link, a, this.breathTimingNow(a, a.view.pacerBpm));
   }
 
   // ---- headset feedback (ui/session/feedback.ts) ----------------------------------------------
@@ -1335,8 +1355,7 @@ export class SessionController {
           this.audio.setSettings({ breathGuide: { enabled: e.bpm !== null && guideOn, ...(e.bpm !== null ? { bpm: e.bpm } : {}) } });
         }
         v.guideOffNotice = e.bpm !== null && !guideOn;
-        if (e.bpm !== null) this.engineCall(link, { op: 'pacer_pattern', pattern: pacerPattern(this.breathTimingNow(a, e.bpm)) });
-        else this.engineCall(link, { op: 'pacer_pattern', pattern: null });
+        this.guideBreath(link, a, e.bpm === null ? null : this.breathTimingNow(a, e.bpm));
         break;
       }
       case 'play_anchor':
@@ -1419,7 +1438,7 @@ export class SessionController {
     link.engine.setPacer(bpm);
     this.audio?.setSettings({ breathGuide: { enabled: bpm !== null, ...(bpm !== null ? { bpm } : {}) } });
     this.sendMarker(link, { t: this.sessionNow(link), type: 'instruction', label: bpm === null ? 'breath guide off' : `breath guide ${bpm} breaths per minute`, data: { guide: true } });
-    this.engineCall(link, { op: 'pacer_pattern', pattern: bpm === null ? null : pacerPattern(this.breathTimingNow(this.active, bpm)) });
+    this.guideBreath(link, this.active, bpm === null ? null : this.breathTimingNow(this.active, bpm));
     this.active.view = { ...this.active.view, pacerBpm: bpm };
     this.set({ session: this.active.view });
   }

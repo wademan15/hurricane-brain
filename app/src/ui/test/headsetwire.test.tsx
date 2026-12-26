@@ -274,6 +274,9 @@ describe('session modes through the controller', () => {
     await h.c.startMode({ mode: 'breath', durationS: 300, breathPattern: 'box' });
     const e = h.engines.at(-1)!;
     expect(e.pacerPatterns.at(-1)).toEqual([4, 4, 4, 4]);
+    // The screen shows the same guide, from the first breath.
+    expect(h.c.getState().session?.breathGuide?.timing).toEqual({ inS: 4, holdInS: 4, outS: 4, holdOutS: 4 });
+    expect(h.c.breathNow()).toMatchObject({ stage: 'in' });
     const au = h.audios.at(-1)!;
     expect(au.calls.settings).toContainEqual({ feedback: { mode: 'breath' }, breathGuide: { pattern: 'box' } });
     // The person changes their own breath settings: the session's chosen pattern still wins, and the engine is told again.
@@ -282,6 +285,7 @@ describe('session modes through the controller', () => {
     expect(e.pacerPatterns.at(-1)).toEqual([4, 4, 4, 4]);
     expect(au.calls.settings.at(-1)).toEqual({ feedback: { mode: 'breath' }, breathGuide: { pattern: 'box' } });
     await h.c.stop();
+    expect(h.c.breathNow()).toBeNull();
     expect(e.pacerPatterns.at(-1)).toBeNull();
   }, 30000);
 

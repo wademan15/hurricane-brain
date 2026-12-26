@@ -1116,6 +1116,15 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 .inst-word .inst-approach { margin-top: 6px; }
 .inst-calm .inst-approach, .inst-centre .inst-approach { justify-items: center; text-align: center; }
 
+/* The breath guide, seen (BreathLine). */
+.inst-breath { display: grid; gap: 6px; font-size: 1rem; line-height: 1.25; color: var(--text); }
+.inst-breath-bar { width: 168px; height: 6px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--text) 18%, transparent); }
+.inst-breath-bar i { display: block; height: 100%; border-radius: inherit; background: var(--sig-heart); transform: scaleX(0); transform-origin: left; }
+.inst-page-line .inst-breath { justify-items: end; text-align: right; gap: 4px; }
+.inst-page-line .inst-breath-bar { width: 132px; }
+.inst-word .inst-breath { margin-top: 6px; }
+.inst-calm .inst-breath, .inst-centre .inst-breath { justify-items: center; }
+
 /* The session as one picture (SessionPortrait). */
 .portrait { margin: 8px 0 12px; text-align: left; }
 .portrait-pic { position: relative; touch-action: pan-y; cursor: crosshair; border-radius: var(--radius-md); overflow: hidden; background: color-mix(in srgb, var(--bg) 60%, var(--surface)); border: 1px solid var(--glass-edge); padding: 8px 0; }

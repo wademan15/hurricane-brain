@@ -249,7 +249,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           The signal has been poor for a while. Check the fit of the band.
         </Note>
       ) : null}
-      {s?.guideOffNotice ? <Note>This block breathes at {s.pacerBpm} breaths a minute. Turn on the guide sound in Settings to hear it.</Note> : s?.pacerBpm ? <Note>Breath guide: {s.pacerBpm} breaths a minute.</Note> : null}
+      {s?.guideOffNotice ? <Note>Follow the breath bar at {s.pacerBpm} breaths a minute. The guide sound is off; Settings turns it on.</Note> : null}
       {ap.stateLadder !== 'off' ? (
         <StateLadderPanel names={ap.stateLadder} coreg={false} simple={false} />
       ) : null}
@@ -291,6 +291,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         light={look.light}
         picture={<div className="inst-storm" key={ap.look}>{picture}</div>}
         tStart={s && !isReplay ? s.tStart : null}
+        breathing={!!s?.breathGuide && !isReplay}
         overlay={s?.firstRun ? <FirstSession tStart={s.tStart} /> : null}
         stop={stopButton}
         soundOn={s && !isReplay ? st.soundOn : null}
