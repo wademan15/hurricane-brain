@@ -4,17 +4,21 @@
  * golden ratio map, exhale-weighted reading). Every number is measured or "not measured"; the
  * ratio readings carry the chance level beside them (rule 3).
  */
+import { ConnectHere } from '../components/ConnectHere';
 import { useRef } from 'react';
 import { compileField } from '../../training';
 import { F } from '../../training/programs/common';
 import { beatsIn, exhaleReading, initialBrainHeart, LEVEL_WORDS, levelReached, ratioMap, rhythmsFrom, stepBrainHeart, thresholdFor, type BrainHeartState } from '../../heart-training';
 import { heartTrainingSettings } from '../../storage';
-import { Button, Card, Note, PageHeader } from '../components/kit';
+import { Button, Card, PageHeader } from '../components/kit';
+import { reasonPlain } from '../measured';
 import { useLive } from '../components/LiveReadout';
 import { useController, useServices, useSettings } from '../state/app';
 import type { Measured } from '../../engine/frames';
 
-const show = (m: Measured | undefined | null, dp = 2, unit = '') => (m && m.v !== null ? `${m.v.toFixed(dp)}${unit}` : `not measured${m ? ` (${m.why.replace(/_/g, ' ')})` : ''}`);
+/** A reading, or quietly why there is none yet. */
+const show = (m: Measured | undefined | null, dp = 2, unit = '') =>
+  m && m.v !== null ? `${m.v.toFixed(dp)}${unit}` : <span className="nm" title="not measured">{m ? reasonPlain(m.why === 'ok' ? 'no_data' : m.why) : 'not measured'}</span>;
 const alphaRef = compileField(F.alphaT);
 
 export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
@@ -42,7 +46,7 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="stack">
       <PageHeader title="Heart lab" sub="Your heart and brain, live." actions={<Button size="small" variant="ghost" onClick={() => navigate('heart/info')}>About these readings</Button>} />
-      {!connected && !h ? <Note>Connect the headset from Home and start any session (a free session is fine) to see live readings here.</Note> : null}
+      {!connected && !h ? <ConnectHere>Connect the headset here to see your heart and brain live.</ConnectHere> : null}
       <Card>
         <div className="row split"><h2 className="h-sm">Vagal tone</h2></div>
         <dl className="kv">
@@ -55,7 +59,7 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
         </dl>
         <p className="small dim">
           Measured over the last minute of beats
-          {h ? ` (${h.source === 'chest_strap' ? 'from chest strap' : 'from headset pulse — connect a chest strap for exact beat-to-beat RMSSD'})` : ''}.
+          {h ? ` (${h.source === 'chest_strap' ? 'from chest strap' : 'from the headset pulse; a chest strap gives exact beat-to-beat RMSSD'})` : ''}.
         </p>
       </Card>
       <Card>

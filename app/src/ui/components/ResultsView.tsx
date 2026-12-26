@@ -13,13 +13,15 @@ import type { SessionResults } from '../../results';
 import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
 import { fmtDuration } from '../measured';
 import { calibrationLines } from './MindStatus';
-import { Badge, Button, Card } from './kit';
+import { Badge, Button, Card, FoldCard } from './kit';
+import { SessionPortrait } from './SessionPortrait';
+import { hasPortrait, portraitNotes } from '../session/portrait';
 import { DepthResultsCard } from './DepthResultsCard';
 
 const pctText = (v: number | null | undefined) => (v === null || v === undefined ? RESULTS_COPY.notMeasured : `${Math.round(v)}%`);
 const bpm = (v: number | null | undefined) => (v === null || v === undefined ? 'not measured' : `${Math.round(v)} bpm`);
 
-const TIMELINE_FILL: Record<string, string> = { k: 'var(--surface-3)', c: 'var(--ok)', n: 'var(--accent)', a: 'var(--warn)', '-': 'var(--faint)' };
+const TIMELINE_FILL: Record<string, string> = { k: 'var(--surface-3)', c: 'var(--sig-alpha)', n: 'color-mix(in srgb, var(--text) 32%, transparent)', a: 'var(--sig-beta)', '-': 'var(--faint)' };
 const TIMELINE_WORD: Record<string, string> = { k: 'calibrating', c: 'calm', n: 'neutral', a: 'active', '-': 'not measured' };
 
 /** Runs of the same character, for drawing the timeline. */
@@ -101,12 +103,11 @@ function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
   const name = TRAIN_STATE_BY_KEY[t.state as SoundStateKey]?.name ?? t.state;
   return (
     <div className="target-hero" data-testid="target-result" data-info={`Time ${name.toLowerCase()} was measured as held: the same time its sound played. Longest is the longest unbroken stretch.`}>
-      <span className="target-name">{name}</span>
       {t.measuredS > 0 ? (
         <>
           <strong className="target-held">{fmtDuration(t.heldS)}</strong>
           <span className="target-sub">
-            held · longest {fmtDuration(t.longestS)}
+            {name} held · longest {fmtDuration(t.longestS)}
             {t.previousBestLongestS != null && t.previousBestLongestS > 0 ? ` · prior best ${fmtDuration(t.previousBestLongestS)}` : ''}
           </span>
           {t.newLongestBest ? <Badge tone="ok">New personal best unbroken hold</Badge> : null}
@@ -122,22 +123,26 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
   const m = r.mind;
   const cal = m?.calibration ?? null;
   const lead = LEAD[r.sessionType] ?? 'mind';
+  const trained = r.target ? TRAIN_STATE_BY_KEY[r.target.state as SoundStateKey] : undefined;
+  const notes = rows ? portraitNotes(rows, trained?.name ?? null) : [];
+  const open = (k: string) => k === LEAD[r.sessionType];
   const order = (['mind', 'heart', 'body', 'breath', 'focus'] as const).slice().sort((a, b) => (a === lead ? -1 : b === lead ? 1 : 0));
   const sections: Record<(typeof order)[number], ReactNode> = {
     // A section shows only when something in it was measured; the rest stays off the screen.
-    mind: m && m.measuredS > 0 ? <MindCard key="mind" r={r} cal={cal} /> : null,
-    heart: r.heart ? <HeartCard key="heart" r={r} /> : null,
-    body: r.body ? <BodyCard key="body" r={r} /> : null,
-    breath: r.breath ? <BreathCard key="breath" r={r} /> : null,
-    focus: r.focus ? <FocusCard key="focus" r={r} /> : null,
+    mind: m && m.measuredS > 0 ? <MindCard key="mind" r={r} cal={cal} open={open('mind')} /> : null,
+    heart: r.heart ? <HeartCard key="heart" r={r} open={open('heart')} /> : null,
+    body: r.body ? <BodyCard key="body" r={r} open={open('body')} /> : null,
+    breath: r.breath ? <BreathCard key="breath" r={r} open={open('breath')} /> : null,
+    focus: r.focus ? <FocusCard key="focus" r={r} open={open('focus')} /> : null,
   };
   return (
     <div className="stack" data-testid="session-results" data-lead={lead}>
       <section className="reward-hero" aria-labelledby="reward-title">
-        <span className="eyebrow gold">{r.completed ? 'Session complete' : 'Session saved'}</span>
+        {r.completed ? <span className="eyebrow gold">Session complete</span> : null}
         <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
         {r.target ? <TargetHero t={r.target} /> : null}
-        {hasAlignmentRows(rows) ? <AlignmentChart rows={rows} /> : null}
+        {hasPortrait(rows) ? <SessionPortrait rows={rows} tint={trained?.tint} /> : null}
+        {notes.length ? <ul className="portrait-notes" data-testid="portrait-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
         <dl className="reward-gems">
           {r.alignment ? (
             <>
@@ -152,24 +157,25 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
       {order.map((k) => sections[k])}
       {r.depth ? <DepthResultsCard d={r.depth} /> : null}
       {r.spo2 ? (
-        <Card>
-          <h3>{RESULTS_COPY.oxygen}</h3>
+        <FoldCard title={RESULTS_COPY.oxygen} sub={r.spo2.meanPct !== null ? `Average ${pctText(r.spo2.meanPct)}` : undefined}>
           <dl className="kv">
             <dt>Range</dt><dd>{r.spo2.minPct !== null && r.spo2.maxPct !== null ? `${Math.round(r.spo2.minPct)} to ${Math.round(r.spo2.maxPct)}%` : RESULTS_COPY.notMeasured}</dd>
             <dt>Average</dt><dd>{pctText(r.spo2.meanPct)}</dd>
             <dt>Read for</dt><dd>{fmtDuration(r.spo2.measuredS)}</dd>
           </dl>
-        </Card>
+        </FoldCard>
       ) : null}
-      {r.alignment && r.alignment.events > 0 ? (
-        <Card>
-          <h3>Alignment</h3>
-          <dl className="kv">
-            <dt>Golden ratio state</dt><dd>{fmtDuration(r.alignment.phiS)}, longest chain {r.alignment.maxPhiSteps + (r.alignment.maxPhiSteps ? 1 : 0)} peaks</dd>
-            <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
-            <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
-          </dl>
-        </Card>
+      {hasAlignmentRows(rows) || (r.alignment && r.alignment.events > 0) ? (
+        <FoldCard title="Alignment against chance" sub={r.alignment ? `Golden ratio ${fmtDuration(r.alignment.phiS)}, octave ${fmtDuration(r.alignment.octaveS)}` : undefined}>
+          {hasAlignmentRows(rows) ? <AlignmentChart rows={rows} /> : null}
+          {r.alignment && r.alignment.events > 0 ? (
+            <dl className="kv">
+              <dt>Golden ratio state</dt><dd>{fmtDuration(r.alignment.phiS)}, longest chain {r.alignment.maxPhiSteps + (r.alignment.maxPhiSteps ? 1 : 0)} peaks</dd>
+              <dt>Octave state</dt><dd>{fmtDuration(r.alignment.octaveS)}, longest chain {r.alignment.maxOctaveSteps + (r.alignment.maxOctaveSteps ? 1 : 0)} peaks</dd>
+              <dt>Both at once</dt><dd>{fmtDuration(r.alignment.bothS)}</dd>
+            </dl>
+          ) : null}
+        </FoldCard>
       ) : null}
       {onReflect ? (
         <Card><ReflectionSlider initial={r.reflection?.feeling ?? null} onSave={onReflect} /></Card>
@@ -180,11 +186,10 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
   );
 }
 
-function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResults['mind']>['calibration'] }) {
+function MindCard({ r, cal, open }: { r: SessionResults; open: boolean; cal: NonNullable<SessionResults['mind']>['calibration'] }) {
   const m = r.mind;
   return (
-      <Card>
-        <h3 data-info={MIND_COPY.what}>{MIND_COPY.heading}</h3>
+      <FoldCard title={MIND_COPY.heading} sub={m && m.measuredS > 0 ? `Calm ${pctText(m.pctCalm)}, active ${pctText(m.pctActive)}` : undefined} defaultOpen={open} info={MIND_COPY.what}>
         {m && m.measuredS > 0 ? (
           <>
             <ZoneBar label={MIND_ZONE_WORDS.calm} pct={m.pctCalm} />
@@ -202,15 +207,14 @@ function MindCard({ r, cal }: { r: SessionResults; cal: NonNullable<SessionResul
           <p className="dim">Calm, neutral and active were {RESULTS_COPY.notMeasured}.</p>
         )}
         {cal ? <p className="small">{calibrationLines({ result: cal }).join(' ')}</p> : null}
-      </Card>
+      </FoldCard>
   );
 }
 
-function HeartCard({ r }: { r: SessionResults }) {
+function HeartCard({ r, open }: { r: SessionResults; open: boolean }) {
   const z = r.heart?.zones ?? null;
   return (
-      <Card>
-        <h3 data-info={RESULTS_COPY.heartWhat}>Heart</h3>
+      <FoldCard title="Heart" sub={r.heart ? `Average ${bpm(r.heart.avgBpm)}` : undefined} defaultOpen={open} info={RESULTS_COPY.heartWhat}>
         {r.heart ? (
           <dl className="kv">
             <dt>Average</dt><dd>{bpm(r.heart.avgBpm)}</dd>
@@ -227,15 +231,14 @@ function HeartCard({ r }: { r: SessionResults }) {
             ) : null}
           </dl>
         ) : <p className="dim">Heart rate was {RESULTS_COPY.notMeasured}.</p>}
-      </Card>
+      </FoldCard>
   );
 }
 
-function BodyCard({ r }: { r: SessionResults }) {
+function BodyCard({ r, open }: { r: SessionResults; open: boolean }) {
   const z = r.body?.zones ?? null;
   return (
-      <Card>
-        <h3 data-info={RESULTS_COPY.stillWhat}>Body</h3>
+      <FoldCard title="Body" sub={r.body ? `Still ${pctText(r.body.pctStill)}` : undefined} defaultOpen={open} info={RESULTS_COPY.stillWhat}>
         {r.body ? (
           <dl className="kv">
             <dt>Still</dt><dd>{pctText(r.body.pctStill)}</dd>
@@ -248,14 +251,13 @@ function BodyCard({ r }: { r: SessionResults }) {
             ) : null}
           </dl>
         ) : <p className="dim">Stillness was {RESULTS_COPY.notMeasured}.</p>}
-      </Card>
+      </FoldCard>
   );
 }
 
-function BreathCard({ r }: { r: SessionResults }) {
+function BreathCard({ r, open }: { r: SessionResults; open: boolean }) {
   return (
-        <Card>
-          <h3 data-info={RESULTS_COPY.harmonyWhat}>Breath harmony</h3>
+        <FoldCard title="Breath harmony" sub={r.breath?.mean != null ? `Average ${Math.round(r.breath.mean * 100)}%` : undefined} defaultOpen={open} info={RESULTS_COPY.harmonyWhat}>
           {r.breath ? (
             <>
               <ZoneBar label="High (90% and up)" pct={r.breath.pctHigh} />
@@ -264,15 +266,14 @@ function BreathCard({ r }: { r: SessionResults }) {
               <dl className="kv"><dt>Average harmony</dt><dd>{r.breath.mean !== null ? `${Math.round(r.breath.mean * 100)}%` : RESULTS_COPY.notMeasured}</dd></dl>
             </>
           ) : <p className="dim">Breath harmony was {RESULTS_COPY.notMeasured}.</p>}
-        </Card>
+        </FoldCard>
   );
 }
 
-function FocusCard({ r }: { r: SessionResults }) {
+function FocusCard({ r, open }: { r: SessionResults; open: boolean }) {
   const f = r.focus ?? null;
   return (
-        <Card>
-          <h3>{RESULTS_COPY.focus}</h3>
+        <FoldCard title={RESULTS_COPY.focus} sub={r.focus?.score != null ? `${Math.round(r.focus.score)} of 100` : undefined} defaultOpen={open}>
           {f ? (
             <dl className="kv">
               <dt>Score</dt><dd>{f.score !== null ? `${Math.round(f.score)} of 100` : RESULTS_COPY.notMeasured}</dd>
@@ -282,6 +283,6 @@ function FocusCard({ r }: { r: SessionResults }) {
             </dl>
           ) : <p className="dim">Focus was {RESULTS_COPY.notMeasured}.</p>}
           <p className="small dim">{RESULTS_COPY.focusWhat}</p>
-        </Card>
+        </FoldCard>
   );
 }

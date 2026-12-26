@@ -15,6 +15,7 @@ import { MODE_ICON } from '../components/modeLook';
 import { MODE_NAMES, type SessionModeId } from '../session/plan';
 import { modeAvailability } from '../state/modes';
 import { useController, useServices, useSettings } from '../state/app';
+import { useConnectThen } from '../state/connectThen';
 import { useStarter } from '../state/start';
 import { TrainTiles } from '../train/TrainTiles';
 import { TRAIN_LENGTHS_MIN } from '../train/states';
@@ -82,8 +83,18 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
   const [mixOpen, setMixOpen] = useState(false);
   const avail = modeAvailability(st);
 
+  const [wantMode, setWantMode] = useState<SessionModeId | null>(null);
+  const modeLink = useConnectThen(() => {
+    if (!wantMode) return;
+    setWantMode(null);
+    // The headset is in: say so if this mode needs a sensor it does not have.
+    const why = avail[wantMode];
+    if (why) setModeError(why);
+    else startMode(wantMode);
+  });
   const startMode = (mode: SessionModeId) => {
     setModeError(null);
+    if (!modeLink.ready) { setWantMode(mode); modeLink.start(); return; }
     begin({ kind: 'mode', req: { mode, durationS: minutes === null ? null : minutes * 60, ...(mode === 'breath' ? { breathPattern: pattern } : {}) } })
       .catch((e: unknown) => setModeError(e instanceof Error ? e.message : String(e)));
   };
@@ -95,12 +106,12 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
         <Note>A session is running. <Button size="small" variant="primary" onClick={() => navigate('session')}>Return to it</Button></Note>
       ) : null}
       <div className="train-len">
-        <span>Length</span>
+        <span>Minutes</span>
         <Segmented
           label="Session length"
           value={minutes === null ? 'open' : minutes}
           onChange={(v) => { const m = v === 'open' ? null : Number(v); setMinutes(m); setTrainMinutes(m); }}
-          options={TRAIN_LENGTHS_MIN.map((m) => ({ value: m === null ? 'open' : m, label: m === null ? 'Open' : `${m} min` }))}
+          options={TRAIN_LENGTHS_MIN.map((m) => ({ value: m === null ? 'open' : m, label: m === null ? 'Open' : String(m) }))}
         />
       </div>
       {waiting || waitingFree ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
@@ -139,7 +150,8 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
       <TrainTiles group="bridge" onStart={start} busy={waiting} />
 
       <div className="section-title"><h2>Heart, breath and body</h2></div>
-      {modeError ? <Note tone="bad">{modeError}</Note> : null}
+      {modeError ?? modeLink.error ? <Note tone="bad">{modeError ?? modeLink.error}</Note> : null}
+      {modeLink.waiting ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
       <div className="train-list">
         {BODY_MODES.map((m) => (
           <div key={m}>

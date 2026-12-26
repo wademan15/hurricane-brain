@@ -3,7 +3,7 @@
  * frame values from the frames themselves; a value older than its freshness limit, or null,
  * is stored as null with its reason. Nothing is averaged, filled in or carried over.
  */
-import type { Frame, HeartFrame, Measured, SlowFrame } from '../../engine/frames';
+import type { BandName, Frame, HeartFrame, Measured, SlowFrame } from '../../engine/frames';
 import { KEY_COLUMNS, type KeyCell, type KeyRow } from '../../storage/types';
 
 const SLOW_FRESH_S = 1.5;
@@ -12,9 +12,9 @@ const HEART_FRESH_S = 3;
 const cell = (m: Measured | null | undefined, missing: KeyCell['why'] = 'no_data'): KeyCell =>
   m ? { v: m.v, why: m.v === null && m.why === 'ok' ? 'no_data' : m.why } : { v: null, why: missing };
 
-function bandAt(slow: SlowFrame | null, band: 'alpha' | 'theta' | 'beta'): KeyCell {
+function bandAt(slow: SlowFrame | null, band: BandName): KeyCell {
   const sp = slow?.spectra.find((s) => s.site === 'temporal');
-  return cell(sp?.bands[band].above_bg_db);
+  return cell(sp?.bands[band]?.above_bg_db);
 }
 
 /** The same over the fixed textbook band edges (`bands_fixed`), so sessions compare whatever the individual alpha frequency was. */
@@ -54,11 +54,16 @@ export function alphaThetaRatio(slow: SlowFrame | null): Record<string, KeyCell>
   };
 }
 
-export function buildCells(slow: SlowFrame | null, heart: HeartFrame | null, reward: number | null): Record<string, KeyCell> {
+/** What a row needs from a training session's target tracker. */
+export interface TargetNow { strength: number | null; holding: boolean }
+
+export function buildCells(slow: SlowFrame | null, heart: HeartFrame | null, reward: number | null, target: TargetNow | null = null): Record<string, KeyCell> {
   const c: Record<string, KeyCell> = {};
   c.alpha_db = bandAt(slow, 'alpha');
   c.theta_db = bandAt(slow, 'theta');
   c.beta_db = bandAt(slow, 'beta');
+  c.delta_db = bandAt(slow, 'delta');
+  c.gamma_db = bandAt(slow, 'gamma');
   c.alpha_fixed_db = bandFixedAt(slow, 'alpha');
   c.theta_fixed_db = bandFixedAt(slow, 'theta');
   c.beta_fixed_db = bandFixedAt(slow, 'beta');
@@ -108,6 +113,9 @@ export function buildCells(slow: SlowFrame | null, heart: HeartFrame | null, rew
   c.breath_bpm = cell(heart?.breath_bpm);
   c.pacer_adherence = cell(heart?.pacer_adherence);
   c.reward = reward === null ? { v: null, why: 'no_runner' } : { v: reward, why: 'ok' };
+  // The tracker's own state as the row is made (at most one frame after its second), so it is what the sound followed.
+  c.target_strength = !target ? { v: null, why: 'not_in_session' } : target.strength === null ? { v: null, why: 'no_data' } : { v: target.strength, why: 'ok' };
+  c.target_held = !target ? { v: null, why: 'not_in_session' } : target.strength === null ? { v: null, why: 'no_data' } : { v: target.holding ? 1 : 0, why: 'ok' };
   return c;
 }
 
@@ -119,6 +127,8 @@ export class KeyRowSampler {
   private lastT = -Infinity;
   block: string | null = null;
   reward: number | null = null;
+  /** The training target's tracker, null for other sessions. */
+  target: TargetNow | null = null;
 
   /** Start sampling from this session time (whole seconds from here on). */
   start(t: number): void {
@@ -136,7 +146,7 @@ export class KeyRowSampler {
       while (f.t >= t) {
         const slow = this.slow && t - this.slow.t <= SLOW_FRESH_S ? this.slow : null;
         const heart = this.heart && t - this.heart.t <= HEART_FRESH_S ? this.heart : null;
-        this.rows.push({ t, block: this.block, cells: buildCells(slow, heart, this.reward) });
+        this.rows.push({ t, block: this.block, cells: buildCells(slow, heart, this.reward, slow ? this.target : this.target && { strength: null, holding: false }) });
         t += 1;
       }
       this.nextSecond = t;

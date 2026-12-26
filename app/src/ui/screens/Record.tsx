@@ -7,6 +7,7 @@
  *
  * The run outlives this screen: leaving the page does not stop a recording.
  */
+import { ConnectHere } from '../components/ConnectHere';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   CalibrationRun,
@@ -89,7 +90,6 @@ export function RecordCalibration({ navigate }: { navigate: (to: string) => void
   const { controller } = useServices();
   const settings = useSettings();
   const streaming = st.muse.state === 'streaming';
-  const busy = st.muse.state === 'requesting' || st.muse.state === 'connecting' || st.muse.state === 'starting' || st.muse.state === 'reconnecting';
   const recording = view && view.phase !== 'done';
 
   useEffect(() => {
@@ -134,18 +134,7 @@ export function RecordCalibration({ navigate }: { navigate: (to: string) => void
       ) : (
         <>
           {!streaming ? (
-            <div className="rec-connect">
-              <p>{busy ? 'Connecting to the headset…' : 'Connect your Muse first. The recorder writes exactly what it sends.'}</p>
-              <div className="rec-actions">
-                <Button variant="primary" disabled={!st.bluetooth || busy} onClick={() => controller.connectMuse().catch(() => {})}>
-                  Connect headset
-                </Button>
-                <Button disabled={busy} onClick={() => controller.connectMuse({ simulate: true }).catch(() => {})}>
-                  Use the simulator
-                </Button>
-              </div>
-              {!st.bluetooth ? <Note tone="warn">This browser has no Bluetooth. Use Chrome on Android or Windows, or try the simulator.</Note> : null}
-            </div>
+            <ConnectHere>Connect your Muse first. The recorder writes exactly what it sends.</ConnectHere>
           ) : (
             <p className="rec-linked">
               <span className="rec-dot ok" aria-hidden="true" /> {st.muse.name ?? 'Headset'} connected

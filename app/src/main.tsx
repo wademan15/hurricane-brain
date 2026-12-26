@@ -5,10 +5,6 @@ import './ui/brand.css';
 import './ui/looks.css';
 import './ui/signals.css';
 import { App } from './App';
-import engineWorkerUrl from './engine/worker.ts?worker&url';
-import workletUrl from './audio/worklet.ts?worker&url';
-import wasmUrl from './wasm/pkg/hb_wasm_bg.wasm?url';
-import { FONT_URLS } from './ui/fonts';
 import { ScreenBoundary } from './ui/components/ScreenBoundary';
 import { Logo, LogoMark } from './ui/components/Logo';
 
@@ -38,8 +34,10 @@ function Splash() {
 
 root.render(<Splash />);
 
+let sessionRunning = () => false;
 createServices().then(
   (services: Services) => {
+    sessionRunning = () => !!services.controller.getState().session;
     root.render(
       <StrictMode>
         <ServicesProvider services={services}>
@@ -69,21 +67,14 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureConte
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadWorker || reloaded) return;
     reloaded = true;
+    // Never in the middle of a session: the new build shows on the next open.
+    if (sessionRunning()) return;
     window.location.reload();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js')
-      .then(() => navigator.serviceWorker.ready)
-      .then((reg) => {
-        // Ask the worker to cache every file this page has loaded so far, so a first visit works offline.
-        // The engine worker, its WebAssembly and the audio worklet are only fetched when a device
-        // connects or a sound starts, so they are named here and cached on the first visit.
-        const urls = [...performance.getEntriesByType('resource').map((e) => e.name), engineWorkerUrl, workletUrl, wasmUrl, ...FONT_URLS].map((u) => new URL(u, document.baseURI).href);
-        reg.active?.postMessage({ type: 'cache-urls', urls });
-      })
-      .catch(() => {
-        /* the app still works online */
-      });
+    // The worker caches every file of this build by itself (public/sw.js).
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      /* the app still works online */
+    });
   });
 }

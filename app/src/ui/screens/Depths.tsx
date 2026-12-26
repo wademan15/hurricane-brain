@@ -4,6 +4,7 @@
  * its chance level beside it; bridges and chorus. Every value is measured or "not measured";
  * nothing animates on its own.
  */
+import { ConnectHere } from '../components/ConnectHere';
 import { useEffect, useState } from 'react';
 import type { DepthFrame } from '../../engine/frames';
 import {
@@ -67,7 +68,8 @@ export function Depths({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="stack">
       <PageHeader title="Depths" sub="How your brain is organising itself, second by second." actions={<Button size="small" variant="ghost" onClick={() => navigate('learn/depths')}>About these readings</Button>} />
-      {!view ? <Note>{connected ? 'Start any session to see your depths. The first reading arrives about eight seconds after the signal is clean.' : 'Connect the headset from Home and start any session (a free session is fine) to see your depths.'}</Note> : null}
+      <ConnectHere>These readings come straight from the headset. Connect it here to see your depths.</ConnectHere>
+      {!view && connected ? <Note>The first reading arrives about eight seconds after the signal is clean.</Note> : null}
       {view && inSession && !view.start.set ? <Note>Setting your start: {view.start.n} of {DEPTH_PARAMS.baselineS} seconds. Sit as you are.</Note> : null}
       <CascadeCard />
       <LinkCard />

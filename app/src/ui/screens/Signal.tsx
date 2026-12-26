@@ -4,6 +4,7 @@
  * as they arrive. Nothing moves between samples: a trace advances only when new samples land.
  */
 
+import { ConnectHere } from '../components/ConnectHere';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BandName, SlowFrame } from '../../engine/frames';
 import type { RawTap } from '../session/controller';
@@ -266,13 +267,13 @@ export function Signal() {
   return (
     <div className="signal">
       <PageHeader title="Signal" sub="Every sensor, live." />
+      <ConnectHere>Connect the headset here to see each sensor live.</ConnectHere>
       <Card>
         <div className="row split">
           <h2>Brainwaves</h2>
           <Segmented label="Scale" value={scale} onChange={setScale} options={[50, 100, 200].map((v) => ({ value: v, label: `±${v}` }))} />
         </div>
         <canvas ref={eegCv} className="signal-trace eeg" role="img" aria-label="Live brainwave traces for each sensor" />
-        {!has.eeg ? <p className="dim small">Connect the headset to see each sensor live.</p> : null}
       </Card>
       <Card>
         <h2>Spectrogram</h2>

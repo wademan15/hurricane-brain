@@ -5,6 +5,8 @@ import { BlockTable } from '../components/BlockTable';
 import { CascadeEventLog } from '../components/Cascades';
 import { JournalForm, JournalView } from '../components/Journal';
 import { KeyChart } from '../components/KeyChart';
+import { SessionPortrait } from '../components/SessionPortrait';
+import { hasPortrait } from '../session/portrait';
 import { Badge, Button, Card, download, Modal, Note, PageHeader } from '../components/kit';
 import { fmtBytes, fmtDateTime, fmtDuration } from '../measured';
 import { useAsync, useController, useProfile, useServices } from '../state/app';
@@ -60,6 +62,7 @@ export function HistoryList({ navigate }: { navigate: (to: string) => void }) {
               </div>
               <Button size="small" onClick={() => navigate(`history/${s.id}`)}>Open</Button>
             </div>
+            {hasPortrait(s.keyRows) ? <a className="portrait-link" href={`#/history/${encodeURIComponent(s.id)}`} aria-hidden="true" tabIndex={-1}><SessionPortrait mini rows={s.keyRows} /></a> : null}
           </Card>
         ))
       ) : (
@@ -145,6 +148,8 @@ export function HistoryDetail({ id, navigate }: { id: string; navigate: (to: str
         <a className="btn" href={`#/results/${encodeURIComponent(s.id)}`}>Results</a>
         <Button variant="danger" onClick={() => setConfirm(true)}>Delete</Button>
       </div>
+
+      {hasPortrait(s.keyRows) ? <SessionPortrait rows={s.keyRows} /> : null}
 
       <Card>
         <h2 data-info="Each stretch in which the state held, from the engine's own frames, with the chance level alongside.">Golden ratio, octave and both at once</h2>

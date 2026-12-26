@@ -21,6 +21,7 @@ import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormForced, 
 import type { LiveLayout } from '../looks';
 import { useAppearance, useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
+import type { Approach } from '../session/approach';
 import { BandHistory, ChainLine, EegTraces, HarmonyLine, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
@@ -61,7 +62,7 @@ export interface LiveInstrumentProps {
   /** The elapsed time line, e.g. "2:31 of 10:00". */
   time: string;
   /** A training session's target: its name leads the readout, with how long it has held (measured). */
-  target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean } | null;
+  target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean; approach?: Approach | null; tint?: string } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -162,6 +163,18 @@ function PictureLine() {
   );
 }
 
+/** The way to the target: one rung lit for each step the engine has measured, and what is missing in words. */
+function ApproachLine({ a, tint }: { a: Approach; tint?: string }) {
+  return (
+    <div className="inst-approach" data-testid="approach" style={tint ? { ['--way' as string]: tint } : undefined} data-info="How close you are. Each mark lights when that step is measured; the last one is the state itself, and its sound begins there.">
+      <span className="inst-approach-text">{a.line}</span>
+      <span className="inst-rungs" role="img" aria-label={`${a.rung} of ${a.of} steps`}>
+        {Array.from({ length: a.of }, (_, i) => <i key={i} className={i < a.rung ? 'on' : undefined} />)}
+      </span>
+    </div>
+  );
+}
+
 const phoneSub = (cb: () => void) => {
   if (typeof window === 'undefined' || !window.matchMedia) return () => {};
   const m = window.matchMedia(PHONE_Q);
@@ -195,10 +208,8 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : audioPaused ? 'Sound paused by browser'
       : soundStat.error ? `Sound unavailable`
       : soundStat.loading ? 'Loading sound…'
-      : soundStat.playing.length > 0 ? null
-      : p.target && !p.target.holding
-        ? (p.target.measured ? `Waiting for ${p.target.name.toLowerCase()}` : 'Waiting for a clean signal')
-        : null;
+      : null;
+  const approach = p.lostS >= LOST_AFTER_S ? null : p.target?.approach ?? null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
@@ -255,6 +266,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
     <div className="inst-word" role="status" data-info="The state now: Golden when golden ratio alignment holds above chance, Octave for octave alignment, Both when they hold together. Under it, how long it has held; while listening, your strongest peak.">
       <span className={`w ${st.cls}`}>{st.word}</span>
       {calm ? null : <small>{st.sub ?? ' '}</small>}
+      {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : null}
     </div>
   );
 
@@ -424,7 +436,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : ap.stateLights ? <StateLights compact /> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>

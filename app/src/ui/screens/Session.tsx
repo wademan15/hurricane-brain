@@ -7,7 +7,7 @@ import type { RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { JournalForm } from '../components/Journal';
 import { PHOTOSENSITIVITY } from '../copy';
-import { Button, Card, Modal, Note, PageHeader } from '../components/kit';
+import { Button, Card, FoldCard, Modal, Note, PageHeader } from '../components/kit';
 import { StateLadderPanel } from '../components/StateLadder';
 import { useLive } from '../components/LiveReadout';
 import { layoutOf, sessionPalette, useResolvedMode } from '../themes';
@@ -109,16 +109,10 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
   const again = target && TRAIN_STATE_BY_KEY[target] ? target : null;
   return (
     <div className="stack">
-      <PageHeader title="Session finished" />
-      <Card>
-        <p className="dim" data-testid="finished-summary">
-          {f.programName} · {fmtDuration(f.elapsedS)}
-          {f.stored ? ' · saved on this device' : ''}
-        </p>
-        {f.record ? <BlockTable record={f.record} /> : null}
-        {st.notice ? <Note tone="warn">{st.notice}</Note> : null}
-      </Card>
+      <PageHeader title={f.programName} sub={<span data-testid="finished-summary">{fmtDuration(f.elapsedS)}{f.stored ? ', saved on this device' : ''}</span>} />
+      {st.notice ? <Note tone="warn">{st.notice}</Note> : null}
       {f.results ? <SessionResultsView results={f.results} rows={f.keyRows} onReflect={f.stored ? (v) => void controller.submitReflection(v) : undefined} /> : null}
+      {f.record ? <FoldCard title="Blocks" sub="Each part of the program, with its measures"><BlockTable record={f.record} /></FoldCard> : null}
       {f.stored && f.journalOpen ? (
         <Card>
           <JournalForm nowIso={() => new Date().toISOString()} onSave={(j) => void controller.submitJournal(j)} onSkip={() => void controller.submitJournal(null)} />
@@ -126,12 +120,12 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
       ) : f.journal ? (
         <Card><p className="dim">Journal saved with the session.</p></Card>
       ) : null}
-      <div className="row">
+      <div className="ready-bar">
         {again ? (
-          <Button variant="primary" onClick={() => { controller.dismissFinished(); train.start(again); }} data-testid="train-again">Train {TRAIN_STATE_BY_KEY[again].name} again</Button>
+          <Button variant="primary" onClick={() => { controller.dismissFinished(); train.start(again); }} data-testid="train-again">Train again</Button>
         ) : null}
         {f.stored ? (
-          <Button variant={again ? undefined : 'primary'} onClick={() => { controller.dismissFinished(); navigate(`history/${f.sessionId}`); }}>Open in Journey</Button>
+          <Button variant={again ? undefined : 'primary'} onClick={() => { controller.dismissFinished(); navigate(`history/${f.sessionId}`); }}>Journey</Button>
         ) : null}
         <Button onClick={() => { controller.dismissFinished(); navigate('home'); }}>Done</Button>
       </div>
@@ -289,7 +283,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         sig={liveSig}
         name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
         time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` / ${fmtDuration(s.durationS)}` : ''}`}
-        target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, longestS: s.targetLongestS ?? 0, measured: !!s.targetMeasured } : null}
+        target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, longestS: s.targetLongestS ?? 0, measured: !!s.targetMeasured, approach: s.targetApproach ?? null, tint: TRAIN_STATE_BY_KEY[s.target]?.tint } : null}
         titleRef={titleRef}
         view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
         layout={look.layout}

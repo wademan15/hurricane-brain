@@ -59,15 +59,21 @@ function frameFor(s: Scenario, t: number): SlowFrame {
 
 let scenario: Scenario = 'stop';
 let k = 0;
-setInterval(() => {
+const beat = () => {
   if (scenario === 'stop') return;
   emit(frameFor(scenario, k * 0.25));
   k++;
-}, Number(q.get('every') ?? 250));
+};
+let timer = setInterval(beat, Number(q.get('every') ?? 250));
 
 (window as unknown as { __storm: unknown }).__storm = {
   run(s: Scenario) {
     scenario = s;
+  },
+  /** Wall time between frames, ms (a quick warm-up, then the engine's own 250). */
+  every(ms: number) {
+    clearInterval(timer);
+    timer = setInterval(beat, ms);
   },
   frameFor,
 };

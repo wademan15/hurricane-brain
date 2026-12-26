@@ -80,9 +80,9 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       {battery && st.muse.battery !== null ? <Note tone="warn">{battery === 'critical' ? FIT_COPY.batteryCritical(st.muse.battery) : FIT_COPY.batteryLow(st.muse.battery)}</Note> : null}
       {calibrates ? <Note>{CALIBRATION_COPY.title}: the session starts with {settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.</Note> : null}
       <FitCoach slow={slow} hold={hold} requiredS={settings.fitHoldS} good={good} lost={lost} smallHead={info.ageGroup === 'child' || info.ageGroup === 'teen'} maxEmgDb={settings.fitCheck.maxEmgDb} pulse={pulse} noise={cascade?.emg ?? []} required={required && !noHeadset} />
-      <div className="row" style={{ position: 'sticky', bottom: 0, padding: '12px 0', background: 'var(--bg)' }}>
+      <div className="ready-bar">
         <Button variant="primary" size="big" disabled={!good || busy} onClick={() => void go()}>Start session</Button>
-        {required && !noHeadset ? null : <Button disabled={busy} onClick={() => void go()}>Skip the check and start</Button>}
+        {required && !noHeadset ? null : <Button disabled={busy} onClick={() => void go()}>Skip check</Button>}
         <Button variant="ghost" onClick={() => { pending.replace(null); navigate('home'); }}>Back</Button>
       </div>
     </div>
