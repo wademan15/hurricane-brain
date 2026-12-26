@@ -34,16 +34,22 @@ Not emergent, stated plainly:
   a few m/s, and only where the wind is weaker than that). Real storms also start from an existing
   disturbance. Without fuel this swirl stays a weak swirl.
 - **Cloud is a picture of the model's rain and moist air, not part of the physics.** Rain makes cloud
-  tracers that the model's own winds carry (low cloud on the low wind, high cloud on the outflow); warm
-  moist surface air makes thin low cloud. Cloud amounts are limited so heavy rain does not pile up without
-  end. They feed nothing back.
-- **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is a fixed pattern, looked up
-  at the place the model's wind carried the air from, so it flows and stretches with the wind. Thin cloud
-  shows as broken cloud, thick cloud as overcast. Where cloud is, and how it is drawn out, is the model's;
-  the grain itself is not resolved convection.
+  tracers that the model's own winds carry; warm moist surface air makes thin low cloud. Low cloud rides the
+  lower layer's wind. High cloud is kilometres deep and reaches into both layers, so it rides the average of
+  the two, and it thins where the upper air spreads apart. Cloud amounts are limited so heavy rain does not
+  pile up without end. They feed nothing back. How long cloud lasts and how much rain makes it are chosen numbers.
+- **Light on the cloud is worked out, the heights are inferred.** The model has no cloud-top height. High cloud
+  is placed near 10 to 16 km, higher where cover is thick and rain is hard; low cloud at 1 to 7 km. The sun's direction
+  is fixed. From those heights come the shading, the shadows (into the eye too) and the darker gaps. How white
+  a cloud is follows from its thickness.
+- **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is two fixed patterns, heaped tops
+  where it rains and drawn-out ice elsewhere, looked up at the place the model's wind carried the air from, so
+  they flow and stretch with the wind. Where cloud is, and how it is drawn out, is the model's; the grain itself
+  is not resolved convection.
 - **The sea shows the wind by a drawn ruffle.** Where the model's low wind blows, the sea is drawn with a
-  fixed ruffle pattern, carried by that wind and brighter where it is stronger. Still air draws nothing. It
-  makes a weak swirl visible before any cloud forms. The wind is the model's; the pattern is not waves.
+  faint fixed pattern carried by that wind. Still air draws nothing. It makes a weak swirl visible before any
+  cloud forms. The wind is the model's; the pattern is not waves.
+- **Its colours are a satellite's, not the look's.** Sea and cloud are the same in every look of the app.
 - **The eye clears by a rule about warm air.** The model's eye is calm and rain-free on its own. In the
   picture, cloud evaporates where the model's lower layer is pressed thin (its warm core), fast in the
   centre of a strong storm and hardly at all in a weak one. The warm core is the model's; the evaporation
