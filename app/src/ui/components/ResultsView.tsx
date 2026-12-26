@@ -13,7 +13,7 @@ import type { SessionResults } from '../../results';
 import { MIND_COPY, MIND_ZONE_WORDS, RESULTS_COPY } from '../copy';
 import { fmtDuration } from '../measured';
 import { calibrationLines } from './MindStatus';
-import { Button, Card } from './kit';
+import { Badge, Button, Card } from './kit';
 import { DepthResultsCard } from './DepthResultsCard';
 
 const pctText = (v: number | null | undefined) => (v === null || v === undefined ? RESULTS_COPY.notMeasured : `${Math.round(v)}%`);
@@ -105,7 +105,11 @@ function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
       {t.measuredS > 0 ? (
         <>
           <strong className="target-held">{fmtDuration(t.heldS)}</strong>
-          <span className="target-sub">held · longest {fmtDuration(t.longestS)}</span>
+          <span className="target-sub">
+            held · longest {fmtDuration(t.longestS)}
+            {t.previousBestLongestS != null && t.previousBestLongestS > 0 ? ` · prior best ${fmtDuration(t.previousBestLongestS)}` : ''}
+          </span>
+          {t.newLongestBest ? <Badge tone="ok">New personal best unbroken hold</Badge> : null}
         </>
       ) : (
         <span className="target-sub">Not measured: the signal was not clear enough to read it.</span>

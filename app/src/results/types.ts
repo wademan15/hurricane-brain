@@ -170,4 +170,8 @@ export interface TargetResults {
   heldS: number;
   longestS: number;
   measuredS: number;
+  /** Longest unbroken hold for this state across earlier saved sessions of the same profile. */
+  previousBestLongestS?: number | null;
+  /** True when this session beat a prior non-zero unbroken hold record (>= 5 s). */
+  newLongestBest?: boolean;
 }

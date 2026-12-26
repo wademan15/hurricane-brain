@@ -53,7 +53,10 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
           <dt>Heart rate</dt><dd>{show(h?.hr_bpm, 0, ' bpm')}</dd>
           <dt>Breathing rate (from heart rhythm)</dt><dd>{show(h?.breath_bpm, 1, ' /min')}</dd>
         </dl>
-        <p className="small dim">Measured over the last minute of beats.</p>
+        <p className="small dim">
+          Measured over the last minute of beats
+          {h ? ` (${h.source === 'chest_strap' ? 'from chest strap' : 'from headset pulse — connect a chest strap for exact beat-to-beat RMSSD'})` : ''}.
+        </p>
       </Card>
       <Card>
         <div className="row split"><h2 className="h-sm">Coherence</h2></div>

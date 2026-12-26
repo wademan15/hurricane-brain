@@ -13,8 +13,9 @@
 import the shared core.
  */
 
-import type { Frame, SlowFrame, StimulusRecord } from '../engine/frames.ts';
+import type { CascadeFrame, Frame, LinkFrame, SlowFrame, StimulusRecord } from '../engine/frames.ts';
 import type { AnchorSynthParams } from './anchors.ts';
+import { BIO_STALE_S, bloodStrength, flowStrength, linkStrength, syncStrength } from './bio-states.ts';
 import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.ts';
 import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
@@ -22,7 +23,7 @@ import type { FeedbackInputs } from './feedback-types.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
 import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
-import { type AudioSettings, type AudioSettingsPatch, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
+import { type AudioSettings, type AudioSettingsPatch, type BioStateKey, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
 import type { SynthControl, SynthStatus, VoiceStatus } from './synth-core.ts';
 import { setWebCharacter } from './web-voice.ts';
 import workletUrl from './worklet.ts?worker&url';
@@ -69,6 +70,13 @@ export interface AudioDebug {
   recordingKeyHz: number | null;
 }
 
+export interface AudioSoundStatus {
+  ctxState: AudioContextState | 'none';
+  loading: boolean;
+  playing: string[];
+  error: string | null;
+}
+
 export interface AudioEngineOptions {
   settings?: AudioSettingsPatch;
   /** For tests: supply a context factory. */
@@ -91,15 +99,24 @@ export class AudioEngine {
   private library: LibraryPlayer | null = null;
   private keyAlphaHz: number | null = null;
   private bands: NonNullable<SynthControl['bands']> | null = null;
+  private bio: Record<BioStateKey, { v: number | null; at: number }> = {
+    flow: { v: null, at: -Infinity },
+    link: { v: null, at: -Infinity },
+    sync: { v: null, at: -Infinity },
+    blood: { v: null, at: -Infinity },
+  };
   private cycle = new ReinforceCycle();
   private stimulusSink: ((rec: StimulusRecord) => void) | null = null;
   /** From the newest slow frame: its time, whether a beat touched it, and each state's own rhythm from untouched frames. */
   private slowT: number | null = null;
   private slowTagged = false;
   private cleanRate: Record<ReinforceState, number | null> = perState(() => null);
+  private liveRate: Record<ReinforceState, number | null> = perState(() => null);
   private reinforcePrefer: ReinforceState | null = null;
   private reinforceNow: AudioDebug['reinforce'] = { phase: 'idle', beat: null };
   private reinforceHold = false;
+  private unlockCleanup: (() => void) | null = null;
+  private startError: string | null = null;
 
   constructor(opts: AudioEngineOptions = {}) {
     this.settings = mergeSettings(DEFAULT_AUDIO_SETTINGS, opts.settings ?? {});
@@ -124,10 +141,87 @@ export class AudioEngine {
     this.slowT = null;
     this.slowTagged = false;
     this.cleanRate = perState(() => null);
+    this.liveRate = perState(() => null);
     this.binder.reset();
     this.bands = null;
+    this.bio = {
+      flow: { v: null, at: -Infinity },
+      link: { v: null, at: -Infinity },
+      sync: { v: null, at: -Infinity },
+      blood: { v: null, at: -Infinity },
+    };
     this.feedbackBinder.reset();
     this.post({ type: 'reset' });
+  }
+
+  /**
+   * Synchronously create and resume the AudioContext inside a user tap gesture (for example,
+   * tapping a Train tile before #/ready waits for headband fit and auto-starts outside a gesture).
+   */
+  prime(): void {
+    try {
+      const ctx = this.ctx ?? this.createContext();
+      this.ctx = ctx;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      this.watchUnlock();
+    } catch (err) {
+      this.startError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  /** Attempt to resume a suspended AudioContext (call from a tap on the live sound-status banner). */
+  async unlock(): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx) return false;
+    if (ctx.state === 'suspended') {
+      try {
+        await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1200))]);
+      } catch {
+        // Browser still requires another user gesture.
+      }
+    }
+    return ctx.state === 'running';
+  }
+
+  /** Live diagnostic status for why audio is playing or silent. */
+  soundState(): AudioSoundStatus {
+    const ctxState: AudioContextState | 'none' = this.ctx ? this.ctx.state : 'none';
+    const voices = this.library?.debug() ?? [];
+    const loading = voices.some((v) => v.state !== 'preview' && v.held && !v.loaded);
+    const playing = voices.filter((v) => v.state !== 'preview' && v.held && v.loaded && v.level > 0.01).map((v) => v.sound);
+    return { ctxState, loading, playing, error: this.startError };
+  }
+
+  /** Retry ctx.resume() on any tap, key press, or tab return while a session is active. */
+  private watchUnlock(): void {
+    if (this.unlockCleanup || typeof window === 'undefined') return;
+    const kick = () => {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      if (ctx.state === 'running') {
+        this.unwatchUnlock();
+        return;
+      }
+      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+    };
+    const onVis = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') kick();
+    };
+    window.addEventListener('pointerdown', kick, { passive: true });
+    window.addEventListener('keydown', kick, { passive: true });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+    this.unlockCleanup = () => {
+      window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('keydown', kick);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+    };
+  }
+
+  private unwatchUnlock(): void {
+    this.unlockCleanup?.();
+    this.unlockCleanup = null;
   }
 
   /**
@@ -137,14 +231,24 @@ export class AudioEngine {
   start(opts: { fadeS?: number } = {}): Promise<void> {
     this.reset();
     if (this.node) {
+      if (this.ctx?.state === 'suspended') {
+        void this.ctx.resume().catch(() => {});
+        this.watchUnlock();
+      }
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
       return Promise.resolve();
     }
     if (this.starting) return this.starting;
     const p = (async () => {
+      this.startError = null;
       const ctx = this.ctx ?? this.createContext();
       this.ctx = ctx;
-      if (ctx.state === 'suspended') await ctx.resume();
+      if (ctx.state === 'suspended') {
+        // Never hang indefinitely if started outside a user gesture (e.g. #/ready auto-start on mobile Chrome):
+        // race resume() briefly so worklet + library still wire up, and watchUnlock() wakes it on the next tap.
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
+        if (ctx.state === 'suspended') this.watchUnlock();
+      }
       await ctx.audioWorklet.addModule(workletUrl);
       const processorOptions: WorkletOptions = { settings: stripReadonly(this.settings), statusEveryS: 0.1 };
       const node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
@@ -169,10 +273,19 @@ export class AudioEngine {
       this.library = makeLibrary(ctx, this.settings);
       this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
+      this.bio = {
+        flow: { v: null, at: -Infinity },
+        link: { v: null, at: -Infinity },
+        sync: { v: null, at: -Infinity },
+        blood: { v: null, at: -Infinity },
+      };
       this.node = node;
       // Session fade-in (feedback.sessionFadeInS, or opts.fadeS) from silence.
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
     })();
+    p.catch((err) => {
+      this.startError = err instanceof Error ? err.message : String(err);
+    });
     this.starting = p;
     const clear = () => {
       this.starting = null;
@@ -188,10 +301,27 @@ export class AudioEngine {
     const f = status.feedback;
     const open = f.outputMode === 'full' && !status.watchdog ? 1 : 0;
     const gain = open * f.sessionGain * f.sleep.gain * Math.pow(10, this.settings.masterDb / 20);
-    // Delta, beta and gamma come straight from the binder; the watchdog (no fresh frames) closes `gain`, so a stale value is never heard.
+    // Delta, beta, gamma and the four cross-system channels come from live frames; freshness + watchdog close stale channels.
     const b = this.bands;
+    const now = this.coreNow();
     const band = (v: number | null | undefined) => (v === null || v === undefined ? { presence: 0, strength: 0 } : { presence: 1, strength: v });
-    const states = status.states ? { ...status.states, delta: band(b?.delta), beta: band(b?.beta), gamma: band(b?.gamma) } : null;
+    const bioSlot = (k: BioStateKey) => {
+      const e = this.bio[k];
+      const age = now - e.at;
+      return age >= -0.5 && age <= BIO_STALE_S ? band(e.v) : { presence: 0, strength: 0 };
+    };
+    const states = status.states
+      ? {
+          ...status.states,
+          delta: band(b?.delta),
+          beta: band(b?.beta),
+          gamma: band(b?.gamma),
+          flow: bioSlot('flow'),
+          link: bioSlot('link'),
+          sync: bioSlot('sync'),
+          blood: bioSlot('blood'),
+        }
+      : null;
     lib.update(states, status.bed.rootHz, gain, open === 1);
     this.driveReinforce(lib, open === 1 && gain > 0 && states !== null);
   }
@@ -206,7 +336,12 @@ export class AudioEngine {
     const rf = this.settings.reinforce;
     // A two-ear beat needs each ear to get its own channel: not on speakers, and not through the scene's placed seats.
     const twoEarsLost = this.settings.eye.output === 'speakers' || this.settings.eye.on;
-    const st = (k: ReinforceState) => ({ ...lib.reinforceState(k), rateHz: this.cleanRate[k] });
+    const trackLive = this.settings.reinforceTrackLive !== false;
+    const activeBeat = this.reinforceNow.phase === 'on';
+    const st = (k: ReinforceState) => ({
+      ...lib.reinforceState(k),
+      rateHz: activeBeat && trackLive ? (this.liveRate[k] ?? this.cleanRate[k]) : this.cleanRate[k],
+    });
     const out = this.cycle.step({
       now: ctx.currentTime,
       frameT: this.slowT,
@@ -215,6 +350,7 @@ export class AudioEngine {
       settings: { ...rf, enabled: rf.enabled && !this.reinforceHold, method: rf.method === 'binaural' && twoEarsLost ? 'monaural' : rf.method },
       states: perState(st),
       prefer: this.reinforcePrefer,
+      trackLive,
     });
     for (const rec of out.records) this.stimulusSink?.(rec);
     lib.setBeat(out.beat, rf.enabled ? REINFORCE_STATES : []);
@@ -242,6 +378,11 @@ export class AudioEngine {
     return this.reinforceNow;
   }
 
+  /** Latest confirmed measured peak rates (Hz) for each beat-capable state, for live beat readouts. */
+  getLiveRates(): Record<ReinforceState, number | null> {
+    return { ...this.liveRate };
+  }
+
   /**
    * No beat while a reference is being taken (the calibration minute, a baseline block): a beat there
    * would become part of what later scores are judged against. A beat already playing fades out.
@@ -263,7 +404,6 @@ export class AudioEngine {
   private noteSlow(f: SlowFrame): void {
     this.slowT = f.t;
     this.slowTagged = f.stimulus !== undefined && f.stimulus !== null;
-    if (this.slowTagged) return;
     const good = (t: SlowFrame['tracks'][number]) => (t.state === 'confirmed' || t.state === 'fading') && !t.at_stimulus && !t.low_confidence;
     const height = (t: SlowFrame['tracks'][number]) => t.height_db.v ?? -Infinity;
     const max = this.cycle.maxRateHz;
@@ -273,7 +413,9 @@ export class AudioEngine {
       const pool = k === 'phi' || k === 'octave' ? f.tracks.filter((t) => f.cascades[k].tracks.includes(t.id)) : f.tracks.filter((t) => t.band === k);
       const tr = pool.filter((t) => good(t) && (t.freq_integrated.v ?? t.freq.v ?? Infinity) <= max).sort((a, b) => height(b) - height(a))[0];
       const v = tr ? (tr.freq_integrated.v ?? tr.freq.v) : null;
-      this.cleanRate[k] = v !== null && Number.isFinite(v) ? v : null;
+      const hz = v !== null && Number.isFinite(v) ? v : null;
+      this.liveRate[k] = hz;
+      if (!this.slowTagged) this.cleanRate[k] = hz;
     }
   }
 
@@ -332,10 +474,25 @@ export class AudioEngine {
     this.post({ type: 'control', control: { voices, bed: { on: false, warmth: 0, artifact: false } } });
   }
 
+  /** Feed cascade frames for the In the flow and Hemisphere sync sound channels. */
+  handleCascade(c: CascadeFrame): void {
+    const now = this.coreNow();
+    this.bio.flow = { v: flowStrength(c), at: now };
+    this.bio.sync = { v: syncStrength(c), at: now };
+  }
+
+  /** Feed brain-heart link frames for the 0.1 Hz Brain-heart link sound channel. */
+  handleLink(l: LinkFrame): void {
+    this.bio.link = { v: linkStrength(l), at: this.coreNow() };
+  }
+
   /** Feed every frame from the engine, in order. Cheap; safe to call before start(). */
   handleFrame(frame: Frame): void {
     if (frame.kind === 'slow') this.noteSlow(frame);
-    if (frame.kind === 'heart') this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
+    if (frame.kind === 'heart') {
+      this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
+      this.bio.blood = { v: bloodStrength(frame), at: this.coreNow() };
+    }
     const out = this.binder.handleFrame(frame, this.coreNow());
     this.bands = out.reset ? null : (out.control.bands ?? null);
     if (!this.node) return;
@@ -439,10 +596,17 @@ export class AudioEngine {
 
   /** Fade everything, then close the context. */
   async stop(): Promise<void> {
+    this.unwatchUnlock();
     const node = this.node;
     const ctx = this.ctx;
     this.binder.reset();
     this.bands = null;
+    this.bio = {
+      flow: { v: null, at: -Infinity },
+      link: { v: null, at: -Infinity },
+      sync: { v: null, at: -Infinity },
+      blood: { v: null, at: -Infinity },
+    };
     this.node = null;
     this.ctx = null;
     this.status = null;

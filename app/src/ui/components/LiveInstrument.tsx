@@ -1,7 +1,7 @@
 /**
  * The live session: one screen, no scrolling, the same controls in the same places at every
- * density. Top: Stop, the time, the simulator scene, density and Info. Bottom: Sound, Eyes closed
- * and More. Between them the look's own picture of the data:
+ * density. Top: Stop, the time, the simulator scene, density and Info. Bottom: Sound and More.
+ * Between them the look's own picture of the data:
  *
  * - layout 'top': the spectrum across the top, the state and numerals under it;
  * - layout 'dial': the cascade dial, with the state in its centre;
@@ -17,15 +17,16 @@
  * and contact. Nothing is drawn over the picture.
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormPicture, subscribeStormPicture, VIZ_VORTEX, VortexLookPicker, type SpectrumTrace } from '../../viz';
+import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormForced, setStormForced, stormPicture, subscribeStormForced, subscribeStormPicture, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
-import { useController, useServices } from '../state/app';
+import { useAppearance, useController, useServices } from '../state/app';
 import type { LiveSignal } from '../state/liveSignal';
 import { BandHistory, ChainLine, EegTraces, HarmonyLine, HeartRow } from './DataDeck';
 import { DensityToggle } from './Density';
 import { InfoToggle } from './InfoMode';
 import { SimScenePicker } from './SimScene';
 import { SoundMixer, type HoldingState } from './SoundMixer';
+import { StateLights } from './StateLights';
 
 const fmtHold = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const num = (v: number | null) => (v === null ? <span aria-label="not measured">–</span> : v.toFixed(2));
@@ -60,12 +61,11 @@ export interface LiveInstrumentProps {
   /** The elapsed time line, e.g. "2:31 of 10:00". */
   time: string;
   /** A training session's target: its name leads the readout, with how long it has held (measured). */
-  target?: { name: string; holding: boolean; heldS: number; measured: boolean } | null;
+  target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
   onSound: () => void;
-  onEyesClosed: () => void;
   /** Calibration progress 0..1 while the calibration minute runs, else null. */
   tuning: number | null;
   /** Seconds without data while running (0 when data flows). */
@@ -142,13 +142,24 @@ const PHONE_Q = '(max-width: 899px)';
 /** Which picture this device is showing, in plain words: the storm model or the older drawn spiral, and why. */
 function PictureLine() {
   const pic = useSyncExternalStore(subscribeStormPicture, stormPicture, () => null);
+  const forced = useSyncExternalStore(subscribeStormForced, stormForced, () => false);
   if (!pic) return null;
   const chip = pic.chip ? ` Graphics: ${pic.chip}.` : '';
   const text =
     pic.running === 'model'
       ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
       : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
-  return <p className="small dim picture-line" data-testid="picture-line" data-running={pic.running}>{text}</p>;
+  const hardwareBlock = pic.reason === 'no WebGL 2' || pic.reason === 'no float colour buffer';
+  return (
+    <div className="picture-line" data-testid="picture-line" data-running={pic.running}>
+      <p className="small dim">{text}</p>
+      {pic.running === 'fallback' && !hardwareBlock ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(true)}>Run the storm model anyway</button>
+      ) : forced ? (
+        <button type="button" className="btn small" onClick={() => setStormForced(false)}>Let the app choose again</button>
+      ) : null}
+    </div>
+  );
 }
 
 const phoneSub = (cb: () => void) => {
@@ -165,15 +176,41 @@ export function usePhone(): boolean {
 
 export function LiveInstrument(p: LiveInstrumentProps) {
   const { controller } = useServices();
+  const ap = useAppearance();
   const [moreOpen, setMoreOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
+  const [soundStat, setSoundStat] = useState(() => controller.soundStatus());
   const session = useController().session;
+  useEffect(() => {
+    if (p.soundOn === null) return;
+    const read = () => setSoundStat(controller.soundStatus());
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [controller, p.soundOn]);
+  const audioPaused = p.soundOn === true && soundStat.ctxState === 'suspended';
+  const soundNote =
+    p.soundOn === null ? null
+      : p.soundOn === false ? 'Sound off'
+      : audioPaused ? 'Sound paused by browser'
+      : soundStat.error ? `Sound unavailable`
+      : soundStat.loading ? 'Loading sound…'
+      : soundStat.playing.length > 0 ? null
+      : p.target && !p.target.holding
+        ? (p.target.measured ? `Waiting for steady ${p.target.name.toLowerCase()} at ear sensors` : 'Waiting for clean signal at ear sensors')
+        : null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
   const sig = fresh && p.tStart !== null ? clampHolds(fresh, fresh.t - p.tStart) : fresh;
   const st = p.target
-    ? { word: p.target.name, cls: p.target.holding ? 'target on' : 'target', sub: !p.target.measured ? 'Not measured yet' : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}` }
+    ? {
+        word: p.target.name,
+        cls: p.target.holding ? 'target on' : 'target',
+        sub: !p.target.measured
+          ? 'Not measured yet'
+          : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}${p.target.longestS && p.target.longestS >= 1 ? ` · best ${fmtHold(p.target.longestS)}` : ''}`,
+      }
     : stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   // The stage shows the vortex or the look's own picture; the choice is kept on this device.
@@ -256,7 +293,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           {p.soundOn ? 'Sound' : 'Sound off'}
         </button>
       ) : null}
-      <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
       <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
     </footer>
   );
@@ -279,10 +315,6 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="row split"><strong>More</strong><button type="button" className="btn small" onClick={() => setMoreOpen(false)}>Done</button></div>
             <PictureLine />
             <SimScenePicker />
-            <div className="inst-more-looks">
-              <div className="deck-h">Vortex look</div>
-              <VortexLookPicker defaultTake={p.light ? VIZ_VORTEX.TAKE_LIGHT : undefined} />
-            </div>
             {p.more}
             <p className="small dim build-stamp">Build {__BUILD_STAMP__}</p>
           </div>
@@ -304,6 +336,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           <ChainLine kind="oct" chain={sig?.chains.oct ?? null} chance={sig?.align.chanceOct ?? null} />
           <HarmonyLine h={sig?.harmony ?? null} />
         </div>
+        {ap.stateLights ? <StateLights /> : null}
       </div>
     );
     const go = (i: number) => {
@@ -326,11 +359,16 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             ) : null}
           </div>
           <Dots sig={sig} />
-          <DensityToggle />
           <InfoToggle />
         </header>
 
         <div className="inst-alerts">
+          {audioPaused ? (
+            <div className="inst-lost" role="status" data-testid="sound-unlock-banner">
+              <span>Sound is paused by the browser.</span>
+              <button type="button" className="btn small primary" onClick={() => void controller.unlockAudio().then(() => setSoundStat(controller.soundStatus()))}>Tap to enable sound</button>
+            </div>
+          ) : null}
           {p.lostS >= LOST_AFTER_S ? (
             <div className="inst-lost" role="status">
               <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
@@ -386,7 +424,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
@@ -442,6 +480,12 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       </header>
 
       <div className="inst-alerts">
+        {audioPaused ? (
+          <div className="inst-lost" role="status" data-testid="sound-unlock-banner">
+            <span>Sound is paused by the browser.</span>
+            <button type="button" className="btn small primary" onClick={() => void controller.unlockAudio().then(() => setSoundStat(controller.soundStatus()))}>Tap to enable sound</button>
+          </div>
+        ) : null}
         {p.lostS >= LOST_AFTER_S ? (
           <div className="inst-lost" role="status">
             <span>{p.lostS >= LOST_LONG_S ? 'Still not found. Is it switched on?' : 'Headset lost. Reconnecting…'}</span>
@@ -496,14 +540,15 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       ) : null}
 
       <footer className="inst-bot">
+        {ap.stateLights ? <div className="inst-lights-row"><StateLights /></div> : null}
         {p.soundOn !== null ? (
           <button type="button" className={`btn small inst-sound${p.soundOn ? '' : ' off'}`} aria-expanded={mixOpen} aria-haspopup="dialog" onClick={() => setMixOpen(!mixOpen)} data-info="Opens the sound mixer: choose the training sound, what happens when you reach your target, and the sound of each cascade. Changes play at once.">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16" /><circle cx="6" cy="14" r="2.2" /><circle cx="12" cy="9" r="2.2" /><circle cx="18" cy="15" r="2.2" /></svg>
             {p.soundOn ? 'Sound' : 'Sound off'}
           </button>
         ) : null}
-        <button type="button" className="btn small" onClick={p.onEyesClosed} data-info="Darkens the screen for eyes-closed training. The sound carries the feedback; tap to come back.">Eyes closed</button>
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
+        {soundNote ? <p className="inst-sound-status" data-testid="sound-status" role="status">{soundNote}</p> : null}
       </footer>
 
       {mixOpen ? (

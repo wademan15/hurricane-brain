@@ -178,3 +178,35 @@ describe('frames a beat touched stay out of every score (spec 16.3)', () => {
     expect(forScoring({ ...fast, stimulus: tag })).toMatchObject({ kind: 'fast', artifact: true });
   });
 });
+
+describe('live peak tracking (trackLive: true)', () => {
+  it('smoothly retunes an active beat as the measured brainwave peak shifts and tags shifts in the engine', () => {
+    const c = new ReinforceCycle(P);
+    const ratesSeen: number[] = [];
+    const records: { t: number; rate_hz: number; depth: number }[] = [];
+    for (let k = 0; k <= 400; k++) {
+      const t = k / 10;
+      // Start at 10.0 Hz during dwell, then drift up to 10.8 Hz and 14.5 Hz while active
+      const rateHz = t < 25 ? 10.0 : t < 32 ? 10.8 : 14.5;
+      const out = c.step({
+        now: 100 + t,
+        frameT: Math.floor(t * 4) / 4,
+        tagged: false,
+        live: true,
+        settings: { enabled: true, method: 'binaural', strength: 'full' },
+        states: perState((s) => ({ held: s === 'alpha', rateHz, swellOnly: false })),
+        trackLive: true,
+      });
+      for (const r of out.records) records.push({ t: r.t, rate_hz: r.rate_hz, depth: r.depth });
+      if (out.beat) ratesSeen.push(out.beat.rateHz);
+    }
+    expect(ratesSeen).toContain(10);
+    expect(ratesSeen).toContain(10.8);
+    expect(ratesSeen).toContain(14.5);
+    // Initial on-record at 10 Hz (full strength), retune record at 10.8 Hz, and retune at 14.5 Hz dropped to light strength.
+    const onRecs = records.filter((r) => r.depth > 0);
+    expect(onRecs.map((r) => r.rate_hz)).toEqual([10, 10.8, 14.5]);
+    expect(onRecs[0].depth).toBe(BEAT_PARAMS.strength.full);
+    expect(onRecs[2].depth).toBe(BEAT_PARAMS.strength.light);
+  });
+});

@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { Logo } from './ui/components/Logo';
 import { Aurora } from './ui/components/Aurora';
 import { InfoModeProvider, InfoToggle } from './ui/components/InfoMode';
-import { DensityToggle } from './ui/components/Density';
 import { Button, Icon, Toast } from './ui/components/kit';
 import { useServices } from './ui/state/app';
 import { FitCheck } from './ui/screens/FitCheck';
@@ -34,32 +33,38 @@ import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { Signal } from './ui/screens/Signal';
 import { Coupling } from './ui/screens/Coupling';
 import { NightSounds } from './ui/screens/NightSounds';
+import { Dashboard } from './ui/screens/Dashboard';
+import { BloodFlow } from './ui/screens/BloodFlow';
+import { SpaceScanner } from './ui/screens/SpaceScanner';
 import { useRoute } from './ui/state/router';
 
 /**
- * Four destinations on every screen size. Home: connect and go. Train: every way to practise,
- * starting with one tile per state. Journey: progress and past sessions. You: settings, sounds,
- * people, the lab instruments and Learn. Screens reached from inside a destination keep it lit
- * and show a way back; only You and Journey have a tab row, because their places are peers.
+ * Five top-level destinations on every screen size:
+ * Home: connect and launch quickly. Train: every way to practise states and Free play.
+ * Lab: custom live dashboard, blood flow fNIRS, room & field scanner, and signal diagnostics.
+ * Journey: progress and past sessions. You: settings, people and Learn.
  */
 type NavItem = { to: string; label: string; icon: string; places: { to: string; label: string }[]; members: string[] };
 const NAV: NavItem[] = [
   { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
-  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready', 'coupling'] },
+  { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready'] },
+  { to: 'lab', label: 'Lab', icon: 'lab', places: [], members: ['dashboard', 'blood', 'space', 'signal', 'first-contact', 'fit', 'record', 'coupling', 'heart', 'depths'] },
   { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
-  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'lab', label: 'Lab' }, { to: 'learn', label: 'Learn' }], members: ['signal', 'depths', 'heart', 'first-contact', 'fit', 'record'] },
+  { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }], members: [] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
 /** Where the back link of a screen inside a destination leads. */
 const BACK: Record<string, { to: string; label: string }> = {
   sessions: { to: 'train', label: 'Train' }, programs: { to: 'train', label: 'Train' }, sleep: { to: 'train', label: 'Train' }, sounds: { to: 'train', label: 'Train' },
-  discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' }, coupling: { to: 'train', label: 'Train' },
-  signal: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
+  discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' },
+  dashboard: { to: 'lab', label: 'Lab' }, blood: { to: 'lab', label: 'Lab' }, space: { to: 'lab', label: 'Lab' },
+  coupling: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' },
+  signal: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
 };
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', dashboard: 'Custom dashboard', blood: 'Prefrontal blood flow', space: 'Space & field', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -156,6 +161,15 @@ export function App() {
     case 'lab':
       screen = <Lab navigate={navigate} />;
       break;
+    case 'dashboard':
+      screen = <Dashboard navigate={navigate} />;
+      break;
+    case 'blood':
+      screen = <BloodFlow navigate={navigate} />;
+      break;
+    case 'space':
+      screen = <SpaceScanner navigate={navigate} />;
+      break;
     case 'record':
       screen = <RecordCalibration navigate={navigate} />;
       break;
@@ -229,7 +243,6 @@ export function App() {
         <header className="topbar" inert={covered}>
           <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
           <div className="row" style={{ gap: 8 }}>
-            <DensityToggle />
             <InfoToggle />
             <a href="#/profiles" className="who" aria-label={`Training as ${info.name}. Change person`} data-info="Who is training. Each person has their own sessions, settings and progress.">
               <span className="avatar" aria-hidden="true">{initial}</span>
@@ -246,7 +259,7 @@ export function App() {
                 </div>
               </div>
             ) : null}
-            {!live && BACK[section] && !(section === 'programs' && path[1]) && !(section === 'sleep' && path[1]) ? (
+            {!live && BACK[section] && !(section === 'programs' && path[1]) && !(section === 'sleep' && path[1]) && !(section === 'heart' && path[1]) ? (
               <a className="back-link" href={`#/${BACK[section].to}`}><span aria-hidden="true">‹</span> {BACK[section].label}</a>
             ) : null}
             {!live && (groupOf(section)?.places.length ?? 0) > 1 && groupOf(section)!.places.some((p) => p.to === section) ? (
@@ -264,7 +277,6 @@ export function App() {
             <a href="#/home" aria-label="Cohereah, home"><Logo /></a>
             <InfoToggle />
           </div>
-          <div className="nav-density"><DensityToggle /></div>
           {NAV.map((n) => (
             <a key={n.to} href={`#/${n.to}`} aria-current={groupOf(section) === n ? 'page' : undefined}>
               <Icon name={n.icon} />

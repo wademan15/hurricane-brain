@@ -29,7 +29,7 @@ export function sessionSummaryCsv(s: StoredSession): string {
   out.push(`# alignment response speed,${csvCell(s.settings.responseSpeed)}`);
   out.push(`# harmonics count toward octave alignment,${s.settings.harmonicsCount}`);
   out.push(`# reduced motion,${csvCell(s.settings.reducedMotion)}`);
-  out.push(`# sound only (screen dark),${s.settings.soundOnly}`);
+  if (s.settings.soundOnly) out.push('# sound only (screen dark),true');
   if (s.settings.ageGroup) out.push(`# age group,${csvCell(s.settings.ageGroup)}`);
   out.push(`# audio and smoothing settings,${csvCell(JSON.stringify(s.settings.audio))}`);
   out.push(`# visual smoothing,${csvCell(JSON.stringify(s.settings.viz))}`);

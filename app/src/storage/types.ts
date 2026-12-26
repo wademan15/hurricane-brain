@@ -38,8 +38,6 @@ export interface Appearance {
   mode: 'system' | 'light' | 'dark';
   /** The live session screen: always dark, match the mode, or warm dark. */
   session: 'dark' | 'match' | 'candle';
-  /** Dim the session screen to near black after this long without a touch or key: off, 30 s, 2 min. */
-  dim: 'off' | '30' | '120';
   readouts: 'minimal' | 'standard' | 'full';
   /** Off shows plain words derived from the measured values instead of the values. */
   showNumbers: boolean;
@@ -55,6 +53,8 @@ export interface Appearance {
   lock: boolean;
   /** The calm / revved-up / low state ladder on the session screen, and which names it uses. Kid view always uses kid names. */
   stateLadder: 'off' | 'plain' | 'polyvagal';
+  /** Show live state indicator lights (e.g. Alpha, Theta, Golden ratio) on session & dashboard displays. */
+  stateLights: boolean;
   /** Quiet prompts for a grown-up sitting with a child. Automatic means on in the kid view. */
   coregPrompts: 'auto' | 'on' | 'off';
 }
@@ -64,7 +64,6 @@ export const DEFAULT_APPEARANCE: Appearance = {
   theme: 'still-water',
   mode: 'dark',
   session: 'dark',
-  dim: 'off',
   readouts: 'full',
   showNumbers: true,
   textSize: 'device',
@@ -74,6 +73,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   technicalNames: false,
   lock: false,
   stateLadder: 'plain',
+  stateLights: true,
   coregPrompts: 'auto',
 };
 
@@ -234,8 +234,8 @@ export interface SessionSettings {
   /** Whether harmonics counted toward octave alignment. */
   harmonicsCount: boolean;
   reducedMotion: 'system' | 'on' | 'off';
-  /** The screen was dark, sound only. */
-  soundOnly: boolean;
+  /** Legacy field kept optional for sessions stored before screen-dimming was removed. */
+  soundOnly?: boolean;
   ageGroup: AgeGroup | null;
   engine: { version: string | null; params: Record<string, number | string | boolean> | null };
   engineOverrides: Record<string, number>;
@@ -313,8 +313,6 @@ export interface AppSettings {
   harmonicsCount: boolean;
   /** 'system' follows the device's reduced-motion preference. */
   reducedMotion: 'system' | 'on' | 'off';
-  /** Run sessions with the screen dark, sound only. */
-  soundOnly: boolean;
   /** The photosensitivity notice was read. */
   photoNoticeSeen: boolean;
   /** Seconds of usable signal on every channel before "good to go". */
@@ -327,8 +325,6 @@ export interface AppSettings {
   activeProfileId: string | null;
   /** Names and age groups, by profile id. */
   profileInfo: Record<string, ProfileInfo>;
-  /** Screen brightness multiplier in eyes-closed mode, 0..0.5 (0 = black). */
-  eyesClosedLevel: number;
   /** Numeric engine parameter overrides (tolerances), applied at the next session start. */
   engineOverrides: Record<string, number>;
   replaySpeed: 1 | 4 | 'fast';
@@ -574,14 +570,12 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   responseSpeed: 'steady',
   harmonicsCount: false,
   reducedMotion: 'system',
-  soundOnly: false,
   photoNoticeSeen: false,
   fitHoldS: 10,
   fitCoaching: true,
   stream: { enabled: false, url: 'ws://localhost:8765', rawEeg: false },
   activeProfileId: null,
   profileInfo: {},
-  eyesClosedLevel: 0.04,
   engineOverrides: {},
   replaySpeed: 1,
   keepScreenOn: true,

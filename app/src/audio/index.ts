@@ -1,4 +1,4 @@
-export { AudioEngine, type AudioDebug, type AudioEngineOptions, type SoundingVoice } from './audio-engine.ts';
+export { AudioEngine, type AudioDebug, type AudioEngineOptions, type AudioSoundStatus, type SoundingVoice } from './audio-engine.ts';
 export { FrameBinder, type AudioBaseline, type BindingTrace, type BinderOutput, type ScheduledBeat } from './bindings.ts';
 export {
   type AnchorSynthParams,

@@ -77,7 +77,6 @@ export function sessionSettingsSnapshot(
     responseSpeed: settings.responseSpeed,
     harmonicsCount: settings.harmonicsCount,
     reducedMotion: settings.reducedMotion,
-    soundOnly: settings.soundOnly,
     ageGroup,
     engine: { version: engineInfo?.version ?? null, params: engineInfo?.params ?? null },
     engineOverrides: { ...settings.engineOverrides },

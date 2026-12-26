@@ -6,42 +6,41 @@
  * only while that state is measured as holding (rule 1).
  */
 import { TRAINING_FALLBACK_SOUNDS } from '../train/states';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
-import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, SOUNDSCAPE_IDS, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type RewardSound, type SoundStateKey, type StateSoundId } from '../../audio/settings';
+import { libraryPreviewState, stopLibraryPreview, subscribeLibraryPreview, toggleLibraryPreview } from '../../audio/library/preview';
+import { activeSoundPack, SOUND_PACK_PRESETS, soundPackPatch } from '../../audio/presets';
+import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type SoundStateKey, type StateSoundId } from '../../audio/settings';
 import type { ReinforceSettings } from '../../audio/library/beat-cycle';
-import { CHARACTERS, SOUND_CHARACTER_IDS } from '../../audio/timbre';
 import type { SessionType } from '../../mind';
 import { modeAudioPatch } from '../session/feedback';
-import { useServices, useSettings } from '../state/app';
-import { SOUNDSCAPE_LABEL } from './HeadsetSoundSettings';
+import { useAppearance, useProfile, useServices, useSettings } from '../state/app';
 
 /** Which state is holding now, from the live readout ('' when none). */
 export type HoldingState = '' | 'phi' | 'oct' | 'both';
 
-const REWARDS: { value: RewardSound; label: string }[] = [
-  { value: 'harp', label: 'Harp' },
-  { value: 'swell', label: 'Swell' },
-  { value: 'bowl', label: 'Bowl' },
-  { value: 'none', label: 'None' },
-];
-
-const STATES: { k: SoundStateKey; label: string; cls: string; hold: HoldingState | null; info: string }[] = [
-  { k: 'alpha', label: 'Alpha', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
-  { k: 'theta', label: 'Theta', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
-  { k: 'phi', label: 'Golden ratio', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
-  { k: 'octave', label: 'Octave', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
-  { k: 'both', label: 'Harmony', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
-  { k: 'delta', label: 'Delta', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
-  { k: 'beta', label: 'Beta', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
-  { k: 'gamma', label: 'Gamma', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+const STATES: { k: SoundStateKey; label: string; glyph: string; cls: string; hold: HoldingState | null; info: string }[] = [
+  { k: 'alpha', label: 'Alpha', glyph: 'α', cls: 'alpha', hold: null, info: 'Plays while your alpha rhythm stands above your own baseline.' },
+  { k: 'theta', label: 'Theta', glyph: 'θ', cls: 'theta', hold: null, info: 'Plays while a theta rhythm is confirmed and strong.' },
+  { k: 'phi', label: 'Golden ratio', glyph: 'φ', cls: 'phi', hold: 'phi', info: 'Plays while your golden ratio cascade holds above chance.' },
+  { k: 'octave', label: 'Octave', glyph: '2:1', cls: 'oct', hold: 'oct', info: 'Plays while your octave cascade holds above chance.' },
+  { k: 'both', label: 'Harmony', glyph: 'φ·2', cls: 'both', hold: 'both', info: 'Plays while golden ratio and octave hold at the same time.' },
+  { k: 'delta', label: 'Delta', glyph: 'δ', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
+  { k: 'beta', label: 'Beta', glyph: 'β', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
+  { k: 'gamma', label: 'Gamma', glyph: 'γ', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
+  { k: 'flow', label: 'In the flow', glyph: '⇄', cls: 'flow', hold: null, info: 'Plays while your back-of-head spectrum leads your forehead with alpha, theta, or cascade alignment.' },
+  { k: 'link', label: 'Brain-heart link', glyph: '∿', cls: 'link', hold: null, info: 'Plays while your slow brain waves lock with the heart rhythm near 0.1 Hz above chance.' },
+  { k: 'sync', label: 'Hemisphere sync', glyph: '≡', cls: 'sync', hold: null, info: 'Plays while left and right ear alpha peaks lock on the same frequency with symmetric spectra.' },
+  { k: 'blood', label: 'Blood flow', glyph: 'O₂', cls: 'blood', hold: null, info: 'Plays while prefrontal oxygenation holds above baseline on Muse S Athena.' },
 ];
 
 const BEAT_NAMES: Record<string, string> = { alpha: 'Alpha', theta: 'Theta', beta: 'Beta', delta: 'Delta', phi: 'Golden ratio', octave: 'Octave' };
+const BEAT_METHOD_NAMES: Record<string, string> = { binaural: 'binaural', isochronic: 'isochronic', monaural: 'monaural' };
 const REINFORCE_STYLES: { value: ReinforceSettings['method']; label: string }[] = [
-  { value: 'binaural', label: 'Headphones' },
-  { value: 'monaural', label: 'Speakers' },
-  { value: 'isochronic', label: 'Swell' },
+  { value: 'binaural', label: 'Binaural' },
+  { value: 'isochronic', label: 'Isochronic' },
+  { value: 'monaural', label: 'Monaural' },
 ];
 const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[] = [
   { value: 'light', label: 'Light' },
@@ -49,78 +48,146 @@ const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[
   { value: 'full', label: 'Full' },
 ];
 
-/** One row per state: its level and its sound, with the picker under the open row. Used in the session mixer and in Settings. */
-export function StateSoundList({ holding = null, preview, only }: { holding?: HoldingState | null; preview: (id: StateSoundId | null) => void; only?: SoundStateKey }) {
-  const { settings } = useServices();
+/** One row per state: its level, quick preview play, and sound picker. Used in the session mixer and in Settings. */
+export function StateSoundList({ holding = null, only }: { holding?: HoldingState | null; preview?: (id: StateSoundId | null) => void; only?: SoundStateKey }) {
+  const { settings, controller } = useServices();
   const cfg = useSettings();
   const audio = mergeSettings(DEFAULT_AUDIO_SETTINGS, cfg.audio);
+  const prev = useSyncExternalStore(subscribeLibraryPreview, libraryPreviewState, libraryPreviewState);
   const [open, setOpen] = useState<SoundStateKey | null>(only ?? null);
+  const [heldVoices, setHeldVoices] = useState<Set<string>>(() => new Set());
+  useEffect(() => () => stopLibraryPreview(), []);
+  useEffect(() => {
+    const read = () => {
+      if (!controller.hasAudio()) {
+        setHeldVoices((prev) => (prev.size ? new Set() : prev));
+        return;
+      }
+      const next = new Set<string>();
+      for (const v of controller.getAudio().getDebug().library) {
+        if (v.state !== 'preview' && v.held) next.add(v.state);
+      }
+      setHeldVoices(next);
+    };
+    read();
+    const id = setInterval(read, 500);
+    return () => clearInterval(id);
+  }, [controller]);
+
+  const currentPack = activeSoundPack(audio.stateSounds);
+
   return (
     <>
+      {!only ? (
+        <div className="mix-presets" role="group" aria-label="Sound presets" data-testid="sound-presets">
+          {SOUND_PACK_PRESETS.map((pack) => {
+            const active = currentPack === pack.id;
+            return (
+              <button
+                key={pack.id}
+                type="button"
+                className={`mix-preset-btn${active ? ' active' : ''}`}
+                aria-pressed={active}
+                title={pack.desc}
+                data-testid={`sound-preset-${pack.id}`}
+                onClick={() => {
+                  stopLibraryPreview();
+                  settings.updateAudio(soundPackPatch(pack.id));
+                }}
+              >
+                {pack.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {ORDER.map((k) => STATES.find((c) => c.k === k)!).filter((c) => !only || c.k === only).map((c) => {
         const set = audio.stateSounds[c.k];
-        const live = c.hold !== null && holding === c.hold;
+        const live = (c.hold !== null && holding === c.hold) || heldVoices.has(c.k);
         const isOpen = open === c.k;
+        const canPreview = set.sound !== 'none' && librarySound(set.sound) !== null;
+        const isPlaying = canPreview && prev.id === set.sound && prev.status !== 'idle';
+        const isLoading = canPreview && prev.id === set.sound && prev.status === 'loading';
+        const soundName = STATE_SOUND_NAMES[set.sound] ?? 'Silence';
         return (
           <div key={c.k} className="mix-state" data-info={c.info}>
             <div className={`mix-ch ${c.cls}${live ? ' holding' : ''}`}>
-              <i className={`mix-led${c.hold === null ? ' none' : ''}`} aria-hidden="true" />
+              <span className="mix-glyph" aria-hidden="true">{c.glyph}</span>
               <span className="mix-name">{c.label}{live ? <span className="sr-only"> (holding now)</span> : null}</span>
               <Level label={`${c.label} level`} value={set.level} max={1} disabled={set.sound === 'none'} onChange={(v) => settings.updateAudio({ stateSounds: { [c.k]: { level: v } } })} />
-              <button type="button" className="mix-sound" aria-expanded={isOpen} aria-label={`${c.label} sound: ${STATE_SOUND_NAMES[set.sound] ?? 'Silence'}`} onClick={() => setOpen(isOpen ? null : c.k)}>
-                {STATE_SOUND_NAMES[set.sound] ?? 'Silence'}
+              <button
+                type="button"
+                className={`mix-quick-play${isPlaying ? ' playing' : ''}`}
+                disabled={!canPreview}
+                aria-pressed={isPlaying}
+                aria-label={canPreview ? (isPlaying ? `Stop ${soundName} preview` : `Quick play ${soundName} for ${c.label}`) : `${c.label} is silent`}
+                title={canPreview ? (isPlaying ? `Stop ${soundName}` : `Preview ${soundName}`) : 'Pick a sound to preview'}
+                data-testid={`quick-play-${c.k}`}
+                onClick={() => canPreview && toggleLibraryPreview(set.sound, 6)}
+              >
+                {isLoading ? '…' : isPlaying ? '■' : '▶'}
+              </button>
+              <button type="button" className="mix-sound" aria-expanded={isOpen} aria-label={`${c.label} sound: ${soundName}`} onClick={() => setOpen(isOpen ? null : c.k)}>
+                {soundName}
               </button>
             </div>
             {cfg.audio?.stateSounds?.[c.k]?.sound === undefined && set.sound === 'none' ? <span className="small dim mix-train-note">Training {c.label} plays {STATE_SOUND_NAMES[TRAINING_FALLBACK_SOUNDS[c.k]]}</span> : null}
-            {isOpen ? <SoundPicker value={set.sound} onPick={(id) => settings.updateAudio({ stateSounds: { [c.k]: { sound: id } } })} onPreview={preview} /> : null}
+            {isOpen ? <SoundPicker value={set.sound} onPick={(id) => settings.updateAudio({ stateSounds: { [c.k]: { sound: id } } })} /> : null}
           </div>
         );
       })}
     </>
   );
 }
-const ORDER: SoundStateKey[] = ['delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both'];
+const ORDER: SoundStateKey[] = ['delta', 'theta', 'alpha', 'beta', 'gamma', 'octave', 'phi', 'both', 'flow', 'link', 'sync', 'blood'];
 
-type PickTab = LibraryCategory | 'more';
-const TABS: { value: PickTab; label: string }[] = [...LIBRARY_CATEGORIES.map((c) => ({ value: c.id as PickTab, label: c.name })), { value: 'more', label: 'Synth' }];
-const SYNTH_IDS: StateSoundId[] = ['default', 'drone', 'bowl', 'rain', 'ocean', 'stream', 'wind', 'forest', 'crickets', 'campfire', 'cavern'];
+const TABS: { value: LibraryCategory; label: string }[] = LIBRARY_CATEGORIES.map((c) => ({ value: c.id, label: c.name }));
 
 /**
- * The list a state's sound is chosen from. A tap chooses the sound and plays a few seconds of it
- * (the person's own tap, not a measurement); a second tap on the same one stops the sample.
+ * The list a state's sound is chosen from. Selecting a sound and previewing it are separate taps:
+ * tapping the sound name picks it; tapping Play previews it on its own AudioContext without
+ * changing your selection.
  */
-function SoundPicker({ value, onPick, onPreview }: { value: StateSoundId; onPick: (id: StateSoundId) => void; onPreview: (id: StateSoundId | null) => void }) {
+function SoundPicker({ value, onPick }: { value: StateSoundId; onPick: (id: StateSoundId) => void }) {
   const current = librarySound(value);
-  const [tab, setTab] = useState<PickTab>(current ? current.category : value === 'none' ? 'music' : 'more');
-  const [heard, setHeard] = useState<string | null>(null);
-  const options: { id: StateSoundId; name: string; desc: string }[] =
-    tab === 'more' ? SYNTH_IDS.map((id) => ({ id, name: STATE_SOUND_NAMES[id], desc: '' })) : libraryByCategory(tab).map((x) => ({ id: x.id, name: x.name, desc: x.desc }));
-  useEffect(() => () => onPreview(null), [onPreview]);
+  const [tab, setTab] = useState<LibraryCategory>(current ? current.category : 'music');
+  const prev = useSyncExternalStore(subscribeLibraryPreview, libraryPreviewState, libraryPreviewState);
+  const options = libraryByCategory(tab).map((x) => ({ id: x.id, name: x.name, desc: x.desc }));
+  useEffect(() => () => stopLibraryPreview(), []);
   return (
     <div className="mix-pick">
       <Chips label="Kind of sound" value={tab} options={TABS} onChange={setTab} />
       <div className="mix-opts" role="radiogroup" aria-label="Sound">
-        <button type="button" role="radio" aria-checked={value === 'none'} className="mix-opt" onClick={() => { onPick('none'); onPreview(null); setHeard(null); }}>
+        <button type="button" role="radio" aria-checked={value === 'none'} className="mix-opt" onClick={() => { onPick('none'); stopLibraryPreview(); }}>
           <span>Silence</span>
         </button>
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={value === o.id}
-            className={`mix-opt${heard === o.id ? ' heard' : ''}`}
-            onClick={() => {
-              const again = value === o.id && heard === o.id;
-              onPick(o.id);
-              onPreview(again ? null : o.id);
-              setHeard(again ? null : o.id);
-            }}
-          >
-            <span>{o.name}</span>
-            {o.desc ? <small>{o.desc}</small> : null}
-          </button>
-        ))}
+        {options.map((o) => {
+          const active = prev.id === o.id && prev.status !== 'idle';
+          const loading = prev.id === o.id && prev.status === 'loading';
+          return (
+            <div key={o.id} className={`mix-opt-row${value === o.id ? ' selected' : ''}${active ? ' heard' : ''}`}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={value === o.id}
+                className="mix-opt-pick"
+                onClick={() => onPick(o.id)}
+              >
+                <span>{o.name}</span>
+                {o.desc ? <small>{o.desc}</small> : null}
+              </button>
+              <button
+                type="button"
+                className={`mix-opt-play${active ? ' playing' : ''}`}
+                aria-pressed={active}
+                aria-label={active ? `Stop preview of ${o.name}` : `Preview ${o.name}`}
+                onClick={() => toggleLibraryPreview(o.id)}
+              >
+                {loading ? 'Loading…' : active ? 'Stop' : 'Play'}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -176,14 +243,22 @@ export interface SoundMixerProps {
   sessionType: SessionType | null;
   sessionName: string | null;
   holding: HoldingState;
+  /** Portal to document.body when opened from scrolling screens inside `.screen-enter` (escapes transform containing block). */
+  portal?: boolean;
 }
 
 export function SoundMixer(p: SoundMixerProps) {
-  const { settings } = useServices();
+  const { settings, profile: profileStore } = useServices();
+  const prof = useProfile();
+  const ap = useAppearance();
   const cfg = useSettings();
   const audio = mergeSettings(DEFAULT_AUDIO_SETTINGS, cfg.audio);
   const hf = mergeHeadsetFeedback(cfg.headsetFeedback);
   const setFb = (patch: HeadsetFeedbackPatch) => settings.update({ headsetFeedback: mergeHeadsetFeedback(settings.get().headsetFeedback, patch) });
+  const setStateLights = (on: boolean) => {
+    if (prof) profileStore.setAppearance(prof.userId, { stateLights: on });
+    else settings.update({ appearanceBase: { ...(settings.get().appearanceBase ?? {}), stateLights: on } });
+  };
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => { if (e.key === 'Escape') p.onClose(); };
@@ -192,31 +267,53 @@ export function SoundMixer(p: SoundMixerProps) {
   }, [p]);
 
   const { controller } = useServices();
-  // Samples play through the session's own sound, so they are heard at the level the session will use.
-  const preview = useRef((id: StateSoundId | null) => {
-    const au = controller.hasAudio() ? controller.getAudio() : null;
-    if (!au) return;
-    if (id && librarySound(id)) au.previewLibrarySound(id);
-    else au.stopLibraryPreview();
-  }).current;
+  const [audioPaused, setAudioPaused] = useState(() => controller.soundStatus().ctxState === 'suspended');
+  useEffect(() => {
+    const check = () => setAudioPaused(controller.soundStatus().ctxState === 'suspended');
+    check();
+    const id = setInterval(check, 500);
+    return () => clearInterval(id);
+  }, [controller]);
 
-  // Reinforce: what the cycle is doing now, read from the running sound (lit only while a beat really plays).
-  const [beat, setBeat] = useState<{ phase: 'idle' | 'on' | 'rest'; state: string | null; rateHz: number | null } | null>(null);
+  // Binaural & isochronic live-peak beat readout from the running audio engine.
+  const [beat, setBeat] = useState<{ phase: 'idle' | 'on' | 'rest'; state: string | null; rateHz: number | null; method: string | null; liveAlphaHz: number | null } | null>(null);
   const reinforceOn = audio.reinforce.enabled;
   useEffect(() => {
     if (!reinforceOn) return;
     const read = () => {
-      const r = controller.hasAudio() ? controller.getAudio().getReinforce?.() : null;
-      setBeat(r ? { phase: r.phase, state: r.beat && r.beat.env > 0 ? r.beat.state : null, rateHz: r.beat && r.beat.env > 0 ? r.beat.rateHz : null } : null);
+      if (!controller.hasAudio()) { setBeat(null); return; }
+      const au = controller.getAudio();
+      const r = au.getReinforce?.();
+      const rates = au.getLiveRates?.();
+      setBeat(
+        r
+          ? {
+              phase: r.phase,
+              state: r.beat && r.beat.env > 0 ? r.beat.state : null,
+              rateHz: r.beat && r.beat.env > 0 ? r.beat.rateHz : null,
+              method: r.beat && r.beat.env > 0 ? r.beat.method : null,
+              liveAlphaHz: rates?.alpha ?? null,
+            }
+          : null,
+      );
     };
     read();
     const id = setInterval(read, 500);
     return () => clearInterval(id);
   }, [reinforceOn, controller]);
-  const beatText = !beat || !reinforceOn ? '' : beat.rateHz !== null ? `${BEAT_NAMES[beat.state ?? ''] ?? ''} · ${beat.rateHz.toFixed(1)} Hz` : beat.phase === 'rest' ? 'Resting' : '';
+  const beatText = !beat || !reinforceOn
+    ? ''
+    : beat.rateHz !== null
+      ? `${BEAT_NAMES[beat.state ?? ''] ?? ''} · ${beat.rateHz.toFixed(1)} Hz ${BEAT_METHOD_NAMES[beat.method ?? ''] ?? ''}`
+      : beat.phase === 'rest'
+        ? 'Resting'
+        : beat.liveAlphaHz !== null
+          ? `Listening · peak ${beat.liveAlphaHz.toFixed(1)} Hz`
+          : '';
   // The scene's sample: half a minute from storm to open eye (the person's own tap, not a measurement).
   const [eyeSample, setEyeSample] = useState(false);
   const sampleEye = () => {
+    void controller.unlockAudio();
     const au = controller.hasAudio() ? controller.getAudio() : null;
     if (!au) return;
     au.previewEye(!eyeSample);
@@ -233,18 +330,12 @@ export function SoundMixer(p: SoundMixerProps) {
   useEffect(() => () => { if (controller.hasAudio()) controller.getAudio().previewEye(false); }, [controller]);
 
   const type = p.sessionType ?? 'free';
-  // The mode this session actually plays: the session's own, else the person's choice.
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
-  const hasScape = mode !== 'rhythm';
-  const canFlip = mode === 'mind' || mode === 'combined' || mode === 'program';
-  // Focus plays the other way round by default (rising focus fills out), so its switch reads flipped.
-  const blooms = type === 'focus' ? !hf.mindInvert : hf.mindInvert;
-  const setBlooms = (b: boolean) => setFb({ mindInvert: type === 'focus' ? !b : b });
   const muted = p.soundOn === false;
   // Master volume as 0..1 on the slider, -40..+6 dB underneath (the Settings slider's own range, top part).
   const volPos = (audio.masterDb + 40) / 46;
 
-  return (
+  const sheet = (
     <>
       <div className="mix-scrim" onClick={p.onClose} aria-hidden="true" />
       <div className="mix-sheet" role="dialog" aria-label="Sound" data-testid="sound-mixer">
@@ -254,19 +345,31 @@ export function SoundMixer(p: SoundMixerProps) {
           <button type="button" className="btn small" onClick={p.onClose}>Done</button>
         </header>
         <div className="mix-body" aria-disabled={muted}>
+          {!muted && audioPaused ? (
+            <div className="mix-unlock" role="status">
+              <span>Sound is paused by the browser.</span>
+              <button type="button" className="btn small primary" onClick={() => void controller.unlockAudio().then((ok) => ok && setAudioPaused(false))}>Tap to enable sound</button>
+            </div>
+          ) : null}
           <div className="mix-master" data-info="How loud everything is. The ceiling in Settings still caps the loudest moment.">
             <span className="sr-only">Volume</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4z" /><path d="M16 9a4 4 0 0 1 0 6" /><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
             <Level label="Volume" value={volPos} max={1} onChange={(v) => settings.updateAudio({ masterDb: Math.round(v * 46 - 40) })} />
           </div>
 
-          <Group title="State sounds" info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. With no state held there is silence. A weather journey is the exception: rough weather while the state is away, clearing as you reach it.">
-            <StateSoundList holding={p.holding} preview={preview} />
+          <Group title="State sounds" info="Tap a preset for a whole sound family, tap Play on any row to hear that sound right away, or tap a sound name to swap it. Nothing plays without a measured state.">
+            <StateSoundList holding={p.holding} />
+            <div className="mix-row toggle" data-info="Show a row of live indicator lights on screen so you can see which state just lit up when its sound plays.">
+              <span>
+                Live state lights
+                <small className="small dim" style={{ display: 'block', fontSize: '0.76rem' }}>Light up active state badges on screen</small>
+              </span>
+              <Switch label="Live state lights" on={ap.stateLights} onChange={setStateLights} />
+            </div>
           </Group>
 
           <Group title="Eye of the storm" info="An optional scene in sound, made from real recordings. You sit in the eye of a storm. With no cascade measured the storm is close around you. As your golden ratio or octave cascade locks, the storm falls back, the rain circles wide and begins to sing on your alpha note, and the sounds you chose above take their places in the circle. The circle turns only while your alpha rhythm is measured, and swells with your breath when it is measured.">
             <div className="mix-ch eye">
-              <i className="mix-led none" aria-hidden="true" />
               <span className="mix-name">Scene</span>
               <Level label="Eye of the storm level" value={audio.eye.level} max={1} disabled={!audio.eye.on} onChange={(v) => settings.updateAudio({ eye: { level: v } })} />
               <Switch label="Eye of the storm" on={audio.eye.on} onChange={(on) => settings.updateAudio({ eye: { on } })} />
@@ -287,16 +390,23 @@ export function SoundMixer(p: SoundMixerProps) {
             </div>
           </Group>
 
-          <Group title="Reinforce" info="Off unless you turn it on. Once you are holding a state in quiet (alpha, theta, beta or delta), a soft beat at your own measured rhythm joins that state's sound. The state you are training goes first. Fast rhythms are always played light, and nothing faster than 20 Hz is played, so gamma has no beat. Headphones is a binaural beat: each ear hears a slightly different pitch, so it only works on headphones. Speakers is a monaural beat, the same in both ears. Swell is a soft rise and fall of the whole sound. With Listening on set to Speakers, or the Eye of the storm scene on, the beat always plays the Speakers way. Nature sounds and weather always use the swell. The beat rests every minute, and your scores come only from the quiet stretches. Leave it off if you have epilepsy or a history of seizures.">
+          <Group title="Binaural & isochronic" info="Off unless you turn it on. Once you hold a measured rhythm (delta, theta, alpha, or beta up to 20 Hz), a soft beat at your exact live peak frequency joins that state's sound. Pure tones use a clean left-right stereo carrier split for binaural; recorded music uses gentle single-sideband shifting; nature sounds use an isochronic swell. The beat rests periodically and tags frames so your scores stay clean. Leave off if you have epilepsy or a history of seizures.">
             <div className="mix-row toggle">
-              <span data-testid="reinforce-now">Beat at your own rhythm{beatText ? <small className="mix-now"> {beatText}</small> : null}</span>
-              <Switch label="Reinforce" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />
+              <span data-testid="reinforce-now">
+                Match live brainwave peak
+                {beatText ? <small className="mix-now"> {beatText}</small> : null}
+              </span>
+              <Switch label="Binaural and isochronic beat" on={audio.reinforce.enabled} onChange={(on) => settings.updateAudio({ reinforce: { enabled: on } })} />
             </div>
             {audio.reinforce.enabled ? (
               <>
                 <div className="mix-row stack">
-                  <span>Style</span>
-                  <Chips label="Reinforce style" value={audio.reinforce.method} options={REINFORCE_STYLES} onChange={(v) => settings.updateAudio({ reinforce: { method: v } })} />
+                  <span>Beat type</span>
+                  <Chips label="Beat type" value={audio.reinforce.method} options={REINFORCE_STYLES} onChange={(v) => settings.updateAudio({ reinforce: { method: v } })} />
+                </div>
+                <div className="mix-row toggle" data-info="Smoothly retune the binaural or isochronic beat in real time as your measured peak frequency drifts.">
+                  <span>Follow live peak shifts</span>
+                  <Switch label="Follow live peak shifts" on={audio.reinforceTrackLive} onChange={(on) => settings.updateAudio({ reinforceTrackLive: on })} />
                 </div>
                 <div className="mix-row stack">
                   <span>Strength</span>
@@ -304,39 +414,6 @@ export function SoundMixer(p: SoundMixerProps) {
                 </div>
               </>
             ) : null}
-          </Group>
-
-          {hasScape ? (
-            <Group title="Training backdrop" sub={p.sessionName} info="An optional backdrop your training plays, silent unless you choose one. It moves with your target; choose what it sounds like, and whether reaching the target quiets it or makes it bloom.">
-              <Chips label="Soundscape" value={hf.soundscape} options={SOUNDSCAPE_IDS.map((id) => ({ value: id, label: SOUNDSCAPE_LABEL[id] }))} onChange={(v) => setFb({ soundscape: v })} />
-              {canFlip ? (
-                <div className="mix-row stack">
-                  <span>At target</span>
-                  <Chips label="At target" value={blooms ? 'bloom' : 'quiet'} options={[{ value: 'quiet', label: 'Goes quiet' }, { value: 'bloom', label: 'Blooms' }]} onChange={(v) => setBlooms(v === 'bloom')} />
-                </div>
-              ) : null}
-              <div className="mix-row stack">
-                <span>Reward</span>
-                <Chips label="Reward" value={hf.rewardSound} options={REWARDS} onChange={(v) => setFb({ rewardSound: v })} />
-              </div>
-              <div className="mix-row">
-                <span>Level</span>
-                <Level label="Soundscape level" value={hf.volumes.soundscape} onChange={(v) => setFb({ volumes: { soundscape: v } })} />
-              </div>
-            </Group>
-          ) : null}
-
-          <Group title="Synth tones" info="Optional synth tones that follow each of your brain rhythms, off unless you turn them on. Voice sets their sound.">
-            <div className="mix-ch tones">
-              <i className="mix-led none" aria-hidden="true" />
-              <span className="mix-name">Tones</span>
-              <Level label="Rhythm tones level" value={hf.volumes.rhythm} disabled={hasScape && !hf.mixRhythm} onChange={(v) => setFb({ volumes: { rhythm: v } })} />
-              {hasScape ? <Switch label="Rhythm tones" on={hf.mixRhythm} onChange={(on) => setFb({ mixRhythm: on })} /> : <span />}
-            </div>
-            <div className="mix-row stack">
-              <span>Voice</span>
-              <Chips label="Voice" value={audio.character} options={SOUND_CHARACTER_IDS.map((id) => ({ value: id, label: CHARACTERS[id].name }))} onChange={(v) => settings.updateAudio({ character: v })} />
-            </div>
           </Group>
 
           {mode === 'heart' || mode === 'combined' ? (
@@ -351,4 +428,5 @@ export function SoundMixer(p: SoundMixerProps) {
       </div>
     </>
   );
+  return p.portal && typeof document !== 'undefined' ? createPortal(sheet, document.body) : sheet;
 }

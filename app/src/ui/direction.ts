@@ -8,7 +8,15 @@
 import type { ComponentType } from 'react';
 import type { LiveSignal } from './state/liveSignal';
 
-export interface OrbProps { sig: LiveSignal | null; state: 'rest' | 'busy' | 'live'; onClick?: () => void }
+export interface OrbProps {
+  sig: LiveSignal | null;
+  state: 'rest' | 'busy' | 'live';
+  onClick?: () => void;
+  /** Accessible button label (no text overlaid on the logo mark). */
+  ariaLabel?: string;
+  disabled?: boolean;
+  testId?: string;
+}
 export interface HeadDiagramProps { usable: Record<string, boolean | undefined> }
 
 export interface HeroVisuals {

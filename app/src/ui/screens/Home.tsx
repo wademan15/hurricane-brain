@@ -93,10 +93,34 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
               : muse.tone === 'bad' || muse.tone === 'warn'
                 ? muse.text
                 : HOME_COPY.rest;
-  const orbTap = () => {
-    if (ready && !st.session && busy === null) train.start(again);
-    else if (st.bluetooth && !connected && !museBusy && busy === null) void run('muse', () => controller.connectMuse());
-  };
+  // Single unified primary action shared by the orb (when shown) and the CTA button (when live data replaces the orb).
+  const primaryAction = st.session
+    ? {
+        btnText: 'Return to the session',
+        disabled: false,
+        testId: 'home-return-session',
+        onClick: () => navigate('session'),
+      }
+    : connected
+      ? {
+          btnText: `Train ${TRAIN_STATE_BY_KEY[again].name}`,
+          disabled: !ready || busy !== null,
+          testId: 'home-train-again',
+          onClick: () => train.start(again),
+        }
+      : st.rememberedMuse && !museBusy
+        ? {
+            btnText: `Reconnect ${st.rememberedMuse}`,
+            disabled: !st.bluetooth || busy !== null,
+            testId: 'home-connect-orb',
+            onClick: () => void run('muse', () => controller.connectMuse({ remembered: true })),
+          }
+        : {
+            btnText: museBusy ? 'Connecting' : 'Connect headset',
+            disabled: !st.bluetooth || museBusy || busy !== null,
+            testId: 'home-connect-orb',
+            onClick: () => void run('muse', () => controller.connectMuse()),
+          };
   // With data flowing and more than Calm chosen, the measurements take the orb's place, under the start button.
   const showData = !!sig && ap.readouts !== 'minimal';
   const hour = new Date().getHours();
@@ -111,35 +135,49 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
         </span>
         {!st.session ? <InterruptedSessions onChange={() => { sessions.reload(); }} /> : null}
         {showData ? null : (
-          <div data-info="Your live orb. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment. When nothing is measured it rests.">
-            <Orb sig={sig} state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'} onClick={orbTap} />
+          <div data-info="Your live orb. Tap to connect your headset or start training. Each arc of the ring is one sensor on the headset and lights when it touches skin. The gold point glows with golden ratio alignment, the violet halo with octave alignment.">
+            <Orb
+              sig={sig}
+              state={sig ? 'live' : museBusy || waiting ? 'busy' : 'rest'}
+              onClick={primaryAction.onClick}
+              ariaLabel={primaryAction.btnText}
+              disabled={primaryAction.disabled}
+              testId={primaryAction.testId}
+            />
           </div>
         )}
         <h1 tabIndex={-1} className="grad-text">{ready ? 'Ready when you are' : connected ? 'Almost there' : 'Be here'}</h1>
         <p className="status" role="status">{status}</p>
-        <div className="cta">
-          {st.session ? (
-            <Button variant="primary" size="big" block onClick={() => navigate('session')}>Return to the session</Button>
-          ) : connected ? (
-            <Button variant="primary" size="big" block disabled={!ready || busy !== null} onClick={() => train.start(again)} data-testid="home-train-again">
-              <span aria-hidden="true">▶ </span>Train {TRAIN_STATE_BY_KEY[again].name}
+        {showData ? (
+          <div className="cta">
+            <Button
+              variant="primary"
+              size="big"
+              block
+              disabled={primaryAction.disabled}
+              onClick={primaryAction.onClick}
+              data-testid={primaryAction.testId}
+            >
+              {connected && !st.session ? <span aria-hidden="true">▶ </span> : null}
+              {primaryAction.btnText}
             </Button>
-          ) : st.rememberedMuse && !museBusy ? (
-            <Button variant="primary" size="big" block disabled={!st.bluetooth || busy !== null} onClick={() => run('muse', () => controller.connectMuse({ remembered: true }))}>
-              Reconnect {st.rememberedMuse}
-            </Button>
-          ) : (
-            <Button variant="primary" size="big" block disabled={!st.bluetooth || museBusy || busy !== null} onClick={() => run('muse', () => controller.connectMuse())}>
-              {museBusy ? 'Connecting' : 'Connect headset'}
-            </Button>
-          )}
-        </div>
+          </div>
+        ) : null}
         <div className="device-pills">
-          <span className={`pill ${muse.tone}`} data-info={`${muse.text}. ${WIRED_NOTE}`}>
-            <i className="led" aria-hidden="true" />
-            {st.muse.name ?? 'Headset'}
-            {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
-          </span>
+          {st.muse.state !== 'none' && st.muse.state !== 'idle' ? (
+            <button
+              type="button"
+              className={`pill pill-btn ${muse.tone}`}
+              onClick={() => navigate('lab')}
+              data-testid="home-headset-pill"
+              data-info={`${muse.text}. Tap to check headband fit, inspect raw signal, tune in, or record calibration data. ${WIRED_NOTE}`}
+            >
+              <i className="led" aria-hidden="true" />
+              {st.muse.name ?? 'Headset'}
+              {st.muse.battery !== null ? ` · ${Math.round(st.muse.battery)}%` : ''}
+              <span className="pill-chev" aria-hidden="true">›</span>
+            </button>
+          ) : null}
           {!settings.chestStrap && (st.strap.state === 'none' || st.strap.state === 'idle') ? null : st.strap.state === 'none' || st.strap.state === 'idle' ? (
             <Button size="small" variant="ghost" disabled={!st.bluetooth || strapBusy || busy !== null} onClick={() => run('strap', () => controller.connectStrap())} data-info="A Polar H10 chest strap adds exact heart rate and heart rate variability. Optional.">
               + Connect chest strap
@@ -212,7 +250,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
       </div>
 
       <div className="section-title"><h2>Train</h2><a href="#/train" className="small">Everything</a></div>
-      <TrainTiles compact onStart={train.start} busy={train.waiting} />
+      <TrainTiles compact groups={['wave', 'align']} onStart={train.start} busy={train.waiting} />
       {train.waiting ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
       {train.error ? <Note tone="bad">{train.error}</Note> : null}
 

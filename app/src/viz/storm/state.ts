@@ -50,7 +50,7 @@ export function publishStorm(s: StormNow | null): void {
 export interface StormPicture {
   running: 'model' | 'fallback';
   /** Why the fallback is showing; empty while the model runs. */
-  reason: '' | 'no WebGL 2' | 'no graphics chip (software drawing)' | 'too slow to keep up';
+  reason: '' | 'no WebGL 2' | 'no float colour buffer' | 'no graphics chip (software drawing)' | 'too slow to keep up';
   /** The graphics chip as the browser names it, or '' when it does not say. */
   chip: string;
   kept: number | null;
@@ -75,4 +75,30 @@ export function subscribeStormPicture(cb: () => void): () => void {
 export function publishStormPicture(p: StormPicture | null): void {
   picture = p;
   for (const cb of picSubs) cb();
+}
+
+/** "Run the storm model anyway": the person asked for the model even where it was judged too slow. Kept on the device. */
+const FORCE_KEY = 'cohereah.vortex.force';
+const forceSubs = new Set<() => void>();
+export function stormForced(): boolean {
+  try {
+    return localStorage.getItem(FORCE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+export function subscribeStormForced(cb: () => void): () => void {
+  forceSubs.add(cb);
+  return () => {
+    forceSubs.delete(cb);
+  };
+}
+export function setStormForced(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(FORCE_KEY, '1');
+    else localStorage.removeItem(FORCE_KEY);
+  } catch {
+    // Storage is blocked: nothing to remember.
+  }
+  for (const cb of forceSubs) cb();
 }

@@ -14,7 +14,7 @@ export interface TrainState {
   how: string;
   /** Tile tint (theme accent mix). */
   tint: string;
-  group: 'wave' | 'align';
+  group: 'wave' | 'align' | 'bridge';
 }
 
 export const TRAIN_STATES: readonly TrainState[] = [
@@ -26,6 +26,10 @@ export const TRAIN_STATES: readonly TrainState[] = [
   { key: 'octave', name: 'Octave', feel: 'Rhythms in step', how: 'Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.', tint: '#6aa7d9', group: 'align' },
   { key: 'phi', name: 'Golden ratio', feel: 'Rhythms in golden steps', how: 'Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase.', tint: '#d4af37', group: 'align' },
   { key: 'both', name: 'Harmony', feel: 'Golden and octave at once', how: 'Eyes closed, very still. Let everything settle; both kinds of alignment form together.', tint: '#e2c56b', group: 'align' },
+  { key: 'flow', name: 'In the flow', feel: 'Quiet forehead, bright back brain', how: 'Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.', tint: '#4cb8a8', group: 'bridge' },
+  { key: 'link', name: 'Brain-heart link', feel: 'Slow brain waves in step with heart', how: 'Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.', tint: '#e06b65', group: 'bridge' },
+  { key: 'sync', name: 'Hemisphere sync', feel: 'Left and right ears in step', how: 'Listen evenly to both ears at once, balanced in the middle of the head.', tint: '#7b8ce8', group: 'bridge' },
+  { key: 'blood', name: 'Blood flow', feel: 'Rising prefrontal oxygenation', how: 'Hold steady, unhurried concentration on one mental task while keeping face and jaw still. Uses Muse S Athena optics.', tint: '#d9825b', group: 'bridge' },
 ];
 
 export const TRAIN_STATE_BY_KEY: Record<SoundStateKey, TrainState> = Object.fromEntries(TRAIN_STATES.map((s) => [s.key, s])) as Record<SoundStateKey, TrainState>;
@@ -45,6 +49,10 @@ export const TRAINING_FALLBACK_SOUNDS: Record<SoundStateKey, StateSoundId> = {
   octave: 'music-strings',
   phi: 'music-vibraphone',
   both: 'music-piano-grand',
+  flow: 'music-flute',
+  link: 'music-french-horn',
+  sync: 'chime-singing-bowl',
+  blood: 'music-clarinet',
 };
 
 /** Session lengths offered on the Train screen, minutes (null = until you stop). */
