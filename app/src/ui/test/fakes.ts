@@ -114,6 +114,7 @@ export function fakeAudio() {
     stop: vi.fn(async () => { calls.stop++; }),
     handleFrame: vi.fn(() => { calls.frames++; }),
     setSettings: vi.fn((p: unknown) => { calls.settings.push(p); }),
+    getPacer: vi.fn(() => null),
     getSettings: vi.fn(() => ({ pitchTauS: 0.15, ceilingDb: -6 })),
     setBaseline: vi.fn((b: unknown) => { calls.baseline.push(b); }),
     playAnchor: vi.fn((p: unknown) => { calls.anchors.push(p); }),
