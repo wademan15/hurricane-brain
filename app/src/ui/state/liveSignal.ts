@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { BandName, Cascade, HarmonyState, HarmonyTriplet, Measured, Reason, SlowFrame } from '../../engine/frames';
+import { MIN_CASCADE_PEAKS } from '../stateStatus';
 import { useServices } from './app';
 import { FIT_GAP_S } from './fit';
 
@@ -89,8 +90,7 @@ function bandsOf(f: SlowFrame): LiveSignal['bands'] {
 
 const clamp01 = (v: number | null | undefined): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : Math.max(0, Math.min(1, v)));
 
-/** Fewest member peaks for a chain to count as a cascade on screen (two steps). */
-export const MIN_CASCADE_PEAKS = 3;
+export { MIN_CASCADE_PEAKS };
 
 /**
  * A chain as the screen may show it: only member peaks that are confirmed in this same frame. It

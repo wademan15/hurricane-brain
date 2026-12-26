@@ -315,7 +315,7 @@ export function Sentic({ navigate }: { navigate: (to: string) => void }) {
   const sessions = sentic.sessions.length;
   return (
     <div>
-      <PageHeader title="Sentic" sub="Every feeling has a shape in time. Express it by touch, and hear it answered." />
+      <PageHeader title="Feelings" sub="Every feeling has a shape in time. Express it by touch, and hear it answered." />
       <Card>
         <h2>{CYCLE_SETS[setId].name}</h2>
         <p>{feelings.map((f) => FEELINGS[f].name).join(' · ')}</p>

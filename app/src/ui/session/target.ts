@@ -20,6 +20,7 @@ import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../a
 import { LIBRARY_PARAMS } from '../../audio/library/catalog';
 import { BIO_STATE_KEYS, type BioStateKey, type SoundStateKey } from '../../audio/settings';
 import { alignedStatus, bothStatus } from '../stateStatus';
+import { bloodApproach, flowApproach, linkApproach, slowApproach, syncApproach, type Approach } from './approach';
 
 /** Provisional numbers (rule 9; mirrored in spec section 14). */
 export const TARGET_PARAMS = {
@@ -32,7 +33,7 @@ export const TARGET_PARAMS = {
 } as const;
 
 const COMPOSITE: Record<string, readonly string[]> = { temporal: ['TP9', 'TP10', 'temporal'], frontal: ['AF7', 'AF8', 'Fpz', 'frontal'] };
-const siteOk = (want: string, got: string) => want === got || (COMPOSITE[want] ?? []).includes(got);
+export const siteOk = (want: string, got: string) => want === got || (COMPOSITE[want] ?? []).includes(got);
 
 type Band = 'delta' | 'theta' | 'alpha' | 'beta' | 'gamma';
 const BANDS: readonly string[] = ['delta', 'theta', 'alpha', 'beta', 'gamma'];
@@ -76,6 +77,8 @@ export class TargetTracker {
   measuredS = 0;
   /** Strength at the last frame (null when not measured). */
   strength: number | null = null;
+  /** How close, and what is missing, at the last frame (approach.ts). */
+  approach: Approach | null = null;
 
   readonly target: SoundStateKey;
   private readonly startT: number;
@@ -104,19 +107,24 @@ export class TargetTracker {
   push(f: SlowFrame): void {
     if (isBioTarget(this.target)) return;
     this.step(f.t, targetStrength(f, this.target));
+    this.approach = slowApproach(f, this.target);
   }
 
   pushCascade(c: CascadeFrame): void {
-    if (this.target === 'flow') this.step(c.t, flowStrength(c));
-    else if (this.target === 'sync') this.step(c.t, syncStrength(c));
+    if (this.target === 'flow') { this.step(c.t, flowStrength(c)); this.approach = flowApproach(c); }
+    else if (this.target === 'sync') { this.step(c.t, syncStrength(c)); this.approach = syncApproach(c); }
   }
 
   pushLink(l: LinkFrame): void {
-    if (this.target === 'link') this.step(l.t, linkStrength(l));
+    if (this.target !== 'link') return;
+    this.step(l.t, linkStrength(l));
+    this.approach = linkApproach(l);
   }
 
   pushHeart(h: HeartFrame): void {
-    if (this.target === 'blood') this.step(h.t, bloodStrength(h));
+    if (this.target !== 'blood') return;
+    this.step(h.t, bloodStrength(h));
+    this.approach = bloodApproach(h);
   }
 
   get holding(): boolean {

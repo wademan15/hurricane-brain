@@ -9,6 +9,7 @@ import { useController, useProfile, useProfileInfo, useSettings } from '../state
 import { bpmOf, getPattern, hasHold } from '../../heart-training';
 import { heartTrainingSettings } from '../../storage';
 import type { AgeGroup } from '../../storage';
+import { programNeeds, useConnectThen } from '../state/connectThen';
 import { useStarter } from '../state/start';
 
 const GROUPS: { title: string; blurb: string; families: Program['family'][] }[] = [
@@ -195,11 +196,8 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
   const recommended = program.strategies.recommended.map((sid) => getStrategy(sid)).filter((s) => !!s);
   const cautions = [...new Set(recommended.flatMap((s) => s?.cautions ?? []))];
 
-  const needHeadset = program.requires.eeg && !(st.muse.state === 'streaming');
-  const headsetPulse = !!st.streams?.ppg && st.muse.state === 'streaming';
-  const needStrap = program.requires.heart === 'required' && st.strap.state !== 'streaming' && !headsetPulse;
-  const notReady = st.link?.kind !== 'live' || st.engine !== 'ready';
-  const blocker = locked ?? (notReady ? 'Connect a device on the Home screen first.' : needHeadset ? 'This program needs the headset.' : needStrap ? 'This program needs a heart signal: a headset with a pulse sensor, or the chest strap.' : st.session ? 'A session is already running.' : null);
+  const needs = programNeeds(program, st);
+  const blocker = locked ?? (needs.connect ? null : needs.why);
 
   const start = async () => {
     setBusy(true);
@@ -222,6 +220,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       setBusy(false);
     }
   };
+  const link = useConnectThen(() => void start());
 
   return (
     <div>
@@ -309,8 +308,9 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
       </Card>
 
       {error ? <Note tone="bad">{error}</Note> : null}
-      {blocker ? <p className="dim" role="status">{blocker}</p> : null}
-      <Button variant="primary" size="big" block disabled={!!blocker || busy} onClick={start}>
+      {link.error ? <Note tone="bad">{link.error}</Note> : null}
+      {blocker ? <p className="dim" role="status">{blocker}</p> : link.waiting ? <p className="dim" role="status">Connecting your headset. The program starts as soon as the signal is ready.</p> : needs.connect ? <p className="dim">{needs.why}</p> : null}
+      <Button variant="primary" size="big" block disabled={!!blocker || busy || link.waiting} onClick={() => (needs.connect ? link.start() : void start())}>
         {busy ? 'Starting' : step ? step.label : 'Start this program'}
       </Button>
     </div>

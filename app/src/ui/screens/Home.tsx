@@ -74,7 +74,7 @@ export function Home({ navigate }: { navigate: (to: string) => void }) {
   const weekGoal = Math.max(1, ps.weeklyMinutes);
   const weekFrac = Math.min(1, week.minutes / weekGoal);
   const connected = st.muse.state === 'streaming' || st.strap.state === 'streaming';
-  const status = !st.bluetooth
+  const status = !st.bluetooth && !connected && !museBusy && st.link?.kind !== 'replay'
     ? HOME_COPY.noBluetooth
     : st.link?.kind === 'replay'
       ? HOME_COPY.replay

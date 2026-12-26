@@ -9,6 +9,9 @@ import type { AlignedState, SlowFrame } from '../engine/frames';
 import type { Live } from './components/LiveReadout';
 import { CHILD_LINES } from './copy';
 
+/** Fewest member peaks for a chain to count as a cascade on screen (two steps). */
+export const MIN_CASCADE_PEAKS = 3;
+
 export type StateStatus = 'holding' | 'fading' | 'not';
 
 export function alignedStatus(s: AlignedState): StateStatus {

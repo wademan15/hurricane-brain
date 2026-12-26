@@ -174,7 +174,7 @@ export function Coupling({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="coupling">
       <PageHeader
-        title="Coupling"
+        title="Heart and brain together"
         sub={r.t === null ? 'Heart and brain as one cascade.' : r.activeCount ? `${r.activeCount} coupling${r.activeCount > 1 ? 's' : ''} holding now.` : 'Listening for heart and brain to lock.'}
       />
       <section className={`coupling-hero ${r.activeCount ? 'on' : ''}`}>

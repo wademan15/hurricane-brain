@@ -13,6 +13,32 @@ export function Card({ children, className = '', tight }: { children: ReactNode;
   return <section className={`card ${tight ? 'tight' : ''} ${className}`}>{children}</section>;
 }
 
+/** A card that opens on a tap: its title and one line of what is inside stay on screen. */
+export function FoldCard({ title, sub, badge, defaultOpen, info, children }: {
+  title: string;
+  sub?: string;
+  badge?: string;
+  defaultOpen?: boolean;
+  info?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="settings-fold-card">
+      <details className="settings-fold" open={defaultOpen}>
+        <summary data-info={info}>
+          <span className="settings-fold-text">
+            <strong>{title}</strong>
+            {sub ? <small className="dim">{sub}</small> : null}
+          </span>
+          {badge ? <span className="settings-fold-badge">{badge}</span> : null}
+          <span className="settings-fold-chev" aria-hidden="true">›</span>
+        </summary>
+        <div className="settings-fold-body">{children}</div>
+      </details>
+    </Card>
+  );
+}
+
 export function Badge({ children, tone = 'default', title }: { children: ReactNode; tone?: 'default' | 'ok' | 'warn' | 'bad' | 'accent'; title?: string }) {
   return (
     <span className={`badge ${tone === 'default' ? '' : tone}`} title={title}>
