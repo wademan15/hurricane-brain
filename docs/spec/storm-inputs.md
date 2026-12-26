@@ -35,9 +35,15 @@ Not emergent, stated plainly:
   disturbance. Without fuel this swirl stays a weak swirl.
 - **Cloud is a picture of the model's rain and moist air, not part of the physics.** Rain makes cloud
   tracers that the model's own winds carry; warm moist surface air makes thin low cloud. Low cloud rides the
-  lower layer's wind. High cloud is kilometres deep and reaches into both layers, so it rides the average of
-  the two, and it thins where the upper air spreads apart. Cloud amounts are limited so heavy rain does not
+  lower layer's wind. High cloud is kilometres deep and reaches into both layers, so it rides mostly the
+  upper wind (0.7 to 0.3), and it thins where the upper air spreads apart. Cloud amounts are limited so heavy rain does not
   pile up without end. They feed nothing back. How long cloud lasts and how much rain makes it are chosen numbers.
+- **Spiral arms and showers.** The model's own rain falls in rings (the eyewall, sometimes a second wall); at 6 km
+  a cell it does not resolve separate rain bands. What it does make is long spiral arms of warmer, moister
+  surface air. Showers too small for the grid are assumed to rise where that air is over 0.3 K above its
+  surroundings (30 to 50 km around): they add low cloud, a third as much high cloud, and stand out of the shield.
+  Fair-weather cloud gathers along the arms and clears between them. The arms are the model's; that showers follow
+  them, and how much cloud each makes, is a chosen rule. They feed nothing back.
 - **Light on the cloud is worked out, the heights are inferred.** The model has no cloud-top height. High cloud
   is placed near 10 to 16 km, higher where cover is thick and rain is hard; low cloud at 1 to 7 km. The sun's direction
   is fixed. From those heights come the shading, the shadows (into the eye too) and the darker gaps. How white
