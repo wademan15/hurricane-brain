@@ -1,6 +1,6 @@
 // GENERATED FILE. DO NOT EDIT.
 // Copied from docs/design/vortex-lab/storm/ by `pnpm sync-storm` (app/scripts/sync-storm.mjs).
-// Source sha256 (first 16 hex digits): 251ae20df6e21bbb
+// Source sha256 (first 16 hex digits): b9e7279947975e25
 // Change the model in the lab files and run the script again.
 /* eslint-disable */
 const mods = {};
@@ -559,11 +559,11 @@ void main(){
 vec4 soft(sampler2D T, vec2 p){ vec2 e = 0.5 / vec2(textureSize(T, 0)); return 0.25 * (textureLod(T, p + e, 0.0) + textureLod(T, p - e, 0.0) + textureLod(T, p + vec2(e.x, -e.y), 0.0) + textureLod(T, p + vec2(-e.x, e.y), 0.0)); }
 `;
   const FS_CLOUD = HEAD + SOFT + `
-uniform sampler2D Cl, D0, D1, W0, W1, W2; uniform float dtT, tauLo, tauHi, kLo, kHi, kB, cMax, dWarm, tauWarm, r0, r1;
+uniform sampler2D Cl, D0, D1, W0, W1, W2, G; uniform float ph0, rFull, clK, dtT, tauLo, tauHi, kLo, kHi, kB, cMax, cMaxHi, kS, dWarm, tauWarm, r0, r1;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
 void main(){
   vec2 uv = gl_FragCoord.xy / vec2(textureSize(Cl, 0));
-  vec4 mv = texture(W0, uv) * dtT / (float(n) * dx), a = soft(W1, uv); vec2 b = soft(W2, uv).rg;
+  vec4 mv = texture(W0, uv) * dtT / (float(n) * dx), a = soft(W1, uv); vec3 b = soft(W2, uv).rgb;
   vec2 lo = mv.xy, hi = mv.zw;
   float cl = texture(Cl, uv - lo).r, ch = texture(Cl, uv - hi).g, rain = a.g, moist = max(0.0, b.r);
   // The open edge: cloud carried out of the storm's surroundings fades over a few hours.
@@ -572,8 +572,20 @@ void main(){
   // The warm core: where the lower layer is pressed thin the column is warm and dry, and cloud evaporates
   // (fast in the centre of a strong storm, hardly at all in a weak one or far out).
   float warm = max(0.0, -b.g) / dWarm, ev = exp(-dtT / tauWarm * warm * warm * warm * warm);
-  float thin = exp(-0.22 * dtT * max(0.0, a.b) * 1e-4);
-  o0 = vec4(edge * (cl * exp(-dtT / tauLo) * ev + dtT * (kLo * rain + kB * moist) * max(0.0, 1.0 - cl / cMax)), edge * (ch * exp(-dtT / tauHi) * ev * thin + dtT * kHi * rain * max(0.0, 1.0 - ch / cMax)), 0.0, 1.0);
+  // Weak rain is not a sheet: it falls from separate cloud clusters some tens of km wide that cover part of the sea,
+  // more of it the harder it rains. The model gives how much rain; a fixed pattern carried by its wind gives where
+  // the clusters stand, and each lasts as long as the pattern does. Heavy rain, as in an eyewall, covers everything.
+  float w0 = 1.0 - abs(2.0 * ph0 - 1.0), full = 1.0 - exp(-rain / rFull);
+  #define CL(D, c) textureLod(G, (clK * (uv - lo + texture(D, uv - lo).xy) + c) / 2.0, 4.0).rg
+  vec2 c2 = mix(CL(D1, 0.37), CL(D0, 0.0), w0);
+  float spot = 0.65 * c2.g + 0.35 * c2.r, q = mix(0.52, -0.25, full);
+  rain *= mix(smoothstep(q - 0.10, q + 0.12, spot) / max(0.3, full), 1.0, full);
+  // Showers smaller than a cell of the model: they rise where the surface air is warmer and moister than around
+  // it, so they line up along the arms the model winds. Fair-weather cloud gathers there too, and clears between.
+  float arm = clamp(b.b / 1.2, -1.0, 1.0), shower = moist > 0.0 ? smoothstep(0.25, 1.0, arm) * min(1.0, moist / 4.0) * smoothstep(8.0, 17.0, a.r) : 0.0;
+  float fair = kB * moist * max(0.0, 0.35 + 1.1 * arm);
+  float thin = exp(-0.5 * dtT * max(0.0, a.b) * 1e-4);
+  o0 = vec4(edge * (cl * exp(-dtT / tauLo) * ev + dtT * (kLo * rain + fair + kS * shower) * max(0.0, 1.0 - cl / cMax)), edge * (ch * exp(-dtT / tauHi) * ev * thin + dtT * (kHi * rain + 0.35 * kS * shower) * max(0.0, 1.0 - ch / cMaxHi)), 0.0, 1.0);
   o1 = r0 > 0.5 ? vec4(0.0) : vec4(texture(D0, uv - lo).xy - lo, texture(D0, uv - hi).zw - hi);
   o2 = r1 > 0.5 ? vec4(0.0) : vec4(texture(D1, uv - lo).xy - lo, texture(D1, uv - hi).zw - hi);
 }`;
@@ -584,14 +596,17 @@ void main(){
   // W1 = (surface wind speed, rain, how fast the upper air spreads apart in 1e-4 / s, 0); W2 = (surface heat, lower layer depth, from rest).
   const FS_WIND = HEAD + `
 uniform sampler2D T0, T1, T2; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1; layout(location = 2) out vec4 o2;
-const float ALOFT = 0.5;
+const float ALOFT = 0.7;
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy), e = cl(p + ivec2(1, 0)), u = cl(p + ivec2(0, 1));
   vec4 a = texelFetch(T0, p, 0), b = texelFetch(T1, p, 0), c = texelFetch(T2, p, 0);
   vec2 lo = 0.5 * vec2(a.b + texelFetch(T0, e, 0).b, a.a + texelFetch(T0, u, 0).a), hi = 0.5 * vec2(b.r + texelFetch(T1, e, 0).r, b.g + texelFetch(T1, u, 0).g) + shear;
   o0 = vec4(lo, mix(lo, hi, ALOFT));
   o1 = vec4(length(a.rg), max(0.0, c.g), 1e4 * ALOFT * (texelFetch(T1, e, 0).r - b.r + texelFetch(T1, u, 0).g - b.g) / dx, 1.0);
-  o2 = vec4(c.r, b.b, 0.0, 1.0);
+  // How much warmer and moister the surface air is here than around it: the model winds it into long spiral arms.
+  float ring = 0.0;
+  for (int k = 0; k < 16; k++) { float g = 0.3926991 * float(k); ring += texelFetch(T2, cl(p + ivec2(round((k % 2 == 0 ? 6.0 : 10.0) * vec2(cos(g), sin(g))))), 0).r; }
+  o2 = vec4(c.r, b.b, c.r - ring / 16.0, 1.0);
 }`;
 
   // The fixed grain patterns, worked out once; both repeat after GRAIN_SPAN units.
@@ -625,7 +640,7 @@ uniform vec2 res, off; uniform float view, radius;
 vec2 uvAt(vec2 px){ return 0.5 + (px - 0.5 * res - off) / (2.0 * radius) * view; }
 `;
   const FS_TOPS = VIEW + SOFT + `
-uniform sampler2D Cl, D0, D1, W0, W1, G; uniform float ph0, since; uniform vec3 lod; out vec4 o;
+uniform sampler2D Cl, D0, D1, W0, W1, W2, G; uniform float ph0, since; uniform vec3 lod; out vec4 o;
 #define GR(p, l) textureLod(G, (p) / ${GRAIN_SPAN}.0, l).rg
 // Cloud with cover c where the grain is g: broken when thin, closed when thick, soft at its edges.
 float body(float c, float g){ float t = 0.8 * (1.0 - c) * (1.0 - c); return mix(smoothstep(0.0, 0.75, (g - t) / (1.0 - t)), 1.0, c * c) * c; }
@@ -636,15 +651,17 @@ void main(){
   vec2 ul = uv - mv.xy, uh = uv - mv.zw, m = soft(W1, uv).rg;
   float w0 = 1.0 - abs(2.0 * ph0 - 1.0), w1 = 1.0 - w0, nrm = inversesqrt(w0 * w0 + w1 * w1);
   #define TWO(k, U, A, B, c, l) (0.5 + (w0 * (GR(k * (U + A) + c, l) - 0.5) + w1 * (GR(k * (U + B) + c + 0.37, l) - 0.5)) * nrm)
-  vec2 gl = clamp(TWO(4.2, ul, a.xy, b.xy, 0.0, lod.y), 0.0, 1.0), gh = clamp(TWO(1.0, uh, a.zw, b.zw, 0.61, lod.x), 0.0, 1.0);
+  vec2 gl = clamp(TWO(7.0, ul, a.xy, b.xy, 0.0, lod.y), 0.0, 1.0), gh = clamp(TWO(1.0, uh, a.zw, b.zw, 0.61, lod.x), 0.0, 1.0);
   float low = textureLod(Cl, ul, 0.0).r, high = textureLod(Cl, uh, 0.0).g;
   // How hard it is raining here: heaped tops where air is rising, smooth ice where it only spreads.
-  float up = 1.0 - exp(-m.y / 0.06);
-  float cL = 1.0 - exp(-1.1 * low), cH = 1.0 - exp(-1.9 * high);
-  float dL = body(cL, gl.r), ice = mix(gh.g, gh.r, 0.55 * up), tr = 0.72 * (1.0 - cH);
+  // Along the model's warm, moist arms showers reach up into the shield and stand out of it; between them it sinks.
+  float arm = clamp(soft(W2, uv).b / 1.2, -1.0, 1.0), up = max(1.0 - exp(-m.y / 0.06), 0.8 * max(0.0, arm));
+  float cL = 1.0 - exp(-1.1 * low), cH = 1.0 - exp(-1.15 * high);
+  // Low cloud comes in clumps as well as in single heads.
+  float clump = TWO(1.9, ul, a.xy, b.xy, 0.23, lod.z).g, dL = body(cL * smoothstep(0.15, 0.85, clump + 0.35 * cL), gl.r), ice = mix(gh.g, gh.r, 0.55 * up), tr = 0.72 * (1.0 - cH);
   float dH = cH * mix(smoothstep(0.0, 0.5, (ice - tr) / (1.0 - tr)), 1.0, cH * cH * cH * cH);
   float tH = 34.0 * dH * dH * dH + 5.0 * dH * (0.35 + 1.1 * gh.g), tL = 22.0 * dL * dL + 5.0 * dL;
-  float hH = 0.60 + 0.26 * cH + 0.16 * up * (gh.r - 0.4) + 0.05 * (gh.g - 0.5), hL = 0.06 + cL * (0.08 + 0.42 * gl.r * gl.r);
+  float hH = 0.60 + 0.26 * cH + 0.16 * up * (gh.r - 0.4) + 0.05 * (gh.g - 0.5) + 0.075 * arm, hL = 0.06 + cL * (0.10 + 0.13 * gl.r);
   float aH = 1.0 - exp(-0.7 * tH), aL = 1.0 - exp(-0.7 * tL);
   o = vec4(tH, tL, mix(hL * aL, hH, aH), (1.0 - exp(-m.x * m.x / 40.0)) * smoothstep(0.35, 0.95, gl.g));
 }`;
@@ -747,10 +764,10 @@ void main(){
 
     // The cloud pass's own constants.
     gl.useProgram(pCloud);
-    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 100000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 7e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
+    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 50000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.1e-3, cMaxHi: P.cMaxHi || 5, rFull: P.rFull || 1.2, clK: P.clK || 3, kS: P.kS || 2e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
     for (const k in cloudC) gl.uniform1f(locs.get(pCloud)[k], cloudC[k]);
     // The grain's two records are cleared in turn, each once per GRAIN_PASSES cloud passes, half a period apart.
-    const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 5400) / (2 * CLOUD_EVERY * P.dt)));
+    const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 32400) / (2 * CLOUD_EVERY * P.dt)));
 
     /** The cloud tops of the last picture, made to the canvas's size. */
     let tops = null;
@@ -801,8 +818,9 @@ void main(){
       if (++count % CLOUD_EVERY === 0) {
         cpass++;
         wind();
-        bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(6, W.t[2]);
+        bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(6, W.t[2]); bind(5, grain.t[0]);
         gl.useProgram(pCloud);
+        gl.uniform1f(locs.get(pCloud).ph0, (cpass % GRAIN_PASSES) / GRAIN_PASSES);
         gl.uniform1f(locs.get(pCloud).r0, cpass % GRAIN_PASSES === 0 ? 1 : 0); gl.uniform1f(locs.get(pCloud).r1, (cpass + GRAIN_PASSES / 2) % GRAIN_PASSES === 0 ? 1 : 0);
         run(pCloud, cl2);
         const x = cl; cl = cl2; cl2 = x;
@@ -822,7 +840,7 @@ void main(){
       if (!tops || tops.w !== w || tops.h !== h) {
         if (tops) { gl.deleteTexture(tops.t); gl.deleteFramebuffer(tops.f); }
         const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x);
-        gl.texStorage2D(gl.TEXTURE_2D, 6, gl.RGBA16F, w, h);
+        gl.texStorage2D(gl.TEXTURE_2D, Math.min(6, Math.floor(Math.log2(Math.max(w, h))) + 1), gl.RGBA16F, w, h);
         for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         const f = target([x], 0); tops = { t: x, f: f.f, w, h };
       }
@@ -831,8 +849,8 @@ void main(){
       gl.uniform1f(l.since, part * CLOUD_EVERY * P.dt / (n * P.dx));
       // Grain texels per screen pixel, as a mip level, for the two scales the patterns are used at.
       const lod = (k) => Math.max(0, Math.log2(k * GRAIN_PX / GRAIN_SPAN * view / (2 * radius)));
-      gl.uniform3f(l.lod, lod(1), lod(2.4), 0);
-      bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(5, grain.t[0]);
+      gl.uniform3f(l.lod, lod(1), lod(7), lod(1.9));
+      bind3(0, cl.t); bind(3, W.t[0]); bind(4, W.t[1]); bind(6, W.t[2]); bind(5, grain.t[0]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, tops.f); gl.viewport(0, 0, w, h); gl.drawArrays(gl.TRIANGLES, 0, 3);
       bind(0, tops.t); gl.generateMipmap(gl.TEXTURE_2D);
       l = see(pDraw);
