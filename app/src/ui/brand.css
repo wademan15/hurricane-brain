@@ -419,7 +419,7 @@ details > summary:hover { color: var(--accent); }
 .band { display: grid; justify-items: center; gap: 4px; }
 .band-bar { width: 100%; max-width: 46px; height: 64px; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 1px var(--glass-edge); position: relative; overflow: hidden; }
 .band-bar i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg, var(--band), color-mix(in srgb, var(--band) 35%, transparent)); transition: height var(--t-data) var(--ease); }
-.band-delta { --band: var(--octave); } .band-theta { --band: var(--both); } .band-alpha { --band: var(--gold); } .band-beta { --band: var(--accent); } .band-gamma { --band: var(--ok); }
+.band-delta { --band: var(--sig-delta); } .band-theta { --band: var(--sig-theta); } .band-alpha { --band: var(--sig-alpha); } .band-beta { --band: var(--sig-beta); } .band-gamma { --band: var(--sig-gamma); }
 .band-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
 .band-l { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--dim); }
 .align-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -461,7 +461,7 @@ details > summary:hover { color: var(--accent); }
 .bands-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; padding: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .bands-key li { display: flex; align-items: center; gap: 5px; }
 .bands-key i { width: 10px; height: 2px; background: var(--band); border-radius: 1px; }
-.band-theta { --band: var(--both); }
+
 .deck-heart { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
 .heart-cell { display: grid; justify-items: center; gap: 2px; padding: 6px 0; }
 .heart-v { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 300; }
@@ -496,7 +496,7 @@ details > summary:hover { color: var(--accent); }
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 .deck-spec-plot { height: 260px; }
@@ -785,11 +785,11 @@ details > summary:hover { color: var(--accent); }
 .mix-ch { display: grid; grid-template-columns: 24px 7.5em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; font-size: 0.94rem; --ch: var(--text); }
 .mix-ch.eye { grid-template-columns: 6.5em minmax(0, 1fr) auto; }
 .mix-ch.phi { --ch: var(--gold); --ch-accent: var(--gold); } .mix-ch.oct { --ch: var(--octave); --ch-accent: var(--octave); } .mix-ch.both { --ch: var(--both); --ch-accent: var(--both); }
-.mix-ch.alpha { --ch: var(--accent); --ch-accent: var(--accent); } .mix-ch.theta, .mix-ch.delta, .mix-ch.beta, .mix-ch.gamma, .mix-ch.flow, .mix-ch.sync { --ch: var(--accent); --ch-accent: var(--accent); }
-.mix-ch.link { --ch: var(--bad); --ch-accent: var(--bad); } .mix-ch.blood { --ch: var(--gold); --ch-accent: var(--gold); }
 .mix-preset-h { margin: 6px 0 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
 .mix-preset-note { margin: 2px 0 8px; font-size: 0.8rem; color: var(--dim); }
 .mix-reason { margin: 0 0 6px; font-size: 0.78rem; color: var(--dim); }
+.mix-ch.delta { --ch: var(--sig-delta); --ch-accent: var(--sig-delta); } .mix-ch.theta { --ch: var(--sig-theta); --ch-accent: var(--sig-theta); } .mix-ch.alpha { --ch: var(--sig-alpha); --ch-accent: var(--sig-alpha); } .mix-ch.beta { --ch: var(--sig-beta); --ch-accent: var(--sig-beta); } .mix-ch.gamma { --ch: var(--sig-gamma); --ch-accent: var(--sig-gamma); }
+.mix-ch.flow { --ch: var(--sig-flow); --ch-accent: var(--sig-flow); } .mix-ch.link { --ch: var(--sig-link); --ch-accent: var(--sig-link); } .mix-ch.sync { --ch: var(--sig-sync); --ch-accent: var(--sig-sync); } .mix-ch.blood { --ch: var(--sig-blood); --ch-accent: var(--sig-blood); }
 .mix-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .mix-preset-btn { font: inherit; font-size: 0.8rem; font-weight: 500; min-height: 34px; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--glass-edge); background: var(--glass-2); color: var(--dim); cursor: pointer; transition: background 180ms ease, color 180ms ease, border-color 180ms ease; }
 .mix-preset-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-edge)); }
@@ -1064,7 +1064,7 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
   --hb-storm-cloud-light: var(--text);
   --hb-storm-octave-ring: var(--octave);
   --hb-storm-eye-wall: var(--gold);
-  --hb-storm-pulse: var(--bad);
+  --hb-storm-pulse: var(--sig-heart);
   --hb-storm-combined: var(--both);
 }
 /* In light themes, render the dashboard storm inside a deep-water portal so both StormView and fallback stay vivid. */
@@ -1092,8 +1092,15 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 .state-light.phi { --sl: var(--gold); }
 .state-light.oct { --sl: var(--octave); }
 .state-light.both { --sl: var(--both); }
-.state-light.link { --sl: var(--bad); }
-.state-light.blood { --sl: var(--gold); }
+.state-light.link { --sl: var(--sig-link); }
+.state-light.delta { --sl: var(--sig-delta); }
+.state-light.theta { --sl: var(--sig-theta); }
+.state-light.alpha { --sl: var(--sig-alpha); }
+.state-light.beta { --sl: var(--sig-beta); }
+.state-light.gamma { --sl: var(--sig-gamma); }
+.state-light.flow { --sl: var(--sig-flow); }
+.state-light.sync { --sl: var(--sig-sync); }
+.state-light.blood { --sl: var(--sig-blood); }
 .state-light.on { color: var(--text); border-color: color-mix(in srgb, var(--sl) 65%, var(--glass-edge)); background: color-mix(in srgb, var(--sl) 16%, var(--surface)); box-shadow: 0 0 14px -6px color-mix(in srgb, var(--sl) 75%, transparent); }
 .state-light.on i { background: var(--sl); box-shadow: 0 0 8px 1px color-mix(in srgb, var(--sl) 80%, transparent); }
 .state-light .sl-beat { font-family: var(--font-num); font-size: 0.7rem; color: var(--sl); padding-left: 4px; border-left: 1px solid color-mix(in srgb, var(--sl) 35%, transparent); }
