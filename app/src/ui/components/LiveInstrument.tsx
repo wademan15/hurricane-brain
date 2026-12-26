@@ -197,7 +197,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : soundStat.loading ? 'Loading sound…'
       : soundStat.playing.length > 0 ? null
       : p.target && !p.target.holding
-        ? (p.target.measured ? `Waiting for steady ${p.target.name.toLowerCase()} at ear sensors` : 'Waiting for clean signal at ear sensors')
+        ? (p.target.measured ? `Waiting for ${p.target.name.toLowerCase()}` : 'Waiting for a clean signal')
         : null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;

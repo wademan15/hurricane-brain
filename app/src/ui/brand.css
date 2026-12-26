@@ -787,6 +787,9 @@ details > summary:hover { color: var(--accent); }
 .mix-ch.phi { --ch: var(--gold); --ch-accent: var(--gold); } .mix-ch.oct { --ch: var(--octave); --ch-accent: var(--octave); } .mix-ch.both { --ch: var(--both); --ch-accent: var(--both); }
 .mix-ch.alpha { --ch: var(--accent); --ch-accent: var(--accent); } .mix-ch.theta, .mix-ch.delta, .mix-ch.beta, .mix-ch.gamma, .mix-ch.flow, .mix-ch.sync { --ch: var(--accent); --ch-accent: var(--accent); }
 .mix-ch.link { --ch: var(--bad); --ch-accent: var(--bad); } .mix-ch.blood { --ch: var(--gold); --ch-accent: var(--gold); }
+.mix-preset-h { margin: 6px 0 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.mix-preset-note { margin: 2px 0 8px; font-size: 0.8rem; color: var(--dim); }
+.mix-reason { margin: 0 0 6px; font-size: 0.78rem; color: var(--dim); }
 .mix-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .mix-preset-btn { font: inherit; font-size: 0.8rem; font-weight: 500; min-height: 34px; padding: 0 12px; border-radius: var(--radius-pill); border: 1px solid var(--glass-edge); background: var(--glass-2); color: var(--dim); cursor: pointer; transition: background 180ms ease, color 180ms ease, border-color 180ms ease; }
 .mix-preset-btn:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-edge)); }

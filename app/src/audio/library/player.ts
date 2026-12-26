@@ -206,6 +206,11 @@ export class LibraryPlayer {
     if (rootHz !== null && rootHz > 20) this.rootHz = rootHz;
     this.master.gain.setTargetAtTime(Math.max(0, gain) * P.level, now, 0.2);
     this.driveEye(states, live, now);
+    // Harmony thins the rest: how far its own voice has risen (0..1, from the last tick) sets how
+    // far the other voices step back, at the same pace, so the two are heard as one change.
+    const summit = this.slots.find((x) => x.key === 'both');
+    const summitUp = summit && summit.voice !== null && summit.setting.level > 0 ? Math.min(1, summit.level / summit.setting.level) : 0;
+    const thin = 1 - (1 - P.harmonyThin) * summitUp;
     for (const slot of this.slots) {
       const key = slot.key as SoundStateKey;
       const set = slot.setting;
@@ -216,7 +221,7 @@ export class LibraryPlayer {
       if (librarySound(set.sound)?.category === 'journey') {
         // A journey sounds for as long as the session is measuring: rough weather is the state being away.
         this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.min(1, v / P.journeyFullAt));
-      } else this.drive(slot, set.sound, v, set.level, now);
+      } else this.drive(slot, set.sound, v, key === 'both' ? set.level : set.level * thin, now);
     }
     if (this.preview.id !== 'none') {
       const on = now < this.previewUntil;

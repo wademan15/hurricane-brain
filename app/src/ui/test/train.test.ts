@@ -12,6 +12,8 @@ import { OFFERED_BAND_PROGRAMS, DELTA_DEEP_REST, GAMMA_CLARITY } from '../../tra
 
 const alphaOn = (t: number) => slowFrame(t, { bands: { alpha: 4, theta: 1, beta: 0 }, alphaTrack: { freq: 10, height: 8 } });
 const alphaNoPeak = (t: number) => slowFrame(t, { bands: { alpha: 4, theta: 1, beta: 0 } });
+// Within two of the fixture's standard errors (0.3 dB) of the background: not confirmed.
+const alphaFlat = (t: number) => slowFrame(t, { bands: { alpha: 0.5, theta: 0, beta: 0 } });
 
 describe('training: one entry per state', () => {
   it('has all twelve states, one per state sound', () => {
@@ -39,14 +41,22 @@ describe('target hold, measured or null', () => {
   it('no frame is null', () => {
     expect(targetStrength(null, 'alpha')).toBeNull();
   });
-  it('band power without a confirmed peak does not count (rule 2)', () => {
-    expect(targetStrength(alphaNoPeak(1), 'alpha')).toBe(0);
-    expect(targetStrength(alphaOn(1), 'alpha')).toBeGreaterThan(0.12);
+  it('a band counts only when confirmed against the background: by a peak, or by clearing it by two standard errors (rule 2)', () => {
+    expect(targetStrength(alphaFlat(1), 'alpha')).toBe(0);
+    expect(targetStrength(alphaOn(1), 'alpha')).toBeCloseTo(4 / 6, 9);
+    // No peak, but 4 dB above background with a 0.3 dB standard error: counted at the conservative margin.
+    expect(targetStrength(alphaNoPeak(1), 'alpha')).toBeCloseTo((4 - 2 * 0.3) / 6, 9);
+    // Delta and gamma never open on band power alone (eyes and muscle on a Muse).
+    const broad = slowFrame(1, { bands: { delta: 5, gamma: 5, beta: 5, theta: 5 } });
+    expect(targetStrength(broad, 'delta')).toBe(0);
+    expect(targetStrength(broad, 'gamma')).toBe(0);
+    expect(targetStrength(broad, 'beta')).toBeGreaterThan(0.12);
+    expect(targetStrength(broad, 'theta')).toBeGreaterThan(0.12);
   });
   it('sums held time from frame times, deterministically', () => {
     const run = () => {
       const tr = new TargetTracker('alpha', 0);
-      for (let t = 0; t <= 10; t++) tr.push(t < 6 ? alphaOn(t) : alphaNoPeak(t));
+      for (let t = 0; t <= 10; t++) tr.push(t < 6 ? alphaOn(t) : alphaFlat(t));
       return tr.summary();
     };
     const a = run();

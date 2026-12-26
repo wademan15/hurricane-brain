@@ -200,11 +200,10 @@ export class AudioEngine {
     const kick = () => {
       const ctx = this.ctx;
       if (!ctx) return;
-      if (ctx.state === 'running') {
-        this.unwatchUnlock();
-        return;
-      }
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      // Stay armed for the whole session: a screen lock, a call or a tab switch can suspend a
+      // context that was running, and the next touch or return should bring the sound back.
+      if (ctx.state === 'running' || ctx.state === 'closed') return;
+      void ctx.resume().catch(() => {});
     };
     const onVis = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') kick();
@@ -231,10 +230,8 @@ export class AudioEngine {
   start(opts: { fadeS?: number } = {}): Promise<void> {
     this.reset();
     if (this.node) {
-      if (this.ctx?.state === 'suspended') {
-        void this.ctx.resume().catch(() => {});
-        this.watchUnlock();
-      }
+      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+      this.watchUnlock();
       this.post({ type: 'sessionStart', fadeS: opts.fadeS });
       return Promise.resolve();
     }
@@ -247,8 +244,8 @@ export class AudioEngine {
         // Never hang indefinitely if started outside a user gesture (e.g. #/ready auto-start on mobile Chrome):
         // race resume() briefly so worklet + library still wire up, and watchUnlock() wakes it on the next tap.
         await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
-        if (ctx.state === 'suspended') this.watchUnlock();
       }
+      this.watchUnlock();
       await ctx.audioWorklet.addModule(workletUrl);
       const processorOptions: WorkletOptions = { settings: stripReadonly(this.settings), statusEveryS: 0.1 };
       const node = new AudioWorkletNode(ctx, PROCESSOR_NAME, {
