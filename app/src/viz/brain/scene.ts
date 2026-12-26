@@ -145,7 +145,8 @@ export const brainScene: SceneFactory = (gl, colours) => {
   return {
     draw(s, cam, w, h) {
       const proj = lens(w, h, 0.62, 0.5, 20);
-      const wide = w >= h ? 4.0 : 3.95;
+      // A wide, short picture comes closer, so the brain still fills its height.
+      const wide = w > 2.2 * h ? 3.3 : 4.0;
       // Seen from behind and above, so that left is left.
       const world = mul(moved(0, -0.08, -wide / cam.zoom), mul(rotation(0, 0.60 + cam.lift), rotation(1, Math.PI + 0.42 + cam.yaw)));
       const swell = 1 + VIZ_LIVE.BREATH_SWING * s.breath;
@@ -163,7 +164,7 @@ export const brainScene: SceneFactory = (gl, colours) => {
       gl.uniformMatrix4fv(prog.u('proj'), false, proj);
       const live = s.bands.map((b) => 0.7 + 0.3 * b.swell);
       gl.uniform4fv(prog.u('glow'), s.bands.flatMap((b, i) => b.glow.map((x) => x * live[i]!)));
-      gl.uniform4fv(prog.u('field'), s.bands.flatMap((b) => b.field));
+      gl.uniform4fv(prog.u('field'), s.bands.flatMap((b) => b.wave));
       gl.uniform3fv(prog.u('wave'), s.bands.flatMap((b, i) => [SPREAD[i]!, WAVELENGTH[i]!, b.phase]));
       gl.uniform4f(prog.u('body'), s.heart, s.link, s.blood, s.beat * s.heart);
       gl.uniform1f(prog.u('still'), still);
@@ -184,7 +185,7 @@ export const brainScene: SceneFactory = (gl, colours) => {
           for (let j = 0; j < LINES_PER_SENSOR; j++) {
             const n = at + k * LINES_PER_SENSOR + j;
             lightOf[n] = b.field[k]! * live[i]!;
-            lines.style(n, { colour: colours[LIVE_BANDS[i]!], light: 1.15 * lightOf[n]!, width: 0.024 - 0.003 * i, swells: 0.75 * still, depth: 1 + i * 0.75, phase: b.phase });
+            lines.style(n, { colour: colours[LIVE_BANDS[i]!], light: 1.15 * lightOf[n]!, width: 0.024 - 0.003 * i, swells: b.wave[k]! > 0.004 ? 0.75 * still : 0, depth: 1 + i * 0.75, phase: b.phase });
           }
         }
       });

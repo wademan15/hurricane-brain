@@ -413,7 +413,7 @@ export const VIZ_STORM = {
 export const VIZ_LIVE = {
   /** dB above background that counts as full strength, the same range the state sounds use. */
   RANGE_DB: 6,
-  /** A band with power above background but no confirmed peak: its share of the light. It never moves. */
+  /** A band with power above background that the sounds' gate does not let through: its share of the light. */
   UNCONFIRMED_SHARE: 0.3,
   /** Waves are drawn this many times slower than measured, so that a 40 Hz rhythm passes a point under 3 times a second. */
   SLOWED: 16,

@@ -39,8 +39,14 @@ export const spiralScene: SceneFactory = (gl, colours) => {
   return {
     draw(s, cam, w, h) {
       const proj = lens(w, h, 0.62, 0.5, 20);
-      const world = mul(moved(0, 0.04, -(w >= h ? 4.1 : 3.9) / cam.zoom), mul(rotation(0, 0.36 + cam.lift), rotation(1, 0.5 + cam.yaw)));
-      const view = mul(world, scaling(1 + VIZ_LIVE.BREATH_SWING * s.breath));
+      const world = mul(moved(0, w > 2.2 * h ? 0 : 0.1, -4.5 / cam.zoom), mul(rotation(0, 0.36 + cam.lift), rotation(1, (w > 2.2 * h ? -0.35 : 0.5) + cam.yaw)));
+      let view = mul(world, scaling(1 + VIZ_LIVE.BREATH_SWING * s.breath));
+      if (w > 2.2 * h) {
+        // A wide, short picture: the stair lies along it, slow at the left, drawn out to fill the width.
+        const long = scaling(1);
+        long[5] = Math.min(3, (0.62 * w) / h);
+        view = mul(view, mul(rotation(2, -Math.PI / 2), long));
+      }
       const hold = Math.max(s.phi, s.octave, s.both), still = 1 - VIZ_LIVE.STILL_SHARE * hold;
       gl.viewport(0, 0, w, h);
       gl.clearColor(0.010, 0.015, 0.027, 1);

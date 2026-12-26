@@ -10,7 +10,7 @@ Presentation numbers are in `VIZ_LIVE` (`app/src/viz/params.ts`).
 | Signal | Brain | Spiral | Water | Aurora |
 | --- | --- | --- | --- | --- |
 | Band power at each sensor | Light on the cortex under it | Whole spectrum as the stair's width | Tint at the pool's edge | Curtain brightness, left ear to right ear |
-| Confirmed rhythm | Waves on the cortex, field lines | Bright ring with waves | Ripples from each sensor | Moving folds |
+| Confirmed rhythm | Waves on the cortex; field lines for any band through the gate | Bright ring with waves | Ripples from each sensor | Moving folds |
 | Golden chain | Gold spiral | Gold star | Gold spiral | Gold arches |
 | Octave chain | Violet rings | Violet column | Violet rings | Violet arches |
 | Heart, brain-heart link | Coral light from below | Coral rings at the foot | Coral ring a beat | Coral light on the sea |
@@ -32,6 +32,8 @@ comparison. The numbers beside chance are in the readouts at Full data and on th
   45 Hz passes a point under 3 times a second. All four sensors start a wave together: the phase
   between sensors is not measured here, so where waves meet is geometry, not brain connectivity. The
   lengths of the waves are chosen: slow is long, fast is short.
-- **Unconfirmed power** (above background, no confirmed peak) glows at 30% and never moves.
+- **One gate with the sound** (`audio/band-gate.ts`), read at each sensor. A band that passes on power alone, without a
+  confirmed peak, is fully lit and has its field, but no waves: it has no measured frequency. Power the gate does not
+  let through glows at 30%.
 - **The brain's form** is made from formulas. It is a likeness, not a scan of the person.
 - **Aurora:** the width, folds and rays of a curtain are a drawing. Brightness, place, height and speed are measured.

@@ -72,6 +72,10 @@ await Promise.all((views.length ? views : ['brain', 'spiral', 'water', 'aurora']
   await phone.evaluate(() => window.__live.run('body'));
   await sleep(6000);
   await shot(phone, `${v}-phone`);
+  const short = await open(`?view=${v}`, { width: 1074, height: 178 });
+  await short.evaluate(() => window.__live.run('body'));
+  await sleep(5000);
+  await shot(short, `${v}-short`);
   const none = await open(`?view=${v}&nogl=1`);
   check(`${v} (d) no WebGL: the fallback`, (await none.locator('#fallback').count()) === 1);
 }));
