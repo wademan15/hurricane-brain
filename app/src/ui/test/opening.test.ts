@@ -20,6 +20,10 @@ describe('the opening line of a session with its own goal', () => {
   it('an older reference does not count while a new one is being taken', () => {
     expect(at({ goal: 0.4, inputs: { heartRelative: -2 } }).settled).toBe(false);
   });
+  it('focus is live as soon as its own reference is, even inside the calibration minute', () => {
+    expect(at({ type: 'focus' }).line).toBe('Learning your starting point. Sound can start within 43 s');
+    expect(at({ type: 'focus', goal: 0.3 })).toMatchObject({ settled: true, line: 'Above your start' });
+  });
   it('promises no sound when the session goal is set to Silence', () => {
     expect(at({ voiced: false }).line).toBe('Learning your resting heart');
   });

@@ -12,7 +12,7 @@
  * event it has emitted and drops repeats.
  */
 import type { AudioSettingsPatch, BreathCustomTiming, BreathPatternId, FeedbackMode, SoundscapeId } from '../../audio/settings';
-import { SOUNDSCAPE_IDS } from '../../audio/settings';
+import { SLEEP_MIX, SOUNDSCAPE_IDS } from '../../audio/settings';
 import { breathTiming, type BreathTiming } from '../../audio/breath-pacer';
 import type { FeedbackEvent, FeedbackEventKind, FeedbackInputs, SleepFeedback } from '../../audio/feedback-types';
 import type { Frame, HeartFrame, Measured } from '../../engine/frames';
@@ -223,7 +223,11 @@ export function modeAudioPatch(sessionType: SessionType, mode: ModeSpec | null, 
     case 'focus': return { feedback: { mode: 'mind', mindInvert: !userInvert } };
     case 'timer': return { feedback: { outputMode: 'tracking_only' } };
     // Sleep: the soundscape follows the movement sensor (calm while lying still), and fades with sleep.
-    case 'sleep': return { feedback: { mode: 'body' } };
+    // Its layers sit at a night's level (SLEEP_MIX).
+    case 'sleep': {
+      const { calmLevel, ...mix } = SLEEP_MIX;
+      return { feedback: { mode: 'body', calmLevel, mix } };
+    }
     default: return {};
   }
 }
