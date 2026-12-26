@@ -135,7 +135,7 @@ Every audible change traces to a frame field with a declared smoothing. Nothing 
 | Tone present or absent | `SlowFrame.tracks[id].state === 'confirmed'`, `FastFrame.tracks[i].locked`, `freq` and `height_db` not null, `FastFrame.artifact` false, frames fresh | on or off | raised-cosine fade `toneFadeS` 1.5 s (min 1 s). Fades at the last measured pitch; when fully faded the slot and its pitch are forgotten, and a returning tone starts at its new measured pitch |
 | Warmth of the bed | `SlowFrame.spectra[site=bedSite].bands.alpha.above_bg_db.v` minus baseline mean | `(x - baseline) / warmthRangeDb` (6 dB), clamped 0..1; lowers the bed's cutoff from 1,500 to 380 Hz and raises its level | one-pole `warmthTauS` 2 s |
 | Steadiness of the bed ("how long it has held") | the same field | adds a warm low body as the value holds | one-pole `steadyTauS` 8 s |
-| Bed present or absent | that field not null AND a `SlowFrame.tracks[k]` with `band === 'alpha'`, `state` `confirmed` or `fading`, followed at `bedSite` (or one of its channels: temporal = TP9, TP10), slow frame fresh. A measurable band power alone is not a rhythm: with no confirmed peak anywhere the output is exact silence | on or off | raised-cosine fade `bedFadeS` 2 s |
+| Bed present or absent | the band gate, `band-gate.ts`: alpha at `bedSite` is confirmed against the background either by a tracked peak (`confirmed` or `fading`) or by `above_bg_db.v` clearing zero by `BAND_GATE_PARAMS.seK` (2) of its own standard errors. With no usable spectrum at `bedSite` the gate reads site `all`. Theta and beta use the same gate; delta and gamma need a peak. Background-only input stays exact silence | on or off | raised-cosine fade `bedFadeS` 2 s |
 | Thinning of the bed | `FastFrame.artifact` | level x `thinLevel` 0.35 | raised-cosine fade `thinFadeS` 1 s |
 | Golden ratio bloom | `SlowFrame.states.phi.active`, `SlowFrame.cascades.phi.excess_a.v` (or `excess_b.v` when `bloomChance` is `'b'`), `SlowFrame.cascades.phi.tracks` | each member's own tone gains its soft sub-octave and a doubling, dry and phase-locked, level = excess x the tone's bloom presence x `blooms.phi.level` (muted by `blooms.phi.on: false`). Bloom presence is the tone's gate x loudness followed slowly (`bloomFollowTauS`), so a flicker of lock or loudness never reaches the state sound | amount: one-pole `bloomTauS` 3 s rising, `bloomReleaseTauS` 2 s thinning; presence: one-pole `bloomFollowTauS` 1.5 s. Each follower lands exactly (below a quarter of full scale it moves linearly at 1/(4 tau) per s), never faster than 1/tau of full scale per second. Mute and level ramp over `gainTauS` |
 | Octave bloom (sounds different) | `SlowFrame.states.octave.active`, `cascades.octave.excess_a.v` (or `excess_b.v`), `cascades.octave.tracks` | each member's tone gains hollow upper octaves (2x, 4x), dry; `blooms.octave` mute and level | same as above |
@@ -662,3 +662,32 @@ guidance.
   `onPacer()` as in "Breath guide patterns"; keep `EngineApi.setPacer` in step with the cycle rate.
 - Signal architect: the feedback settings above (`activityTauS`, `layerFadeS`, fades) are declared
   smoothing and belong in the spec section 14 table and the session record.
+
+## The band gate (2026-12-26)
+
+Every brain-rhythm state (sound, state lights, hold clock) passes `band-gate.ts`. A band is
+confirmed against the fitted background by a tracked peak, or, for theta, alpha and beta, by band
+power more than `seK` standard errors above the background. The second path exists because a real
+dry-electrode rhythm wanders and bursts and often cannot hold a narrow peak track; with the peak
+gate alone a real session could stay silent. Study (`e2e/gate-study.test.ts`, synthetic signals
+through the wasm engine, 150 s each, share of slow frames with the state on):
+
+| Signal | Peak gate only | Band gate |
+| --- | --- | --- |
+| Background noise, three seeds | 0 | 0 |
+| Noise with blinks, drift, mains or muscle | 0 | 0 to 0.01 |
+| Wandering, bursty alpha 1.5 uV | 0.12 | 0.68 |
+| Wandering, bursty alpha 4 uV | 0.90 | 1.00 |
+| The same with one ear sensor off | 0.65 | 0.89 |
+| The same with both ear sensors off | 0 | 0.97 |
+
+These are synthetic signals, not a recording from a head. The numbers `seK`, the bands that may
+rise and the fallback site are provisional (spec section 14) until real sessions are replayed.
+
+## Presets (2026-12-26)
+
+`presets.ts` has two choices that combine: what to listen for (Settle, Everything, The sea, The
+air, The order) and the sound world (Orchestra, Weather, Pure tones, Bells). Each world carries a
+written reason per state, tied to what the storm shows for it (`docs/design/one-work-of-art.md`).
+Harmony has a voice in every world, and while it sounds every other voice falls to
+`LIBRARY_PARAMS.harmonyThin` of its level.

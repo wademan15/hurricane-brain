@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { createPortal } from 'react-dom';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { libraryPreviewState, stopLibraryPreview, subscribeLibraryPreview, toggleLibraryPreview } from '../../audio/library/preview';
-import { activeSoundPack, SOUND_PACK_PRESETS, soundPackPatch } from '../../audio/presets';
+import { activeListen, activeSoundPack, LISTEN_PRESETS, listenPatch, SOUND_PACK_PRESETS, soundPackPatch, soundReason } from '../../audio/presets';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type SoundStateKey, type StateSoundId } from '../../audio/settings';
 import type { ReinforceSettings } from '../../audio/library/beat-cycle';
 import type { SessionType } from '../../mind';
@@ -75,31 +75,39 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
   }, [controller]);
 
   const currentPack = activeSoundPack(audio.stateSounds);
+  const currentListen = activeListen(audio.stateSounds);
+  const presetNote = [LISTEN_PRESETS.find((l) => l.id === currentListen)?.desc, currentPack && currentPack !== 'silence' ? SOUND_PACK_PRESETS.find((x) => x.id === currentPack)?.desc : null].filter(Boolean).join(' ');
 
   return (
     <>
       {!only ? (
-        <div className="mix-presets" role="group" aria-label="Sound presets" data-testid="sound-presets">
-          {SOUND_PACK_PRESETS.map((pack) => {
-            const active = currentPack === pack.id;
-            return (
-              <button
-                key={pack.id}
-                type="button"
-                className={`mix-preset-btn${active ? ' active' : ''}`}
-                aria-pressed={active}
-                title={pack.desc}
-                data-testid={`sound-preset-${pack.id}`}
-                onClick={() => {
-                  stopLibraryPreview();
-                  settings.updateAudio(soundPackPatch(pack.id));
-                }}
-              >
-                {pack.label}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <p className="mix-preset-h">Listen for</p>
+          <div className="mix-presets" role="group" aria-label="What to listen for" data-testid="listen-presets">
+            {LISTEN_PRESETS.map((l) => {
+              const active = currentListen === l.id;
+              return (
+                <button key={l.id} type="button" className={`mix-preset-btn${active ? ' active' : ''}`} aria-pressed={active} title={l.desc} data-testid={`listen-preset-${l.id}`}
+                  onClick={() => { stopLibraryPreview(); settings.updateAudio(listenPatch(l.id, audio.stateSounds)); }}>
+                  {l.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mix-preset-h">Sound world</p>
+          <div className="mix-presets" role="group" aria-label="Sound presets" data-testid="sound-presets">
+            {SOUND_PACK_PRESETS.map((pack) => {
+              const active = currentPack === pack.id;
+              return (
+                <button key={pack.id} type="button" className={`mix-preset-btn${active ? ' active' : ''}`} aria-pressed={active} title={pack.desc} data-testid={`sound-preset-${pack.id}`}
+                  onClick={() => { stopLibraryPreview(); settings.updateAudio(soundPackPatch(pack.id, audio.stateSounds)); }}>
+                  {pack.label}
+                </button>
+              );
+            })}
+          </div>
+          {presetNote ? <p className="mix-preset-note" data-testid="preset-note">{presetNote}</p> : null}
+        </>
       ) : null}
       {ORDER.map((k) => STATES.find((c) => c.k === k)!).filter((c) => !only || c.k === only).map((c) => {
         const set = audio.stateSounds[c.k];
@@ -132,6 +140,7 @@ export function StateSoundList({ holding = null, only }: { holding?: HoldingStat
               </button>
             </div>
             {cfg.audio?.stateSounds?.[c.k]?.sound === undefined && set.sound === 'none' ? <span className="small dim mix-train-note">Training {c.label} plays {STATE_SOUND_NAMES[TRAINING_FALLBACK_SOUNDS[c.k]]}</span> : null}
+            {isOpen && soundReason(c.k, set.sound) ? <p className="mix-reason">{soundReason(c.k, set.sound)}</p> : null}
             {isOpen ? <SoundPicker value={set.sound} onPick={(id) => settings.updateAudio({ stateSounds: { [c.k]: { sound: id } } })} /> : null}
           </div>
         );

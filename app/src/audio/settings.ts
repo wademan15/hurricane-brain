@@ -98,7 +98,7 @@ const BUILTIN_STATE_SOUND_NAMES: Record<BuiltinStateSoundId, string> = {
 };
 export const STATE_SOUND_NAMES: Record<string, string> = { ...Object.fromEntries(LIBRARY.map((x) => [x.id, x.name])), ...BUILTIN_STATE_SOUND_NAMES };
 /** The sound each state plays until the person chooses another: real instruments, and silence for "both" (its two cascades already sound). */
-export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'none', delta: 'none', beta: 'none', gamma: 'none', flow: 'none', link: 'none', sync: 'none', blood: 'none' };
+export const DEFAULT_STATE_SOUNDS: Record<SoundStateKey, StateSoundId> = { alpha: 'music-piano-upright', theta: 'music-harp-concert', phi: 'music-vibraphone', octave: 'music-strings', both: 'music-piano-grand', delta: 'none', beta: 'none', gamma: 'none', flow: 'none', link: 'none', sync: 'none', blood: 'none' };
 export interface StateSoundSetting {
   sound: StateSoundId;
   /** 0..1 of the sound's design level. */

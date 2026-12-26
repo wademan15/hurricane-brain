@@ -785,6 +785,9 @@ details > summary:hover { color: var(--accent); }
 .mix-ch { display: grid; grid-template-columns: 24px 7.5em minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; font-size: 0.94rem; --ch: var(--text); }
 .mix-ch.eye { grid-template-columns: 6.5em minmax(0, 1fr) auto; }
 .mix-ch.phi { --ch: var(--gold); --ch-accent: var(--gold); } .mix-ch.oct { --ch: var(--octave); --ch-accent: var(--octave); } .mix-ch.both { --ch: var(--both); --ch-accent: var(--both); }
+.mix-preset-h { margin: 6px 0 4px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+.mix-preset-note { margin: 2px 0 8px; font-size: 0.8rem; color: var(--dim); }
+.mix-reason { margin: 0 0 6px; font-size: 0.78rem; color: var(--dim); }
 .mix-ch.delta { --ch: var(--sig-delta); --ch-accent: var(--sig-delta); } .mix-ch.theta { --ch: var(--sig-theta); --ch-accent: var(--sig-theta); } .mix-ch.alpha { --ch: var(--sig-alpha); --ch-accent: var(--sig-alpha); } .mix-ch.beta { --ch: var(--sig-beta); --ch-accent: var(--sig-beta); } .mix-ch.gamma { --ch: var(--sig-gamma); --ch-accent: var(--sig-gamma); }
 .mix-ch.flow { --ch: var(--sig-flow); --ch-accent: var(--sig-flow); } .mix-ch.link { --ch: var(--sig-link); --ch-accent: var(--sig-link); } .mix-ch.sync { --ch: var(--sig-sync); --ch-accent: var(--sig-sync); } .mix-ch.blood { --ch: var(--sig-blood); --ch-accent: var(--sig-blood); }
 .mix-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }

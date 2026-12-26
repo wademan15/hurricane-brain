@@ -1113,6 +1113,15 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | Gamma | no beat: its rhythm is above `reinforce_max_rate_hz`, in the roughness range | 16.1 | decision |
 | Golden ratio and octave beats | built, switched off (`DEFAULT_REINFORCE_PARAMS.cascades`) until 16.5 passes on a real headset. The beat takes the rate of the cascade's strongest member at or under 20 Hz | 16.1 | decision |
 
+### Band gate (app, `app/src/audio/band-gate.ts`)
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `seK` | 2 | Standard errors by which a band's power above background must clear zero to count without a tracked peak |
+| `riseBands` | theta, alpha, beta | Bands that may be confirmed by band power alone. Delta and gamma need a peak (eyes and muscle on a Muse) |
+| `fallbackSite` | all | Site read when the bound site has no usable spectrum |
+| `harmonyThin` | 0.55 | Share of its level every other state voice falls to while Harmony sounds (`LIBRARY_PARAMS`) |
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.
