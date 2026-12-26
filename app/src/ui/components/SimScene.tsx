@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { SIM_SCENES, type SimScene } from '../../device/sim/simMuse';
 import { useServices } from '../state/app';
 
-const SHORT: Record<SimScene, string> = { realistic: 'Real', alpha: 'Alpha', golden: 'Golden', harmony: 'Harmony', octave: 'Octave', tour: 'Tour' };
+const SHORT: Record<SimScene, string> = { realistic: 'Real', alpha: 'Alpha', golden: 'Golden', harmony: 'Harmony', octave: 'Octave', delta: 'Delta', gamma: 'Gamma', tour: 'Tour' };
 
 export function SimScenePicker({ compact = false }: { compact?: boolean }) {
   const { controller } = useServices();
@@ -12,7 +12,7 @@ export function SimScenePicker({ compact = false }: { compact?: boolean }) {
   const model = controller.simModel;
   if (scene === null) return null;
   return (
-    <div className={`sim-scene${compact ? ' compact' : ''}`} role="radiogroup" aria-label="Simulator scene" data-info="The simulator plays a made-up brain through the real engine. Realistic is an ordinary resting person; Alpha is one rhythm alone; Golden and Octave plant a partner at that ratio; Tour passes through every state over five minutes.">
+    <div className={`sim-scene${compact ? ' compact' : ''}`} role="radiogroup" aria-label="Simulator scene" data-info="The simulator plays a made-up brain through the real engine. Realistic is an ordinary resting person; Alpha is one rhythm alone; Golden and Octave plant partners at that ratio, Harmony plants both; Delta and Gamma plant one slow or fast rhythm; Tour passes through every state over five minutes.">
       {compact ? null : <span className="sim-label">Simulator</span>}
       {SIM_SCENES.map((s) => (
         <button key={s.id} type="button" role="radio" aria-checked={scene === s.id} title={s.label} onClick={() => controller.setSimScene(s.id)}>

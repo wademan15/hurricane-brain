@@ -14,7 +14,7 @@
  */
 import { EegScope } from '../state/scope';
 import { activeRoomNotchLines, RoomNotchBank } from '../../space/scanner';
-import { createSimMuse, type SimModel, type SimMuse, type SimScene } from '../../device/sim/simMuse';
+import { createSimMuse, SCENE_FOR, type SimModel, type SimMuse, type SimScene } from '../../device/sim/simMuse';
 import type { AudioEngine, AudioSoundStatus } from '../../audio';
 import { sanitizeAnchor, type AnchorSynthParams } from '../../audio/anchors.ts';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../../audio/settings.ts';
@@ -568,9 +568,12 @@ export class SessionController {
     return this.sim?.model ?? null;
   }
   setSimScene(scene: SimScene): void {
+    this.scenePicked = true;
     this.sim?.setScene(scene);
     this.set({});
   }
+  /** True once the person has picked a scene: from then on training never changes it for them. */
+  private scenePicked = false;
   /** Switch the running simulator between Classic Muse 2 and Muse S Athena 16-channel fNIRS. */
   async setSimModel(model: SimModel): Promise<void> {
     if (this.active) throw new Error('Stop the session before switching simulator hardware.');
@@ -592,6 +595,7 @@ export class SessionController {
     const clock = link.clock as SessionClock;
     if (opts.simulate) {
       this.sim?.stop();
+      this.scenePicked = typeof opts.simulate === 'string';
       this.sim = createSimMuse({
         ...(typeof opts.simulate === 'string' ? { scene: opts.simulate } : {}),
         ...(opts.simModel ? { model: opts.simModel } : {}),
@@ -1035,6 +1039,8 @@ export class SessionController {
       a.view.durationS = spec.train.durationS;
       a.endAtT = spec.train.durationS ? t0 + spec.train.durationS : null;
       a.target = new TargetTracker(spec.train.target, t0);
+      // The simulator's ordinary head has no golden ratio, octave, delta or gamma rhythm to train on.
+      if (this.sim && !this.scenePicked) this.sim.setScene(SCENE_FOR[spec.train.target] ?? 'realistic');
       a.sampler.target = a.target;
       a.view.target = spec.train.target;
       a.view.targetHeldS = 0;
