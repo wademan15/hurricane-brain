@@ -120,6 +120,15 @@ export const LIBRARY_PARAMS = {
    * this share of its level. The summit of a session is fewer, softer voices and more space.
    */
   harmonyThin: 0.55,
+  /**
+   * The eye of the storm on screen (StormNow.eye, 0..1) makes the music simpler: at a fully open eye
+   * one voice leads, every other voice falls to `eyeOthers` of its level, the lead to `eyeLead`, and
+   * the room's return rises by `eyeRoom`. Smoothing `eyeTauS`: the storm already has its own slowness.
+   */
+  eyeOthers: 0.35,
+  eyeLead: 0.8,
+  eyeRoom: 1.6,
+  eyeTauS: 1.5,
   /** A voice is shut down this long after its state left, seconds. */
   tailS: 8,
   /** The shared chord moves on every this many seconds, so every voice changes chord together. */

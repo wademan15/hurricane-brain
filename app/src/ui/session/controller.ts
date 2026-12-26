@@ -32,7 +32,7 @@ import { DepthSession, type DepthView } from '../../depth';
 import type { AgeGroup, AppSettings, Journal, ProfileInfo, RecordingMeta, RecordingSessionRef, ResponseSpeed, SessionSettings, StoredSession } from '../../storage';
 import { StreamOut, type StreamStatus } from '../../stream';
 import type { SleepRunHooks } from '../../sleep/adapter';
-import { VIZ_SMOOTHING } from '../../viz';
+import { VIZ_SMOOTHING, stormNow, subscribeStorm } from '../../viz';
 import {
   createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD, TRAINING_PARAMS,
   type PlannedBlock, type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
@@ -363,6 +363,8 @@ export class SessionController {
   constructor(deps: ControllerDeps) {
     this.deps = deps;
     this.hub = new FrameHub();
+    // The calm eye sounds calm: the sound reads the eye of the storm on screen.
+    subscribeStorm((s) => this.audio?.setShownEye?.(s?.eye ?? null));
     this.state = {
       bluetooth: (deps.bluetoothAvailable ?? bluetoothAvailable)(),
       bluetoothOff: false, rememberedMuse: null,
@@ -1232,6 +1234,7 @@ export class SessionController {
    */
   private async startAudio(settings: AppSettings): Promise<void> {
     if (!this.audio) this.audio = this.deps.createAudio();
+    this.audio.setShownEye?.(stormNow()?.eye ?? null);
     this.audio.setKeyAlphaHz?.(this.deps.getProfile()?.calibrations.at(-1)?.iafHz ?? null);
     this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
     this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));

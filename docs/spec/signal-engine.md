@@ -1122,6 +1122,7 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | `riseBands` | theta, alpha, beta | Bands that may be confirmed by band power alone. Delta and gamma need a peak (eyes and muscle on a Muse) |
 | `fallbackSite` | all | Site read when the bound site has no usable spectrum |
 | `SLEEP_MIX` | recordings 0.28, soundscape 2, feedback 0.4, calmLevel 1 | Balance of a sleep session, so a night sits at the level of Night sounds (near -25 dBFS RMS) and the chosen soundscape carries it. Not applied to the wake-up rise |
+| `eyeOthers`, `eyeLead`, `eyeRoom`, `eyeTauS` | 0.35, 0.8, 1.6, 1.5 s | At a fully open eye in the storm on screen: level of the other voices and of the leading one, room return, smoothing (`LIBRARY_PARAMS`) |
 | `harmonyThin` | 0.55 | Share of its level every other state voice falls to while Harmony sounds (`LIBRARY_PARAMS`) |
 
 ### Session goal voice (app, `app/src/audio/session-goal.ts`)

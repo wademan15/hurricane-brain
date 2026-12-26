@@ -101,6 +101,8 @@ export class AudioEngine {
   /** The session's own goal (session-goal.ts) and when it was last measured; stale after feedback.watchdogS. */
   private goal: { v: number | null; at: number } = { v: null, at: -Infinity };
   private bands: NonNullable<SynthControl['bands']> | null = null;
+  private shownEye: number | null = null;
+  private linkFrame: LinkFrame | null = null;
   private bio: Record<BioStateKey, { v: number | null; at: number }> = {
     flow: { v: null, at: -Infinity },
     link: { v: null, at: -Infinity },
@@ -271,6 +273,7 @@ export class AudioEngine {
       };
       node.connect(ctx.destination);
       this.library = makeLibrary(ctx, this.settings);
+      this.library?.setShownEye(this.shownEye);
       this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
       this.bio = {
@@ -475,6 +478,12 @@ export class AudioEngine {
     this.post({ type: 'control', control: { voices, bed: { on: false, warmth: 0, artifact: false } } });
   }
 
+  /** How open the eye on screen is, 0..1, from the storm's own model (viz/storm/state.ts); null when none is in view. */
+  setShownEye(eye: number | null): void {
+    this.shownEye = eye !== null && Number.isFinite(eye) ? eye : null;
+    this.library?.setShownEye(this.shownEye);
+  }
+
   /** Feed cascade frames for the In the flow and Hemisphere sync sound channels. */
   handleCascade(c: CascadeFrame): void {
     const now = this.coreNow();
@@ -484,6 +493,7 @@ export class AudioEngine {
 
   /** Feed brain-heart link frames for the 0.1 Hz Brain-heart link sound channel. */
   handleLink(l: LinkFrame): void {
+    this.linkFrame = l;
     this.bio.link = { v: linkStrength(l), at: this.coreNow() };
   }
 
@@ -491,7 +501,11 @@ export class AudioEngine {
   handleFrame(frame: Frame): void {
     if (frame.kind === 'slow') this.noteSlow(frame);
     if (frame.kind === 'heart') {
-      this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
+      // The same breath the storm leans with (viz/storm/inputs.ts): the heart's own 0.1 Hz wave while the link measures it.
+      const l = this.linkFrame && Math.abs(frame.t - this.linkFrame.t) <= BIO_STALE_S ? this.linkFrame : null;
+      const wave = l?.mayer_cos.v ?? null;
+      if (wave !== null) this.library?.setBreath(Math.acos(Math.min(1, Math.max(-1, wave))), null, l?.mayer.v ?? null);
+      else this.library?.setBreath(frame.respiration?.phase.v ?? frame.breath_phase.v ?? null, frame.rsa_bpm?.v ?? null);
       this.bio.blood = { v: bloodStrength(frame), at: this.coreNow() };
     }
     const out = this.binder.handleFrame(frame, this.coreNow());

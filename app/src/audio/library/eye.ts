@@ -11,7 +11,7 @@
  * only while an alpha rhythm is measured, at a pace set by its frequency; the sea floor follows
  * delta and the birds overhead follow a confirmed gamma rhythm. With no measurement the scene is silent.
  */
-import { EYE_PARAMS as E } from './catalog.ts';
+import { EYE_PARAMS as E, LIBRARY_PARAMS as L } from './catalog.ts';
 import type { LibraryStates } from './player.ts';
 
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -70,10 +70,14 @@ export interface EyeMix {
   canopyGain: number;
   makeup: number;
 }
-export function eyeMix(calm: number, floor: number, canopy: number): EyeMix {
+/**
+ * `lock` is how far the measured lock alone would open it: the rain sings no further than that, so an
+ * eye still open on screen after the rhythm has gone carries no note.
+ */
+export function eyeMix(calm: number, floor: number, canopy: number, lock: number = calm): EyeMix {
   const c = clamp01(calm);
   // The rain starts to sing only once the eye is partly open: no note without a lock.
-  const sing = clamp01((c - 0.15) / 0.85);
+  const sing = clamp01((Math.min(c, clamp01(lock)) - 0.15) / 0.85);
   return {
     wallGain: db(lerp(E.wallDb, c)),
     wallCutHz: lerpHz(E.wallCutHz, c),
@@ -191,6 +195,8 @@ export class EyeScene {
   private seats = new Map<number, Seat>();
   private output: EyeOutput = 'headphones';
   private calm = 0;
+  /** How far the measured lock alone has opened it. */
+  private lockCalm = 0;
   private octave = 0;
   private windAngle = Math.PI;
   private last = -1;
@@ -295,9 +301,9 @@ export class EyeScene {
     for (const p of [this.windPan, this.canopyPan, ...this.bands.map((b) => b.pan), ...[...this.seats.values()].map((s) => s.pan)]) p.panningModel = model;
   }
 
-  /** A measured breath: phase in radians and the heart rhythm's swing in bpm (null when only the phase is measured). */
-  setBreath(phase: number | null, rsaBpm: number | null): void {
-    this.breathTarget = breathSwell(phase, rsaBpm);
+  /** A measured breath: phase in radians and the heart rhythm's swing in bpm (null when only the phase is measured), or its depth as a 0..1 share. */
+  setBreath(phase: number | null, rsaBpm: number | null, share: number | null = null): void {
+    this.breathTarget = share !== null && phase !== null ? clamp01(share) * Math.cos(phase) : breathSwell(phase, rsaBpm);
     this.breathAt = this.env.ctx.currentTime;
   }
 
@@ -334,7 +340,7 @@ export class EyeScene {
    * Call about ten times a second. `input` is null when nothing is measured (the scene falls silent);
    * `level` is the person's level for the scene, 0 when the scene is switched off.
    */
-  update(now: number, input: EyeInput | null, rootHz: number, level: number): void {
+  update(now: number, input: EyeInput | null, rootHz: number, level: number, shown: number | null = null): void {
     const dt = this.last < 0 ? 0.1 : Math.min(0.5, Math.max(0, now - this.last));
     this.last = now;
     const on = input !== null && level > 0;
@@ -346,11 +352,14 @@ export class EyeScene {
     this.running = on;
     if (!input) return;
 
-    const target = eyeCalm(input);
-    const tau = target >= this.calm ? E.openTauS : E.closeTauS;
+    const own = eyeCalm(input);
+    this.lockCalm += (own - this.lockCalm) * (1 - Math.exp(-dt / (own >= this.lockCalm ? E.openTauS : E.closeTauS)));
+    // With the storm in view, the eye heard is the eye seen.
+    const target = shown !== null ? clamp01(shown) : own;
+    const tau = shown !== null ? L.eyeTauS : target >= this.calm ? E.openTauS : E.closeTauS;
     this.calm += (target - this.calm) * (1 - Math.exp(-dt / tau));
     if (input.lock > 0.02) this.octave += (input.octave - this.octave) * (1 - Math.exp(-dt / E.openTauS));
-    const m = eyeMix(this.calm, input.floor, input.canopy);
+    const m = eyeMix(this.calm, input.floor, input.canopy, this.lockCalm);
     // Breathing: the circle swells and the air opens with the measured breath, and rests when none is measured.
     const bt = now - this.breathAt < E.breathStaleS ? this.breathTarget : 0;
     this.breath += (bt - this.breath) * (1 - Math.exp(-dt / E.breathTauS));
@@ -413,6 +422,7 @@ export class EyeScene {
     }
     this.started = false;
     this.calm = 0;
+    this.lockCalm = 0;
   }
 
   debug(): { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } {
