@@ -14,6 +14,11 @@ export interface StormNow {
   ringKm: number;
   /** Fall of pressure at the centre, hPa (0 to about 80). */
   pressureFallHpa: number;
+  /**
+   * How open and calm the eye is, 0..1, measured from the model's own wind and rain (eye.ts): 0 no eye, 1 a dry
+   * still centre inside a closed ring of hurricane wind. Never set to suit the sound.
+   */
+  eye: number;
   /** Storm hours simulated since still air. */
   hours: number;
   /** Stage name as shown ('Still air' ... 'Hurricane, category 5'). */
@@ -54,6 +59,8 @@ export interface StormPicture {
   /** The graphics chip as the browser names it, or '' when it does not say. */
   chip: string;
   kept: number | null;
+  /** Pictures drawn per second in the last check window; null while nothing moves (no frames arriving). */
+  fps: number | null;
   /** True once the picture was drawn coarser to keep up. */
   coarse: boolean;
 }

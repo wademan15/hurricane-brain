@@ -8,7 +8,12 @@
 'use strict';
 const D1 = require('./storm.js').DEFAULTS;
 
-const DEFAULTS = Object.assign({}, D1, { n: 192, dx: 6000, dt: 8, nu: 1500, nuB: 16000, asym: 0.25, open: true, nu4: 3.4e10, patchR: 40000, tauSeed: 43200, mld: 60, cw: 9e-9, tauSea: 432000 });
+const DEFAULTS = Object.assign({}, D1, { n: 192, dx: 6000, dt: 12, nu: 1500, nuB: 16000, thB0: 346, gust: 4, buoy: 0.15, asym: 0.25, open: true, nu4: 3.4e10, patchR: 40000, tauSeed: 43200, mld: 60, cw: 9e-9, tauSea: 432000 });
+
+// dt: the external gravity wave (about 313 m/s) crosses 0.63 of a cell in 12 s.
+// thB0: surface air at rest, where the sea's supply and the sinking dry air roughly balance.
+// gust: wind of eddies too small for the grid, m/s, which goes on drawing heat from the sea in light wind.
+// buoy: share of an excess of surface heat (theta-e, mostly moisture) that makes the air lighter.
 
 // The seed swirl's wind at radius r (m), for a seed of unit strength.
 const seedWind = (P, r) => { const x = r / P.rSeed; return P.vSeed * 2 * x / (1 + x * x) * Math.exp(-Math.pow(r / (6 * P.rSeed), 2)); };
@@ -65,6 +70,10 @@ function step(S, drive) {
     const s2 = thE2 + P.beta * (h2[q] - P.H2);
     eta[q] = Math.max(0, Math.min(4, 1 + (thB[q] - s2) / Math.max(1, s2 - thE1)));
   }
+  // Warm moist surface air is lighter than cool dry air, so pressure is lower over it: air runs from the cool
+  // pools into the warm lines, rises and rains there. This is what draws rain out into bands.
+  const phiB = new Float64Array(N), kB = P.buoy * 0.5 * P.g * P.h0 / 300;
+  for (let q = 0; q < N; q++) phiB[q] = phi1[q] - kB * (thB[q] - P.thB0);
   const c = n / 2, half = 0.5 * n * dx;
   // Momentum of one layer. exU/exV add that layer's own exchange terms.
   // Momentum in vector-invariant form, centred in space (Sadourny 1975): the swirl is carried by
@@ -103,7 +112,7 @@ function step(S, drive) {
     return [nu_, nv_];
   }
   const fc = (a, q, q0) => 0.5 * (a[q] + a[q0]);
-  const [nub, nvb] = mom(ub, vb, phi1, P.nuB, (dir, q, q0, self, other) => {
+  const [nub, nvb] = mom(ub, vb, phiB, P.nuB, (dir, q, q0, self, other) => {
     const wdn = Math.max(0, -fc(w, q, q0)), spd = Math.hypot(self, other);
     return -P.cd * spd * self / P.h0 + wdn * ((dir ? v1 : u1)[q] - self) / P.h0;
   }, seedS > 0);
@@ -132,7 +141,7 @@ function step(S, drive) {
     const uc = 0.5 * (nub[q] + (i < n - 1 ? nub[q + 1] : 0)), vc = 0.5 * (nvb[q] + (j < n - 1 ? nvb[q + n] : 0)), spd = Math.hypot(uc, vc);
     const t0 = thB[q], dtx = 0.5 * (thB[I(i + 1, j)] - thB[I(i - 1, j)]), dty = 0.5 * (thB[I(i, j + 1)] - thB[I(i, j - 1)]);
     const lap = thB[I(i + 1, j)] + thB[I(i - 1, j)] + thB[I(i, j + 1)] + thB[I(i, j - 1)] - 4 * t0;
-    nth[q] = t0 + dt * (-(uc * dtx + vc * dty) / dx + wdn * (thE1 - t0) / P.h0 + P.ce * (spd + 1) * (thS0 + sst[q] - P.dThS * phi1[q] - t0) / P.h0 + P.nuB * lap / (dx * dx));
+    nth[q] = t0 + dt * (-(uc * dtx + vc * dty) / dx + wdn * (thE1 - t0) / P.h0 + P.ce * (spd + P.gust) * (thS0 + sst[q] - P.dThS * phi1[q] - t0) / P.h0 + P.nuB * lap / (dx * dx));
     // The sea under the storm: wind stirs up colder water (as the cube of its speed, faster through a
     // shallow warm layer), and the sea warms back slowly.
     nsst[q] = sst[q] + dt * (-P.cw * spd * spd * spd / mld - sst[q] / P.tauSea

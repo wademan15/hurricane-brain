@@ -20,6 +20,7 @@ import { VortexTimeline } from '../vortex/timeline.ts';
 import { isRest, stormDrive, StormTimeline } from './inputs.ts';
 import { FrameGovernor, Pacer } from './pace.ts';
 import { Storm, type StormDiagnosis, type StormGpu } from './solver.js';
+import { eyeOf } from './eye.ts';
 import { publishStorm, publishStormPicture, type StormPicture } from './state.ts';
 import '../viz.css';
 import '../vortex/vortex.css';
@@ -201,8 +202,10 @@ export function StormView({
     let chip = '';
     let why: StormPicture['reason'] = 'no WebGL 2';
     let kept: number | null = null;
+    let fps: number | null = null;
+    let drawn = 0;
     const tell = (running: StormPicture['running'], reason: StormPicture['reason']) =>
-      publishStormPicture({ running, reason, chip, kept, coarse: live.scale < 1 });
+      publishStormPicture({ running, reason, chip, kept, fps, coarse: live.scale < 1 });
     const build = (): boolean => {
       teardown();
       const c = document.createElement('canvas');
@@ -360,6 +363,8 @@ export function StormView({
         const late = live.floor <= 1 && lost > VIZ_STORM.LAG_SHARE * ((now - lagAt) / 1000);
         // One late window (shader set-up, a screenshot, the tab coming back) is not a slow device: two in a row are.
         const behind = late && lateBefore;
+        fps = stepped ? (1000 * drawn) / (now - lagAt) : null;
+        drawn = 0;
         lateBefore = late;
         if (stepped || lost > 0) kept = Math.max(0, Math.min(1, 1 - lost / ((now - lagAt) / 1000)));
         lagAt = now;
@@ -379,6 +384,7 @@ export function StormView({
       drawTurn = (drawTurn + 1) % governor.every;
       if (live.dirty || (moved && drawTurn === 0)) {
         draw();
+        drawn++;
         live.dirty = false;
         moved = false;
       }
@@ -391,7 +397,7 @@ export function StormView({
       if (state) {
         const dg = Storm.diagnose(state);
         const r = readoutOf(dg);
-        publishStorm({ windMs: dg.vmax, ringKm: dg.rmw, pressureFallHpa: Math.abs(dg.dp), hours: dg.hours, stage: r.stage, inputs: tl.current() });
+        publishStorm({ windMs: dg.vmax, ringKm: dg.rmw, pressureFallHpa: Math.abs(dg.dp), eye: eyeOf(state, dg.cx, dg.cy), hours: dg.hours, stage: r.stage, inputs: tl.current() });
         setReadout((p) => (p && p.stage === r.stage && p.wind === r.wind && p.fall === r.fall && p.radius === r.radius && p.hours === r.hours ? p : r));
         stageShown = r.stage;
       }

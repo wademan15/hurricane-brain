@@ -154,7 +154,7 @@ function PictureLine() {
   const chip = pic.chip ? ` Graphics: ${pic.chip}.` : '';
   const text =
     pic.running === 'model'
-      ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${chip}`
+      ? `Picture: storm model.${pic.kept === null ? '' : ` Keeping up with ${Math.round(pic.kept * 100)}% of session time${pic.coarse ? ', drawn coarser' : ''}.`}${pic.fps === null ? '' : ` ${Math.round(pic.fps)} frames a second.`}${chip}`
       : `Picture: older drawn spiral, not the storm model. Reason: ${pic.reason}.${chip}`;
   const hardwareBlock = pic.reason === 'no WebGL 2' || pic.reason === 'no float colour buffer';
   return (

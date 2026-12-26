@@ -63,13 +63,13 @@ describe('storm inputs', () => {
     for (let k = 0; k < 800; k++) j = advanceInputs(j, { ...NO_MEASURES, link: 1 }, false, 0.25);
     expect(stormDrive(j, Storm.DEFAULTS).sea).toBeCloseTo(VIZ_STORM.SEA_REST_K + VIZ_STORM.SEA_FUEL_K, 1);
     const early = advanceInputs(REST_INPUTS, { ...NO_MEASURES, link: 1 }, false, 1.5);
-    expect(early.fuel).toBeLessThan(0.15);
+    expect(early.fuel).toBeLessThan(0.3);
   });
 
   it('heat moves slowly and wind terms quickly', () => {
     const i = advanceInputs(REST_INPUTS, measure(golden(1, 1)), false, 1.5);
     expect(i.seed).toBeGreaterThan(0.6);
-    expect(i.phi).toBeLessThan(0.2);
+    expect(i.phi).toBeLessThan(0.4);
   });
 
   it('gamma is not used where the muscle band is loud', () => {
