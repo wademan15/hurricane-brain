@@ -1167,3 +1167,7 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
   .instrument[data-view='full'], .instrument[data-view='full'][data-layout='top'], .instrument[data-view='full'][data-layout='gram'] { grid-template-rows: auto auto minmax(130px, 30%) auto auto minmax(56px, 1fr) auto auto; gap: 6px; }
   .instrument[data-view='full'] .inst-low .bands-canvas { height: 40px; }
 }
+.picture-list { display: grid; gap: 8px; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.picture-list button { display: grid; gap: 2px; min-height: 56px; padding: 10px 14px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--glass-edge); border-radius: var(--radius-lg); cursor: pointer; font: inherit; }
+.picture-list button span { color: var(--dim); font-size: 0.86rem; }
+.picture-list button[aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
