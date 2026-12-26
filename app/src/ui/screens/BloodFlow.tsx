@@ -150,18 +150,18 @@ function HboTrace({ points }: { points: TracePoint[] }) {
       <div className="row split small dim" style={{ marginBottom: 4 }}>
         <span>{valid.length >= 2 ? `Relative haemoglobin (±${maxAbs.toFixed(1)} µM)` : 'Collecting 60 s baseline before plotting HbO / HbR'}</span>
         <span className="row" style={{ gap: 10 }}>
-          <span style={{ color: '#e06b65' }}>● Left HbO</span>
-          <span style={{ color: '#e2ba68' }}>● Right HbO</span>
-          <span style={{ color: '#6aa7d9' }}>● HbR</span>
+          <span style={{ color: 'var(--sig-blood)' }}>● Left HbO</span>
+          <span style={{ color: 'var(--text)' }}>● Right HbO</span>
+          <span style={{ color: 'var(--sig-delta)' }}>● HbR</span>
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Prefrontal HbO and HbR changes over time" style={{ background: 'var(--surface-3)', borderRadius: 8, border: '1px solid var(--glass-edge)' }}>
         <line x1="0" x2={W} y1={H / 2} y2={H / 2} stroke="var(--line, #888)" strokeOpacity="0.3" />
         {valid.length >= 2 ? (
           <>
-            <path d={pathOf((p) => p.hbr)} fill="none" stroke="#6aa7d9" strokeWidth="1.3" strokeDasharray="3 2" />
-            <path d={pathOf((p) => p.rightHbo)} fill="none" stroke="#e2ba68" strokeWidth="1.6" />
-            <path d={pathOf((p) => p.leftHbo)} fill="none" stroke="#e06b65" strokeWidth="1.8" />
+            <path d={pathOf((p) => p.hbr)} fill="none" stroke="var(--sig-delta)" strokeWidth="1.3" strokeDasharray="3 2" />
+            <path d={pathOf((p) => p.rightHbo)} fill="none" stroke="var(--text)" strokeWidth="1.6" />
+            <path d={pathOf((p) => p.leftHbo)} fill="none" stroke="var(--sig-blood)" strokeWidth="1.8" />
           </>
         ) : null}
       </svg>
