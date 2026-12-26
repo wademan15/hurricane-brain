@@ -43,6 +43,9 @@ Not emergent, stated plainly:
   the sea, more of it the harder it rains (`rFull`). Where the clusters stand is a fixed pattern carried by the model's
   low wind and replaced over about nine storm hours, so a turning storm winds them into arms. The pattern is the same
   every time and is not a measurement; the rain, and the winding, are the model's.
+- **A young storm starts with small, low cloud.** The lightest rain comes from many small clouds, which gather into
+  fewer, larger clusters as it grows. Where air rises but rains little it makes low cloud (`kLow`); only harder rain
+  reaches the ice and makes high cloud (half of it at `rDeep`). The order is what real storms do; the numbers are chosen.
 - **Spiral arms and showers.** The model's own rain falls in rings (the eyewall, sometimes a second wall); at 6 km
   a cell it does not resolve separate rain bands. What it does make is long spiral arms of warmer, moister
   surface air. Showers too small for the grid are assumed to rise where that air is over 0.3 K above its
