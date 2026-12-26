@@ -12,10 +12,11 @@
  * cells wide here and the waits are long; what is checked does not depend on speed.
  */
 import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(here, '../../..');
@@ -23,12 +24,14 @@ const out = resolve(here, 'out');
 mkdirSync(out, { recursive: true });
 const require = createRequire(import.meta.url);
 let chromium;
-try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require('/opt/node22/lib/node_modules/playwright')); }
-const { createServer } = await import(resolve(appRoot, 'node_modules/vite/dist/node/index.js'));
+try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(resolve(execSync('npm root -g').toString().trim(), 'playwright'))); }
+const { createServer } = await import(pathToFileURL(resolve(appRoot, 'node_modules/vite/dist/node/index.js')).href);
 const server = await createServer({ root: appRoot, configFile: resolve(appRoot, 'vite.config.ts'), logLevel: 'error', server: { port: 0, host: '127.0.0.1' } });
 await server.listen();
 const base = `http://127.0.0.1:${server.httpServer.address().port}/src/viz/test/storm-harness.html`;
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// CHROME=1 runs on this computer's own graphics chip in Chrome: minutes become seconds.
+const real = !!process.env.CHROME;
+const browser = await chromium.launch(real ? { channel: 'chrome', headless: false, args: ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] } : { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const only = process.argv.slice(2);
 const want = (k) => !only.length || only.includes(k);
 const results = [];
@@ -38,7 +41,7 @@ const errors = [];
 async function open(query = '?n=128&every=60&floor=10', viewport = { width: 900, height: 700 }) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/favicon.ico')) errors.push(m.text()); });
   await page.goto(base + query);
   await page.waitForSelector('[data-testid="storm-view"], #fallback');
   return page;
@@ -47,7 +50,7 @@ const shot = async (page, name) => createHash('sha256').update(await page.locato
 const state = (page) => page.evaluate(() => { const e = document.querySelector('[data-testid="storm-state"]'); return { stage: e.dataset.stage, wind: +e.dataset.wind, hours: +e.dataset.hours, ring: e.dataset.ring }; });
 async function until(page, pred, maxS, label) {
   const t0 = Date.now(); let s;
-  for (;;) { s = await state(page); if (pred(s) || Date.now() - t0 > maxS * 1000) break; await sleep(5000); }
+  for (;;) { s = await state(page); if (pred(s) || Date.now() - t0 > maxS * 1000) break; await sleep(real ? 1000 : 5000); }
   console.log(`      ${label}: ${JSON.stringify(s)} after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   return s;
 }
@@ -57,7 +60,7 @@ async function until(page, pred, maxS, label) {
 async function freezes(page) {
   let prev = await shot(page, 'd-stopped');
   for (let i = 0, same = 0; i < 40; i++) {
-    await sleep(8000);
+    await sleep(real ? 2500 : 8000);
     const cur = await shot(page, 'd-stopped');
     same = cur === prev ? same + 1 : 0;
     if (same >= 2) return true;
