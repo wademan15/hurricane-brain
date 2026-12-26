@@ -267,17 +267,25 @@ void main(){
   vec4 mv = textureLod(W0, uv, 0.0) * since, a = textureLod(D0, uv, 0.0), b = textureLod(D1, uv, 0.0);
   vec2 ul = uv - mv.xy, uh = uv - mv.zw, m = soft(W1, uv).rg;
   float w0 = 1.0 - abs(2.0 * ph0 - 1.0), w1 = 1.0 - w0, nrm = inversesqrt(w0 * w0 + w1 * w1);
-  #define TWO(k, U, A, B, c, l) (0.5 + (w0 * (GR(k * (U + A) + c, l) - 0.5) + w1 * (GR(k * (U + B) + c + 0.37, l) - 0.5)) * nrm)
-  vec2 gl = clamp(TWO(7.0, ul, a.xy, b.xy, 0.0, lod.y), 0.0, 1.0), gh = clamp(TWO(1.0, uh, a.zw, b.zw, 0.61, lod.x), 0.0, 1.0);
+  // Where the wind has drawn the pattern out into threads it is smoothed away: real cloud mixes, it is not scratched.
+  // How much finer the pattern is here than when it was laid down, as mip levels:
+  // Measured over the model's own cells, so that it changes smoothly over the picture.
+  vec2 e = 1.0 / vec2(textureSize(D0, 0)), X = vec2(e.x, 0.0), Y = vec2(0.0, e.y);
+  #define SLOPE4(D, d) ((textureLod(D, uv + d, 0.0) - textureLod(D, uv - d, 0.0)) / (2.0 * (d.x + d.y)))
+  #define FINER(gx, gy) (3.0 * max(0.0, log2(max(length(vec2(1.0, 0.0) + gx), length(vec2(0.0, 1.0) + gy))) - 0.5))
+  vec4 ax = SLOPE4(D0, X), ay = SLOPE4(D0, Y), bx = SLOPE4(D1, X), by = SLOPE4(D1, Y);
+  vec4 th = vec4(FINER(ax.xy, ay.xy), FINER(bx.xy, by.xy), FINER(ax.zw, ay.zw), FINER(bx.zw, by.zw));
+  #define TWO(k, U, A, B, c, l, t) (0.5 + (w0 * (GR(k * (U + A) + c, l + t.x) - 0.5) + w1 * (GR(k * (U + B) + c + 0.37, l + t.y) - 0.5)) * nrm)
+  vec2 gl = clamp(TWO(7.0, ul, a.xy, b.xy, 0.0, lod.y, th.xy), 0.0, 1.0), gh = clamp(TWO(1.0, uh, a.zw, b.zw, 0.61, lod.x, th.zw), 0.0, 1.0);
   float low = textureLod(Cl, ul, 0.0).r, high = textureLod(Cl, uh, 0.0).g;
   // How hard it is raining here: heaped tops where air is rising, smooth ice where it only spreads.
   // Along the model's warm, moist arms showers reach up into the shield and stand out of it; between them it sinks.
   float arm = clamp(soft(W2, uv).b / 1.2, -1.0, 1.0), up = max(1.0 - exp(-m.y / 0.06), 0.8 * max(0.0, arm));
   float cL = 1.0 - exp(-1.1 * low), cH = 1.0 - exp(-1.15 * high);
   // Low cloud comes in clumps as well as in single heads.
-  float clump = TWO(1.9, ul, a.xy, b.xy, 0.23, lod.z).g, dL = body(cL * smoothstep(0.15, 0.85, clump + 0.35 * cL), gl.r), ice = mix(gh.g, gh.r, 0.55 * up), tr = 0.72 * (1.0 - cH);
+  float clump = TWO(1.9, ul, a.xy, b.xy, 0.23, lod.z, th.xy).g, dL = body(cL * smoothstep(0.15, 0.85, clump + 0.35 * cL), gl.r), ice = mix(gh.g, gh.r, 0.55 * up), tr = 0.72 * (1.0 - cH);
   float dH = cH * mix(smoothstep(0.0, 0.5, (ice - tr) / (1.0 - tr)), 1.0, cH * cH * cH * cH);
-  float tH = 34.0 * dH * dH * dH + 5.0 * dH * (0.35 + 1.1 * gh.g), tL = 22.0 * dL * dL + 5.0 * dL;
+  float tH = 34.0 * dH * dH * dH + 5.0 * dH * (0.35 + 1.1 * gh.g), tL = 40.0 * dL * dL + 12.0 * dL;
   float hH = 0.60 + 0.26 * cH + 0.16 * up * (gh.r - 0.4) + 0.05 * (gh.g - 0.5) + 0.075 * arm, hL = 0.06 + cL * (0.10 + 0.13 * gl.r);
   float aH = 1.0 - exp(-0.7 * tH), aL = 1.0 - exp(-0.7 * tL);
   o = vec4(tH, tL, mix(hL * aL, hH, aH), (1.0 - exp(-m.x * m.x / 40.0)) * smoothstep(0.35, 0.95, gl.g));
@@ -313,7 +321,7 @@ void main(){
   vec3 light = warm * (0.86 * sun) * min(lit, 1.35) + blue * (0.36 * sky);
   vec3 col = mix(cSea * 1.2, cSheen, 0.30 * c.a) * (0.55 + 0.45 * sun);
   float rL = c.g / (c.g + 3.2), rH = c.r / (c.r + 3.2);
-  col = mix(col, cCloud * light * 0.90, rL);
+  col = mix(col, cCloud * light * 0.97, rL);
   col = mix(col, cCloud * light, rH);
   col = col / (1.0 + max(0.0, max(col.r, max(col.g, col.b)) - 0.9) * 0.55);
   o = vec4(col, 1.0);

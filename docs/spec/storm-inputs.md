@@ -58,7 +58,8 @@ Not emergent, stated plainly:
   a cloud is follows from its thickness.
 - **Fine cloud grain is an approximation.** Detail smaller than a 6 km cell is two fixed patterns, heaped tops
   where it rains and drawn-out ice elsewhere, looked up at the place the model's wind carried the air from, so
-  they flow and stretch with the wind. Where cloud is, and how it is drawn out, is the model's; the grain itself
+  they flow and stretch with the wind. Where the wind has drawn them finer than about one and a half times, they are
+  smoothed away, as mixing does to real cloud; without that a strong storm shows threads like scratches. Where cloud is, and how it is drawn out, is the model's; the grain itself
   is not resolved convection.
 - **The sea shows the wind by a drawn ruffle.** Where the model's low wind blows, the sea is drawn with a
   faint fixed pattern carried by that wind. Still air draws nothing. It makes a weak swirl visible before any
