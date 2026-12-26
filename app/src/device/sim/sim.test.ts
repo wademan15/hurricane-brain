@@ -189,7 +189,7 @@ describe('in-app simulator scenes', () => {
   it('"Realistic" is the default scene', async () => {
     const { SIM_SCENES, createSimMuse } = await import('./simMuse');
     expect(SIM_SCENES[0]).toEqual({ id: 'realistic', label: 'Realistic' });
-    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'alpha', 'golden', 'harmony', 'octave', 'tour']);
+    expect(SIM_SCENES.map((s) => s.id)).toEqual(['realistic', 'alpha', 'golden', 'harmony', 'octave', 'delta', 'gamma', 'tour']);
     const sim = createSimMuse();
     expect(sim.scene).toBe('realistic');
     sim.stop();
@@ -227,7 +227,7 @@ describe('in-app simulator scenes', () => {
     expect(peak('resting', 6.2, 7.0)).toBeGreaterThan(2 * peak('alpha', 6.2, 7.0));
   });
 
-  it('harmony persona locks the top rhythm to the sum of the other two; the golden persona does not', () => {
+  it('harmony persona locks the rhythm at alpha x 1.618 to the sum of the other two; the golden persona does not', () => {
     // Phase lock of (alpha / 1.618, alpha, alpha x 1.618) at the TP9 sensor, over 2 s pieces of
     // 120 s: the length of the mean unit phasor of C3 conj(C1) conj(C2). The three clocks sum, so
     // the angle does not depend on where a piece starts. 60 independent pieces give about 0.11.

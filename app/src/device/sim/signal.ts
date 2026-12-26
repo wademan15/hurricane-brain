@@ -89,12 +89,16 @@ export const SIM = {
   gyroBiasDps: [0.15, -0.1, 0.05],
   gyroSwayDps: 0.25,
   gyroNoiseDps: 0.06,
-  /** The harmony scene: the golden scene's rhythms, except that the rhythm at alpha x 1.618 is not
-   *  a rhythm of its own. It is made from the theta rhythm and alpha, sample by sample: its phase
-   *  is the sum of their two phases and its strength follows the product of theirs, which is what
-   *  a three-wave interaction would leave. The golden scene has the same three peaks with three
-   *  independent phases, so the two scenes differ only in what harmony measures. */
-  harmony: { topUv: 3.2 },
+  /** The harmony scene: a golden cascade (10, 16.18, 26.18 Hz) and an octave cascade (5, 10, 20 Hz)
+   *  at once, which is what the Harmony state asks for. The rhythm at alpha x 1.618 is not a rhythm
+   *  of its own: it is made from alpha and a faint one at alpha / 1.618, sample by sample. Its phase
+   *  is the sum of their two phases and its strength follows the product of theirs, which is what a
+   *  three-wave interaction would leave, and what the harmony indicator looks for. The faint one is
+   *  kept low so that it does not crowd the 5 Hz octave partner. */
+  harmony: { lowUv: 5, thetaUv: 2.5, midUv: 3.6 },
+  /** The delta and gamma scenes: one rhythm in that band beside a weaker alpha. */
+  delta: { hz: 2.6, widthHz: 0.8, rmsUv: 14, wanderHz: 0.08, weights: [1, 0.9, 0.9, 1] },
+  gamma: { hz: 38, widthHz: 1.6, rmsUv: 2.4, wanderHz: 0.3, weights: [1, 0.7, 0.7, 1] },
   /** The octave scene's partners, planted at alpha / 2 and alpha x 2. Each is its own rhythm with
    *  its own envelope, so they are octave partners that wax and wane independently, not harmonics
    *  of alpha (the engine's co-movement test tells the two apart). */
@@ -120,7 +124,7 @@ export const SIM = {
   },
 } as const;
 
-export type Persona = 'resting' | 'alpha' | 'golden' | 'harmony' | 'octave' | 'tour';
+export type Persona = 'resting' | 'alpha' | 'golden' | 'harmony' | 'octave' | 'delta' | 'gamma' | 'tour';
 export type Contact = 'good' | 'bad-ear' | 'left-ear-off' | 'noisy' | 'flat' | 'railed' | 'blinks' | 'jaw' | 'off-head';
 
 export interface SignalOptions {
@@ -128,7 +132,8 @@ export interface SignalOptions {
   /** resting: alpha, a theta rhythm at 6.6 Hz, a weak beta. Nothing is planted at the golden ratio.
    *  alpha: alpha alone, no other rhythm.
    *  golden: alpha with theta planted at alpha / 1.618 and beta at alpha x 1.618.
-   *  harmony: the same three peaks, with the top one phase-locked to the sum of the other two (SIM.harmony).
+   *  harmony: a golden and an octave cascade together, the rhythm at alpha x 1.618 phase-locked to alpha plus a faint one at alpha / 1.618 (SIM.harmony).
+   *  delta, gamma: a slow or a fast rhythm beside a weaker alpha (SIM.delta, SIM.gamma).
    *  octave: alpha with partners planted at alpha / 2 and alpha x 2, and no other rhythm.
    *  tour: the simulator's scripted cycle (SIM.tour). */
   persona?: Persona;
@@ -303,6 +308,9 @@ export function createSignal(opts: SignalOptions = {}): Signal {
   const octHigh = rhythm({ ...SIM.beta, widthHz: SIM.octave.highWidthHz, wanderHz: 0.1 }, seed + 16);
   const goldTop = rhythm({ ...SIM.beta, hz: SIM.alpha.hz * GOLDEN * GOLDEN, widthHz: SIM.octave.highWidthHz, wanderHz: 0.1 }, seed + 17);
 
+  const slowWave = rhythm(SIM.delta, seed + 18);
+  const fastWave = rhythm(SIM.gamma, seed + 19);
+
   // ---- artifacts ----
   let n = 0;
   let nextBlink = 1.5 + SIM.blinkMinGapS * art.uniform(), blinkAt = -10, blinkUv = 0, blinkSkew = 1;
@@ -375,24 +383,34 @@ export function createSignal(opts: SignalOptions = {}): Signal {
         theta.add(out, 0, null, 0);
         beta.add(out, 0, null, 0);
         tourBeta.add(out, 0, null, 0);
+      } else if (p === 'harmony') {
+        alpha.add(out, self.alphaGain, null, SIM.alpha.rmsUv);
+        octLow.add(out, 1, alpha.hz / 2, SIM.harmony.lowUv);
+        tourBeta.add(out, 1, alpha.hz * 2, SIM.tour.partnerBetaUv);
+        goldTop.add(out, 1, alpha.hz * GOLDEN * GOLDEN, SIM.tour.partnerGoldenTopUv);
+        theta.add(out, 1, alpha.hz / GOLDEN, SIM.harmony.thetaUv);
+        beta.add(out, 0, null, 0);
+        octHigh.add(out, 0, null, 0);
+        // The product of the theta and alpha rhythms: its phase is the sum of theirs and its
+        // frequency the sum of theirs, at each sensor. The real part of a product of two unit
+        // complex rhythms has variance 2, hence the root.
+        for (let ch = 0; ch < 4; ch++) {
+          out[ch] += SIM.harmony.midUv * SIM.beta.weights[ch] * Math.SQRT1_2 * (theta.zr[ch] * alpha.zr[ch] - theta.zi[ch] * alpha.zi[ch]);
+        }
+      } else if (p === 'delta' || p === 'gamma') {
+        alpha.add(out, 0.5 * self.alphaGain, null, SIM.alpha.rmsUv);
+        for (const r of [theta, beta, tourBeta, octLow, octHigh, goldTop]) r.add(out, 0, null, 0);
+        if (p === 'delta') slowWave.add(out, 1, null, SIM.delta.rmsUv);
+        else fastWave.add(out, 1, null, SIM.gamma.rmsUv);
       } else {
-        const coupled = p === 'harmony';
-        const others = p === 'alpha' ? 0 : 1, golden = p === 'golden' || coupled;
+        const others = p === 'alpha' ? 0 : 1, golden = p === 'golden';
         alpha.add(out, self.alphaGain, null, SIM.alpha.rmsUv);
         theta.add(out, others, golden ? alpha.hz / GOLDEN : null, golden ? SIM.goldenThetaUv : SIM.theta.rmsUv);
         beta.add(out, golden ? 0 : others, null, SIM.beta.rmsUv);
         tourBeta.add(out, 0, null, 0);
         octLow.add(out, 0, null, 0);
-        octHigh.add(out, golden && !coupled ? 1 : 0, golden ? alpha.hz * GOLDEN : null, SIM.goldenBetaUv);
+        octHigh.add(out, golden ? 1 : 0, golden ? alpha.hz * GOLDEN : null, SIM.goldenBetaUv);
         goldTop.add(out, 0, null, 0);
-        if (coupled) {
-          // The product of the theta and alpha rhythms: its phase is the sum of theirs and its
-          // frequency the sum of theirs, at each sensor. The real part of a product of two unit
-          // complex rhythms has variance 2, hence the root.
-          for (let ch = 0; ch < 4; ch++) {
-            out[ch] += SIM.harmony.topUv * SIM.beta.weights[ch] * Math.SQRT1_2 * (theta.zr[ch] * alpha.zr[ch] - theta.zi[ch] * alpha.zi[ch]);
-          }
-        }
       }
 
       // Blinks: forehead sensors move together, the ears see a trace of the opposite sign.

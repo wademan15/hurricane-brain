@@ -13,10 +13,11 @@
  * natural blinks and an occasional jaw burst. The engine should, and does, read "not holding"
  * there. "alpha" is alpha alone (one rhythm, no pair). "golden" is alpha with partners planted at
  * alpha / 1.618 and alpha x 1.618 (6.18, 10, 16.18 Hz). "octave" is alpha with partners planted at
- * alpha / 2 and alpha x 2 (5, 10, 20 Hz). "harmony" has the golden scene's three peaks, but the
- * one at alpha x 1.618 is made from the other two, so its phase is the sum of theirs: the scene
- * in which the harmony indicator has something to find, and the golden scene is its control (the
- * same peaks, three independent phases). It is an eyes-closed scene: no blinks, because harmony
+ * alpha / 2 and alpha x 2 (5, 10, 20 Hz). "harmony" has a golden and an octave cascade at once,
+ * which is what the Harmony state asks for, and its rhythm at alpha x 1.618 is made from alpha and
+ * a faint one at alpha / 1.618, so its phase is the sum of theirs: the harmony indicator has
+ * something to find, and the golden scene is its control (three independent phases). "delta" and
+ * "gamma" have one slow or fast rhythm beside a weaker alpha. Harmony is an eyes-closed scene: no blinks, because harmony
  * takes no data within a second of one. Each planted cascade has two steps (three peaks), which
  * is what the live screen calls a cascade. "tour" is a slow 300 s story (SIM.tour): no rhythm, alpha alone, an octave
  * partner, a golden ratio partner, both, and back. The scene can be changed while streaming
@@ -65,7 +66,7 @@ class Char extends EventTarget {
   }
 }
 
-export type SimScene = 'realistic' | 'alpha' | 'golden' | 'harmony' | 'octave' | 'tour';
+export type SimScene = 'realistic' | 'alpha' | 'golden' | 'harmony' | 'octave' | 'delta' | 'gamma' | 'tour';
 
 /** The simulator's scenes, default first. */
 export const SIM_SCENES: readonly { id: SimScene; label: string }[] = [
@@ -74,8 +75,13 @@ export const SIM_SCENES: readonly { id: SimScene; label: string }[] = [
   { id: 'golden', label: 'Golden ratio' },
   { id: 'harmony', label: 'Harmony' },
   { id: 'octave', label: 'Octave' },
+  { id: 'delta', label: 'Delta' },
+  { id: 'gamma', label: 'Gamma' },
   { id: 'tour', label: 'Tour' },
 ];
+
+/** The scene that has something to find for a training target the ordinary resting head does not show. */
+export const SCENE_FOR: Readonly<Partial<Record<string, SimScene>>> = { delta: 'delta', gamma: 'gamma', phi: 'golden', octave: 'octave', both: 'harmony' };
 
 export type SimModel = 'classic' | 'athena';
 
