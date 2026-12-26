@@ -212,7 +212,7 @@ void main(){
   //   g: drawn-out cloud, ice and thin sheets (smooth noise, its finest sizes folded into fibres, five sizes)
   const GRAIN_PX = 2048, GRAIN_SPAN = 2;
   const FS_GRAIN = `#version 300 es
-precision highp float; out vec4 o;
+precision highp float; precision highp int; out vec4 o; // without highp int a phone chip may keep 16 bits, and the hash below becomes all zeros: a lattice
 uvec2 pcg(uvec2 v){ v = v * 1664525u + 1013904223u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; v ^= v >> 16u; v.x += v.y * 1664525u; v.y += v.x * 1664525u; return v ^ (v >> 16u); }
 vec2 h(vec2 c, float m, uint s){ return vec2(pcg(uvec2(mod(c, m)) + s * 977u) & 65535u) / 65535.0; }
 float cell(vec2 p, float m, uint s){ vec2 i = floor(p), f = p - i; float d = 9.0;
@@ -233,7 +233,7 @@ void main(){
   // Cloud is carried on between cloud passes by the same winds ("since": seconds since the last one), so it
   // glides from one pass to the next instead of hopping.
   const VIEW = `#version 300 es
-precision highp float; precision highp sampler2D;
+precision highp float; precision highp int; precision highp sampler2D;
 uniform vec2 res, off; uniform float view, radius;
 vec2 uvAt(vec2 px){ return 0.5 + (px - 0.5 * res - off) / (2.0 * radius) * view; }
 `;
