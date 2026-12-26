@@ -124,7 +124,7 @@ const waitFinished = (page) => page.waitForFunction(() => document.querySelector
     const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return { scope: r.scope, state: r.active && r.active.state }; });
     check('service worker is registered and active', sw.state === 'activated', JSON.stringify(sw));
     await page.waitForTimeout(2500);
-    const cached = await page.evaluate(async () => { const c = await caches.open('cohereah-v4'); return (await c.keys()).map((r) => new URL(r.url).pathname); });
+    const cached = await page.evaluate(async () => { const c = await caches.open('cohereah-v6'); return (await c.keys()).map((r) => new URL(r.url).pathname); });
     check('cache holds the engine worker, the wasm and the audio worklet', ['/assets/worker-', '/assets/hb_wasm_bg-', '/assets/worklet-'].every((p) => cached.some((x) => x.startsWith(p))), cached.filter((x) => x.startsWith('/assets/')).join(' '));
     await ctx.setOffline(true);
     await page.reload();

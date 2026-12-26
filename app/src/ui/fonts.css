@@ -1,5 +1,5 @@
 /* Fonts bundled with the app (latin subset, woff2, only the weights used) so every theme works offline.
-   A browser fetches a file only when text in that family is drawn. See fonts.ts for the precache list. */
+   A browser fetches a file only when text in that family is drawn. The service worker caches them all. */
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Fraunces'; font-style: normal; font-weight: 600; font-display: swap; src: url('../../node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2') format('woff2'); }
