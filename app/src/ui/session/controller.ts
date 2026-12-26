@@ -35,7 +35,7 @@ import type { SleepRunHooks } from '../../sleep/adapter';
 import { VIZ_SMOOTHING } from '../../viz';
 import {
   createSessionRunner, getProgram, instantiateProgram, SIGNATURE_FIELD, TRAINING_PARAMS,
-  type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
+  type PlannedBlock, type RatingKey, type RunnerEvent, type RunnerOutput, type SessionRecord, type SessionRunner, type UserProfile,
 } from '../../training';
 import { CascadeLogger } from './cascadeLog';
 import { CHILD_ENGINE_PARAMS } from './child';
@@ -46,6 +46,7 @@ import { KeyRowSampler } from './keyrows';
 import { LinkRecorder } from './linkRecorder';
 import { freeSessionSpec, MODE_NAMES, modeSessionSpec, newSessionId, prepareProgramSession, trainSessionSpec, type ModeRequest, type ModeSpec, type ProgramRequest, type SessionModeId, type SessionSpec, type TrainRequest } from './plan';
 import type { Approach } from './approach';
+import { openingNow, type Opening } from './opening';
 import { TargetTracker } from './target';
 import { TRAIN_STATE_BY_KEY, trainingAudioPatch } from '../train/states';
 import type { SoundStateKey } from '../../audio/settings';
@@ -174,6 +175,8 @@ export interface SessionView {
   targetMeasured?: boolean;
   /** How close to the target, and what is missing (ui/session/approach.ts). */
   targetApproach?: Approach | null;
+  /** Whether this session has heard its signal, when its sound can start, and how close its goal is (ui/session/opening.ts). */
+  opening?: Opening | null;
 }
 
 export interface FinishedView {
@@ -281,6 +284,10 @@ interface ActiveSession {
   endAtT?: number | null;
   /** A training session's target tracker. */
   target?: TargetTracker | null;
+  /** The signal this session listens to has been measured since it began. */
+  heard?: boolean;
+  /** A program's planned blocks, for when its sound can start. */
+  blocks?: readonly PlannedBlock[] | null;
 }
 
 /** Engine calls the controller makes during a session. Written into the recording, so a replay makes them at the same place. */
@@ -988,6 +995,7 @@ export class SessionController {
     let runner: SessionRunner | null = null;
     let programName = 'Free session';
     let spoken = true;
+    let blocks: readonly PlannedBlock[] | null = null;
     if (spec.kind === 'program' && spec.programId && spec.runner) {
       const program = getProgram(spec.programId);
       if (!program) throw new Error(`unknown program '${spec.programId}'`);
@@ -995,6 +1003,7 @@ export class SessionController {
       const plan = instantiateProgram(program, spec.instantiate ?? {});
       spoken = plan.variables.voice !== false;
       runner = createSessionRunner(plan, spec.runner);
+      blocks = plan.blocks;
     }
     if (mode === 'live') {
       if (settings.soundOn) await this.startAudio(settings);
@@ -1016,7 +1025,7 @@ export class SessionController {
     };
     const a: ActiveSession = {
       spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
-      sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false,
+      sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false, blocks,
     };
     a.mind = spec.mind ? new MindSession(spec.mind, t0) : null;
     a.collector = new ResultsCollector(t0);
@@ -1153,6 +1162,11 @@ export class SessionController {
     const fb = a.feedback;
     if (!fb) return;
     fb.pushFrame(f);
+    // Heart sessions listen to the pulse; every other session to a usable sensor (or a pulse, on a strap alone).
+    if (!a.heard && f.t >= a.tStart) {
+      if (f.kind === 'heart') a.heard = (a.view.sessionType === 'heart' || !!this.link?.heartOnly) && f.hr_bpm.v !== null;
+      else if (f.kind === 'slow') a.heard = a.view.sessionType !== 'heart' && f.quality.some((q) => q.usable);
+    }
     // Programs send their reward on every frame, fast frames included, so the sound follows the
     // target within the reward's own time constant rather than the once-a-second input cadence.
     const programLive = !!a.runner && a.view.sessionType === 'program';
@@ -1162,10 +1176,25 @@ export class SessionController {
       const measured = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
       // A training session is heard through its target state alone; every other goal has its own voice.
       const inputs = { ...measured, goal: a.spec.train ? null : sessionGoal(a.view.sessionType ?? 'free', measured) };
+      this.updateOpening(a, inputs, out);
       if (this.audioActive && this.audio) this.audio.setFeedback(inputs);
       for (const l of [...this.feedbackListeners]) l(inputs);
     }
     if (a.endAtT != null && f.t >= a.endAtT && a.mode === 'live' && !a.finishing) void this.finishSession(true);
+  }
+
+  /** The session's opening state (ui/session/opening.ts): what it waits for, and when its sound can start. */
+  private updateOpening(a: ActiveSession, inputs: FeedbackInputs, out: RunnerOutput | null): void {
+    const type = a.view.sessionType ?? 'free';
+    if (type === 'sleep') return;
+    const was = a.view.opening;
+    const opening = openingNow({
+      type, heard: !!a.heard, wasSettled: !!was?.settled, goal: inputs.goal ?? null, inputs, mind: a.mind?.view() ?? null, out,
+      blocks: a.blocks ?? null, voiced: this.deps.getSettings().audio?.sessionSound?.sound !== 'none',
+    });
+    if (was && was.heard === opening.heard && was.settled === opening.settled && was.line === opening.line) return;
+    a.view = { ...a.view, opening };
+    this.set({ session: a.view });
   }
 
   /** The sleep adapter's sound command (smart fade, wake rise, the night's soundscape). */

@@ -28,6 +28,8 @@ const CUE_CONTOUR_LABEL: Record<CueContour, string> = {
 };
 const CUE_EVENT_LABEL: Record<CueEventId, { title: string; hint: string }> = {
   reminder: { title: 'Practice reminder', hint: 'Plays with your practice reminders.' },
+  listening: { title: 'Listening', hint: 'Once at the start, when your signal is heard. Silence after it means the session is learning your starting point.' },
+  ready: { title: 'Sound can start', hint: 'Once, when the session knows your starting point. From here its own sound answers you.' },
   block: { title: 'Next part of a session', hint: 'Lets you know the session has moved on, so your eyes can stay closed.' },
   fit: { title: 'Headband check', hint: 'When the signal has been unclear for a while, a soft call to settle the headband.' },
   battery: { title: 'Headset battery low', hint: 'Once per session, when the headset runs low.' },

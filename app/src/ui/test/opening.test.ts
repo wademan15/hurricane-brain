@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import type { MindView } from '../../mind';
+import type { RunnerOutput } from '../../training/runner';
+import { openingNow, secondsToFeedback, type OpeningInput } from '../session/opening';
+
+const mind = (phase: MindView['phase'], leftS: number) => ({ phase, calibration: { plannedS: 60, elapsedS: 60 - leftS, leftS, extended: false, validS: 0 } }) as MindView;
+const base: OpeningInput = { type: 'heart', heard: true, wasSettled: false, goal: null, inputs: { heartRelative: null }, mind: mind('calibrating', 43), out: null, blocks: null, voiced: true };
+const at = (o: Partial<OpeningInput>) => openingNow({ ...base, ...o });
+const blocks = [{ durationS: 30, feedback: false }, { durationS: 60, feedback: false }, { durationS: 120, feedback: true }, { durationS: 20, feedback: false }];
+const out = (blockIndex: number, blockRemainingS: number) => ({ blockIndex, blockRemainingS }) as RunnerOutput;
+
+describe('the opening line of a session with its own goal', () => {
+  it('says what it waits for, then when sound can start, then how close the goal is', () => {
+    expect(at({ heard: false }).line).toBe('Waiting for a signal');
+    expect(at({})).toEqual({ heard: true, settled: false, leftS: 43, line: 'Learning your resting heart. Sound can start in 43 s' });
+    const live = at({ goal: 0.5, inputs: { heartRelative: -3.2 }, mind: mind('tracking', 0) });
+    expect(live).toMatchObject({ settled: true, line: '3 bpm below your start' });
+    expect(at({ wasSettled: true, mind: mind('tracking', 0) }).line).toBe('Not measured right now');
+  });
+  it('an older reference does not count while a new one is being taken', () => {
+    expect(at({ goal: 0.4, inputs: { heartRelative: -2 } }).settled).toBe(false);
+  });
+  it('promises no sound when the session goal is set to Silence', () => {
+    expect(at({ voiced: false }).line).toBe('Learning your resting heart');
+  });
+  it('body counts down without promising a first sound (its drops already follow movement)', () => {
+    expect(at({ type: 'body' }).line).toBe('Learning your stillness, 43 s left');
+  });
+  it('programs count down to the first trained part and rest between parts', () => {
+    expect(secondsToFeedback(out(0, 10), blocks)).toBe(70);
+    expect(secondsToFeedback(out(3, 10), blocks)).toBeNull();
+    const p = (o: Partial<OpeningInput>) => at({ type: 'program', blocks, ...o });
+    expect(p({ out: out(0, 10) }).line).toBe('Learning your starting point. Sound can start in 1:10');
+    expect(p({ out: out(2, 100), goal: 0 })).toMatchObject({ settled: true, line: 'Not on target yet' });
+    expect(p({ out: out(3, 5), wasSettled: true }).line).toBe('Sound rests until the end');
+  });
+  it('leaves free play, training and breath to their own readouts', () => {
+    for (const type of ['free', 'breath'] as const) expect(at({ type }).line).toBeNull();
+  });
+});
