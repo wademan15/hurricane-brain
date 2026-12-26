@@ -5,8 +5,8 @@
 
 import { CUE_LIMITS } from './params';
 
-export type CueEventId = 'reminder' | 'block' | 'fit' | 'battery' | 'session_end' | 'mark';
-export const CUE_EVENT_IDS: readonly CueEventId[] = ['reminder', 'block', 'fit', 'battery', 'session_end', 'mark'];
+export type CueEventId = 'reminder' | 'listening' | 'ready' | 'block' | 'fit' | 'battery' | 'session_end' | 'mark';
+export const CUE_EVENT_IDS: readonly CueEventId[] = ['reminder', 'listening', 'ready', 'block', 'fit', 'battery', 'session_end', 'mark'];
 
 export type CueVoice = 'hum' | 'chord' | 'bowl' | 'breath' | 'flute' | 'strings';
 export const CUE_VOICES: readonly CueVoice[] = ['hum', 'chord', 'bowl', 'breath', 'flute', 'strings'];
@@ -49,6 +49,9 @@ export const DEFAULT_CUE_SETTINGS: CueSettings = {
   volume: 0.7,
   events: {
     reminder: { on: true, voice: 'hum', contour: 'lilt', pitchSt: 4, warmth: 0.4, volume: 0.7, onsetS: 1.2, lengthS: 2.2 },
+    // A pair in one voice: the first stays on its note (heard you), the second lifts (now it answers).
+    listening: { on: true, voice: 'chord', contour: 'still', pitchSt: 0, warmth: 0.4, volume: 0.7, onsetS: 1.2, lengthS: 1.8 },
+    ready: { on: true, voice: 'chord', contour: 'lilt', pitchSt: 0, warmth: 0.4, volume: 0.7, onsetS: 1.2, lengthS: 2.2 },
     block: { on: true, voice: 'bowl', contour: 'still', pitchSt: 4, warmth: 0.4, volume: 0.7, onsetS: 1.5, lengthS: 1.8 },
     fit: { on: true, voice: 'hum', contour: 'call', pitchSt: 4, warmth: 0.45, volume: 0.7, onsetS: 0.8, lengthS: 2.0 },
     battery: { on: true, voice: 'hum', contour: 'settle', pitchSt: 0, warmth: 0.5, volume: 0.7, onsetS: 1.4, lengthS: 2.0 },

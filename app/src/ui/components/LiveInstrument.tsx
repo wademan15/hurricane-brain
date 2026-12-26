@@ -65,6 +65,8 @@ export interface LiveInstrumentProps {
   time: string;
   /** A training session's target: its name leads the readout, with how long it has held (measured). */
   target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean; approach?: Approach | null; tint?: string } | null;
+  /** A goal session's own line: learning your start and when sound can begin, then how close the goal is. */
+  opening?: string | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -167,6 +169,15 @@ function PictureLine() {
   );
 }
 
+/** What a session with its own goal is doing now: learning your start (and when sound can begin), or how close its goal is. */
+function OpeningLine({ line }: { line: string }) {
+  return (
+    <div className="inst-approach" data-testid="opening" data-info="What this session is doing now. It first learns your own starting point in silence, then its sound answers you.">
+      <span className="inst-approach-text">{line}</span>
+    </div>
+  );
+}
+
 /** The way to the target: one rung lit for each step the engine has measured, and what is missing in words. */
 function ApproachLine({ a, tint }: { a: Approach; tint?: string }) {
   return (
@@ -214,6 +225,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : soundStat.loading ? 'Loading sound…'
       : null;
   const approach = p.lostS >= LOST_AFTER_S ? null : p.target?.approach ?? null;
+  const opening = p.lostS >= LOST_AFTER_S || p.target ? null : p.opening ?? null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
@@ -276,7 +288,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       <span className={`w ${st.cls}`}>{st.word}</span>
       {calm ? null : <small>{st.sub ?? ' '}</small>}
       {breath}
-      {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : null}
+      {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening && !breath ? <OpeningLine line={opening} /> : null}
     </div>
   );
 
@@ -451,7 +463,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : ap.stateLights ? <StateLights compact /> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening ? <OpeningLine line={opening} /> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>

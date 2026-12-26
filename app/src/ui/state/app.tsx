@@ -110,7 +110,7 @@ export async function createServices(storage: Storage = createStorage()): Promis
     read: () => {
       const st = controller.getState();
       const live = st.session && st.session.mode === 'live' ? st.session : null;
-      return { sessionId: live?.id ?? null, blockIndex: live?.output?.blockIndex ?? null, checkFit: live?.checkFit ?? false, battery: st.muse.battery, completed: live?.completed ?? false };
+      return { sessionId: live?.id ?? null, heard: !!live?.opening?.heard && st.soundOn, settled: !!live?.opening?.settled && st.soundOn, blockIndex: live?.output?.blockIndex ?? null, checkFit: live?.checkFit ?? false, battery: st.muse.battery, completed: live?.completed ?? false };
     },
     lowBatteryPct: () => settings.get().fitCheck?.lowBatteryPct ?? 20,
     play: (id) => void cues.play(id),

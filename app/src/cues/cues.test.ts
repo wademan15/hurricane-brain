@@ -91,11 +91,14 @@ describe('cue settings', () => {
 });
 
 describe('in-session cues', () => {
-  const st = (o: Partial<CueWatchState> = {}): CueWatchState => ({ sessionId: 's', blockIndex: 0, checkFit: false, battery: 50, completed: false, ...o });
+  const st = (o: Partial<CueWatchState> = {}): CueWatchState => ({ sessionId: 's', heard: true, settled: false, blockIndex: 0, checkFit: false, battery: 50, completed: false, ...o });
   it('fire on block change, fit, low battery and completion only', () => {
     expect(cueEventsFor(st(), st(), 20)).toEqual([]);
     expect(cueEventsFor(st(), st({ blockIndex: 1 }), 20)).toEqual(['block']);
     expect(cueEventsFor(st(), st({ checkFit: true }), 20)).toEqual(['fit']);
+    expect(cueEventsFor(st({ heard: false }), st(), 20)).toEqual(['listening']);
+    expect(cueEventsFor(st(), st({ settled: true, blockIndex: 1 }), 20)).toEqual(['ready', 'block']);
+    expect(cueEventsFor(st({ sessionId: null, heard: false }), st({ settled: true }), 20)).toEqual([]);
     expect(cueEventsFor(st({ battery: 21 }), st({ battery: 19 }), 20)).toEqual(['battery']);
     expect(cueEventsFor(st({ battery: 19 }), st({ battery: 18 }), 20)).toEqual([]);
     expect(cueEventsFor(st(), st({ completed: true, blockIndex: 3 }), 20)).toEqual(['session_end']);

@@ -700,3 +700,13 @@ alpha or theta happened to be up. `session-goal.ts` turns the session's own meas
 library player plays one recorded voice for it (`AudioSettings.sessionSound`, mixer row "Session
 goal"), with the same gate and timing as the state sounds. Null or stale (`feedback.watchdogS`):
 silent. Free play, state training, Timer and Sleep have no goal voice.
+
+## The first minute (2026-12-26)
+
+Goal sessions learn the person's own start before their sound can answer: about a minute for Heart
+and Mind, about three for a program. That silence is correct and looked broken. Now
+`ui/session/opening.ts` puts it in words on screen (what is being learned, seconds until sound can
+start, then how close the goal is), and two session cues (`src/cues`) say the same to closed eyes:
+`listening`, once, when the session's signal is first measured, and `ready`, once, when its own sound
+can start. They are ordinary cues: same limits, same settings screen, each with its own switch,
+silent with the sound off. They play on a measured event, never on a timer.
