@@ -34,6 +34,7 @@ function mergeAudio(old: AudioSettingsPatch, patch: AudioSettingsPatch): AudioSe
   if (old.reinforce || patch.reinforce) out.reinforce = { ...old.reinforce, ...patch.reinforce };
   if (old.breathGuide || patch.breathGuide) out.breathGuide = { ...old.breathGuide, ...patch.breathGuide };
   if (old.eye || patch.eye) out.eye = { ...old.eye, ...patch.eye };
+  if (old.sessionSound || patch.sessionSound) out.sessionSound = { ...old.sessionSound, ...patch.sessionSound };
   if (old.stateSounds || patch.stateSounds) {
     const ss: NonNullable<AudioSettingsPatch['stateSounds']> = { ...old.stateSounds };
     for (const [k, v] of Object.entries(patch.stateSounds ?? {})) ss[k as keyof typeof ss] = { ...ss[k as keyof typeof ss], ...v };
