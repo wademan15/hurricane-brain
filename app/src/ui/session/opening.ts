@@ -94,11 +94,12 @@ export function openingNow(i: OpeningInput): Opening {
     return { ...base, leftS: left, line: i.voiced ? `${what}. ${back}` : what };
   }
 
-  const settled = i.wasSettled || (i.goal !== null && i.mind?.phase !== 'calibrating');
+  // Focus reads the optics, which can have their own reference before the calibration minute is over.
+  const settled = i.wasSettled || (i.goal !== null && (i.type === 'focus' || i.mind?.phase !== 'calibrating'));
   if (settled) return { heard: true, settled, leftS: 0, line: liveLine(i) };
   const left = i.mind?.phase === 'calibrating' ? i.mind.calibration.leftS : null;
   if (!i.voiced) return { ...base, leftS: left, line: learning };
   // A body session already answers movement with water drops while it learns, so it promises no first sound.
   if (i.type === 'body') return { ...base, leftS: left, line: left ? `${learning}, ${clock(left)} left` : learning };
-  return { ...base, leftS: left, line: left !== null && left > 0 ? `${learning}. Sound can start in ${clock(left)}` : `${learning}. Your sound comes next` };
+  return { ...base, leftS: left, line: left !== null && left > 0 ? `${learning}. Sound can start ${i.type === 'focus' ? 'within' : 'in'} ${clock(left)}` : `${learning}. Your sound comes next` };
 }

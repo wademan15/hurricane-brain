@@ -130,6 +130,11 @@ describe('modes, pacer and soundscapes', () => {
     const b = modeAudioPatch('breath', modeSessionSpec({ mode: 'breath', durationS: 300, breathPattern: 'box' }).mode ?? null);
     expect(b.feedback?.mode).toBe('breath');
     expect(b.breathGuide?.pattern).toBe('box');
+    // A night plays its recordings and drops well under a training session, and its soundscape steadily.
+    const s = modeAudioPatch('sleep', null).feedback!;
+    expect(s.mix!.recordings!).toBeLessThan(0.35);
+    expect(s.mix!.feedback!).toBeLessThan(0.5);
+    expect(s.calmLevel).toBe(1);
     expect(modeAudioPatch('free', null)).toEqual({});
   });
   it("the person's \"At target\" choice reaches mind and focus sessions", () => {
