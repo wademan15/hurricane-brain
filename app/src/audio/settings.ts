@@ -158,6 +158,22 @@ export interface SleepSoundSettings {
   wakeTauS: number;
 }
 
+/** Linear gains a kind of session puts on its layers, 0..4. The wake-up rise and the cues are not under it. */
+export interface SessionMix {
+  /** Recorded state and goal sounds (the library player). */
+  recordings: number;
+  soundscape: number;
+  /** The measured feedback layers (drops, heart, harmony). */
+  feedback: number;
+}
+
+/**
+ * Provisional (rule 9; mirrored in spec section 14). A night sits at the level of Night sounds, near
+ * -25 dBFS RMS, not at the level of a training session: the recordings and the drops come down, and
+ * the soundscape chosen for the night comes up so it is what is heard, steady whether lying still or not.
+ */
+export const SLEEP_MIX = { recordings: 0.28, soundscape: 2, feedback: 0.4, calmLevel: 1 } as const;
+
 export interface FeedbackSettings {
   soundscape: SoundscapeId;
   mode: FeedbackMode;
@@ -172,6 +188,8 @@ export interface FeedbackSettings {
   recoverySound: RecoverySound;
   outputMode: OutputMode;
   volumes: FeedbackVolumes;
+  /** The kind of session's own balance, on top of the person's volumes (set by the session, not by a slider). */
+  mix: SessionMix;
   /** Session fade in and out, seconds (1..120). */
   sessionFadeInS: number;
   sessionFadeOutS: number;
@@ -206,6 +224,7 @@ export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
   recoverySound: 'settle',
   outputMode: 'full',
   volumes: { soundscape: 1, feedback: 1, rewards: 1, rhythm: 1, heartbeat: 1, breathGuide: 1 },
+  mix: { recordings: 1, soundscape: 1, feedback: 1 },
   sessionFadeInS: 8,
   sessionFadeOutS: 10,
   activityTauS: 4,
@@ -219,7 +238,8 @@ export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
   sleep: { smartFade: true, fadeOutS: 600, returnS: 60, returnLevel: 0.6, wakeSoundscape: 'forest', wakeLevel: 0.8, wakeTauS: 10 },
 };
 
-export type FeedbackSettingsPatch = Partial<Omit<FeedbackSettings, 'volumes' | 'sleep'>> & {
+export type FeedbackSettingsPatch = Partial<Omit<FeedbackSettings, 'volumes' | 'mix' | 'sleep'>> & {
+  mix?: Partial<SessionMix>;
   volumes?: Partial<FeedbackVolumes>;
   sleep?: Partial<SleepSoundSettings>;
 };
@@ -585,6 +605,7 @@ export function mergeFeedbackSettings(base: Partial<FeedbackSettings> | null | u
   const b = base ?? {};
   const m = { ...d, ...b, ...patch };
   const v = { ...d.volumes, ...b.volumes, ...patch.volumes };
+  const mix = { ...d.mix, ...b.mix, ...patch.mix };
   const sl = { ...d.sleep, ...b.sleep, ...patch.sleep };
   const vol = (x: number, f: number) => clamp(x, 0, 2, f);
   return {
@@ -601,6 +622,7 @@ export function mergeFeedbackSettings(base: Partial<FeedbackSettings> | null | u
       soundscape: vol(v.soundscape, 1), feedback: vol(v.feedback, 1), rewards: vol(v.rewards, 1),
       rhythm: vol(v.rhythm, 1), heartbeat: vol(v.heartbeat, 1), breathGuide: vol(v.breathGuide, 1),
     },
+    mix: { recordings: clamp(mix.recordings, 0, 4, 1), soundscape: clamp(mix.soundscape, 0, 4, 1), feedback: clamp(mix.feedback, 0, 4, 1) },
     sessionFadeInS: clamp(m.sessionFadeInS, 1, 120, d.sessionFadeInS),
     sessionFadeOutS: clamp(m.sessionFadeOutS, 1, 120, d.sessionFadeOutS),
     activityTauS: clamp(m.activityTauS, 1, 30, d.activityTauS),

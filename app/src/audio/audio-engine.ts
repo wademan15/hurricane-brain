@@ -300,7 +300,7 @@ export class AudioEngine {
     if (!lib) return;
     const f = status.feedback;
     const open = f.outputMode === 'full' && !status.watchdog ? 1 : 0;
-    const gain = open * f.sessionGain * f.sleep.gain * Math.pow(10, this.settings.masterDb / 20);
+    const gain = open * f.sessionGain * f.sleep.gain * this.settings.feedback.mix.recordings * Math.pow(10, this.settings.masterDb / 20);
     // Delta, beta, gamma and the four cross-system channels come from live frames; freshness + watchdog close stale channels.
     const b = this.bands;
     const now = this.coreNow();

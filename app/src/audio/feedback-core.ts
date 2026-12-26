@@ -448,7 +448,7 @@ export class FeedbackCore {
     if (sg > 0 && mScape > 0) {
       const a = this.act;
       const calm = this.f.calmLevel;
-      const lvl = FEEDBACK_LEVELS.scape * v.soundscape * sg * mScape * sleepG * (calm + (1 - calm) * a);
+      const lvl = FEEDBACK_LEVELS.scape * v.soundscape * this.f.mix.soundscape * sg * mScape * sleepG * (calm + (1 - calm) * a);
       const cx = this.cur.x.tick();
       const y = this.cur.scape.run(a) * cx;
       dry += lvl * y;
@@ -478,7 +478,7 @@ export class FeedbackCore {
       this.switchScape(id);
     }
 
-    const fbLvl = v.feedback * mFb * sleepG;
+    const fbLvl = v.feedback * this.f.mix.feedback * mFb * sleepG;
     // ---- heart layer (beat-locked) ----
     const hg = this.heartGate.tick();
     if (this.heartPings.active > 0) {

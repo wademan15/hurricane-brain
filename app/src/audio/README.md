@@ -575,7 +575,8 @@ under the sleep fade. A new session returns the sleep fade to awake over `return
 | `activityTauS` | 4 s | 1..30 |
 | `layerFadeS` | 3 s | 1..20 |
 | `crossfadeS` (soundscape change) | 4 s | 1..20 |
-| `calmLevel` | 0.4 | 0..1 |
+| `calmLevel` | 0.4 (1 in sleep sessions) | 0..1 |
+| `mix` | 1, 1, 1; `SLEEP_MIX` in sleep sessions | 0..4 |
 | `heartRangeBpm` | 10 | 2..40 |
 | `rewardGapS` | 4 s | 1..60 |
 | `eventMaxAgeS` | 5 s | 0.5..60 |
