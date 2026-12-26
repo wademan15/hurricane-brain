@@ -10,7 +10,10 @@
  * voices by the same law the pictures use: frequency is altitude (delta lowest, gamma highest and
  * soft). A preset never invents a signal. It only chooses which measured states sound, and how.
  *
- * Every sound id belongs to the recorded / pure-tone library (audio/library/catalog.ts).
+ * Every sound id belongs to the recorded / pure-tone library (audio/library/catalog.ts). The
+ * person's rule is warm, no shrill highs: each sound's preview was measured in the app
+ * (2026-12-26, share of energy above 4 kHz) and the worlds leave out the ones above one half
+ * (wind chimes, crickets, jungle, light rain), except where noted in a reason.
  */
 import { SOUND_STATE_KEYS, type SoundStateKey, type StateSoundId, type StateSoundSetting } from './settings.ts';
 
@@ -68,30 +71,30 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
     sounds: {
       delta: 'nature-ocean-waves',
       theta: 'nature-lake-boat',
-      alpha: 'nature-light-rain',
+      alpha: 'nature-rain-on-window',
       beta: 'nature-wind-in-trees',
       gamma: 'nature-droplets',
       octave: 'nature-beach-waves',
       phi: 'nature-stream',
-      both: 'nature-forest-birds',
+      both: 'nature-night-village',
       flow: 'nature-wind',
-      link: 'nature-fireplace',
+      link: 'nature-whale',
       sync: 'nature-river',
-      blood: 'nature-campfire',
+      blood: 'nature-fireplace',
     },
     why: {
       delta: 'Deep warm water: the open ocean.',
       theta: 'The lit sea surface: water lapping.',
-      alpha: 'Moist middle air: light rain.',
+      alpha: 'Moist middle air, heard from home: rain on a window.',
       beta: 'Wind: wind in the trees.',
       gamma: 'Ice at the cloud tops: single fine droplets.',
       octave: 'The turning: waves that arrive and return, each a repeat of the last.',
       phi: 'The smoothness that lets an eye form: a stream that runs without breaking.',
-      both: 'The open eye: clear air and birdsong. Birds really do shelter in the eye of a hurricane.',
+      both: 'The open eye: a still night, the quietest recording here.',
       flow: 'Air streaming aloft: open wind.',
-      link: 'The heat of the sea: a fire, the one warm sound.',
+      link: 'The heat of the sea: a living voice from the deep.',
       sync: 'Balance: a river held between two banks.',
-      blood: 'Warmth in the depth: a campfire.',
+      blood: 'Warmth: a fire.',
     },
   },
   {
@@ -140,9 +143,9 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
       octave: 'chime-tubular-bell',
       phi: 'chime-vibraphone',
       both: 'chime-harp-glide',
-      flow: 'chime-wind-chimes-garden',
+      flow: 'chime-hand-chime',
       link: 'chime-ocean-drum',
-      sync: 'chime-hand-chime',
+      sync: 'chime-glockenspiel',
       blood: 'chime-kalimba',
     },
     why: {
@@ -154,9 +157,9 @@ export const SOUND_PACK_PRESETS: readonly SoundPackPreset[] = [
       octave: 'One bell whose overtones stack in octaves.',
       phi: 'Three vibraphone notes rising, the same family as the orchestra voice.',
       both: 'One sweep up the whole harp: everything in order at once.',
-      flow: 'Loose chimes moved by air.',
+      flow: 'Two soft notes, one after the other.',
       link: 'The sea: an ocean drum.',
-      sync: 'Two soft notes together.',
+      sync: 'Three small notes, evenly spaced.',
       blood: 'Warm plucked notes.',
     },
   },
