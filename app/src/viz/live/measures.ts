@@ -8,6 +8,7 @@
  */
 import type { BandName, CascadeFrame, Frame, HeartFrame, LinkFrame, SlowFrame, Track } from '../../engine/frames.ts';
 import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states.ts';
+import { bandGate, siteMatches } from '../../audio/band-gate.ts';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog.ts';
 import { VIZ_LIVE, type ChanceDriver } from '../params.ts';
 
@@ -18,8 +19,10 @@ export const LIVE_SITES = ['TP9', 'AF7', 'AF8', 'TP10'] as const;
 export interface LiveBand {
   /** Light at each sensor, 0..1 (LIVE_SITES order): measured power above background. */
   glow: number[];
-  /** Strength at each sensor where the rhythm is a confirmed peak, 0..1. Only this makes waves and field lines. */
+  /** Strength at each sensor through the gate the sounds use (audio/band-gate.ts), 0..1. This makes the field lines. */
   field: number[];
+  /** The same where the rhythm is also a confirmed peak, so it has a frequency. Only this makes waves. */
+  wave: number[];
   /** Frequency of the band's strongest confirmed peak; null without one. */
   hz: number | null;
   /** Phase of the slowed wave, radians. It moves only while there is a confirmed peak. */
@@ -83,7 +86,6 @@ export interface LiveState {
 
 const clamp01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x);
 const val = (m: { v: number | null } | null | undefined) => (m && m.v !== null && Number.isFinite(m.v) ? m.v : null);
-const COMPOSITE: Record<string, readonly string[]> = { temporal: ['TP9', 'TP10'], frontal: ['AF7', 'AF8'], all: LIVE_SITES };
 const alive = (t: Track) => t.state === 'confirmed' || t.state === 'fading';
 
 /** Is this rhythm a confirmed peak at this sensor? */
@@ -92,12 +94,13 @@ function peakAt(t: Track, site: string): boolean {
     const h = t.heights.find((x) => x.site === site);
     if (h) return val(h.height_db) !== null;
   }
-  return t.site === site || !!COMPOSITE[t.site]?.includes(site);
+  return t.site === 'all' || siteMatches(t.site, site);
 }
 
 export interface BandTarget {
   glow: number[];
   field: number[];
+  wave: number[];
   hz: number | null;
 }
 
@@ -108,16 +111,21 @@ export function bandTargets(slow: SlowFrame, before?: BandTarget[]): BandTarget[
     const best = tracks.reduce<Track | null>((a, t) => (!a || (val(t.height_db) ?? 0) > (val(a.height_db) ?? 0) ? t : a), null);
     const glow: number[] = [];
     const field: number[] = [];
+    const wave: number[] = [];
     for (const site of LIVE_SITES) {
       const q = slow.quality.find((x) => x.name === site);
       const db = q && !q.usable ? null : val(slow.spectra.find((s) => s.site === site)?.bands?.[b]?.above_bg_db);
       const v = db === null ? 0 : clamp01(db / VIZ_LIVE.RANGE_DB);
-      const gate = before?.[i]?.field[field.length] ? LIBRARY_PARAMS.offAt : LIBRARY_PARAMS.onAt;
-      const on = v >= gate && tracks.some((t) => peakAt(t, site)) ? v : 0;
+      const peak = tracks.some((t) => peakAt(t, site));
+      const g = bandGate(slow, b, site, VIZ_LIVE.RANGE_DB);
+      // The gate may read all sensors together for a sound; a light belongs to its own sensor.
+      const s = db === null ? 0 : peak ? v : g.site === site ? (g.strength ?? 0) : 0;
+      const on = s >= (before?.[i]?.field[field.length] ? LIBRARY_PARAMS.offAt : LIBRARY_PARAMS.onAt) ? s : 0;
       field.push(on);
+      wave.push(peak ? on : 0);
       glow.push(on || v * VIZ_LIVE.UNCONFIRMED_SHARE);
     }
-    return { glow, field, hz: best ? val(best.freq) : null };
+    return { glow, field, wave, hz: best ? val(best.freq) : null };
   });
 }
 
@@ -135,7 +143,7 @@ export function spectrumTarget(slow: SlowFrame): Float32Array {
   return out;
 }
 
-const emptyBand = (): LiveBand => ({ glow: [0, 0, 0, 0], field: [0, 0, 0, 0], hz: null, phase: 0, swell: 0 });
+const emptyBand = (): LiveBand => ({ glow: [0, 0, 0, 0], field: [0, 0, 0, 0], wave: [0, 0, 0, 0], hz: null, phase: 0, swell: 0 });
 export const emptyLive = (): LiveState => ({
   t: 0, bands: LIVE_BANDS.map(emptyBand), spectrum: new Float32Array(SPECTRUM_POINTS), peaks: [], phi: 0, octave: 0, both: 0,
   phiCloseness: null, phiChance: null, octCloseness: null, octChance: null,
@@ -156,7 +164,7 @@ export class LiveMeasures {
   private heart: HeartFrame | null = null;
   private cascade: CascadeFrame | null = null;
   private link: LinkFrame | null = null;
-  private bands: BandTarget[] = LIVE_BANDS.map(() => ({ glow: [0, 0, 0, 0], field: [0, 0, 0, 0], hz: null }));
+  private bands: BandTarget[] = LIVE_BANDS.map(() => ({ glow: [0, 0, 0, 0], field: [0, 0, 0, 0], wave: [0, 0, 0, 0], hz: null }));
   private spectrum: Float32Array = new Float32Array(SPECTRUM_POINTS);
   private swell: number[] = [0, 0, 0, 0, 0];
   private clock: number | null = null;
@@ -250,6 +258,7 @@ export class LiveMeasures {
       for (let k = 0; k < 4; k++) {
         b.glow[k] = ease(b.glow[k]!, to.glow[k]!, step);
         b.field[k] = ease(b.field[k]!, to.field[k]!, step);
+        b.wave[k] = ease(b.wave[k]!, to.wave[k]!, step);
       }
       b.hz = to.hz;
       if (to.hz !== null) b.phase = (b.phase + turn(to.hz)) % (2 * Math.PI);

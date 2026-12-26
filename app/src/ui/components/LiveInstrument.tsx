@@ -526,7 +526,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       <section className="inst-spectrum" data-info={stageInfo}>
         <div className="inst-spec-plot">{picture}</div>
         {(
-          <div className="inst-stage-switch" role="group" aria-label="Picture" data-info="Switch the main picture between the vortex and this look's own view. Both are drawn from the same measurements.">
+          <div className="inst-stage-switch" role="group" aria-label="Picture" data-info={`Switch the main picture between ${pic.name} and this look's own view. Both are drawn from the same measurements. The Picture button below changes ${pic.name} for another.`}>
             <button type="button" aria-pressed={stage === 'vortex'} onClick={() => setStage('vortex')}>{pic.name}</button>
             <button type="button" aria-pressed={stage === 'own'} onClick={() => setStage('own')}>{ownName}</button>
           </div>

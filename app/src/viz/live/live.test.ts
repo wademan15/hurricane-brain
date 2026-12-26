@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bandGate } from '../../audio/band-gate.ts';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog.ts';
 import { fieldAt, traceLine } from '../brain/field.ts';
 import { cortexPoint, SENSORS } from '../brain/shape.ts';
@@ -28,8 +29,14 @@ describe('what the live pictures are given', () => {
     expect(s.bands.every((b) => b.phase === 0 && b.hz === null && [...b.glow, ...b.field].every((x) => x === 0))).toBe(true);
     expect([s.phi, s.octave, s.both, s.heart, s.beat, s.link, s.flow, s.sync, s.blood, s.breath, s.peaks.length]).toEqual(Array(11).fill(0));
   });
-  it('power without a confirmed rhythm glows dimly and never moves', () => {
-    const a = play('weak', 6).state.bands[2]!;
+  it('band power that opens the sounds\' gate without a peak is fully lit, has a field, and does not move', () => {
+    const a = play('weak', 8).state.bands[2]!;
+    expect(a.glow[0]).toBeCloseTo(bandGate(liveFrames('weak', 4).slow, 'alpha', 'TP9', VIZ_LIVE.RANGE_DB).strength!, 2);
+    expect(a.field[0]).toBeGreaterThan(LIBRARY_PARAMS.onAt);
+    expect([...a.wave, a.phase]).toEqual([0, 0, 0, 0, 0]);
+  });
+  it('power the gate does not let through glows dimly and never moves', () => {
+    const a = play('unsure', 6).state.bands[2]!;
     expect(a.glow[0]).toBeGreaterThan(0.05);
     expect(a.glow[0]).toBeLessThanOrEqual(VIZ_LIVE.UNCONFIRMED_SHARE);
     expect(a.field).toEqual([0, 0, 0, 0]);

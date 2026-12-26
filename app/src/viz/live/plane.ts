@@ -39,7 +39,7 @@ export function planeScene(gl: WebGL2RenderingContext, colours: SignalColours, f
       gl.bindVertexArray(vao);
       gl.uniform2f(u('res'), w, h);
       gl.uniform4fv(u('glow'), s.bands.flatMap((b) => b.glow));
-      gl.uniform4fv(u('field'), s.bands.flatMap((b) => b.field));
+      gl.uniform4fv(u('field'), s.bands.flatMap((b) => b.wave)); // these pictures use it for waves only
       gl.uniform3fv(u('band'), s.bands.flatMap((b) => [b.hz ?? 0, b.phase, b.swell]));
       gl.uniform4f(u('chain'), s.phi, s.octave, s.both, 1 - VIZ_LIVE.STILL_SHARE * Math.max(s.phi, s.octave, s.both));
       gl.uniform4f(u('body'), s.heart, s.link, s.beat * s.heart, s.breath);

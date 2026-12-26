@@ -2,7 +2,7 @@
 import type { BandName, CascadeFrame, HeartFrame, LinkFrame, SlowFrame, Track } from '../../engine/frames.ts';
 import { allNullSlow, cascade, heartFrame, m, slowFrame, spectrum, track } from './fixtures.ts';
 
-export type LiveScenario = 'null' | 'weak' | 'alpha' | 'golden' | 'octave' | 'both' | 'body';
+export type LiveScenario = 'null' | 'unsure' | 'weak' | 'alpha' | 'golden' | 'octave' | 'both' | 'body';
 type Db = Partial<Record<BandName, number | [number, number, number, number]>>;
 
 const SITES = ['TP9', 'AF7', 'AF8', 'TP10'];
@@ -30,6 +30,11 @@ export function liveFrames(s: LiveScenario, k: number): { slow: SlowFrame; heart
   const t = k * 0.25;
   if (s === 'null') return { slow: allNullSlow(t) };
   if (s === 'weak') return { slow: withSites(slowFrame({ t, tracks: [], dominant: null }), { alpha: 3, theta: 2 }) };
+  if (s === 'unsure') {
+    const f = withSites(slowFrame({ t, tracks: [], dominant: null }), { alpha: 3 });
+    for (const sp of f.spectra) sp.bands.alpha.above_bg_db = m(3, 2);
+    return { slow: f };
+  }
   if (s === 'alpha') return { slow: withSites(slowFrame({ t, tracks: [track(3, 10, 12)], dominant: 3 }), { alpha: [6, 1.5, 1.8, 5] }) };
   if (s === 'golden') return { slow: withSites(slowFrame({ t, tracks: GOLD, dominant: 3, phi: cascade('phi', [1, 2, 3, 4], 0.9, t) }), ALL_DB) };
   if (s === 'octave') return { slow: withSites(slowFrame({ t, tracks: OCT, dominant: 3, octave: cascade('octave', [5, 3, 6], 0.9, t) }), { ...ALL_DB, delta: 0 }) };

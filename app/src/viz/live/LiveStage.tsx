@@ -59,6 +59,8 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
   const [stale, setStale] = useState(false);
   const [texts, setTexts] = useState<Texts>(EMPTY);
   const [said, setSaid] = useState('');
+  /** A rhythm is lit through the shared gate, so "no confirmed peak" would contradict the picture. */
+  const [lit, setLit] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current, glHost = glRef.current, pic = picRef.current;
@@ -145,6 +147,7 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
     let shown = EMPTY;
     let shownStale = false;
     let seen: SlowFrame | null = null;
+    let litNow = false;
     let sayAt = 0;
     let toSay = '';
     const tick = (now: number) => {
@@ -165,6 +168,8 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
       if (slow !== seen || stopped !== shownStale) {
         seen = slow;
         if (stopped !== shownStale) setStale((shownStale = stopped));
+        const on = !stopped && live.state.bands.some((b) => b.field.some((x) => x > 0.01));
+        if (on !== litNow) setLit((litNow = on));
         const next = textsFor(words, stopped);
         if (!same(shown, next)) setTexts((shown = next));
       }
@@ -251,7 +256,7 @@ export function LiveStage({ scene, name, source, hub, density = 'balanced', chan
     >
       <div ref={glRef} className="hb-vortex-gl" aria-hidden="true" />
       <div ref={picRef} className="hb-vortex-picture" role="img" aria-label={texts.description.replace(/^Vortex/, name)} />
-      {texts.message ? <div className="hb-vortex-message hb-calm-message" aria-hidden="true">{texts.message.replace('Calm water', 'Quiet')}</div> : null}
+      {texts.message && !lit ? <div className="hb-vortex-message hb-calm-message" aria-hidden="true">{texts.message.replace('Calm water', 'Quiet')}</div> : null}
       {lost ? <div className="hb-vortex-message" role="status">Graphics paused: the browser reclaimed the graphics context.</div> : null}
       <div className="hb-sr-only" aria-live="polite" aria-atomic="true">{said}</div>
       {density === 'data' && texts.align.length ? (
