@@ -16,7 +16,8 @@
  * picture alone and large first, then the look's own cascade view, then waves and bands, then heart
  * and contact. Nothing is drawn over the picture.
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { BreathLine } from './BreathLine';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CascadeDial, Spectrogram, SpectrumView, startSpectrogram, stormForced, setStormForced, stormPicture, subscribeStormForced, subscribeStormPicture, type SpectrumTrace } from '../../viz';
 import type { LiveLayout } from '../looks';
 import { useAppearance, useController, useServices } from '../state/app';
@@ -88,6 +89,8 @@ export interface LiveInstrumentProps {
   tStart: number | null;
   /** Drawn over the picture at every density (the first session's cues and rings). */
   overlay?: ReactNode;
+  /** A breath guide is running: show it. */
+  breathing?: boolean;
 }
 
 function clampHolds(sig: LiveSignal, sinceS: number): LiveSignal {
@@ -262,10 +265,14 @@ export function LiveInstrument(p: LiveInstrumentProps) {
     return () => window.removeEventListener('keydown', on);
   }, [moreOpen]);
 
+  const breathNow = useCallback(() => controller.breathNow(), [controller]);
+  const breath = p.breathing ? <BreathLine now={breathNow} /> : null;
+
   const word = (
     <div className="inst-word" role="status" data-info="The state now: Golden when golden ratio alignment holds above chance, Octave for octave alignment, Both when they hold together. Under it, how long it has held; while listening, your strongest peak.">
       <span className={`w ${st.cls}`}>{st.word}</span>
       {calm ? null : <small>{st.sub ?? ' '}</small>}
+      {breath}
       {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : null}
     </div>
   );
@@ -436,7 +443,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
               <span className={`w ${st.cls}`}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : ap.stateLights ? <StateLights compact /> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
