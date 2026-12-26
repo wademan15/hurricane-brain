@@ -1,9 +1,9 @@
 import { StateSoundList } from '../components/SoundMixer';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { sanitizeCueSettings, sanitizeHandsFree, sanitizeMediaFeedback, sanitizeVoiceGuide } from '../../cues';
 import { VIZ_SMOOTHING } from '../../viz';
-import { Button, Card, download, Field, Modal, Note, PageHeader, Segmented } from '../components/kit';
+import { Button, Card, download, Field, FoldCard, Modal, Note, PageHeader, Segmented } from '../components/kit';
 import { HEADPHONES, MIND_COPY, PHOTOSENSITIVITY, PRIVACY, PRIVACY_SENTENCE } from '../copy';
 import { Storage, type ResponseSpeed } from '../../storage';
 import { AppearanceSettings } from '../components/AppearanceSettings';
@@ -219,7 +219,9 @@ const SECTIONS = [
   { id: 'set-account', label: 'People & data' },
 ] as const;
 
-function SettingsSection({ id, title, sub, children }: { id: string; title: string; sub: string; children: ReactNode }) {
+/** One section of the settings; only the chosen one is on screen. */
+function SettingsSection({ id, open, title, sub, children }: { id: string; open: boolean; title: string; sub: string; children: ReactNode }) {
+  if (!open) return null;
   return (
     <section className="settings-section" id={id} aria-labelledby={`${id}-h`}>
       <header className="settings-subhead">
@@ -228,31 +230,6 @@ function SettingsSection({ id, title, sub, children }: { id: string; title: stri
       </header>
       <div className="settings-group">{children}</div>
     </section>
-  );
-}
-
-function FoldCard({ title, sub, badge, defaultOpen, info, children }: {
-  title: string;
-  sub?: string;
-  badge?: string;
-  defaultOpen?: boolean;
-  info?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card className="settings-fold-card">
-      <details className="settings-fold" open={defaultOpen}>
-        <summary data-info={info}>
-          <span className="settings-fold-text">
-            <strong>{title}</strong>
-            {sub ? <small className="dim">{sub}</small> : null}
-          </span>
-          {badge ? <span className="settings-fold-badge">{badge}</span> : null}
-          <span className="settings-fold-chev" aria-hidden="true">›</span>
-        </summary>
-        <div className="settings-fold-body">{children}</div>
-      </details>
-    </Card>
   );
 }
 
@@ -270,43 +247,26 @@ function SettingsBody() {
   const media = sanitizeMediaFeedback(cfg.mediaFeedback);
   const setA = (key: keyof AudioSettings, v: number) => settings.updateAudio({ [key]: v } as Partial<AudioSettings>);
   const [active, setActive] = useState<string>(SECTIONS[0].id);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const els = SECTIONS.map((s) => document.getElementById(s.id)).filter((el): el is HTMLElement => el !== null);
-    if (!els.length) return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const hit = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (hit?.target.id) setActive(hit.target.id);
-      },
-      { rootMargin: '-84px 0px -65% 0px', threshold: 0 },
-    );
-    for (const el of els) obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  const jumpTo = (id: string) => {
+  const show = (id: string) => {
     setActive(id);
-    const el = document.getElementById(id);
-    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('main')?.scrollTo?.({ top: 0 });
   };
 
   return (
     <div className="settings-page">
-      <PageHeader title="Settings" sub="Grouped by sound, look, devices, practice, engine and data." />
+      <PageHeader title="Settings" sub="Everything here can be changed at any time." />
 
       <div className="settings-nav-wrap">
         <nav className="settings-nav" aria-label="Settings sections">
           {SECTIONS.map((s) => (
-            <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => jumpTo(s.id)}>
+            <button key={s.id} type="button" aria-current={active === s.id ? 'true' : undefined} onClick={() => show(s.id)}>
               {s.label}
             </button>
           ))}
         </nav>
       </div>
 
-      <SettingsSection id="set-sound" title="Sound & audio" sub="Session audio, state instruments, gentle cues, voice and fine tuning.">
+      <SettingsSection open={active === 'set-sound'} id="set-sound" title="Sound & audio" sub="Session audio, state instruments, gentle cues, voice and fine tuning.">
         <Card>
           <h2>Session sound</h2>
           <label className="check">
@@ -349,7 +309,7 @@ function SettingsBody() {
         </FoldCard>
       </SettingsSection>
 
-      <SettingsSection id="set-appearance" title="Appearance & display" sub="Looks, readability, motion and screen behaviour.">
+      <SettingsSection open={active === 'set-appearance'} id="set-appearance" title="Appearance & display" sub="Looks, readability, motion and screen behaviour.">
         <AppearanceSettings />
 
         <Card>
@@ -371,7 +331,7 @@ function SettingsBody() {
         </Card>
       </SettingsSection>
 
-      <SettingsSection id="set-devices" title="Devices & sensors" sub="Headset tuning, headband fit check and Polar H10 chest strap.">
+      <SettingsSection open={active === 'set-devices'} id="set-devices" title="Devices & sensors" sub="Headset tuning, headband fit check and Polar H10 chest strap.">
         <Card>
           <h2>Headset</h2>
           <div className="row">
@@ -398,7 +358,7 @@ function SettingsBody() {
         </Card>
       </SettingsSection>
 
-      <SettingsSection id="set-practice" title="Practice & routine" sub="Reminders, heart training goals, hands-free gestures and calibration.">
+      <SettingsSection open={active === 'set-practice'} id="set-practice" title="Practice & routine" sub="Reminders, heart training goals, hands-free gestures and calibration.">
         <Card>
           <h2>Reminders</h2>
           <ReminderSettings />
@@ -415,7 +375,7 @@ function SettingsBody() {
         </FoldCard>
       </SettingsSection>
 
-      <SettingsSection id="set-engine" title="Engine & measurement" sub="Signal processing, chance driver, replay and live WebSocket output.">
+      <SettingsSection open={active === 'set-engine'} id="set-engine" title="Engine & measurement" sub="Signal processing, chance driver, replay and live WebSocket output.">
         <Card>
           <h2>Measurement</h2>
           <Field label="Mains frequency" hint="The electrical supply frequency, removed from the signal. Auto detects it. Applies from the next connection." group>
@@ -443,7 +403,7 @@ function SettingsBody() {
         <StreamSettings />
       </SettingsSection>
 
-      <SettingsSection id="set-account" title="People, data & about" sub="Profiles on this device, backups, storage and privacy.">
+      <SettingsSection open={active === 'set-account'} id="set-account" title="People, data & about" sub="Profiles on this device, backups, storage and privacy.">
         <Card>
           <h2 data-info="Everyone who trains on this device has their own calibration, history, signatures and anchors.">People</h2>
           <a className="btn" href="#/profiles">Manage people</a>

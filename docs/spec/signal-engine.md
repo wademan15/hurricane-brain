@@ -1015,6 +1015,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | First connect retries after a NetworkError or GATT failure, and their spacing (device layer) | 2, 1 s apart | 3 |
 | Spectrogram: frames shown, and dB above background at full brightness (display only, VIZ_GRAM) | 480 frames, 14 dB | 8.3 |
 | Cascade dial: dB above background at the rim, and the dial's sweep (display only, VIZ_DIAL) | 14 dB, 300° | 8.3 |
+| Session portrait: dB above background that fills a band's space, move of the strongest peak that breaks its line, most columns drawn, and the stretch compared in its sentences (display only, PORTRAIT) | 15 dB, 0.25 octave, 240, 60 s | 8.3 |
 | Storm picture, medium quality: highest device pixel ratio drawn (display only, VIZ_QUALITY) | 2 | 8.3 |
 | Conditioning low-pass, `lowpass_hz` (4th-order Butterworth; review of 3 December) | 100 Hz | 5.1 |
 | Complexity measures on, `depth_complexity` (lab switch; measured 0.3 % of real time natively) | on | 9 |

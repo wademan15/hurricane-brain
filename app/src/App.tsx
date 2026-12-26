@@ -63,8 +63,8 @@ const BACK: Record<string, { to: string; label: string }> = {
 };
 
 const TITLES: Record<string, string> = {
-  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Discover', sentic: 'Sentic', signatures: 'Signatures', history: 'History', learn: 'Learn', settings: 'Settings',
-  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', dashboard: 'Custom dashboard', blood: 'Prefrontal blood flow', space: 'Space & field', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Coupling', signal: 'Signal',
+  home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Find your way in', sentic: 'Feelings', signatures: 'Personal anchors', history: 'History', learn: 'Learn', settings: 'Settings',
+  sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', dashboard: 'Custom dashboard', blood: 'Prefrontal blood flow', space: 'Space & field', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Heart and brain together', signal: 'Signal',
   ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
@@ -180,7 +180,7 @@ export function App() {
       screen = <Profiles navigate={navigate} />;
       break;
     case 'fit':
-      screen = <FitCheck navigate={navigate} />;
+      screen = <FitCheck />;
       break;
     case 'first-contact':
       screen = <FirstContact navigate={navigate} />;

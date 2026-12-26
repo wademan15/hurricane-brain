@@ -182,6 +182,8 @@ export const KEY_COLUMNS: KeyColumn[] = [
   { id: 'alpha_db', label: 'alpha above background, temporal (band edges follow the individual alpha frequency when set)', unit: 'dB' },
   { id: 'theta_db', label: 'theta above background, temporal (band edges follow the individual alpha frequency when set)', unit: 'dB' },
   { id: 'beta_db', label: 'beta above background, temporal (band edges follow the individual alpha frequency when set)', unit: 'dB' },
+  { id: 'delta_db', label: 'delta above background, temporal', unit: 'dB' },
+  { id: 'gamma_db', label: 'gamma above background, temporal', unit: 'dB' },
   { id: 'alpha_fixed_db', label: 'alpha above background, temporal, fixed band edges 8-13 Hz', unit: 'dB' },
   { id: 'theta_fixed_db', label: 'theta above background, temporal, fixed band edges 4-8 Hz', unit: 'dB' },
   { id: 'beta_fixed_db', label: 'beta above background, temporal, fixed band edges 13-30 Hz', unit: 'dB' },
@@ -220,6 +222,8 @@ export const KEY_COLUMNS: KeyColumn[] = [
   { id: 'resonance_strength', label: 'heart rhythm resonance strength', unit: '0..1' },
   { id: 'breath_bpm', label: 'breathing rate estimate', unit: 'breaths/min' },
   { id: 'pacer_adherence', label: 'pacer adherence', unit: '0..1' },
+  { id: 'target_strength', label: 'strength of the trained state (training sessions)', unit: '0..1' },
+  { id: 'target_held', label: 'trained state held (1 = yes, training sessions)', unit: '0/1' },
   { id: 'reward', label: 'reward level (from the runner)', unit: '0..1' },
 ];
 

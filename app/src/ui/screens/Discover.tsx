@@ -144,7 +144,7 @@ export function Discover({ navigate }: { navigate: (to: string) => void }) {
 
   return (
     <div>
-      <PageHeader title="Discover" sub="What suits your brain and heart, learned from your own measurements. People differ, so the app tests rather than assumes." />
+      <PageHeader title="Find your way in" sub="What suits your brain and heart, learned from your own measurements. People differ, so the app tests rather than assumes." />
 
       <Card>
         <h2>Calibration</h2>

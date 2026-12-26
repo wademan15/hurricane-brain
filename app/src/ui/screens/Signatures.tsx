@@ -268,7 +268,7 @@ export function Signatures({ navigate }: { navigate: (to: string) => void }) {
   const states = [...new Set([...profile.signatures.map((s) => s.state), ...Object.keys(profile.signatureBlocks)])];
   return (
     <div>
-      <PageHeader title="Signatures" sub="A signature is what a feeling looks like in your own brain and heart measurements. It is personal, and it is tested before it is called reliable." />
+      <PageHeader title="Personal anchors" sub="A signature is what a feeling looks like in your own brain and heart measurements. It is personal, and it is tested before it is called reliable." />
       <Note>
         Every signature is learned from blocks you mark yourself and checked on sessions it has not seen. Until then it says "still learning".
       </Note>
