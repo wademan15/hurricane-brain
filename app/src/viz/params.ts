@@ -405,3 +405,34 @@ export const VIZ_STORM = {
   VIEW_MIN: 0.25,
   VIEW_MAX: 1,
 } as const;
+
+/**
+ * The live pictures other than the storm (viz/live, viz/brain): presentation numbers they share.
+ * The gate and its two time constants are the sound's own (LIBRARY_PARAMS), not repeated here.
+ */
+export const VIZ_LIVE = {
+  /** dB above background that counts as full strength, the same range the state sounds use. */
+  RANGE_DB: 6,
+  /** A band with power above background but no confirmed peak: its share of the light. It never moves. */
+  UNCONFIRMED_SHARE: 0.3,
+  /** Waves are drawn this many times slower than measured, so that a 40 Hz rhythm passes a point under 3 times a second. */
+  SLOWED: 16,
+  /** The moment-to-moment swelling of a rhythm (fast frames) is smoothed over this, s. */
+  SWELL_TAU_S: 0.35,
+  /** Size of the whole picture swings by this share at full breath. */
+  BREATH_SWING: 0.03,
+  RSA_FULL_BPM: 10,
+  /** One heartbeat's light: rise and fall, s, and the shortest time between two (photosensitivity). */
+  BEAT_RISE_S: 0.09,
+  BEAT_FALL_S: 0.45,
+  BEAT_MIN_GAP_S: 0.34,
+  /** Heart and brain-heart frames older than this against the slow frame are not used, s. */
+  HEART_STALE_S: 2.5,
+  /** A jump in session time beyond this starts the picture again from dark, s. */
+  GAP_RESET_S: 2,
+  /** As a state holds the waves calm by this share. */
+  STILL_SHARE: 0.55,
+  /** Head tilt shown: smoothing, s, and the largest angle, degrees. */
+  TILT_TAU_S: 0.5,
+  TILT_MAX_DEG: 30,
+} as const;
