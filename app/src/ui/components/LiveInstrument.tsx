@@ -462,7 +462,8 @@ export function LiveInstrument(p: LiveInstrumentProps) {
                 session runs, so the picture never moves or rescales; every number is on the next pages. */}
             <div className="inst-page-pic">{p.picture}</div>
             <div className="inst-page-line" role="status">
-              <span className={`w ${st.cls}`}>{st.word}</span>
+              {/* A held state's name wears its signal's colour, so the word and the light in the picture read as one. */}
+              <span className={`w ${st.cls}`} style={p.target?.holding && p.target.tint ? { color: p.target.tint } : undefined}>{st.word}</span>
               {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening ? <OpeningLine line={opening} /> : ap.stateLights ? <StateLights compact /> : null}
             </div>
           </section>

@@ -11,7 +11,7 @@ describe('the picture picker', () => {
   });
   it('every picture has a name, a plain line and an explanation, and none is locked', () => {
     expect(PICTURES.map((p) => p.id)).toEqual(['storm', 'brain', 'spiral', 'water', 'aurora']);
-    for (const p of PICTURES) expect(p.line.length > 20 && p.info.length > 60).toBe(true);
+    for (const p of PICTURES) expect(p.line.length > 20 && p.change.length > 20 && p.info.length > 60).toBe(true);
   });
   it('is one button until it is opened', () => {
     const html = renderToStaticMarkup(<PictureButton />);
