@@ -92,6 +92,7 @@ Per EEG channel, in this order:
 1. Gap repair and marking (section 3).
 2. High-pass at 0.5 Hz to remove drift (provisional; delta training needs content down to 1 Hz).
 3. Mains notch at 50 or 60 Hz. The engine detects which is present from the spectrum in the first seconds and the user can override. The mains line and its neighbourhood (±2 Hz) are excluded from peak search and from the background fit.
+4. Notches 0.2 Hz wide on the headset's own electronic lines (`device_lines_hz`). Real Muse 2, Muse S and Athena recordings all carry them, at the same frequencies whoever wears the headset, and before December 2026 they were confirmed as beta and gamma rhythms. Evidence and before and after: `docs/research/real-recordings.md`. A real rhythm there is at least several times wider than the notch and is still found.
 
 Filters must be causal, with a documented delay that is compensated in the timestamps. The slow path may use the unfiltered signal with detrending if the bake-off shows it is cleaner.
 
@@ -935,6 +936,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Repaired samples allowed in a window | 4% | 3 |
 | High-pass corner | 0.5 Hz | 5.1 |
 | Mains exclusion | ±2 Hz | 5.1 |
+| Headset lines, `device_lines_hz`, `device_line_width_hz` | 21.33, 24, 32, 33.33, 34.67, 40, 42.67, 45.33 Hz; 0.2 Hz wide | 5.1 |
 | Channel recovery time | 3 s | 5.2 |
 | Artifact padding | 250 ms | 5.3 |
 | Minimum clean fraction | 60% | 5.3 |

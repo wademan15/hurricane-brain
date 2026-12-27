@@ -514,6 +514,9 @@ impl Cascade {
                 proto.push(Biquad::notch(rate, 2.0 * f, p.cascade_notch_q));
             }
         }
+        // The response used to undo the conditioning leaves out the notches on the headset's own lines.
+        let undo = proto.clone();
+        proto.extend(p.device_line_notches(rate));
         for ch in self.chans.iter_mut() {
             if ch.filt.len() == proto.len() {
                 for (a, b) in ch.filt.iter_mut().zip(&proto) {
@@ -524,7 +527,7 @@ impl Cascade {
                 ch.primed = false;
             }
         }
-        let resp_at = |f: f64| proto.iter().map(|b| b.power_response(m::TAU * f / rate)).product::<f64>();
+        let resp_at = |f: f64| undo.iter().map(|b| b.power_response(m::TAU * f / rate)).product::<f64>();
         let df = rate / self.nfft as f64;
         self.resp = (0..=self.nfft / 2).map(|k| resp_at(k as f64 * df)).collect();
         let ne = self.nemg / 2;
