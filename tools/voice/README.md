@@ -20,12 +20,17 @@ Python 3.12 and a graphics card with 12 GB (a processor alone works, slowly). Mo
     uv pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
     uv pip install -r requirements.txt
 
+If the two Qwen3-TTS models are already on the computer, set `VOICE_MODELS` to the folder that holds them as
+`VoiceDesign` and `Base`. They are read from there and not downloaded.
+
 ## How a voice is made
 
 `voices.json` describes each character and each mood in words. `generate.py design` makes one short reference
 recording per voice and mood in `refs/`. Those references are the voices: keep them, and a line made next year
 sounds like the same person. The characters are original, designed from the description only. To replace a voice
 with another source (recordings, another service), put files at the paths in `catalogue.csv`.
+
+The references are chosen together: takes that sound alike within a voice and unlike the other voices.
 
 Each take is transcribed and used only if every word is right. Then: rumble below 60 Hz removed, pauses between
 sentences opened to the mood's length, loudness set to -20 LUFS, soft edges, 64 kbps mono mp3.

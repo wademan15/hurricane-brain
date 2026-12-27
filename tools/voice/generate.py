@@ -14,6 +14,7 @@ import argparse
 import csv
 import gc
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -30,6 +31,7 @@ SR = 24000
 
 # Every number in one place.
 DESIGN_TAKES = 10
+PITCH_WEIGHT = 0.05  # likeness that one semitone away from the voice's other moods costs
 TAKES = 2
 ROUNDS = 5
 BATCH = 16
@@ -139,8 +141,9 @@ def load_tts(kind):
     from qwen_tts import Qwen3TTSModel
 
     cuda = torch.cuda.is_available()
+    folder = os.environ.get("VOICE_MODELS")
     return Qwen3TTSModel.from_pretrained(
-        f"Qwen/Qwen3-TTS-12Hz-1.7B-{kind}", device_map="cuda:0" if cuda else "cpu", dtype=torch.bfloat16 if cuda else torch.float32, attn_implementation="sdpa")
+        str(Path(folder) / kind) if folder else f"Qwen/Qwen3-TTS-12Hz-1.7B-{kind}", device_map="cuda:0" if cuda else "cpu", dtype=torch.bfloat16 if cuda else torch.float32, attn_implementation="sdpa")
 
 
 class Ears:
@@ -192,11 +195,66 @@ def limit_tokens(texts):
 
 # ---- commands -----------------------------------------------------------------------------------
 
+def pitch(x):
+    """Median pitch in semitones, from the loud frames."""
+    n, hop, out = 1200, 480, []
+    frames = [x[i : i + n] for i in range(0, len(x) - n, hop)]
+    loud = 0.05 * max(np.sum(w**2) for w in frames)
+    lo, hi = SR // 350, SR // 60
+    for w in frames:
+        if np.sum(w**2) < loud:
+            continue
+        r = np.fft.irfft(np.abs(np.fft.rfft((w - w.mean()) * np.hanning(n), 4096)) ** 2)[:n]
+        r = r / r[0] / np.maximum(1 - np.arange(n) / n, 0.3)
+        k = lo + int(r[lo:hi].argmax())
+        if r[k] > 0.5:
+            out.append(12 * np.log2(SR / k))
+    return float(np.median(out)) if out else 0.0
+
+
+def choose(embeds, pitches):
+    """One take per voice and mood, chosen together: alike within a voice, unlike every other voice.
+
+    Raw likeness is above 0.9 between any two voices, so what all voices share is taken away first.
+    """
+    voices, moods = list(CFG["voices"]), list(CFG["moods"])
+    middle = np.mean([np.concatenate([embeds[v, m] for m in moods]).mean(0) for v in voices], 0)
+    own = {k: (e - middle) / np.linalg.norm(e - middle, axis=1, keepdims=True) for k, e in embeds.items()}
+
+    def score(c, v, m, i):
+        y, rest = own[v, m][i], [n for n in moods if n != m]
+        within = np.mean([y @ own[v, n][c[v, n]] for n in rest])
+        nearest = max(np.mean([y @ own[u, n][c[u, n]] for n in moods]) for u in voices if u != v)
+        off = abs(pitches[v, m][i] - np.median([pitches[v, n][c[v, n]] for n in rest]))
+        return within - nearest - PITCH_WEIGHT * off
+
+    rng, best = np.random.default_rng(1), (-np.inf, None)
+    for _ in range(12):
+        c = {k: int(rng.integers(len(e))) for k, e in own.items()}
+        for _ in range(8):
+            before = dict(c)
+            for v, m in own:
+                c[v, m] = max(range(len(own[v, m])), key=lambda i: score(c, v, m, i))
+            if c == before:
+                break
+        total = sum(score(c, v, m, c[v, m]) for v, m in own)
+        if total > best[0]:
+            best = (total, c)
+    c = best[1]
+    for v in voices:
+        pairs = [(float(own[v, a][c[v, a]] @ own[v, b][c[v, b]]), a, b) for i, a in enumerate(moods) for b in moods[i + 1 :]]
+        others = {u: float(np.mean([own[v, a][c[v, a]] @ own[u, b][c[u, b]] for a in moods for b in moods])) for u in voices if u != v}
+        print("reference", v, f"within {np.mean([p[0] for p in pairs]):.2f}, lowest {min(pairs)[0]:.2f} {min(pairs)[1]}/{min(pairs)[2]}; to", ", ".join(f"{u} {x:.2f}" for u, x in others.items()), flush=True)
+        print("reference", v, "to calm:", ", ".join(f"{m} {float(own[v, 'calm'][c[v, 'calm']] @ own[v, m][c[v, m]]):.2f}" for m in moods[1:]), "| pitch Hz", ", ".join(f"{m} {2 ** (pitches[v, m][c[v, m]] / 12):.0f}" for m in moods), flush=True)
+    return c
+
+
 def design(args):
     import torch
 
     REFS.mkdir(exist_ok=True)
-    todo = [(v, m) for v in CFG["voices"] for m in CFG["moods"] if args.again or not (REFS / f"{v}-{m}.wav").exists()]
+    every = [(v, m) for v in CFG["voices"] for m in CFG["moods"]]
+    todo = [(v, m) for v, m in every if (args.again and v in (args.voice or CFG["voices"])) or not (REFS / f"{v}-{m}.wav").exists()]
     if not todo:
         return print("every reference exists")
     torch.manual_seed(20261227)
@@ -217,21 +275,11 @@ def design(args):
     del ears
     drop()
     tts = load_tts("Base")
-    # One person per voice: the take most like all its other takes leads, and every mood follows that take.
-    for v in CFG["voices"]:
-        lead = REFS / f"{v}-calm.wav"
-        if (v, "calm") in takes:
-            es = [embed(tts, w) for w in takes[v, "calm"]]
-            pool = [embed(tts, w) for (v2, _), ws in takes.items() if v2 == v for w in ws]
-            i = int(np.argmax([np.mean([e @ p for p in pool]) for e in es]))
-            sf.write(lead, takes[v, "calm"][i], SR, subtype="PCM_16")
-        master = embed(tts, sf.read(lead)[0])
-        for m in CFG["moods"]:
-            if m != "calm" and (v, m) in takes:
-                sims = [float(embed(tts, w) @ master) for w in takes[v, m]]
-                i = int(np.argmax(sims))
-                sf.write(REFS / f"{v}-{m}.wav", takes[v, m][i], SR, subtype="PCM_16")
-                print("reference", v, m, f"likeness to calm {sims[i]:.3f}, spread {min(sims):.3f}", flush=True)
+    # References that are kept take part too, so a new voice is chosen to differ from them.
+    every = {k: takes.get(k) or [sf.read(REFS / f"{k[0]}-{k[1]}.wav")[0]] for k in every}
+    picked = choose({k: np.stack([embed(tts, w) for w in ws]) for k, ws in every.items()}, {k: [pitch(np.asarray(w)) for w in ws] for k, ws in every.items()})
+    for v, m in todo:
+        sf.write(REFS / f"{v}-{m}.wav", takes[v, m][picked[v, m]], SR, subtype="PCM_16")
 
 
 def speak(args):
@@ -303,7 +351,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["design", "speak", "catalogue"])
     p.add_argument("--again", action="store_true", help="design: replace the references that exist")
-    p.add_argument("--voice", action="append", choices=list(CFG["voices"]), help="speak: only this voice")
+    p.add_argument("--voice", action="append", choices=list(CFG["voices"]), help="only this voice (design: together with --again)")
     p.add_argument("--limit", type=int, help="speak: at most this many lines")
     a = p.parse_args()
     {"design": design, "speak": speak, "catalogue": catalogue}[a.command](a)
