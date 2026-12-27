@@ -1,0 +1,16 @@
+video,time,who,alpha_hz,other_peaks_hz,accuracy_plus_minus_hz,what_the_video_calls_it,what_the_numbers_say
+5AhpVpXKcDQ,1:14:55,adult,7.5,"0.5, 1.5, 3.5, 5.0, 10.0",0.25,"golden on the left panel, octave on the right","Both panels are the same spectrum. Nearest golden 5.0 against 4.64 (8% off); nearest octave 3.5 against 3.75 (7% off); nothing at 12.1, 15 or 19.6"
+FOstY2Fg3DA,4:22,adult,12.5,"20, 23, 29.5, 48.5; Shape 31, 38, 48.5, 62.5",0.5,both,"20 is on the golden line; 48.5 is near octave 50 (3% off), 8% from golden 53. Also at HDLDHkPzW1g 1:09:30, bZG1bwp8Cnw 30:10, DtcBYzpHQm4 2:10"
+FOstY2Fg3DA,8:35,"adult, session average",12.5-13,"24.8, 60",0.5,not labelled,24.8 is twice alpha (octave); 60 is probably mains
+HDLDHkPzW1g,14:25,not stated,8.5,"Shape 36, 46.5",1,golden and octave lines explained,36 is on the golden line; 46.5 on neither
+HDLDHkPzW1g,1:14:30,not stated,10,"Shape 19, 31, 40.5",1,both,19 and 40.5 near octave 20 and 40; 31 on neither; 40.5 is 4% from golden 42.4
+HDLDHkPzW1g,1:18:35 relaxation,"adult, average",9.2,5.1,0.3,not labelled,5.1 is 10% from golden 5.7 and 11% from octave 4.6
+HDLDHkPzW1g,1:18:35 first stage,"adult, average",8.7,23.8,0.3,"golden, drawn as 21","Measured 23.8, not 21; 4.5% off golden 22.8"
+HDLDHkPzW1g,1:18:35 second stage,"adult, average",8.2,31.8,0.5,"golden, drawn as 33","3.9 times alpha, nearer octave 32.8 than golden 34.7"
+HDLDHkPzW1g,1:19:50 left,child,9,"30.5-31, 53",0.5,arrow at 53,"53 is on neither (octave 36, 72; golden 38.1, 61.7)"
+HDLDHkPzW1g,1:19:50 middle,child,11,"30.5-31, 53",0.5,arrow at 53,53 is on neither (octave 44; golden 46.6)
+HDLDHkPzW1g,1:19:50 right,adult,8.0,"Shape 31, 40, 53, 65",1,arrow at 53,53 is 3% from golden 54.8; 31 and 65 near octave 32 and 64
+GonBODn_YjI,22:52-23:05,child,11,30.5-31,0.5,both,"The strongest narrow peak is on neither (golden 28.8, octave 22 and 44)"
+ghiKfqbLZdc,3:20,"adult, average",8,,1,not labelled,Alpha only
+5AhpVpXKcDQ,1:25:10,"adult, back brain",7.5,4,0.5,flow demonstration,4 is near octave 3.75
+7bpkMR0CXU8,0:50,"a room, no brain",,"6.2, 12.5, 18.7, 25, 31.2, 37.5, 43.7, 50, 56.2",0.3,life force,"Even spacing of about 6.25 Hz ending on 50 Hz: electrical, not a cascade"
