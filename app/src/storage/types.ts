@@ -276,6 +276,8 @@ export interface StoredSession {
   interrupted?: boolean;
   /** True when a Reinforce beat played in this session (spec 16): its scores come only from the beat-free stretches. */
   reinforced?: boolean;
+  /** True when the session ran on the built-in simulator: it is not a measurement of the person. */
+  simulated?: boolean;
 }
 
 /**

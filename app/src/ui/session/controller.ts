@@ -1524,7 +1524,7 @@ export class SessionController {
         id: a.id, kind: a.spec.kind, startedAt: a.startedAtIso, endedAt: endIso, programId: a.spec.programId, programName: a.programName,
         state: record?.program.state ?? null, recordingId: link.recordingId, tStart: a.tStart, tEnd: t, record, keyRows: a.sampler.rows,
         settings: a.sessionSettings ?? this.snapshotSettings(this.deps.getSettings()), completed: done, notes: a.notes,
-        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null, ...(a.reinforced ? { reinforced: true } : {}),
+        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null, ...(a.reinforced ? { reinforced: true } : {}), ...(this.simulating ? { simulated: true } : {}),
       };
       this.finishedCtx = { runner: a.runner, stored, t };
       results = this.sessionResults(a, stored.profileId, endIso, done, t, stored.cascadeEvents);
