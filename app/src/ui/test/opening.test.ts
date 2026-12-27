@@ -7,7 +7,7 @@ const mind = (phase: MindView['phase'], leftS: number) => ({ phase, calibration:
 const base: OpeningInput = { type: 'heart', heard: true, wasSettled: false, goal: null, inputs: { heartRelative: null }, mind: mind('calibrating', 43), out: null, blocks: null, voiced: true };
 const at = (o: Partial<OpeningInput>) => openingNow({ ...base, ...o });
 const blocks = [{ durationS: 30, feedback: false }, { durationS: 60, feedback: false }, { durationS: 120, feedback: true }, { durationS: 20, feedback: false }];
-const out = (blockIndex: number, blockRemainingS: number) => ({ blockIndex, blockRemainingS }) as RunnerOutput;
+const out = (blockIndex: number, blockRemainingS: number, raw = 0) => ({ blockIndex, blockRemainingS, reward: { raw } }) as unknown as RunnerOutput;
 
 describe('the opening line of a session with its own goal', () => {
   it('says what it waits for, then when sound can start, then how close the goal is', () => {
@@ -38,8 +38,13 @@ describe('the opening line of a session with its own goal', () => {
     expect(p({ out: out(2, 100), goal: 0 })).toMatchObject({ settled: true, word: 'Not yet', line: 'Not on target yet' });
     expect(p({ out: out(3, 5), wasSettled: true }).line).toBe('Sound rests until the end');
   });
+  it('leaves the target as soon as the reading does, while the sound is still fading', () => {
+    const p = (raw: number) => at({ type: 'program', blocks, goal: 0.4, out: out(2, 100, raw) }).word;
+    expect(p(0.3)).toBe('On target');
+    expect(p(0)).toBe('Not yet');
+  });
   it('says when gamma adds to a program, and only while it does', () => {
-    const p = (reward: number, feedback = true) => at({ type: 'program', blocks, goal: 0.5, out: { ...out(2, 100), feedback, targets: [{ id: 'gamma', bonus: true, reward }] } as unknown as RunnerOutput });
+    const p = (reward: number, feedback = true) => at({ type: 'program', blocks, goal: 0.5, out: { ...out(2, 100, 0.5), feedback, targets: [{ id: 'gamma', bonus: true, reward }] } as unknown as RunnerOutput });
     expect(p(0.4)).toMatchObject({ word: 'On target', line: 'Gamma is joining in' });
     expect(p(0)).toMatchObject({ word: 'On target', line: null });
     expect(p(0.4, false)).toMatchObject({ word: 'On target', line: null });

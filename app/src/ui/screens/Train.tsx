@@ -149,6 +149,10 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
 
       <div className="section-title"><h2>Flow, heart & blood flow</h2></div>
       <TrainTiles group="bridge" onStart={start} busy={waiting} />
+      <div className="train-list">
+        <Row icon="programs" title="Flow" line="Eyes open, while you play, draw or write" to="programs/flow" navigate={navigate} />
+        <Row icon="sleep" title="Drift" line="Eyes closed, before you create" to="programs/alpha_theta_twilight" navigate={navigate} />
+      </div>
 
       <div className="section-title"><h2>Heart, breath and body</h2></div>
       {modeError ?? modeLink.error ? <Note tone="bad">{modeError ?? modeLink.error}</Note> : null}

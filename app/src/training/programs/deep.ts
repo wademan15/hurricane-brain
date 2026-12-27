@@ -1,7 +1,15 @@
 /** Theta, alpha-theta and sleep-onset programs (design P5, P6; research R4.12, R5.2). */
 
-import type { Program, VariableSpec, WatchSpec } from '../program';
+import type { BlockItem, Program, VariableSpec, WatchSpec } from '../program';
 import { b, COMMON_SOUND, COMMON_VISUAL, F, program, SAFETY, sound, standardSession, standardVariables, v } from './common';
+
+function withoutRatings(items: BlockItem[]): BlockItem[] {
+  return items.map((it) => {
+    if ('repeat' in it) return { ...it, blocks: withoutRatings(it.blocks) };
+    const { ratings: _r, ...rest } = it;
+    return rest;
+  });
+}
 
 const TETHER: WatchSpec = {
   id: 'wake_tether',
@@ -20,7 +28,7 @@ const tetherVar: VariableSpec = { id: 'wake_tether', label: 'Wake tether', descr
 export const THETA: Program = program({
   id: 'theta_drift',
   version: 1,
-  name: 'Theta Drift',
+  name: 'Deep Theta',
   family: 'theta',
   state: 'theta',
   summary: 'Eyes closed, reclined. Let theta rise as you drift toward the edge of sleep while staying aware.',
@@ -34,10 +42,10 @@ export const THETA: Program = program({
   gating: { channels: ['TP9', 'TP10'], channelRule: 'any', minCleanFraction: { var: 'min_clean' }, fastArtifact: true, maxEmgRiseDb: { var: 'muscle_gate_db' }, heart: false },
   blocks: standardSession({
     eyes: 'closed',
-    train: b.train({ eyes: 'closed', strategy: 'profile_best', title: 'Drift', text: 'Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware.', cues: [{ atS: 60, text: 'Drifting, still aware.', sparse: true }, { atS: 150, text: 'Let images come and go.' }] }),
+    train: b.train({ eyes: 'closed', strategy: 'profile_best', title: 'Deep theta', text: 'Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware.', cues: [{ atS: 60, text: 'Drifting, still aware.', sparse: true }, { atS: 150, text: 'Let images come and go.' }] }),
   }),
   bindings: {
-    sound: [...COMMON_SOUND, sound('theta_texture', F.thetaT, 'A low, bowl-like drone that deepens with theta.')],
+    sound: [...COMMON_SOUND, sound('theta_texture', F.thetaT, 'A low, bowl-like texture that deepens with theta.')],
     visual: [...COMMON_VISUAL],
     display: [F.thetaT, F.alphaT, F.emg],
   },
@@ -50,14 +58,16 @@ export const THETA: Program = program({
   safetyNotes: [SAFETY.general, SAFETY.deepStates, SAFETY.psych, SAFETY.sleepiness],
 });
 
+// Id stays 'alpha_theta_twilight' because saved sessions use it.
 export const ALPHA_THETA: Program = program({
   id: 'alpha_theta_twilight',
-  version: 1,
-  name: 'Twilight',
+  version: 2,
+  name: 'Drift',
   family: 'alpha_theta',
   state: 'alpha_theta',
-  summary: 'The classic deep-state practice: drift from alpha into theta and rest at the edge of sleep.',
-  description: 'Two textures follow two measurements: a flowing alpha texture and a deeper theta drone, crossfading with the balance of theta to alpha above background at the ear sensors. The reward rises as theta rises and as theta overtakes alpha (a crossover), which is marked by the theta texture blooming slightly, never by a discrete sound. A wake tether can help you stay on the edge rather than fall asleep.',
+  asksZone: true,
+  summary: 'Eyes closed, before you create. Slow breathing, then let theta rise to meet alpha.',
+  description: 'Start with two minutes of slow breathing, then let go of the pace and drift. The sound settles as theta rises and comes level with your alpha, near the edge of sleep, where images and ideas come by themselves. The wake tether helps you stay on that edge.',
   evidence: { grade: 'B-C', summary: 'Alpha-theta training has positive studies in music and performance and a long clinical history under supervision; many studies are small and used combined methods. Offered here for relaxation and self-exploration only.', sources: ['Egner and Gruzelier 2003', 'Peniston and Kulkosky 1989', 'Gruzelier 2014'] },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false, recommendedHeadsets: ['museS'] },
@@ -68,12 +78,23 @@ export const ALPHA_THETA: Program = program({
   combine: 'mean',
   rewardTauS: { var: 'reward_tau_s' },
   gating: { channels: ['TP9', 'TP10'], channelRule: 'any', minCleanFraction: { var: 'min_clean' }, fastArtifact: true, maxEmgRiseDb: { var: 'muscle_gate_db' }, heart: false },
-  blocks: standardSession({
-    eyes: 'closed',
-    train: b.train({ eyes: 'closed', strategy: 'profile_best', title: 'Twilight', text: 'Eyes closed, reclined and heavy. Let yourself float down, listening as the flowing sound gives way to the deeper one.', cues: [{ atS: 60, text: 'Floating down.', sparse: true }, { atS: 180, text: 'Stay just on the edge.' }] }),
-  }),
+  blocks: (() => {
+    const items = withoutRatings(standardSession({
+      eyes: 'closed',
+      baselineText: 'Let your breathing go its own way now. Just rest; this sets your own starting point for today.',
+      train: b.train({
+        eyes: 'closed',
+        strategy: 'profile_best',
+        title: 'Drift',
+        text: 'Eyes closed, reclined and heavy. Let yourself float down, and let images come and go.',
+        cues: [{ atS: 60, text: 'Floating down.', sparse: true }, { atS: 180, text: 'Stay just on the edge.' }],
+      }),
+    }));
+    items[0] = { ...b.settle('closed', 'Lean back and close your eyes. Follow the slow breath, in and out, with no effort.'), pacer: 'resonance' };
+    return items;
+  })(),
   bindings: {
-    sound: [...COMMON_SOUND, sound('alpha_texture', F.alphaT, 'Soft flowing texture following alpha above background.'), sound('theta_texture', F.thetaT, 'Deeper drone following theta above background; blooms slightly at a crossover.')],
+    sound: [...COMMON_SOUND, sound('alpha_texture', F.alphaT, 'Soft flowing texture following alpha above background.'), sound('theta_texture', F.thetaT, 'Deeper texture following theta above background; blooms slightly at a crossover.')],
     visual: [...COMMON_VISUAL],
     display: [F.thetaMinusAlpha, F.alphaT, F.thetaT],
   },

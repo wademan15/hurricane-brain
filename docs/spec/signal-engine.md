@@ -1065,6 +1065,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
 | Heart second-order spectrum (ours): window `ceps_window_s`, beat train `ceps_fs_hz`, first band `ceps_spec_lo_hz`..`ceps_spec_hi_hz`, pad `ceps_pad`, peak range `ceps_peak_lo`..`ceps_peak_hi`, at least `ceps_min_beats` beats and `ceps_min_clean` clean | 16 s, 64 Hz, 0.4-10 Hz, 8, 0.4-1.2, 10, 0.8 | 13 |
 | Alpha across sessions (Progress, `progress/alphaTrend.ts`): measured alpha a session needs; sessions in "where you started" and in "now"; least difference called a change | 60 s; 3 and 3; 1 dB, or the sessions' own scatter when larger | 14 |
+| Flow's glow (`ui/session/glow.ts`): resting brightness; brightness and breath smoothing; breath size; oldest breath reading used | 0.14 of full; 2 s and 1 s; 12%; 3 s | 14 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 
