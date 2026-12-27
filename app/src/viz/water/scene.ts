@@ -7,7 +7,7 @@
  *
  * Light finds the slopes of the water in the colour of the band that made them. A heartbeat is one
  * soft coral ring from the centre. A golden chain lies on the pool as a gold spiral, an octave chain as
- * violet rings, slow outside and fast inside. As a state holds, the water calms.
+ * violet rings, slow outside and fast inside. A faint outline of the head, nose at the top, says what the pool is. As a state holds, the water calms.
  */
 import type { SceneFactory } from '../live/LiveStage.tsx';
 import { planeScene } from '../live/plane.ts';
@@ -19,7 +19,7 @@ float ringAt(float hz){ return hz <= 0.0 ? -9.0 : 0.86 - 0.70 * log2(hz / 2.0) /
 void main(){
   vec2 p = (gl_FragCoord.xy - 0.5 * res) / (0.5 * min(res.x, res.y)) / cam.z;
   p.y /= 1.0 - 0.25 * smoothstep(0.0, 1.0, abs(cam.y)); float cy = cos(cam.x), sy = sin(cam.x); p = mat2(cy, -sy, sy, cy) * p;
-  p /= 1.06 * (1.0 + 0.03 * body.w);
+  p *= 1.16 / (1.0 + 0.03 * body.w);   // room for the whole head and all four sensors
   float R = length(p);
   vec2 slope = vec2(0.0); vec3 lit = vec3(0.0), hue = vec3(0.0); float height = 0.0;
   for (int b = 0; b < 5; b++) {
@@ -48,6 +48,14 @@ void main(){
   vec3 tone = hue / (max(hue.r, max(hue.g, hue.b)) + 1e-4);
   c += lit + hue * 0.44 * (0.55 + 0.45 * clamp(0.5 + height, 0.0, 1.5)) + (tone * 0.75 + 0.25) * glint * moved_ * 0.95;
   c += cHeart * (bw * 0.45 + body.x * (0.05 + 0.20 * body.y) * exp(-R * R * 9.0));
+  // The head the pool lies in: a faint outline with the nose at the top. It is a drawing,
+  // there only while a sensor measures.
+  float seen = 0.0; for (int b = 0; b < 5; b++) seen += dot(glow[b], vec4(1.0));
+  float side = abs(p.x), rim = abs(R - 1.0);
+  float nose = p.y > 0.9 ? abs(p.y - 1.13 + side * 1.35) * 0.6 : 9.0;
+  float gapN = smoothstep(0.09, 0.12, p.y > 0.0 ? side : 9.0);
+  rim = min(mix(9.0, rim, gapN), side < 0.105 ? nose : 9.0);
+  c += vec3(0.42, 0.50, 0.62) * min(1.0, seen * 4.0) * (exp(-pow(rim / 0.007, 2.0)) * 0.34 + exp(-pow(rim / 0.03, 2.0)) * 0.05);
   // Chains: violet rings, and one gold spiral that turns and narrows by the same step.
   for (int i = 0; i < 4; i++) c += mix(cOct, cBoth, 0.35 * chain.z) * chain.y * (exp(-pow((R - ringAt(octv[i])) / 0.007, 2.0)) * 0.75 + exp(-pow((R - ringAt(octv[i])) / 0.035, 2.0)) * 0.14);
   float hi = max(max(gold.x, gold.y), max(gold.z, gold.w));

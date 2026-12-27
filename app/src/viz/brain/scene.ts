@@ -146,7 +146,8 @@ export const brainScene: SceneFactory = (gl, colours) => {
     draw(s, cam, w, h) {
       const proj = lens(w, h, 0.62, 0.5, 20);
       // A wide, short picture comes closer, so the brain still fills its height.
-      const wide = w > 2.2 * h ? 3.3 : 4.0;
+      // An upright phone picture is held by its width, so there it comes closer too.
+      const wide = w > 2.2 * h ? 3.3 : h > 1.2 * w ? 3.0 : 4.0;
       // Seen from behind and above, so that left is left.
       const world = mul(moved(0, -0.08, -wide / cam.zoom), mul(rotation(0, 0.60 + cam.lift), rotation(1, Math.PI + 0.42 + cam.yaw)));
       const swell = 1 + VIZ_LIVE.BREATH_SWING * s.breath;

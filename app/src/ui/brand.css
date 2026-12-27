@@ -1183,6 +1183,10 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 .picture-list { display: grid; gap: 8px; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .picture-list button { display: grid; gap: 2px; min-height: 56px; padding: 10px 14px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--glass-edge); border-radius: var(--radius-lg); cursor: pointer; font: inherit; }
 .picture-list button span { color: var(--dim); font-size: 0.86rem; }
+.picture-list button .picture-change { color: var(--text); }
+.picture-key-h { margin: 14px 0 6px; }
+.picture-key { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 12px; font-size: 0.86rem; }
+.picture-key li { display: flex; align-items: center; gap: 8px; } .picture-key i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .picture-list button[aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 /* a message at the foot of the screen: the text on its own line, its buttons under it, so it stays short on a phone */
 @media (max-width: 640px) { .toast { flex-wrap: wrap; } .toast p { flex: 1 1 100%; font-size: 0.92rem; } }
