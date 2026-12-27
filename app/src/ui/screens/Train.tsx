@@ -168,6 +168,7 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
             ) : null}
           </div>
         ))}
+        <Row icon="heart" title="Compassion" line="Warm wishes for others and yourself" to="programs/compassion" navigate={navigate} />
       </div>
 
       <div className="section-title"><h2>Rest and sleep</h2></div>

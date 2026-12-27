@@ -190,6 +190,7 @@ export interface TargetReading {
   /** 0..1 for this target, 0 when gated or null. */
   reward: number;
   inTarget: boolean | null;
+  bonus?: true;
 }
 
 export interface RunnerOutput {
@@ -297,7 +298,7 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
   if (plan.blocks.some((b) => b.label)) for (const f of [...SIGNATURE_CANDIDATE_FIELDS, ...(sig?.fields.map((x) => x.field) ?? [])]) windowFieldSet.add(f);
   const trackedPaths = new Set<string>([...plan.statFields, ...windowFieldSet, ...plan.watches.flatMap((w) => w.when.map((c) => c.field)), ...(detector?.fields ?? [])]);
   const usesEeg = plan.gating.channels.length > 0;
-  if (usesEeg) trackedPaths.add(EMG_FIELD);
+  if (usesEeg || plan.targets.some((t) => t.bonus)) trackedPaths.add(EMG_FIELD);
   const tracks = new Map<string, FieldTrack>();
   for (const p of trackedPaths) {
     const ref = compileField(p);
@@ -330,7 +331,7 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
   let gatedWhy: RunnerOutput['reward']['why'] = null;
   let gatedSince: number | null = null;
   let checkFitSent = false;
-  let lastReadings: TargetReading[] = plan.targets.map((t) => ({ id: t.id, value: { v: null, se: null, why: 'warming_up' }, threshold: null, reward: 0, inTarget: null }));
+  let lastReadings: TargetReading[] = plan.targets.map((t) => ({ id: t.id, value: { v: null, se: null, why: 'warming_up' }, threshold: null, reward: 0, inTarget: null, ...(t.bonus ? { bonus: true as const } : {}) }));
   let sigReading: SignatureReading | null = null;
   const sigHistory: { t: number; v: number }[] = [];
   let lastPairT: number | null = null;
@@ -795,6 +796,7 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
     const relevant = plan.targets.some((x) => (x.source === 'signature' ? frame.kind === 'slow' || frame.kind === 'heart' : targetRefs.get(x.id)?.clock === frame.kind));
     if (!relevant) return;
     const readings: TargetReading[] = [];
+    const entries: { r: TargetReading; t: PlanTarget; skipped: boolean }[] = [];
     let gatedAny: RunnerOutput['reward']['why'] = null;
     for (const x of plan.targets) {
       const isHeart = x.field?.startsWith('heart.') ?? false;
@@ -802,32 +804,60 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
       const thr = thresholds[x.id];
       let r = 0;
       let inT: boolean | null = null;
-      const gated = !isHeart && x.source === 'field' && !g.ok;
-      if (gated) gatedAny = g.why;
-      else if (m.v === null) gatedAny = gatedAny ?? m.why;
-      else if (thr === null) gatedAny = gatedAny ?? 'no_threshold';
-      else {
-        const span = spanOf(x);
-        r = x.direction === 'up' ? clamp((m.v - thr) / span, 0, 1) : clamp((thr - m.v) / span, 0, 1);
-        inT = x.direction === 'up' ? m.v >= thr : m.v <= thr;
-        (st.successSamples.get(x.id) as { t: number; v: number; in: boolean }[]).push({ t, v: m.v, in: inT });
+      let skipped = false;
+      if (x.bonus) {
+        const emgBase = baselineFor(EMG_FIELD);
+        const emg = emgRef.resolve(ctx);
+        const relaxed = emgBase !== null && emg.v !== null && emg.v <= emgBase.mean + P.bonusMaxEmgRiseDb;
+        if (g.ok && m.v !== null && thr !== null && relaxed) {
+          const span = spanOf(x);
+          r = x.direction === 'up' ? clamp((m.v - thr) / span, 0, 1) : clamp((thr - m.v) / span, 0, 1);
+          inT = x.direction === 'up' ? m.v >= thr : m.v <= thr;
+          (st.successSamples.get(x.id) as { t: number; v: number; in: boolean }[]).push({ t, v: m.v, in: inT });
+        }
+      } else {
+        const gated = !isHeart && x.source === 'field' && !g.ok;
+        if (gated) gatedAny = g.why;
+        else if (m.v === null) {
+          if (x.whenMissing === 'skip') skipped = true;
+          else gatedAny = gatedAny ?? m.why;
+        } else if (thr === null) {
+          if (x.whenMissing === 'skip') skipped = true;
+          else gatedAny = gatedAny ?? 'no_threshold';
+        } else {
+          const span = spanOf(x);
+          r = x.direction === 'up' ? clamp((m.v - thr) / span, 0, 1) : clamp((thr - m.v) / span, 0, 1);
+          inT = x.direction === 'up' ? m.v >= thr : m.v <= thr;
+          (st.successSamples.get(x.id) as { t: number; v: number; in: boolean }[]).push({ t, v: m.v, in: inT });
+        }
       }
-      readings.push({ id: x.id, value: m, threshold: thr, reward: r, inTarget: inT });
+      const reading: TargetReading = { id: x.id, value: m, threshold: thr, reward: r, inTarget: inT, ...(x.bonus ? { bonus: true as const } : {}) };
+      readings.push(reading);
+      entries.push({ r: reading, t: x, skipped });
     }
     let combined: number;
     let combinedIn: boolean | null;
-    const valid = readings.every((r) => r.inTarget !== null);
+    const base = entries.filter((e) => !e.t.bonus);
+    const valid = base.every((e) => e.r.inTarget !== null);
     if (plan.combine === 'all') {
-      combined = valid ? Math.min(...readings.map((r) => r.reward)) : 0;
-      combinedIn = valid ? readings.every((r) => r.inTarget) : null;
+      combined = valid ? Math.min(...base.map((e) => e.r.reward)) : 0;
+      combinedIn = valid ? base.every((e) => e.r.inTarget) : null;
     } else if (plan.combine === 'any') {
-      combined = Math.max(0, ...readings.map((r) => r.reward));
-      combinedIn = readings.some((r) => r.inTarget === true) ? true : valid ? false : null;
+      combined = Math.max(0, ...base.map((e) => e.r.reward));
+      combinedIn = base.some((e) => e.r.inTarget === true) ? true : valid ? false : null;
     } else {
-      const ok = readings.map((r, i) => ({ r, w: plan.targets[i].weight })).filter((x) => x.r.inTarget !== null);
-      const sw = ok.reduce((a, x) => a + x.w, 0);
-      combined = sw > 0 && ok.length === readings.length ? ok.reduce((a, x) => a + x.w * x.r.reward, 0) / sw : 0;
-      combinedIn = ok.length === readings.length && sw > 0 ? ok.reduce((a, x) => a + x.w * (x.r.inTarget ? 1 : 0), 0) / sw >= 0.5 : null;
+      const active = base.filter((e) => !e.skipped);
+      const ok = active.filter((e) => e.r.inTarget !== null);
+      const sw = ok.reduce((a, x) => a + x.t.weight, 0);
+      combined = sw > 0 && ok.length === active.length ? ok.reduce((a, x) => a + x.t.weight * x.r.reward, 0) / sw : 0;
+      combinedIn = ok.length === active.length && sw > 0 ? ok.reduce((a, x) => a + x.t.weight * (x.r.inTarget ? 1 : 0), 0) / sw >= 0.5 : null;
+    }
+    if (combinedIn !== null) {
+      for (const e of entries) {
+        if (e.t.bonus && e.r.inTarget !== null) {
+          combined = Math.min(1, combined + e.t.weight * e.r.reward);
+        }
+      }
     }
     st.combined.push({ t, in: combinedIn });
     lastReadings = readings;

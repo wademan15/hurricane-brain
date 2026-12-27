@@ -81,6 +81,10 @@ export interface TargetSpec {
   direction: 'up' | 'down';
   weight: number;
   threshold: ThresholdSpec;
+  /** When this target has no reading or no threshold, leave it out of the 'mean' instead of withholding the whole reward. */
+  whenMissing?: 'skip';
+  /** Never part of the combination or of "in target"; adds weight * its reward on top, capped at 1, only while the face is relaxed. */
+  bonus?: true;
 }
 
 export interface GatingSpec {
@@ -366,7 +370,12 @@ export function validateProgram(p: Program): ValidationIssue[] {
     }
     if (t.threshold.spanSd !== undefined && !(t.threshold.spanSd > 0)) err(at, 'spanSd must be positive');
     if (t.threshold.spanAbs !== undefined && !(t.threshold.spanAbs > 0)) err(at, 'spanAbs must be positive');
+    if (t.whenMissing === 'skip' && p.combine !== 'mean') err(at, "whenMissing 'skip' is only allowed with combine 'mean'");
+    if (t.bonus && (init.rule !== 'absolute' || t.threshold.adapt.enabled)) err(at, "bonus targets must use threshold rule 'absolute' with adapt disabled");
   });
+  if (p.targets.length && !p.targets.some((t) => !t.bonus && t.whenMissing !== 'skip')) {
+    err('targets', 'at least one target must be neither bonus nor skippable');
+  }
   numVar(p.rewardTauS, 'rewardTauS');
   numVar(p.gating.minCleanFraction, 'gating.minCleanFraction');
   if (p.gating.maxEmgRiseDb !== null) numVar(p.gating.maxEmgRiseDb, 'gating.maxEmgRiseDb');
@@ -476,6 +485,8 @@ export interface PlanTarget {
   spanAbs: number | null;
   floor: number | null;
   ceiling: number | null;
+  whenMissing: 'skip' | null;
+  bonus: boolean;
 }
 
 export interface PlannedBlock {
@@ -577,6 +588,8 @@ export function instantiateProgram(p: Program, opts: InstantiateOptions = {}): S
       spanAbs: t.threshold.spanAbs ?? null,
       floor: t.threshold.floor ?? null,
       ceiling: t.threshold.ceiling ?? null,
+      whenMissing: t.whenMissing ?? null,
+      bonus: t.bonus === true,
     };
   });
 
