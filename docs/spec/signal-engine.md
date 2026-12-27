@@ -1140,6 +1140,34 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | `halfAt` | 0.5 | Stillness, breath harmony and focus count from here; strength grows from 0 there to 1 at the top |
 | `heartFullBpm` | 6 | Heart rate this far below the calibration minute is full strength, bpm |
 
+### Session average (app, `app/src/results/average.ts`)
+
+After a session the results show one spectrum for the whole of it: the ear-sensor spectrum over its
+fitted background, averaged over clear slow windows taken one full window apart. Frames touched by a
+Reinforce beat are left out (section 16.3). It is app code and changes nothing in the engine.
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `minWindows` | 8 | clear windows before an average is shown (about a minute) |
+| `peakZ` | 4 | standard errors, from the spread between windows, a peak must stand above the background and above the dip on each side |
+| `peakMinDb` | 0.7 dB | and at least this high above both |
+| `lineTol` | 0.048 | distance in ln ratio from a golden or octave step of the alpha peak (2 x `cascade_sigma_phi`) |
+| `electricalHz` | 0.75 Hz | a peak this close to a line the room check found is shown as electrical and not counted |
+| `headsetHz`, `headsetTolHz` | 8 lines, 0.4 Hz | the Muse's own electronic lines; no peak is named there |
+| `chanceDraws` | 2000 | random placements behind the chance level, fixed seed |
+
+Golden and octave are always shown together, each beside chance: the mean count when the same number
+of peaks is placed at random, evenly in log frequency from 1 to 45 Hz, and counted by the same code.
+A peak counts for the nearer of the two only, because three golden steps (4.24) and two octaves (4)
+nearly meet.
+
+Checked on 27 December 2026: no peak named in 12 simulated sessions of background alone; planted
+rhythms at 10, 16.2 and 20 Hz all found, one golden and one octave. In 42 people's public Muse
+recordings listening to music (doi 10.5281/zenodo.24517674, CC BY 4.0), each split in two, both
+halves had an alpha peak in 17, a median of 0.42 Hz apart. Before the headset's lines were left out,
+the 21.33 Hz one passed for an octave of alpha. With them out, eight halves had an alpha peak and
+another rhythm: golden 1 hit against 1.6 by chance, octave 3 against 1.1, none beyond chance.
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.

@@ -56,7 +56,7 @@ import { sessionGoal } from '../../audio/session-goal';
 import { mergeHeadsetFeedback } from '../../audio/settings';
 import type { SleepSoundCommand } from '../../sleep/control';
 import { MindSession, mindConfigFor, sessionTypeOf, type MindEvent, type MindView, type SessionType } from '../../mind';
-import { buildSessionResults, makeReflection, ResultsCollector, type Reflection, type SessionResults } from '../../results';
+import { buildSessionResults, makeReflection, ResultsCollector, SpectrumAverager, type Reflection, type SessionResults } from '../../results';
 
 export const APP_VERSION = '1.1.0';
 
@@ -264,6 +264,8 @@ interface ActiveSession {
   programName: string;
   sampler: KeyRowSampler;
   cascades: CascadeLogger;
+  /** The whole-session average spectrum (results/average.ts). */
+  average: SpectrumAverager;
   /** A Reinforce beat played at some point in this session. */
   reinforced?: boolean;
   /** Depth readings of this session (once a second, on their own channel). */
@@ -874,6 +876,7 @@ export class SessionController {
     const sf = forScoring(f);
     if (sf?.kind === 'slow' && a && !a.finishing) {
       a.cascades.push(sf);
+      a.average.push(sf);
       a.target?.push(sf);
     }
     if (f.kind === 'heart' && a && !a.finishing) {
@@ -1028,7 +1031,7 @@ export class SessionController {
       guidance: null, tether: null, checkFit: false, pacerBpm: null, breathGuide: null, guideOffNotice: false, ratingRequest: null, finished: false, completed: false, spoken,
     };
     const a: ActiveSession = {
-      spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
+      spec, id, mode, startedAtIso: this.now().toISOString(), tStart: t0, runner, programName, sampler, cascades: new CascadeLogger(), average: new SpectrumAverager(), depth: new DepthSession(), sentMarkers: new Set(), notes: [],
       sessionSettings: null, view, lastRunnerT: t0, tetherUntil: 0, finishing: false, blocks,
     };
     a.mind = spec.mind ? new MindSession(spec.mind, t0) : null;
@@ -1629,6 +1632,7 @@ export class SessionController {
       cascadeEvents,
       depth: a.depth.summary(),
       target: a.target?.summary() ?? null,
+      average: a.average.result(a.mode === 'live' ? activeRoomNotchLines() : []),
     });
   }
 
