@@ -10,6 +10,7 @@
     "sync-vortex": "node scripts/sync-vortex.mjs",
     "sync-storm": "node scripts/sync-storm.mjs",
     "test": "vitest run src",
+    "voice:lines": "VOICE_LINES=write vitest run src/cues/voice-lines.test.ts -t lines.json",
     "test:engine": "vitest run src/engine/test",
     "test:engine:e2e": "node src/engine/test/e2e.mjs",
     "lint": "oxlint",
