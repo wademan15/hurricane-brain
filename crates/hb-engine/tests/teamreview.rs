@@ -78,10 +78,11 @@ fn wave_frames_carry_the_planted_signal_at_the_right_time() {
 }
 
 #[test]
-fn wave_low_pass_keeps_40_hz_and_removes_55_hz() {
+fn wave_low_pass_keeps_39_hz_and_removes_55_hz() {
     let amp_at = |f: f64| {
         let ch = sine_on_bg(20.0, f, 20.0, 1.0, 6);
-        // Mains fixed at 60 so that the notch is away from both test frequencies.
+        // Mains fixed at 60 so that the notch is away from both test frequencies. 39 Hz and not 40,
+        // because a pure 40.0 Hz line is one of the headset's own and is removed (`device_lines_hz`).
         let mut cfg = config(1, &[]);
         cfg.mains_hz = Some(60);
         let mut e = Engine::new(cfg).unwrap();
@@ -89,9 +90,9 @@ fn wave_low_pass_keeps_40_hz_and_removes_55_hz() {
         let tr = trace(&wave(&frames), "TP10", 10.0);
         m::sqrt(2.0 * tr.iter().map(|(_, v)| v * v).sum::<f64>() / tr.len() as f64)
     };
-    let (a40, a55) = (amp_at(40.0), amp_at(55.0));
-    println!("wave low-pass: 20 uV at 40 Hz reads {a40:.2} uV, at 55 Hz {a55:.2} uV (1 uV of background in both)");
-    assert!((a40 - 20.0).abs() < 1.0, "{a40}");
+    let (a39, a55) = (amp_at(39.0), amp_at(55.0));
+    println!("wave low-pass: 20 uV at 39 Hz reads {a39:.2} uV, at 55 Hz {a55:.2} uV (1 uV of background in both)");
+    assert!((a39 - 20.0).abs() < 1.0, "{a39}");
     // What is left is the background (1 uV rms, 1.4 as an amplitude), not the 55 Hz line.
     assert!(a55 < 2.0, "{a55}");
 }

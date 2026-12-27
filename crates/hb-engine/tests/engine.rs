@@ -579,6 +579,39 @@ fn selfcheck_digests_are_pinned_and_match_wasm() {
     let d45 = hb_engine::selfcheck::digest(7, 45);
     let d150 = hb_engine::selfcheck::digest(7, 150);
     println!("native digest(7, 45) = {d45:#018x}, digest(7, 150) = {d150:#018x}");
-    assert_eq!(d45, 0x6c02_4781_2d47_8d3b, "digest(7, 45) changed: regenerate natively and in wasm");
-    assert_eq!(d150, 0x2041_167b_1419_358f, "digest(7, 150) changed: regenerate natively and in wasm");
+    assert_eq!(d45, 0x0e08_b8b2_b2b5_948d, "digest(7, 45) changed: regenerate natively and in wasm");
+    assert_eq!(d150, 0x9774_87bf_0d74_5c85, "digest(7, 150) changed: regenerate natively and in wasm");
+}
+
+/// Real Muse recordings carry steady lines from the headset's own electronics (21.33, 42.67,
+/// 45.33 Hz and others; docs/research/real-recordings.md). They must never become a rhythm, and a
+/// real rhythm at the same place must still be found.
+#[test]
+fn the_headsets_own_lines_are_not_a_rhythm_and_a_real_one_there_is_kept() {
+    let n = (60.0 * RATE) as usize;
+    let near = |frames: &[Frame], f0: f64| {
+        let slow: Vec<&SlowFrame> = frames.iter().filter_map(|f| if let Frame::Slow(s) = f { Some(&**s) } else { None }).filter(|s| s.t > 20.0).collect();
+        slow.iter().filter(|s| s.tracks.iter().any(|t| t.freq_integrated.v.or(t.freq.v).is_some_and(|v| (v - f0).abs() < 1.0))).count() as f64 / slow.len() as f64
+    };
+    let lines = |ch: &mut Vec<Vec<f64>>| {
+        for c in ch.iter_mut() {
+            for (i, v) in c.iter_mut().enumerate() {
+                for f in [64.0 / 3.0, 128.0 / 3.0] {
+                    *v += 2.5 * m::sin(m::TAU * f * i as f64 / RATE);
+                }
+            }
+        }
+    };
+    let mut only_lines = four(n, 1.3, &[], 12.0, 91);
+    lines(&mut only_lines);
+    let off = [("device_lines_hz", ParamValue::Str(String::new()))];
+    let (before, _) = run(&only_lines, 1, &off);
+    let (after, _) = run(&only_lines, 1, &[]);
+    assert!(near(&before, 64.0 / 3.0) > 0.8, "the planted line is strong enough to matter: {}", near(&before, 64.0 / 3.0));
+    assert_eq!(near(&after, 64.0 / 3.0), 0.0);
+    assert_eq!(near(&after, 128.0 / 3.0), 0.0);
+    let mut both = four(n, 1.3, &[Rhythm { f: 64.0 / 3.0, bw: 0.7, snr_db: 14.0 }], 12.0, 92);
+    lines(&mut both);
+    let (kept, _) = run(&both, 1, &[]);
+    assert!(near(&kept, 64.0 / 3.0) > 0.8, "a real beta rhythm on the line is kept: {}", near(&kept, 64.0 / 3.0));
 }

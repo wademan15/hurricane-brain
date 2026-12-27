@@ -24,7 +24,7 @@ fn timed(s: &Session, params: &[(&str, Value)], prefix: f64) -> Result<Run, Stri
     for (k, v) in params {
         m.insert(k.to_string(), v.clone());
     }
-    let out = replay(&s.prep, &m, &ReplayOpts { timed: true, until_s: Some(prefix) })?;
+    let out = replay(&s.prep, &m, &ReplayOpts { timed: true, until_s: Some(prefix), ..Default::default() })?;
     let n = ((prefix / TICK_S) as usize).min(out.tick_ms.len());
     let ticks: Vec<f64> = out.tick_ms[..n].to_vec();
     Ok(Run { total_ms: ticks.iter().sum(), ticks, unknown: out.unknown_params })
