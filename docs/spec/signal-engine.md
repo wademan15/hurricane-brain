@@ -931,7 +931,8 @@ A `link` frame comes four times a second while raw EEG arrives and a heart senso
 - **phi^9 bridge.** Distance of log_phi(alpha peak / f_LF) from 9 golden steps (carrier from the cascade
   frame's alpha peak), with chance from a uniform f_LF in the LF band.
 - **Index and sea surface heat.** Geometric mean of PLV above chance, coherence above chance and Mayer
-  concentration; sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
+  concentration, and zero unless both beat all but `link_p_max` (5 %) of the chance draws (beating only
+  the average draw lit the link 43 % of the time on noise beside an unrelated pulse); sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
   the sound: `sst` (15 s), `power_factor_smooth` (4 s), `bridge_smooth` (6 s), `imu_gate_smooth`
   (0.5 s), and `mayer_cos`, the heart's Mayer phase now (causal resonator). Null means fade, never hold.
 
@@ -1051,7 +1052,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Cascade spectrum channels, `cascade_spectrum` | "all" (option "ears": TP9 and TP10 only, as FlameInMind's help describes) | 9.2 |
 | Cascade 1/f background model, `cascade_aperiodic`; knee full regrid every `cascade_knee_regrid` frames | "linear" (option "knee": Lorentzian, log10 P = a - log10(fk^chi + f^chi)); 16 | 9.2 |
 | FlameInMind alpha-anchored series (your alpha peak first); fixed 7.29 / 7.83 Hz ladders, `cascade_landmark_ladders` | always on; off (landmarks optional) | 9.2 |
-| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 1 s, 2.0, 0.25 Hz | 9.2 |
+| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 4 s, 3.0, 0.25 Hz (at 1 s and 2.0, noise with no alpha in it matched itself) | 9.2 |
 | IN THE FLOW: theta peak band `cascade_theta_lo_hz`..`cascade_theta_hi_hz`; back-over-front bar scale `cascade_flow_size_scale_db` | 4-8 Hz; 3 dB | 9.2 |
 | Contact noise %: band from `cascade_noise_lo_hz` (mains excluded); good below `cascade_noise_ok_pct` | 55 Hz; 10 % (FlameInMind's figure; formula ours) | 9.2 |
 | Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
@@ -1059,7 +1060,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |
 | Link movement gate: `link_imu_acc_weight`, `link_imu_window_s`, `link_imu_kappa`, `link_imu_theta` | 50 deg/s per g, 4 s, 2, 2 deg/s | 13.1 |
 | Link widths: Mayer `link_mayer_half_hz`, coupling band `link_band_half_hz`, golden `link_sigma_phi`, bridge `link_sigma_bridge` | 0.015 Hz, 0.02 Hz, 0.1 and 0.25 golden steps | 13.1 |
-| Link chance: `link_surrogates`, `link_phase_surrogates`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 8 s; 0.8 | 13.1 |
+| Link chance: `link_surrogates`, `link_phase_surrogates`; most draws that may do as well `link_p_max`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 0.05; 8 s; 0.8 | 13.1 |
 | Link smoothing: `link_tau_sst_s`, `link_tau_pf_s`, `link_tau_bridge_s`, `link_tau_imu_s`; restart `link_ema_reset_s` | 15, 4, 6, 0.5 s; 2 s | 13.1 |
 | Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
 | FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |

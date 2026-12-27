@@ -14,6 +14,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   buildRoomProfile,
+  isHeadsetLine,
+  landmarkCount,
+  LANDMARK_TOL_HZ,
   PLANCK_PHI_HZ,
   roomProfileSnapshot,
   saveRoomProfile,
@@ -265,12 +268,15 @@ export function SpaceScanner() {
   };
 
   const streaming = st.muse.state === 'streaming';
+  // The headset's own lines are known, so they are not counted as something the place did.
+  const fieldPeaks = (snap?.peaks ?? []).map((p) => p.hz).filter((hz) => !isHeadsetLine(hz));
+  const onLines = landmarkCount(fieldPeaks, [...(showSchumann ? SCHUMANN_HZ : []), ...(showPlanckPhi ? [...PLANCK_PHI_HZ, ...SCHUMANN_PHI_HZ] : [])]);
 
   return (
     <div>
       <PageHeader
-        title="Space & field scanner"
-        sub="Un-gated ambient spectrum (0.5 to 100 Hz), 15-second room hum notch capture, Schumann and Planck-phi landmarks, and high-impedance living-field contact."
+        title="What isn't you"
+        sub="Everything the sensors pick up when nobody is wearing them. Know the room, and what is left is you."
       />
 
       {pending.get() ? <p><a href="#/ready">Back to your session</a></p> : null}
@@ -281,9 +287,9 @@ export function SpaceScanner() {
           value={mode}
           onChange={setMode}
           options={[
-            { value: 'room', label: 'Room & hum' },
+            { value: 'room', label: 'Room hum' },
             { value: 'sacred', label: 'Sacred space' },
-            { value: 'tree', label: 'Tree & living field' },
+            { value: 'tree', label: 'Tree and plant' },
           ]}
         />
       </div>
@@ -295,7 +301,7 @@ export function SpaceScanner() {
           <div className="row split">
             <div>
               <strong>Headset not streaming</strong>
-              <div className="small dim">Connect your Muse headset (or open the simulator) to run live un-gated spectral analysis.</div>
+              <div className="small dim">Connect it, then lay it on a table. No skin needed.</div>
             </div>
             <div className="row" style={{ gap: 8 }}>
               <Button
@@ -323,9 +329,9 @@ export function SpaceScanner() {
         <Card data-testid="space-room-card">
           <div className="row split">
             <div>
-              <h2 className="h-sm" style={{ margin: 0 }}>Room hum & electro-smog</h2>
+              <h2 className="h-sm" style={{ margin: 0 }}>Listen to the room</h2>
               <p className="small dim" style={{ margin: '4px 0 0' }}>
-                Set the headband untouched on a table in front of you, capture a 15-second room profile, and notch stationary mains & appliance hums out of live sessions.
+                Lay the headband on a table and leave it alone for 15 seconds. Hums from wiring and appliances are then taken out of your sessions. With nobody wearing it, golden and octave should rest near chance. When they rise on your head, that is you.
               </p>
             </div>
             <Badge tone={filterOn ? 'ok' : 'default'}>
@@ -340,7 +346,7 @@ export function SpaceScanner() {
               </Button>
             ) : (
               <Button size="small" variant="primary" disabled={!streaming} onClick={beginCapture} data-testid="capture-room-btn">
-                Capture 15s room profile
+                Listen for 15 seconds
               </Button>
             )}
             {profile ? (
@@ -384,9 +390,9 @@ export function SpaceScanner() {
         <Card data-testid="space-sacred-card">
           <div className="row split">
             <div>
-              <h2 className="h-sm" style={{ margin: 0 }}>Sacred space harmonics</h2>
+              <h2 className="h-sm" style={{ margin: 0 }}>Sacred space</h2>
               <p className="small dim" style={{ margin: '4px 0 0' }}>
-                Place the headset still on a non-conductive surface away from power bricks to inspect ambient Schumann and Planck-phi harmonic alignments against surrogate chance.
+                Lay the headset still, away from chargers, and see where the peaks of this place fall against the Schumann and golden lines. The headset hears the place as a whole: wiring, its own electronics and the air arrive together.
               </p>
             </div>
             <div className="row" style={{ gap: 6 }}>
@@ -403,7 +409,7 @@ export function SpaceScanner() {
 
       {mode === 'tree' ? (
         <Card data-testid="space-tree-card">
-          <h2 className="h-sm" style={{ margin: 0 }}>Tree & living field contact</h2>
+          <h2 className="h-sm" style={{ margin: 0 }}>Tree and plant</h2>
           <p className="small dim" style={{ margin: '6px 0 0' }}>
             Wrap or press the ear sensors (TP9, TP10) and center forehead reference (FPz) lightly against living bark or a stem. Step back at least one metre after placing so your own body does not couple mains hum into the electrodes.
           </p>
@@ -434,19 +440,19 @@ export function SpaceScanner() {
             <dl className="kv" style={{ marginTop: 12 }} data-testid="space-metrics">
               <dt>Mains line & share</dt>
               <dd>{snap.mainsHz ? `${snap.mainsHz} Hz` : 'none dominant'} · {Math.round(snap.mainsRatio * 100)}% of 1–100 Hz power</dd>
-              <dt>Electro-smog narrowband excess</dt>
+              <dt>Electrical hum</dt>
               <dd>{snap.electroSmogDb.toFixed(2)} dB · {snap.humLines.length ? snap.humLines.map((h) => `${h.hz} Hz (+${h.prominenceDb} dB)`).join(', ') : 'clean'}</dd>
               <dt>1/f spectral slope (1–40 Hz)</dt>
               <dd>{snap.slope1f !== null ? `${snap.slope1f.toFixed(2)}` : 'warming up'}</dd>
               <dt>Confirmed peaks (0.75–46 Hz)</dt>
-              <dd>{snap.peaks.length ? snap.peaks.map((p) => `${p.hz.toFixed(2)} Hz`).join(', ') : 'none above 4.2 dB'}</dd>
-              <dt>Golden ratio chain (×1.618)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
+              <dd>{snap.peaks.length ? snap.peaks.map((p) => `${p.hz.toFixed(2)} Hz${isHeadsetLine(p.hz) ? ' (the headset itself)' : ''}`).join(', ') : 'none above 4.2 dB'}</dd>
+              <dt>Golden ratio chain (×1.618)<div className="small dim">The same count of random peaks gives the chance</div></dt>
               <dd data-testid="space-golden">
                 {snap.golden.score !== null && snap.golden.chance !== null
                   ? `${snap.golden.score.toFixed(2)}, chance ${snap.golden.chance.toFixed(2)}${snap.golden.aboveChance ? ', above chance' : ', within chance'}`
                   : 'needs at least 2 confirmed peaks'}
               </dd>
-              <dt>Octave chain (×2.0)<div className="small dim">Paired with identical-pipeline random peak chance</div></dt>
+              <dt>Octave chain (×2.0)<div className="small dim">The same count of random peaks gives the chance</div></dt>
               <dd data-testid="space-octave">
                 {snap.octave.score !== null && snap.octave.chance !== null
                   ? `${snap.octave.score.toFixed(2)}, chance ${snap.octave.chance.toFixed(2)}${snap.octave.aboveChance ? ', above chance' : ', within chance'}`
@@ -457,7 +463,10 @@ export function SpaceScanner() {
 
           {mode === 'sacred' ? (
             <Card>
-              <h3>Landmark alignments (±0.50 Hz)</h3>
+              <h3>Peaks on a line</h3>
+              <p className="small" data-testid="space-landmark-chance">
+                {onLines.on} of {fieldPeaks.length} within {LANDMARK_TOL_HZ} Hz. Random peaks would give {onLines.chance.toFixed(1)}.
+              </p>
               <dl className="kv" data-testid="space-landmarks">
                 {snap.landmarks
                   .filter((l) => (l.family === 'schumann' ? showSchumann : showPlanckPhi))

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   activeRoomNotchLines,
   buildRoomProfile,
+  isHeadsetLine,
+  landmarkCount,
   PHI,
   RoomNotchBank,
   roomProfileSnapshot,
@@ -92,6 +94,16 @@ describe('SpaceAnalyzer & RoomNotchBank', () => {
     const unrelated = [5.1, 11.9, 29.3];
     const gMiss = scoreHarmonicChain(unrelated, PHI, 42);
     expect(gMiss.aboveChance).toBe(false);
+  });
+
+  it('says how many peaks land on a landmark line by chance, and counts overlapping lines once', () => {
+    const one = landmarkCount([7.9, 20], [7.83]);
+    expect(one.on).toBe(1);
+    expect(one.chance).toBeCloseTo((2 * Math.log(8.33 / 7.33)) / Math.log(46 / 0.75), 6);
+    expect(landmarkCount([7.9, 20], [7.83, 7.83]).chance).toBeCloseTo(one.chance, 9);
+    expect(landmarkCount([], [7.83])).toEqual({ on: 0, chance: 0 });
+    expect(isHeadsetLine(21.25)).toBe(true);
+    expect(isHeadsetLine(10)).toBe(false);
   });
 
   it('caches room profile snapshot and active notch lines without re-parsing', () => {

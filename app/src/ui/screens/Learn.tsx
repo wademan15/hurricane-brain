@@ -74,12 +74,13 @@ export function Learn({ path }: { path: string[] }) {
         <h3>The screen</h3>
         <ul>{PHOTOSENSITIVITY.map((t) => <li key={t}>{t}</li>)}</ul>
         <h3>How a session flows</h3>
-        <p>Choose a program, check the fit, and settle in. Most sessions are eyes closed: the sound carries your state as a slow change in a continuous tone, and the picture moves only when a measured value moves. When a rhythm pattern holds, the sound blooms; when it eases, the sound eases with it. Afterwards, History keeps every session for you to replay and export.</p>
+        <p>Choose a program, check the fit, and settle in. Most sessions are eyes closed: the weather in your headphones clears as you settle, or the sound you chose for a state plays while you hold it and fades when you leave. The picture moves only when a measured value moves. Afterwards, History keeps every session for you to replay and export.</p>
       </Topic>
 
       <Topic id="golden" open={topic === 'golden'} title="Golden ratio and octave">
         <p>{GOLDEN_RATIO_TEXT.measurement}</p>
         <p>{GOLDEN_RATIO_SCIENCE.research}</p>
+        <p>{GOLDEN_RATIO_SCIENCE.found}</p>
         <h3>Two readings</h3>
         <p>{GOLDEN_RATIO_SCIENCE.winter}</p>
         <p>{GOLDEN_RATIO_SCIENCE.mainstream}</p>

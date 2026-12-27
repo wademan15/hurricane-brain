@@ -2,14 +2,15 @@
  * Measured strengths (0..1, or null when not measured) for the four cross-system biofeedback
  * sound and training channels:
  *  - flow:  back-over-front hypofrontality ("In the flow", CascadeFrame.in_the_flow)
- *  - link:  0.1 Hz Mayer slow-wave phase locking & coherence above surrogate chance (LinkFrame)
- *  - sync:  left/right ear alpha peak frequency sync & spectrum symmetry (CascadeFrame.hemispheres)
+ *  - link:  0.1 Hz Mayer slow-wave phase locking & coherence, both beating the chance draws (LinkFrame)
+ *  - sync:  the same alpha peak at both ears, evenly (CascadeFrame.hemispheres). A match, not synchrony:
+ *           all four sensors share one reference, so "in step" cannot be told from it (spec 9)
  *  - blood: prefrontal HbO oxygenation focus state above baseline (HeartFrame.optics.focus)
  *
  * Shared by AudioEngine and TargetTracker so the time shown as "held" is the exact time the
  * chosen library instrument played (CLAUDE.md rules 1, 2, 3).
  */
-import type { CascadeFrame, HeartFrame, LinkFrame } from '../engine/frames.ts';
+import type { CascadeFrame, HeartFrame, LinkFrame, Measured } from '../engine/frames.ts';
 
 export const BIO_STALE_S = 2.5;
 
@@ -26,18 +27,19 @@ export function flowStrength(c: CascadeFrame | null | undefined): number | null 
   return clamp01((s - 0.48) / 0.42);
 }
 
-/** 0.1 Hz brain-heart slow-wave coupling above phase-randomised surrogate chance, 0..1 or null. */
+/** Share of the chance draws that may do as well (the engine's `link_p_max`, spec section 14). */
+export const LINK_P_MAX = 0.05;
+
+/** Does a coupling value beat the chance draws, not just their average? Chance beats its own average half the time. */
+export const beatsChance = (v: Measured, p: Measured): boolean => v.v !== null && p.v !== null && p.v < LINK_P_MAX;
+
+/** 0.1 Hz brain-heart slow-wave coupling beyond phase-randomised chance draws, 0..1 or null. */
 export function linkStrength(l: LinkFrame | null | undefined): number | null {
   if (!l || l.heart_source === 'none') return null;
   const idx = l.index.v;
   const plv = l.plv.v;
-  const plvC = l.plv_chance.v;
-  const coh = l.coherence.v;
-  const cohC = l.coherence_chance.v;
-  if (idx === null || !Number.isFinite(idx) || plv === null || plvC === null) return null;
-  const plvAbove = plv > plvC;
-  const cohAbove = coh !== null && cohC !== null && coh > cohC;
-  if (!plvAbove || !cohAbove || idx <= 0.05) return 0;
+  if (idx === null || !Number.isFinite(idx) || plv === null || l.plv_p.v === null) return null;
+  if (!beatsChance(l.plv, l.plv_p) || !beatsChance(l.coherence, l.coherence_p) || idx <= 0.05) return 0;
   return clamp01((idx - 0.05) / 0.45);
 }
 

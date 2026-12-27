@@ -63,6 +63,8 @@ export const NO_ENTRAINMENT =
 export const GOLDEN_RATIO_SCIENCE = {
   research:
     'What the published research tested: ratios of 2 to 1 (octave) and 3 to 1 between rhythms such as theta and alpha. The golden ratio has not been tested in that research. Looking for golden ratio alignment is this app\'s own hypothesis, a frontier idea that you can explore with the chance level beside it.',
+  found:
+    'How rare it is: we ran 51 hours of public recordings through this same engine, experienced meditators included. A golden cascade showed for 13 seconds in all, and never on a Muse. Nobody in them was training for it. If yours stays empty, nothing is broken. If it fills, you have seen something few recordings hold.',
   winter:
     'One reading, associated with Dan Winter, takes a high golden ratio alignment to indicate coherent, well-organised rhythmic activity.',
   mainstream:
@@ -87,6 +89,21 @@ export const BREATH_GUIDE_NOTE =
 export const CHILD_CALIBRATION_NOTE =
   'Children\'s alpha rhythm sits lower than adults\' and shifts as they grow. Until a child\'s own alpha frequency has been measured in the Calibration program, the band names and the chance level use adult defaults, so they are approximate.';
 
+/** What the app was fed to find its false claims (app/e2e/null-study.test.ts), and what each reading is not. */
+export const LEARN_NOT_YOU: LearnTopic = {
+  id: 'not-you',
+  title: 'What isn\'t you',
+  blurb: 'How we find out what is real: take away everything that is not.',
+  paragraphs: [
+    'A reading is only worth trusting if it stays dark when there is nothing to see. So we feed the app things that are not a brain at rest: pure noise, a heartbeat beside a brain it has never met, and the left side of one person joined to the right side of another. Whatever still lights up is false, and gets fixed.',
+    'In noise, delta, gamma, beta, golden ratio and octave never lit, and theta and alpha lit less than 1 percent of the time. The brain-heart link once lit 43 percent of the time beside a heart it had nothing to do with, because it only had to beat the average of chance. Now it has to beat 95 in 100 chance draws, twice over, and lights 1 percent of the time.',
+    'Alpha is not blinking, and not wishing: it rises when you close your eyes, in most people, on a real Muse.',
+    'Gamma is not a tight jaw. Muscle makes a wide blur at the same speed, so only a clear, narrow rhythm counts.',
+    'Left and right is a match, not two halves talking. All four sensors share one reference, so the app can see that both ears carry the same alpha, and cannot see whether one side answers the other.',
+    'You can do this yourself. Lay the headset on a table and open the room scanner in Lab. That is the room. What is there when you put it on, and gone when you take it off, is you.',
+  ],
+};
+
 /**
  * Topics contributed by other parts of the app (for example the calm ladder's science notes).
  * Add a `LearnTopic` here; the Learn screen lists every entry.
@@ -95,6 +112,7 @@ export const EXTRA_TOPICS: LearnTopic[] = [
   LEARN_SENTICS,
   LEARN_DEPTHS,
   LEARN_BRAIN_AGE,
+  LEARN_NOT_YOU,
   {
     id: 'calm-ladder',
     title: LADDER_INFO.title,

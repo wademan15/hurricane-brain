@@ -91,7 +91,7 @@ function Hemi({ h, showHeading = true }: { h: Hemispheres; showHeading?: boolean
         <dt>Alpha peaks<div className="small dim">Left ear, right ear</div></dt>
         <dd>{hz(h.alpha_left_hz)}, {hz(h.alpha_right_hz)}</dd>
         <dt>Symmetry in alpha peaks<div className="small dim">Both on the same frequency</div></dt>
-        <dd>{h.alpha_sync.v === null ? notm(h.alpha_sync.why) : h.alpha_sync.v >= 1 ? 'yes, in sync' : 'not in sync'}</dd>
+        <dd>{h.alpha_sync.v === null ? notm(h.alpha_sync.why) : h.alpha_sync.v >= 1 ? 'yes' : 'no'}</dd>
         <dt>Dominance</dt>
         <dd>
           {dom}
@@ -114,7 +114,7 @@ function Flow({ f, showHeading = true }: { f: InTheFlow; showHeading?: boolean }
         <dt>Back over front<div className="small dim">Spectrum size, behind the ears over the forehead</div></dt>
         <dd>
           {f.size_ratio_db.v === null ? notm(f.size_ratio_db.why) : `${f.size_ratio_db.v >= 0 ? '+' : ''}${f.size_ratio_db.v.toFixed(1)} dB`}
-          <BalanceBar v={centered} leftLabel="Forehead Effort" rightLabel="Back-brain Flow" label="Back over front balance" />
+          <BalanceBar v={centered} leftLabel="Forehead stronger" rightLabel="Back stronger" label="Back over front balance" />
         </dd>
         <dt>Alpha and theta peaks</dt>
         <dd>{f.alpha_hz.v === null && f.theta_hz.v === null && f.summary.v === null ? notm(f.summary.why) : `alpha ${hz(f.alpha_hz)}, theta ${hz(f.theta_hz)}`}</dd>
@@ -135,8 +135,8 @@ export function InTheFlowCard() {
   return (
     <Card data-testid="flow-widget">
       <div className="row split">
-        <h2 className="h-sm" style={{ margin: 0 }} data-info="Compares your posterior ear sensors (TP9, TP10) against your forehead sensors (AF7, AF8), together with alpha, theta and back-brain cascade alignment.">In the flow</h2>
-        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'In flow' : 'Forehead active'}</Badge>
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="Compares your posterior ear sensors (TP9, TP10) against your forehead sensors (AF7, AF8), together with alpha, theta and back-brain cascade alignment.">Quiet forehead</h2>
+        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'Back leads' : 'Forehead leads'}</Badge>
       </div>
       {!c ? (
         <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to read front-against-back balance.</p>
@@ -159,11 +159,11 @@ export function HemispheresCard() {
   return (
     <Card data-testid="hemispheres-widget">
       <div className="row split">
-        <h2 className="h-sm" style={{ margin: 0 }} data-info="Left ear (TP9) against right ear (TP10): dominant alpha frequencies, whether both sides sit on the same peak, and 2nd-order spectrum symmetry.">Hemisphere symmetry</h2>
-        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'In sync' : 'Listening'}</Badge>
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="Left ear (TP9) against right ear (TP10): dominant alpha frequencies, whether both sides sit on the same peak, and 2nd-order spectrum symmetry.">Left and right</h2>
+        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'Same alpha' : 'Listening'}</Badge>
       </div>
       {!c ? (
-        <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to compare left and right hemispheres.</p>
+        <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to compare left and right.</p>
       ) : c.why !== 'ok' ? (
         <p className="small dim" style={{ marginTop: 8 }}>{c.blink ? 'Paused for a blink.' : notm(c.why)}</p>
       ) : h ? (

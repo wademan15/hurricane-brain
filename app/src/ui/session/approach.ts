@@ -8,7 +8,7 @@
  * numbers stay where octave and chance sit beside them (CLAUDE.md rule 3).
  */
 import type { CascadeFrame, HeartFrame, LinkFrame, Measured, SlowFrame } from '../../engine/frames';
-import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
+import { beatsChance, bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog';
 import type { SoundStateKey } from '../../audio/settings';
 import { MIN_CASCADE_PEAKS, alignedStatus } from '../stateStatus';
@@ -110,9 +110,8 @@ export function linkApproach(l: LinkFrame): Approach {
   if (l.heart_source === 'none') return { rung: 0, of, line: 'Waiting for your pulse' };
   if (v === null) return { rung: 0, of, line: 'Gathering slow heart and brain waves' };
   if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: 'Heart and brain in step, above chance' };
-  const above = (a: Measured, b: Measured) => { const x = val(a); const y = val(b); return x !== null && y !== null && x > y; };
-  const plv = above(l.plv, l.plv_chance);
-  const coh = above(l.coherence, l.coherence_chance);
+  const plv = beatsChance(l.plv, l.plv_p);
+  const coh = beatsChance(l.coherence, l.coherence_p);
   if (plv && coh) return { rung: 2, of, line: 'In step, still faint' };
   if (plv) return { rung: 1, of, line: 'Timing in step, strength not yet' };
   if (coh) return { rung: 1, of, line: 'Strength in step, timing not yet' };

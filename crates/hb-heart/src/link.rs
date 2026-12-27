@@ -22,7 +22,7 @@
 //! - phi^9 bridge: how close the EEG carrier (the live alpha peak, `set_eeg_carrier`) is to
 //!   f_LF phi^9, with chance from a uniform f_LF in the LF band.
 //! - Combined index: geometric mean of PLV above chance, coherence above chance and the Mayer
-//!   concentration. Sea surface heat: that index smoothed with `link_tau_sst_s`.
+//!   concentration; zero unless both beat all but `link_p_max` of the chance draws. Sea surface heat: that index smoothed with `link_tau_sst_s`.
 //!
 //! Every value is measured or null with its reason; nothing is extrapolated.
 
@@ -683,7 +683,10 @@ impl LinkEeg {
         fr.coherence_p = Measured::ok(pval(&sm, msc));
         let ex = |o: f64, c: f64| if c < 1.0 { ((o - c) / (1.0 - c)).max(0.0) } else { 0.0 };
         let parts = [ex(plv, cp), ex(msc, cm), fr.mayer.v.unwrap_or(0.0)];
-        let gm = exp(parts.iter().map(|x| ln(x.max(1e-6))).sum::<f64>() / 3.0);
+        // Better than the average of chance is what chance itself does half the time. The index, and
+        // the picture and sound that follow it, stay at zero until both numbers beat the draws.
+        let beats = |v: &[f64], o: f64| pval(v, o) < p.link_p_max;
+        let gm = if beats(&sp, plv) && beats(&sm, msc) { exp(parts.iter().map(|x| ln(x.max(1e-6))).sum::<f64>() / 3.0) } else { 0.0 };
         fr.index = Measured::ok(gm);
         smooth(s, &mut fr);
         fr

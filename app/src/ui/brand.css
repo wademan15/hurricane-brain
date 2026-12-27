@@ -131,9 +131,9 @@ h1, .hero h1 { font-family: var(--font-display); }
 }
 :root[data-mode='light'] .card { box-shadow: inset 0 1px 0 var(--glass-hi), 0 14px 40px -22px var(--shade-light); }
 .card.tight { padding: 14px; }
-.prog-card, .card.interactive { transition: transform var(--t-tap) var(--ease), box-shadow var(--t-tap) var(--ease), border-color var(--t-tap) ease; }
-.prog-card:hover, .card.interactive:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glow-accent); }
-.prog-card:active, .card.interactive:active { transform: translateY(-1px) scale(0.995); }
+.card.interactive { transition: transform var(--t-tap) var(--ease), box-shadow var(--t-tap) var(--ease), border-color var(--t-tap) ease; }
+.card.interactive:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: inset 0 1px 0 var(--glass-hi), var(--glow-accent); }
+.card.interactive:active { transform: translateY(-1px) scale(0.995); }
 .note { background: var(--glass-2); border-radius: 0 var(--radius-md) var(--radius-md) 0; }
 .modal { background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(var(--blur-lg)); backdrop-filter: blur(var(--blur-lg)); box-shadow: 0 30px 80px -20px var(--shade); border-color: var(--glass-edge); }
 .modal::backdrop { -webkit-backdrop-filter: blur(var(--blur-sm)); backdrop-filter: blur(var(--blur-sm)); }
@@ -1049,7 +1049,14 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 .settings-fold-body { padding: 14px 20px 20px; border-top: 1px solid var(--glass-edge); }
 
 /* ---- Free Play card & Custom Live Dashboard ---- */
-.free-play-card { margin-bottom: 20px; border-color: color-mix(in srgb, var(--gold) 32%, var(--glass-edge)); background: radial-gradient(120% 100% at 100% 0%, color-mix(in srgb, var(--gold) 12%, transparent), transparent 65%), var(--glass); }
+.begin-card { margin-bottom: 14px; }
+.begin-card h2 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1.15; }
+.begin-card p { margin: 0 0 14px; }
+.begin-card .train-len { display: block; }
+.begin-card .train-len > span { display: block; margin-bottom: 6px; }
+.begin-card .btn.block + .btn.block { margin-top: 6px; }
+.prog-row { grid-template-columns: minmax(0, 1fr) auto; text-decoration: none; color: var(--text); }
+.prog-row .badge { margin-top: 6px; }
 .dash-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .dash-grid .card { margin-bottom: 0; }
 .dash-storm-box { position: relative; height: clamp(220px, 38vh, 320px); border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--glass-edge); background: var(--bg); }

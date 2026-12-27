@@ -11,9 +11,9 @@ import { useController, useServices } from '../state/app';
 
 const STUDIOS: { to: string; icon: string; title: string; line: string }[] = [
   { to: 'dashboard', icon: 'lab', title: 'Custom live dashboard', line: 'Choose and arrange your own live readouts with custom sound alerts' },
-  { to: 'blood', icon: 'heart', title: 'Prefrontal blood flow', line: 'Forehead HbO, HbR, deep-cortex separation, left-right symmetry and SpO₂' },
-  { to: 'space', icon: 'discover', title: 'Space & field scanner', line: '15s room hum notch capture, Sacred Space 7.83 / 7.29×φⁿ landmarks, and Tree contact' },
-  { to: 'coupling', icon: 'coupling', title: 'Heart and brain together', line: '0.1 Hz slow waves, In the flow, hemisphere symmetry, and golden/octave arcs' },
+  { to: 'blood', icon: 'heart', title: 'Prefrontal blood flow', line: 'Oxygen behind the forehead, left and right (Muse S Athena)' },
+  { to: 'space', icon: 'discover', title: "What isn't you", line: 'What the sensors hear with nobody wearing them: the room, a sacred space, a tree' },
+  { to: 'coupling', icon: 'coupling', title: 'Heart and brain together', line: 'Your heart and brain rhythms on one line, as they are measured' },
   { to: 'heart', icon: 'heart', title: 'Heart lab', line: 'Vagal tone, heart coherence, and heart-brain ratio map' },
   { to: 'depths', icon: 'depths', title: 'Depths', line: 'Richness, multi-scale entropy, the fractal edge, and nesting' },
 ];

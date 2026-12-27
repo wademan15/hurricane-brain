@@ -193,7 +193,7 @@ export function BloodFlowCard({ onOpenStudio }: { onOpenStudio?: () => void }) {
   return (
     <Card data-testid="blood-flow-card">
       <div className="row split">
-        <h2 className="h-sm" style={{ margin: 0 }} data-info="Prefrontal oxygenation (HbO, HbR, deep cortex and left-right symmetry) measured via near-infrared light on Muse S Athena.">
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="Prefrontal oxygenation (HbO, HbR, scalp flow taken out, and left against right) measured via near-infrared light on Muse S Athena.">
           Prefrontal blood flow
         </h2>
         <Badge tone={badge.tone}>{classicOnly ? 'Classic pulse sensor' : badge.label}</Badge>
@@ -238,7 +238,7 @@ export function BloodFlowCard({ onOpenStudio }: { onOpenStudio?: () => void }) {
             </dd>
             <dt>Prefrontal HbO / HbR</dt>
             <dd>{fmtUm(optics.hbo_um)} · {fmtUm(optics.hbr_um)}</dd>
-            <dt>Deep cortex (Left / Right)</dt>
+            <dt>Without the scalp's own flow (left / right)</dt>
             <dd>{fmtUm(optics.left.hbo_deep_um)} · {fmtUm(optics.right.hbo_deep_um)}</dd>
             <dt>Left-right balance</dt>
             <dd>
@@ -300,7 +300,7 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
     <div>
       <PageHeader
         title="Prefrontal blood flow"
-        sub="Live optical haemodynamics across forehead sites (LO, LI, RI, RO), deep-cortex regression, 0.1 Hz Mayer waves, and brain-vascular coupling."
+        sub="Live optical haemodynamics across forehead sites (LO, LI, RI, RO), scalp flow taken out, 0.1 Hz Mayer waves, and brain-vascular coupling."
       />
 
       {err ? <Note tone="bad">{err}</Note> : null}
@@ -343,11 +343,11 @@ export function BloodFlow({ navigate }: { navigate: (to: string) => void }) {
               <dl className="kv" data-testid="blood-sides">
                 <dt>Left HbO / HbR / HbT</dt>
                 <dd>{fmtUm(optics.left.hbo_um)} · {fmtUm(optics.left.hbr_um)} · {fmtUm(optics.left.hbt_um)}</dd>
-                <dt>Left deep cortex<div className="small dim">Outer minus inner superficial regression</div></dt>
+                <dt>Left, scalp flow taken out<div className="small dim">Outer sensor minus the inner one</div></dt>
                 <dd>{fmtUm(optics.left.hbo_deep_um)}</dd>
                 <dt>Right HbO / HbR / HbT</dt>
                 <dd>{fmtUm(optics.right.hbo_um)} · {fmtUm(optics.right.hbr_um)} · {fmtUm(optics.right.hbt_um)}</dd>
-                <dt>Right deep cortex<div className="small dim">Outer minus inner superficial regression</div></dt>
+                <dt>Right, scalp flow taken out<div className="small dim">Outer sensor minus the inner one</div></dt>
                 <dd>{fmtUm(optics.right.hbo_deep_um)}</dd>
                 <dt>Focus boosts / recoveries</dt>
                 <dd>{optics.focus.boosts} boosts · {optics.focus.recoveries} recoveries · held {Math.round(optics.focus.for_s)} s</dd>
