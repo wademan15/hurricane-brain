@@ -399,8 +399,10 @@ export interface SlowFrame {
  * at least 0.75 of this one's). Something that locks every spacing alike (a transient, a
  * combination tone made in the signal path) is not this spacing. A control locked more weakly
  * beside a golden lock is the tail of a broad rhythm, and does not change the golden state.
+ * 'other_spacing': the three bands are locked, and the lock was measured to sit at a spacing that
+ * is not golden (`spacing` says which).
  */
-export type HarmonyState = 'null' | 'building' | 'not_locked' | 'steady' | 'locked' | 'broadband';
+export type HarmonyState = 'null' | 'building' | 'not_locked' | 'steady' | 'locked' | 'broadband' | 'other_spacing';
 
 export type HarmonyKind = 'golden_lower' | 'golden_middle' | 'octave_lower' | 'octave_middle' | 'control';
 
@@ -417,7 +419,7 @@ export interface HarmonyMember {
 /**
  * One harmony triplet: three bands whose clocks sum exactly, f1 + f2 = f3. What is measured is
  * whether the phase of the top band stays at the sum of the two lower bands' phases. The bands are
- * about 1 Hz wide, so a triplet says "these three bands", not "this exact ratio".
+ * about 1 Hz wide, so where inside them the lock sits is measured apart, as `spacing`.
  */
 export interface HarmonyTriplet {
   kind: HarmonyKind;
@@ -433,7 +435,7 @@ export interface HarmonyTriplet {
   /**
    * The marked state, for sound and picture: entered and left with dwell and hysteresis, held
    * through a loss of measurement of up to 5 s. False for a golden triplet while its state is
-   * 'broadband'. Bind events to this, not to `state`.
+   * 'broadband' or 'other_spacing'. Bind events to this, not to `state`.
    */
   locked: boolean;
   /** Session time at which `locked` last became true; null while it is false. */
@@ -445,6 +447,11 @@ export interface HarmonyTriplet {
    * seconds of lock accumulate, because the shifted copies' lock falls as the span grows.
    */
   level: Measured;
+  /**
+   * Golden triplets, while their three bands are locked: the measured ratio of the two upper
+   * rhythms. Absent in recordings made before 27 December 2026.
+   */
+  spacing?: Measured;
   /** Phase-only lock over the span, pooled over the channels, 0 to 1. */
   lock: Measured;
   /** The largest lock with the top band shifted in time by 2 s or more. */
@@ -883,6 +890,13 @@ export interface Hemispheres {
 export interface InTheFlow {
   /** Back over front spectrum size, dB, and as a 0 to 1 bar. */
   size_ratio_db: Measured;
+  /** Forehead spectrum size, dB. Absent in recordings made before 27 December 2026, like `quiet_db`. */
+  front_db?: Measured;
+  /**
+   * How far the forehead is quieter now than at every moment of the wearer's own first minute, dB,
+   * 0 when it is not. Null ('warming_up') during that minute.
+   */
+  quiet_db?: Measured;
   size_bar: Measured;
   alpha_hz: Measured;
   theta_hz: Measured;

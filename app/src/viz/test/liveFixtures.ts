@@ -44,7 +44,7 @@ export function liveFrames(s: LiveScenario, k: number): { slow: SlowFrame; heart
   return {
     slow: both,
     heart,
-    cascade: { kind: 'cascade', schema: 1, t, why: 'ok', blink: false, in_the_flow: { summary: m(0.85), size_ratio_db: m(3) }, hemispheres: { alpha_sync: m(1), spectrum_symmetry_pct: m(90) } } as unknown as CascadeFrame,
+    cascade: { kind: 'cascade', schema: 1, t, why: 'ok', blink: false, in_the_flow: { summary: m(0.85), size_ratio_db: m(3), quiet_db: m(3) }, hemispheres: { alpha_sync: m(1), spectrum_symmetry_pct: m(90) } } as unknown as CascadeFrame,
     link: { kind: 'link', schema: 1, t, heart_source: 'chest_strap', index: m(0.45), plv: m(0.8), plv_chance: m(0.3), coherence: m(0.8), coherence_chance: m(0.3), plv_p: m(0), coherence_p: m(0) } as unknown as LinkFrame,
   };
 }

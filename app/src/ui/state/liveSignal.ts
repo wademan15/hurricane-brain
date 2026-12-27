@@ -29,6 +29,8 @@ export interface HarmonyLine {
   locked: boolean;
   /** Seconds the lock has held, null while not locked. */
   heldS: number | null;
+  /** The measured ratio the bands are locked at, golden or not; null while they are not locked. */
+  spacing: number | null;
   /** The lock's chance level, by the same procedure (mean lock of the time-shifted copies). */
   chance: number | null;
   /** The lock itself, 0..1. */
@@ -126,7 +128,7 @@ const mv = (m: Measured | null | undefined): number | null => (m && m.v !== null
 export function harmonyOf(f: SlowFrame): HarmonyLine | null {
   const h = f.harmony;
   if (!h) return null;
-  const rank = (r: HarmonyTriplet) => (r.locked ? 2 : 0) + (mv(r.level) ?? -1);
+  const rank = (r: HarmonyTriplet) => (r.locked ? 4 : r.state === 'other_spacing' ? 2 : 0) + (mv(r.level) ?? -1);
   const best = rank(h.middle) > rank(h.lower) ? h.middle : h.lower;
   const octs = [h.octave.lower, h.octave.middle];
   const octLevels = octs.map((r) => mv(r.level)).filter((v): v is number => v !== null);
@@ -138,6 +140,7 @@ export function harmonyOf(f: SlowFrame): HarmonyLine | null {
     level: clamp01(mv(best.level)),
     locked: best.locked,
     heldS: best.locked && best.locked_since !== null ? Math.max(0, f.t - best.locked_since) : null,
+    spacing: mv(best.spacing),
     chance: clamp01(mv(best.chance)),
     lock: clamp01(mv(best.lock)),
     spanS: best.span_s,

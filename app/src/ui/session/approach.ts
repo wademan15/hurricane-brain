@@ -85,12 +85,12 @@ export function slowApproach(f: SlowFrame, target: SoundStateKey): Approach | nu
 export function flowApproach(c: CascadeFrame): Approach {
   const of = 2;
   const v = flowStrength(c);
-  if (v === null) return { rung: 0, of, line: c.blink ? 'Blink: reading again in a moment' : BLIND };
-  const db = val(c.in_the_flow?.size_ratio_db) ?? 0;
-  if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: `Back brain ${db.toFixed(0)} dB brighter than forehead` };
-  return db <= 0
-    ? { rung: 0, of, line: `Forehead ${Math.abs(db).toFixed(0)} dB brighter than back brain` }
-    : { rung: 1, of, line: 'Back brain leads, rhythms still gathering' };
+  if (v === null) return { rung: 0, of, line: c.blink ? 'Blink: reading again in a moment' : c.in_the_flow?.quiet_db?.why === 'warming_up' ? 'Learning your forehead, about a minute' : BLIND };
+  const db = val(c.in_the_flow?.quiet_db) ?? 0;
+  if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: `Forehead ${db.toFixed(1)} dB quieter than your first minute` };
+  return db > 0
+    ? { rung: 1, of, line: 'Just past your quietest first minute' }
+    : { rung: 0, of, line: 'Not yet quieter than your first minute' };
 }
 
 export function syncApproach(c: CascadeFrame): Approach {

@@ -533,6 +533,8 @@ pub enum HarmonyState {
     Locked,
     /// It would be locked, but a control triplet is locked about as well: something broadband, not this spacing.
     Broadband,
+    /// Locked, and measured to sit at another spacing than golden: `spacing` says which.
+    OtherSpacing,
 }
 
 /// Which triplet (spec 8.7).
@@ -571,13 +573,18 @@ pub struct HarmonyTriplet {
     /// `ok`, or why the state is null or still building.
     pub why: Reason,
     /// The marked state for sound and picture: entered and left with dwell and hysteresis,
-    /// and held through a short loss of measurement. False for a golden row while it is `broadband`.
+    /// and held through a short loss of measurement. False for a golden row while it is `broadband` or `other_spacing`.
     pub locked: bool,
     /// Session time at which `locked` last became true; null while it is false.
     pub locked_since: Option<f64>,
     /// How far the lock stands above every time-shifted copy, 0..1; 0 at or below them.
     /// Null (`warming_up`) under the minimum clean span.
     pub level: Measured,
+    /// Golden rows, while the phase lock holds: the ratio at which the locked part is strongest.
+    /// Null (`not_confirmed`) with no lock, (`unresolved`) when it sits outside the range looked
+    /// at, (`not_available`) on the other rows.
+    #[serde(default = "Measured::not_available")]
+    pub spacing: Measured,
     /// Phase-only lock of the biphase over the span, pooled over the channels, 0..1.
     pub lock: Measured,
     /// The largest lock with the top band shifted in time by 2 s or more.
@@ -805,6 +812,15 @@ impl Hemispheres {
 pub struct InTheFlow {
     /// Back over front spectrum size (1 to 45 Hz power), dB, and as a 0 to 1 bar.
     pub size_ratio_db: Measured,
+    /// Forehead spectrum size (1 to 45 Hz power), dB over 1 uV squared.
+    #[serde(default = "Measured::not_available")]
+    pub front_db: Measured,
+    /// How far the forehead is quieter now than at every moment of the wearer's own first minute,
+    /// dB, 0 when it is not: over the last `cascade_quiet_smooth_s`, the forehead under its
+    /// lowest and the back over front ratio above its highest. The smaller of the two margins.
+    /// Null (`warming_up`) during that minute.
+    #[serde(default = "Measured::not_available")]
+    pub quiet_db: Measured,
     pub size_bar: Measured,
     pub alpha_hz: Measured,
     pub theta_hz: Measured,
@@ -818,7 +834,7 @@ pub struct InTheFlow {
 impl InTheFlow {
     pub fn null(why: Reason) -> Self {
         let n = Measured::null(why);
-        InTheFlow { size_ratio_db: n, size_bar: n, alpha_hz: n, theta_hz: n, cascade: n, summary: n }
+        InTheFlow { size_ratio_db: n, front_db: n, quiet_db: n, size_bar: n, alpha_hz: n, theta_hz: n, cascade: n, summary: n }
     }
 }
 

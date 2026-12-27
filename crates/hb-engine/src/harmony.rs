@@ -95,16 +95,30 @@ impl Stat {
 /// standard deviation `sd_hz`, cut at `half` samples each side. The phase is taken at the
 /// centre sample. The caller makes sure `centre - half .. centre + half` is inside `x`.
 pub fn gabor(x: &[f64], centre: usize, half: usize, f: f64, sd_hz: f64, rate: f64) -> C {
+    gabor_with(x, centre, &gabor_window(half, sd_hz, rate), f, rate)
+}
+
+/// The Gaussian window of `gabor`, `half` samples each side: made once for all bands of a width.
+pub fn gabor_window(half: usize, sd_hz: f64, rate: f64) -> Vec<f64> {
     let st = rate / (m::TAU * sd_hz);
+    (0..=2 * half)
+        .map(|j| {
+            let d = (j as f64 - half as f64) / st;
+            m::exp(-0.5 * d * d)
+        })
+        .collect()
+}
+
+/// `gabor` with its window given (an odd number of samples).
+pub fn gabor_with(x: &[f64], centre: usize, win: &[f64], f: f64, rate: f64) -> C {
+    let half = win.len() / 2;
     let w = m::TAU * f / rate;
     let mut acc = C::default();
     // Rotate by a fixed step: one sine and cosine for the whole sum.
     let step = C::cis(-w);
     let mut rot = C::cis(w * half as f64);
-    for j in 0..=2 * half {
-        let d = (j as f64 - half as f64) / st;
-        let g = m::exp(-0.5 * d * d);
-        acc = acc + rot.scale(g * x[centre - half + j]);
+    for (g, v) in win.iter().zip(&x[centre - half..=centre + half]) {
+        acc = acc + rot.scale(g * v);
         rot = rot * step;
     }
     acc
@@ -124,6 +138,58 @@ pub fn slot(key: u64, c1: C, c2: C, c3: C) -> Option<Slot> {
         return None;
     }
     Some(Slot { key, p: pp.scale(1.0 / a), q: c3.scale(1.0 / b) })
+}
+
+/// Where along the family of spacings a lock sits. Every triplet with alpha as one member is
+/// fixed by one number, `rho`: the free lower rhythm as a share of alpha. A band is about 1 Hz
+/// wide, so the phase lock of one triplet cannot tell its spacing from a near neighbour's. The
+/// strength of the locked part can: it falls off on both sides of where the rhythms really are.
+///
+/// `PlaceSlot::t[k]` is C3 conj(C1) conj(C2) at the k-th `rho` of the grid, the whole slot
+/// divided by its largest value so that a loud moment counts no more than a quiet one.
+#[derive(Clone, Debug)]
+pub struct PlaceSlot {
+    pub key: u64,
+    pub t: Vec<C>,
+}
+
+/// The slot's products over the grid, or None when they are all nothing.
+pub fn place_slot(key: u64, mut t: Vec<C>) -> Option<PlaceSlot> {
+    let mx = t.iter().map(|z| z.abs()).fold(0.0f64, f64::max);
+    if !(mx > 0.0 && mx.is_finite()) {
+        return None;
+    }
+    for z in t.iter_mut() {
+        *z = z.scale(1.0 / mx);
+    }
+    Some(PlaceSlot { key, t })
+}
+
+/// The grid position (in steps, with a fraction) at which the locked part is strongest, over
+/// the channels: each channel's coherent sum squared, so opposite biphases do not cancel. None
+/// without slots or when the strongest point is an end of the grid (the lock sits outside it).
+pub fn place<'a>(ch: [&mut dyn Iterator<Item = &'a PlaceSlot>; 2], n: usize) -> Option<f64> {
+    let mut pw = vec![0.0f64; n];
+    for it in ch {
+        let mut acc = vec![C::default(); n];
+        for s in it {
+            for (a, z) in acc.iter_mut().zip(&s.t) {
+                *a = *a + *z;
+            }
+        }
+        for (p, a) in pw.iter_mut().zip(&acc) {
+            *p += a.norm_sqr();
+        }
+    }
+    let k = (0..n).max_by(|&a, &b| pw[a].total_cmp(&pw[b]).then(b.cmp(&a)))?;
+    if k == 0 || k + 1 >= n || pw[k] <= 0.0 || pw[k - 1] <= 0.0 || pw[k + 1] <= 0.0 {
+        return None;
+    }
+    // The bands are Gaussian, so the logarithm of the strength is a parabola near its top.
+    let (l, c, r) = (m::ln(pw[k - 1]), m::ln(pw[k]), m::ln(pw[k + 1]));
+    let den = l - 2.0 * c + r;
+    let d = if den < 0.0 { (0.5 * (l - r) / den).clamp(-0.5, 0.5) } else { 0.0 };
+    Some(k as f64 + d)
 }
 
 /// One channel laid out on the time grid: slot `i` is at key `k0 + i`, or absent.

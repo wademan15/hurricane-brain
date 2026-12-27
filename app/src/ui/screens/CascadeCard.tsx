@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { CascadeFrame, ChainScore, Hemispheres, InTheFlow, Measured } from '../../engine/frames';
-import { flowStrength, syncStrength } from '../../audio/bio-states';
+import { flowStrength, QUIET_FULL_DB, syncStrength } from '../../audio/bio-states';
 import { Badge, Card } from '../components/kit';
 import { useServices } from '../state/app';
 
@@ -109,8 +109,10 @@ function Flow({ f, showHeading = true }: { f: InTheFlow; showHeading?: boolean }
   const centered = f.size_bar.v !== null ? (f.size_bar.v - 0.5) * 2 : null;
   return (
     <>
-      {showHeading ? <h3 style={{ marginTop: 12 }}>In the flow</h3> : null}
+      {showHeading ? <h3 style={{ marginTop: 12 }}>Quiet forehead</h3> : null}
       <dl className="kv" data-testid="cascade-in-the-flow" style={showHeading ? undefined : { marginTop: 10 }}>
+        <dt>Quieter than your first minute<div className="small dim">Forehead, past its quietest moment then</div></dt>
+        <dd>{f.quiet_db?.v == null ? notm(f.quiet_db?.why ?? 'no_data') : `${f.quiet_db.v.toFixed(1)} dB`}<Bar v={f.quiet_db?.v == null ? null : Math.min(1, f.quiet_db.v / QUIET_FULL_DB)} label="Quieter than your first minute" /></dd>
         <dt>Back over front<div className="small dim">Spectrum size, behind the ears over the forehead</div></dt>
         <dd>
           {f.size_ratio_db.v === null ? notm(f.size_ratio_db.why) : `${f.size_ratio_db.v >= 0 ? '+' : ''}${f.size_ratio_db.v.toFixed(1)} dB`}
@@ -135,8 +137,8 @@ export function InTheFlowCard() {
   return (
     <Card data-testid="flow-widget">
       <div className="row split">
-        <h2 className="h-sm" style={{ margin: 0 }} data-info="Compares your posterior ear sensors (TP9, TP10) against your forehead sensors (AF7, AF8), together with alpha, theta and back-brain cascade alignment.">Quiet forehead</h2>
-        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'Back leads' : 'Forehead leads'}</Badge>
+        <h2 className="h-sm" style={{ margin: 0 }} data-info="How much quieter your forehead is than at any moment of your own first minute, while the back of your head keeps its strength. Under it, the back over front balance, alpha, theta and the back-brain cascade.">Quiet forehead</h2>
+        <Badge tone={holding ? 'ok' : 'default'}>{s === null ? 'Waiting for signal' : holding ? 'Quiet' : 'Settling'}</Badge>
       </div>
       {!c ? (
         <p className="small dim" style={{ marginTop: 8 }}>Connect the headset or start the simulator to read front-against-back balance.</p>

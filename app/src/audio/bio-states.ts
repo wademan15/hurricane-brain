@@ -1,7 +1,7 @@
 /**
  * Measured strengths (0..1, or null when not measured) for the four cross-system biofeedback
  * sound and training channels:
- *  - flow:  back-over-front hypofrontality ("In the flow", CascadeFrame.in_the_flow)
+ *  - flow:  a forehead quieter than the person's own first minute (CascadeFrame.in_the_flow.quiet_db)
  *  - link:  0.1 Hz Mayer slow-wave phase locking & coherence, both beating the chance draws (LinkFrame)
  *  - sync:  the same alpha peak at both ears, evenly (CascadeFrame.hemispheres). A match, not synchrony:
  *           all four sensors share one reference, so "in step" cannot be told from it (spec 9)
@@ -16,15 +16,18 @@ export const BIO_STALE_S = 2.5;
 
 const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x);
 
-/** Back-over-front spectrum balance + posterior alpha/theta/cascade summary, 0..1 or null. */
+/** dB past the person's own first minute that counts as a fully quiet forehead (spec section 14). */
+export const QUIET_FULL_DB = 4;
+
+/**
+ * Quiet forehead, 0..1 or null: how far the forehead is quieter than at every moment of the
+ * person's own first minute, with the back of the head keeping its strength. The back sensors read
+ * stronger than the forehead on nearly everyone, so the balance alone says nothing about a state.
+ */
 export function flowStrength(c: CascadeFrame | null | undefined): number | null {
-  if (!c || c.why !== 'ok' || c.blink || !c.in_the_flow) return null;
-  const s = c.in_the_flow.summary.v;
-  const db = c.in_the_flow.size_ratio_db.v;
-  if (s === null || !Number.isFinite(s) || db === null || !Number.isFinite(db)) return null;
-  // Require posterior spectrum at least as strong as forehead (db > 0) and summary above neutral.
-  if (db <= 0 || s < 0.48) return 0;
-  return clamp01((s - 0.48) / 0.42);
+  if (!c || c.why !== 'ok' || c.blink) return null;
+  const db = c.in_the_flow?.quiet_db?.v ?? null;
+  return db === null || !Number.isFinite(db) ? null : clamp01(db / QUIET_FULL_DB);
 }
 
 /** Share of the chance draws that may do as well (the engine's `link_p_max`, spec section 14). */

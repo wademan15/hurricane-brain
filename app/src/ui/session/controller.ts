@@ -308,6 +308,7 @@ interface ActiveSession {
 /** Engine calls the controller makes during a session. Written into the recording, so a replay makes them at the same place. */
 export type EngineCall =
   | { op: 'calibration'; t0: number; t1: number }
+  | { op: 'rest'; t0: number }
   | { op: 'baseline'; t0: number; t1: number }
   | { op: 'pacer_pattern'; pattern: [number, number, number, number] | null }
   | { op: 'optics_effort'; effort: boolean | null }
@@ -328,6 +329,7 @@ export function forScoring(f: Frame): Frame | null {
 export function applyEngineCall(en: EngineClient, c: EngineCall): void {
   switch (c.op) {
     case 'calibration': en.markCalibration?.(c.t0, c.t1); break;
+    case 'rest': en.beginRest?.(c.t0); break;
     case 'baseline': en.markHeartBaseline(c.t0, c.t1); break;
     case 'pacer_pattern': en.setPacerPattern?.(c.pattern); break;
     case 'optics_effort': en.setOpticsEffort?.(c.effort); break;
@@ -1119,6 +1121,8 @@ export class SessionController {
       // Focus sessions: the whole session is the effort, so the score counts all of it.
       if (sessionType === 'focus') this.engineCall(link, { op: 'optics_effort', effort: true });
     }
+    // The person's own first minute is what a quiet forehead is measured against.
+    this.engineCall(link, { op: 'rest', t0 });
     if (runner) {
       runner.start(t0);
       this.afterRunner(link, a);
