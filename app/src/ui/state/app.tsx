@@ -8,13 +8,14 @@ import { createEngineClient } from '../../engine';
 import { createStorage, heartTrainingSettings, type Appearance, type AppSettings, type Storage } from '../../storage';
 import { ProgressService } from '../../progress';
 import type { UserProfile } from '../../training';
+import { getProgram } from '../../training';
 import { APP_VERSION, SessionController } from '../session/controller';
 import { SessionCheckpointer } from '../session/checkpoint';
 import { withHistory } from '../../results';
 import { CouplingService } from '../../coupling';
 import { setSideBusLevels } from '../../audio/side-bus';
 import { DEFAULT_AUDIO_SETTINGS } from '../../audio/settings';
-import { ClenchDetector, sanitizeHandsFree, CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, sanitizeCueSettings, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
+import { ClenchDetector, sanitizeHandsFree, CueBridge, CuePlayer, MediaBridge, ReminderService, VoiceBridge, keepVoiceOffline, moodForFamily, VOICE_PARAMS, moodForTarget, sanitizeCueSettings, speaker, sanitizeMediaFeedback, sanitizeReminders, sanitizeVoiceGuide } from '../../cues';
 import type { FrameHub } from '../session/hub';
 import type { PendingStart } from './start';
 import { ProfileStore, Store, SettingsStore, profileAfterSession, profileWithJournal, type ProfileEntry } from './stores';
@@ -126,11 +127,16 @@ export async function createServices(storage: Storage = createStorage()): Promis
     const st = controller.getState().session;
     return st && st.mode === 'live' ? st : null;
   };
+  const voiceMood = (v: ReturnType<typeof liveSession>) => {
+    if (v?.target) return moodForTarget(v.target);
+    const program = v?.programId ? getProgram(v.programId) : undefined;
+    return program ? moodForFamily(program.family) : 'calm';
+  };
   new VoiceBridge({
     subscribe: controller.subscribe,
     read: () => {
       const v = liveSession();
-      return { sessionId: v?.id ?? null, spoken: v?.spoken !== false && !!v, guidance: v ? (v.tether ?? v.guidance) : null };
+      return { sessionId: v?.id ?? null, spoken: v?.spoken !== false && !!v, guidance: v ? (v.tether ?? v.guidance) : null, mood: voiceMood(v) };
     },
     settings: () => sanitizeVoiceGuide(settings.get().voiceGuide),
   }).start();
@@ -149,7 +155,7 @@ export async function createServices(storage: Storage = createStorage()): Promis
         void cues.play('mark');
       } else if (act === 'repeat_guidance') {
         const text = v.tether ?? v.guidance;
-        if (text) VoiceBridge.say(text, { ...sanitizeVoiceGuide(settings.get().voiceGuide), on: true });
+        if (text) void speaker.say(text, voiceMood(v), { ...sanitizeVoiceGuide(settings.get().voiceGuide), on: true });
       }
     }
   });
@@ -164,6 +170,18 @@ export async function createServices(storage: Storage = createStorage()): Promis
   }).start();
   const reminders = new ReminderService({ getReminders: () => sanitizeReminders(settings.get().reminders), playCue: () => void cues.play('reminder'), title: 'Cohereah', icon: './icon-192.png' });
   reminders.refresh();
+  let keptVoice = '';
+  let keepTimer: ReturnType<typeof setTimeout> | null = null;
+  const keepVoice = () => {
+    const v = sanitizeVoiceGuide(settings.get().voiceGuide);
+    const now = v.on ? v.voice : '';
+    if (now === keptVoice) return;
+    keptVoice = now;
+    if (keepTimer) clearTimeout(keepTimer);
+    keepTimer = setTimeout(() => keepVoiceOffline(v), VOICE_PARAMS.keepAfterS * 1000);
+  };
+  keepVoice();
+  settings.subscribe(keepVoice);
   let lastReminders = settings.get().reminders;
   settings.subscribe(() => {
     if (settings.get().reminders !== lastReminders) {

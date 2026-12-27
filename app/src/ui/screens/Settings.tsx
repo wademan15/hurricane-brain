@@ -290,7 +290,7 @@ function SettingsBody() {
           <CueSoundSettings />
         </FoldCard>
 
-        <FoldCard title="Spoken guidance" sub="Device voice, pace and pitch for prompts and sleep stories" badge={voice.on ? 'On' : 'Off'}>
+        <FoldCard title="Spoken guidance" sub="Five voices for sessions and sleep stories" badge={voice.on ? 'On' : 'Off'}>
           <VoiceGuideSettingsView />
         </FoldCard>
 

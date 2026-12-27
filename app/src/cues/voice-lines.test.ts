@@ -1,8 +1,13 @@
+// @ts-expect-error the project has no Node types; this test runs under Node in vitest
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// @ts-expect-error the project has no Node types; this test runs under Node in vitest
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { voiceLines } from './voice-lines';
 import { clipPath, GUIDE_VOICES, lineKey, VOICE_MOODS } from './voices';
+
+declare const process: { cwd(): string; env: Record<string, string | undefined> };
+interface Entry { isFile(): boolean; name: string; parentPath: string }
 
 const LIST = resolve(process.cwd(), '../tools/voice/lines.json');
 const SOUNDS = resolve(process.cwd(), 'public/sounds');
@@ -36,7 +41,7 @@ describe('spoken lines', () => {
 
   it('leave no files behind that nothing speaks', () => {
     const want = new Set(GUIDE_VOICES.flatMap((v) => lines.map((l) => clipPath(v.id, l.mood, l.text))));
-    const have = readdirSync(`${SOUNDS}/voice`, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.endsWith('.mp3')).map((f) => `${f.parentPath}/${f.name}`.slice(SOUNDS.length + 1).replaceAll('\\', '/'));
+    const have = (readdirSync(`${SOUNDS}/voice`, { recursive: true, withFileTypes: true }) as Entry[]).filter((f) => f.isFile() && f.name.endsWith('.mp3')).map((f) => `${f.parentPath}/${f.name}`.slice(SOUNDS.length + 1).replaceAll('\\', '/'));
     expect(have.filter((f) => !want.has(f))).toEqual([]);
   });
 });

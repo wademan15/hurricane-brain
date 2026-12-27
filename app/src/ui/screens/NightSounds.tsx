@@ -112,7 +112,7 @@ export function NightSounds({ navigate }: { navigate: (to: string) => void }) {
       </Card>
 
       <Card>
-        <h2 data-info="Stories are read in your guidance voice, a little slower and lower. Change the voice in Settings, under Spoken guidance.">Story</h2>
+        <h2 data-info="Stories are read in your guidance voice, at its sleepiest. Change the voice in Settings, under Spoken guidance.">Story</h2>
         <div className="night-stories" role="group" aria-label="Story">
           <button type="button" className="night-story" aria-pressed={storyId === null} onClick={() => pickStory(null)}>
             <strong>No story</strong>
