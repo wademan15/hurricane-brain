@@ -393,6 +393,8 @@ The rule now, in plain words: **the state is entered when the evidence is at lea
 
 With five tracks and a single aligned pair this means no state: one pair among ten is what chance produces, and the rule says so (the percentile shown beside it says the same). A second step changes that at once.
 
+Decision (27 December 2026, real recordings): **the state needs three rhythms in series, present now** (`state_min_members`, 3). The statistic of two tracks is one pair's, so a single well-matched pair could hold the state. In 193 real 10-minute recordings it did in 13 (10 octave, 3 golden), for up to 27% of a recording, while the cascade shown on screen was empty. The owner's definition is that golden and octave are cascades of several peaks, never one pair. With fewer than three the state cannot start, and one that is on starts its exit dwell.
+
 Measured on the lab fixtures (frames in the golden ratio state, of 480 or 360): three-member cascade at 10 dB 75 of 480 (the fake test's build 161 of 320; the build with the review's more honest uncertainties but without this rule and without resuming tracks, 0 to 14; the bake-off's lab rule 71% of the time); five-member cascade at 15 dB 294 of 480 (0 of 320, and 3 of 480); phase-randomized copy 191; near misses at 1.5, 1.55, 1.7 and 1.8: 0 (first build entered on 1.7 and 1.8); background only 0; unrelated peaks in bands 0. On 48 synthetic files of unrelated theta, alpha and beta peaks: 8 entries in 7,200 s, 0.67 per 10 minutes, all in files whose planted peaks truly sat within 3% of the golden ratio. Tuning curve over 16 files per ratio: state on in 100% of frames at 1.618, in no file at 1.5, 1.55, 1.7, 1.8 or 2.0; octave state on in 98.5% at 2.0 and in no file elsewhere.
 
 What I did not adopt from the bake-off: the fixed threshold alone. Its own table shows 2.2 false entries per 10 minutes on recordings with one unrelated peak per band, which is the ordinary human case; the 0.98 it quotes is diluted by files with no peaks. With the chance threshold on top the rate cannot be higher than the fixed rule's on the same tracks.
@@ -979,6 +981,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Dwell before entering a state | 5 s | 8.4 |
 | Dwell before leaving a state | 5 s (at once when no rhythm is confirmed) | 8.4 |
 | Lowest entry threshold of a state (evidence) | 2; exit 1 below entry | 8.4 |
+| Fewest rhythms in series for a state, `state_min_members` | 3 | 8.4 |
 | Excess alignment level | 5% of surrogates | 8.5 |
 | False entries allowed | 1 per 10 minutes | 8.4 |
 | Surrogates per chance estimate | 200 | 8.5 |

@@ -3098,8 +3098,11 @@ impl Engine {
             let stat = sc.stat[ci];
             // With no usable channel at this moment there is no current evidence: a state may not
             // start (an integrated statistic alone must not switch one on while the signal is lost),
-            // and one that is on starts its exit dwell.
-            let stat_now = if self.chans.iter().any(|c| c.usable) { stat.ok() } else { None };
+            // and one that is on starts its exit dwell. The same goes for a cascade that is short of
+            // members: one well-matched pair can carry the statistic, and a pair is not a cascade.
+            let members = if ci == 0 { phi.tracks.len() } else { oct.tracks.len() };
+            let enough = members >= p.state_min_members;
+            let stat_now = if enough && self.chans.iter().any(|c| c.usable) { stat.ok() } else { None };
             // A frame tagged by a reinforcement beat is no evidence for or against a state
             // (spec 16.3): the state machine is held as it is and decides again from the
             // first untagged frame.
