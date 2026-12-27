@@ -1,0 +1,74 @@
+name: Tests
+
+# The full test suite on every pull request. The deploy of main is a separate workflow and does not wait for this one.
+
+on:
+  pull_request:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App (${{ matrix.shard }} of 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # The deploy workflow fills this cache on main; here it is only read.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm
+          cache-bin: true
+          save-if: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:wasm
+      - name: Type check
+        if: matrix.shard == 1
+        run: pnpm exec tsc -b
+      - run: pnpm test --shard=${{ matrix.shard }}/3
+
+  engine:
+    name: Engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      # These suites read only the Rust code and its fixtures, so a change elsewhere cannot alter their result.
+      - id: changed
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- crates lab Cargo.toml Cargo.lock .github/workflows/tests.yml; then
+            echo "The engine did not change: its tests are skipped."
+          else
+            echo "engine=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.engine
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.changed.outputs.engine
+        uses: Swatinem/rust-cache@v2
+      - if: steps.changed.outputs.engine
+        run: cargo test --workspace --release

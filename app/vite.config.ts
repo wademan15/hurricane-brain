@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import type { Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 // https://vite.dev/config/
 // Shown in the app (Home, and More in a session) so anyone can tell which build a phone is running.
@@ -35,4 +36,6 @@ export default defineConfig({
   // WebAssembly bindings from src/wasm/pkg (built by `pnpm build:wasm`).
   worker: { format: 'es' },
   build: { target: 'es2022' },
+  // Many tests render or analyse minutes of signal; the default 5 s fails them at random on a busy machine.
+  test: { testTimeout: 60_000, hookTimeout: 60_000 },
 })

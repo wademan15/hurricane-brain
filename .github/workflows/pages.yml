@@ -29,6 +29,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: wasm # also read by tests.yml
           cache-bin: true
       - uses: pnpm/action-setup@v4
         with:
