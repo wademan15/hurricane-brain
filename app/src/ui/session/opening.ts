@@ -18,6 +18,8 @@ export interface Opening {
   settled: boolean;
   /** Seconds until the sound can start, when the plan or the calibration says; else null. */
   leftS: number | null;
+  /** The big word once the session is live, from the same reading as the line; null while it waits, learns or rests. */
+  word: string | null;
   line: string | null;
 }
 
@@ -59,33 +61,36 @@ const LEARNING: Partial<Record<SessionType, string>> = {
   focus: 'Learning your starting point',
   program: 'Learning your starting point',
 };
-const WAY: Partial<Record<SessionType, [missing: string, there: string]>> = {
-  mind: ['Not in calm yet', 'In calm'],
-  body: ['Moving', 'Still'],
-  focus: ['Not above your start yet', 'Above your start'],
-  program: ['Not on target yet', 'On target'],
+/** Once live: the big word when the goal is missing and when it is there, and what the small line adds while it is missing. */
+const WAY: Partial<Record<SessionType, { missing: string; there: string; why: string | null }>> = {
+  mind: { missing: 'Not yet', there: 'In calm', why: 'Not in calm yet' },
+  body: { missing: 'Moving', there: 'Still', why: null },
+  focus: { missing: 'Not yet', there: 'Above start', why: 'Not above your start yet' },
+  program: { missing: 'Not yet', there: 'On target', why: 'Not on target yet' },
 };
+const NO_READING = { word: 'No reading', line: 'Not measured right now' };
 
-function liveLine(i: OpeningInput): string | null {
-  if (i.goal === null) return 'Not measured right now';
+/** The word and the line come from the same reading, so they cannot disagree. */
+function live(i: OpeningInput): { word: string | null; line: string | null } {
+  if (i.goal === null) return NO_READING;
   if (i.type === 'heart') {
     const d = i.inputs.heartRelative;
-    if (d == null || !Number.isFinite(d)) return 'Not measured right now';
+    if (d == null || !Number.isFinite(d)) return NO_READING;
     const n = Math.round(Math.abs(d));
-    return n === 0 ? 'At your starting heart rate' : `${n} bpm ${d < 0 ? 'below' : 'above'} your start`;
-  }
-  if (i.type === 'program' && i.out?.feedback && i.out.targets.some((t) => t.bonus && t.reward > 0)) {
-    return 'Gamma is joining in';
+    return { word: 'Heart rate', line: n === 0 ? 'At your starting heart rate' : `${n} bpm ${d < 0 ? 'below' : 'above'} your start` };
   }
   const w = WAY[i.type];
-  return w ? w[i.goal > 0 ? 1 : 0] : null;
+  if (!w) return { word: null, line: null };
+  if (!(i.goal > 0)) return { word: w.missing, line: w.why };
+  const gamma = i.type === 'program' && i.out?.feedback && i.out.targets.some((t) => t.bonus && t.reward > 0);
+  return { word: w.there, line: gamma ? 'Gamma is joining in' : null };
 }
 
 const next = (i: OpeningInput): string => (i.weather ? 'The weather can change' : 'Sound can start');
 
 /** The opening state now, or null for sessions that have no goal of their own (free, training, sleep). */
 export function openingNow(i: OpeningInput): Opening {
-  const base = { heard: i.heard, settled: i.wasSettled, leftS: null };
+  const base = { heard: i.heard, settled: i.wasSettled, leftS: null, word: null };
   if (i.type === 'timer') return { ...base, line: i.heard ? 'Quiet timer, no feedback sound' : 'Waiting for a signal' };
   const learning = LEARNING[i.type];
   if (!learning) return { ...base, line: null };
@@ -93,7 +98,7 @@ export function openingNow(i: OpeningInput): Opening {
 
   if (i.type === 'program') {
     const left = secondsToFeedback(i.out, i.blocks);
-    if (left === 0) return { heard: true, settled: true, leftS: 0, line: liveLine(i) };
+    if (left === 0) return { heard: true, settled: true, leftS: 0, ...live(i) };
     // Between two trained parts the plan rests; before the first it takes the person's own reference.
     const what = i.wasSettled ? (i.weather ? 'No feedback in this part' : 'Sound rests for this part') : learning;
     if (left === null) return { ...base, line: i.weather ? 'No more feedback until the end' : 'Sound rests until the end' };
@@ -103,7 +108,7 @@ export function openingNow(i: OpeningInput): Opening {
 
   // Focus reads the optics, which can have their own reference before the calibration minute is over.
   const settled = i.wasSettled || (i.goal !== null && (i.type === 'focus' || i.mind?.phase !== 'calibrating'));
-  if (settled) return { heard: true, settled, leftS: 0, line: liveLine(i) };
+  if (settled) return { heard: true, settled, leftS: 0, ...live(i) };
   const left = i.mind?.phase === 'calibrating' ? i.mind.calibration.leftS : null;
   if (!i.voiced) return { ...base, leftS: left, line: learning };
   // A body session already answers movement with water drops while it learns, so it promises no first sound.
