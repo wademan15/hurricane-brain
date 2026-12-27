@@ -100,7 +100,7 @@ export interface SynthControl {
    * background at the bed site while a rhythm is confirmed in that band there. Null: no value.
    * The core itself plays nothing from these; the library player follows them (audio-engine.ts).
    */
-  bands?: { delta: number | null; beta: number | null; gamma: number | null };
+  bands?: { /** Alpha above background, dB, while confirmed (carries a weather journey). */ alphaDb?: number | null; delta: number | null; beta: number | null; gamma: number | null };
 }
 
 export const SILENT_CONTROL: SynthControl = { voices: [], bed: { on: false, warmth: 0, artifact: false } };

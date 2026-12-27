@@ -22,6 +22,8 @@ export interface StateStrength {
   presence: number;
   /** 0..1: how far the state has formed. */
   strength: number;
+  /** 0..1 over the wide range a weather journey reads (alpha only); left out where the strength serves. */
+  journey?: number;
 }
 export type LibraryStates = Partial<Record<SoundStateKey | 'session', StateStrength>>;
 
@@ -104,14 +106,13 @@ export function eyeShare(open: number, leads: boolean, thin: number): number {
 
 /**
  * How far a package's journey has come, 0..1: the followed state's own strength, or the storm's open
- * eye. A state alone reaches `journeyStateDepth` while a storm is on screen, because there the eye
- * is the end of the journey; the session's own goal, or a state with no storm in view, can finish it.
+ * eye. Alpha brings its own wide-range value (`journey`): its sound strength is full a few dB above
+ * the background, which closed eyes alone reach, and the weather would have nowhere left to go.
  */
-export function journeyDepth(states: LibraryStates | null, follow: JourneyFollow, eyeOpen: number, stormShown: boolean): number {
-  const of = (k: SoundStateKey | 'session') => states?.[k]?.strength ?? 0;
+export function journeyDepth(states: LibraryStates | null, follow: JourneyFollow, eyeOpen: number): number {
+  const of = (k: SoundStateKey | 'session') => states?.[k]?.journey ?? (states?.[k]?.strength ?? 0) / P.journeyFullAt;
   const v = follow === 'strongest' ? Math.max(...P.journeyStrongest.map(of)) : of(follow);
-  const cap = stormShown && follow !== 'session' ? P.journeyStateDepth : 1;
-  return Math.max(eyeOpen, cap * Math.min(1, v / P.journeyFullAt));
+  return Math.max(eyeOpen, Math.min(1, v));
 }
 
 export class LibraryPlayer {
@@ -309,7 +310,7 @@ export class LibraryPlayer {
     const j = this.journeySet;
     if (j.sound !== null || this.journey.id !== 'none') {
       const on = j.follow !== null && live && states !== null;
-      this.drive(this.journey, j.sound ?? 'none', on ? 1 : 0, 1, now, on ? journeyDepth(states, j.follow!, this.eyeOpen, this.shownEye !== null) : 0);
+      this.drive(this.journey, j.sound ?? 'none', on ? 1 : 0, 1, now, on ? journeyDepth(states, j.follow!, this.eyeOpen) : 0);
     }
     if (this.preview.id !== 'none') {
       const on = now < this.previewUntil;
