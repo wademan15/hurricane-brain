@@ -14,8 +14,8 @@ Percent of measured time each state was held:
 | Theta | 0.6 | 0.6 | 8.3 | |
 | Alpha | 0.7 | 0.7 | 43.7 | |
 | Beta | 0 | 0 | 0.9 | |
-| Octave, golden ratio, harmony | 0 | 0 | 0 | |
-| Quiet forehead (was In the flow) | 0 | 0 | 10.8 | |
+| Octave, golden ratio, both | 0 | 0 | 0 | 0 |
+| Quiet forehead (was In the flow) | 0 | 0 | 0.3 (was 10.8) | 10.6 |
 | Left and right (was Hemisphere sync) | 22.6 | never measured | 58.3 | 15.9 |
 | Brain-heart link | 42.7 | 1.4 | no pulse in the set | |
 
@@ -41,5 +41,6 @@ A state must beat the chance draws, not their average.
 
 - Strangers' two halves still match 16 percent of the time, because many people share an alpha speed.
 - Harmony's spacing has only been checked on planted signals. The real recordings here are too short: under 2 % of frames had the clean minute it needs, and none locked.
+- Quiet forehead depends on the first minute. In 3 of the 13 stranger pairs the forehead signal came down 1.4 to 4 dB after it and the state was then held for 14, 59 and 65 % of the measured time. The signal did get quieter, but a restless first minute makes that easy.
 - A quiet forehead over a long session has not been checked: the recordings run about two minutes.
 - No recording here is of anyone training with the app.
