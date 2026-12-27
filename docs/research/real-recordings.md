@@ -45,7 +45,7 @@ Share of readings in which the app's gate for the band was open, before and afte
 | 10 dB | 30 % | 0 % | 14 % |
 | 13 dB | 70 % | 0 % | 53 % |
 
-With a 16 s window instead of 8 s, 7 dB ladders are found 9 % of the time, with 32 s 20 %, and unrelated ones still never. The 47 resting Muse S people still show none at 16 s.
+As a trial, with a 16 s window instead of 8 s, 7 dB ladders are found 9 % of the time, with 32 s 20 %, and unrelated ones still never. The 47 resting Muse S people still show none at 16 s.
 
 **Without confirmation, golden is everywhere, including in noise.** Taking every local maximum of one 4 s spectrum, with 5 % tolerance, a golden series of three or more is in 97 % of windows of computer-made noise with no rhythm in it, 93 % of Muse 2 windows and 95 % of experienced meditators' windows. Ratios of 1.5 and 1.8 score the same.
 
@@ -66,6 +66,31 @@ Octaves are about twice chance, in meditators and controls alike. The likely rea
 They did show a fault: 13 of the 10-minute recordings held the golden or octave state, for up to 27 % of the recording, on a single pair of rhythms while the cascade on screen was empty. The state plays the golden and octave sounds. It now needs three rhythms in series (`state_min_members`).
 
 So the thresholds are not loosened: a looser one would show golden at the rate of chance.
+
+## The second look for golden
+
+Spec 8.8. The 3 dB level was chosen on half of the planted recordings above. It was then fixed and tried on new ones: 12 other people's backgrounds, rhythms 0.3 to 1 Hz wide, other random numbers. Share of readings with golden strength above zero:
+
+| | with the second look |
+| --- | --- |
+| golden cascade, 7 dB | 19 % (9 % without) |
+| golden cascade, 10 dB | 40 % (23 % without) |
+| unrelated ladders, 7 and 10 dB | 0 % |
+| near misses at 1.55 and 1.7, 7 and 10 dB | 0.07 %, in 3 of 48 |
+| computer-made noise, 3.9 hours | 0 % |
+
+On the design half, 7 dB cascades went from 0.8 to 22 %. The backgrounds include poor contact, which hides part of the time in every row.
+
+On every real recording, first and second look together:
+
+| | hours | golden strength above zero | golden state | octave strength above zero |
+| --- | --- | --- | --- | --- |
+| Muse 2, 61 recordings | 2.3 | never | never | never |
+| Muse S, 93 films | 9.9 | never | never | never |
+| Athena, 1 recording | 0.5 | never | never | never |
+| Meditation studies, 220 recordings | 38.8 | 13 s, in 8 moments of 2 s or less | never | never |
+
+Six of the eight moments are from two controls, one from a novice and one from an experienced meditator. A moment of 2 s cannot open the storm's eye, which takes sustained golden and a strong wind, so on these recordings the eye would stay closed. That is worked out from the inputs; only one recording was drawn.
 
 ## Theta and gamma in meditators
 

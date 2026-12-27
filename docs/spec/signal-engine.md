@@ -595,6 +595,18 @@ The false-lock figures say "none in 96 recordings", which bounds the rate under 
 - A reclock costs over a minute of darkness (seen in 1 of 12 recordings above: the clocks were set on a young track's first estimate, 9.65 Hz, and the rhythm was later read at 10.17). Because the clocks sum, slots taken at different clocks are comparable, so the slots could be kept through a slow drift and dropped only on a jump to another rhythm. Not built; untested.
 - Presets: the span (120 s), the minimum span (60 s) and the thresholds do not follow the response-speed setting of section 15.
 
+### 8.8 The second look for a golden cascade
+
+Decision (27 December 2026, real recordings): one 8 s window sees a golden cascade only when each rhythm stands about 10 dB over the background. So when the first look holds no golden cascade, the engine looks once more, every second, at the mean of the last four windows laid end to end (32 s; one may be missing).
+
+**The rule: three or more rhythms in golden series, each at least 3 dB over the background in that mean, and closer to the series than chance.**
+
+The background fit, the resolved limit, the tolerance, the scoring and chance A are the ones above. Chance is computed from every rhythm the second look sees, not only the ones in the series. The state follows from the same cascade by 8.4. Members that only the second look sees are output as tracks for as long as their cascade is.
+
+It does nothing else. It never opens a band and never replaces a cascade of the first look. It does not look for octaves: a weak rhythm at twice alpha is most often alpha's own overtone, and only a tracked rhythm can be shown not to be (6.6). It is off while its 32 s may hold a reinforcement beat (section 16). It is slower: a cascade shows after about half a minute and fades over a similar time. Chance B is null for it.
+
+How often it is right and wrong: `docs/research/real-recordings.md`.
+
 ## 9. Outputs: the measurement frame
 
 The engine emits two kinds of frames, plus a once-a-second depth frame and a display trace eight times a second (the wave frame; both at the end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
@@ -982,6 +994,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Dwell before leaving a state | 5 s (at once when no rhythm is confirmed) | 8.4 |
 | Lowest entry threshold of a state (evidence) | 2; exit 1 below entry | 8.4 |
 | Fewest rhythms in series for a state, `state_min_members` | 3 | 8.4 |
+| Second look: windows, lowest peak, interval | 4 of 8 s; 3 dB; 1 s | 8.8 |
 | Excess alignment level | 5% of surrogates | 8.5 |
 | False entries allowed | 1 per 10 minutes | 8.4 |
 | Surrogates per chance estimate | 200 | 8.5 |
@@ -1051,6 +1064,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
 | FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
 | Heart second-order spectrum (ours): window `ceps_window_s`, beat train `ceps_fs_hz`, first band `ceps_spec_lo_hz`..`ceps_spec_hi_hz`, pad `ceps_pad`, peak range `ceps_peak_lo`..`ceps_peak_hi`, at least `ceps_min_beats` beats and `ceps_min_clean` clean | 16 s, 64 Hz, 0.4-10 Hz, 8, 0.4-1.2, 10, 0.8 | 13 |
+| Alpha across sessions (Progress, `progress/alphaTrend.ts`): measured alpha a session needs; sessions in "where you started" and in "now"; least difference called a change | 60 s; 3 and 3; 1 dB, or the sessions' own scatter when larger | 14 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 
