@@ -184,6 +184,7 @@ export interface FinishedView {
   sessionId: string;
   kind: 'program' | 'free';
   mode: 'live' | 'replay';
+  programId?: string | null;
   programName: string;
   record: SessionRecord | null;
   stored: boolean;
@@ -191,6 +192,7 @@ export interface FinishedView {
   /** True until a journal entry has been saved or skipped (saved sessions only). */
   journalOpen: boolean;
   journal: Journal | null;
+  zone?: number | null;
   elapsedS: number;
   /** Per-second rows (for the alignment chart on the results). */
   keyRows: KeyRow[];
@@ -1192,7 +1194,7 @@ export class SessionController {
     if (f.t >= a.tStart && (fb.due(f.t) || programLive)) {
       const built = fb.build(f.t, a.mind?.view() ?? null);
       const out = a.runner && a.view.sessionType === 'program' ? a.runner.output() : null;
-      const measured = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated } : built;
+      const measured = out ? { ...built, programReward: out.reward.level, programGated: out.reward.gated && !out.reward.easing } : built;
       // A training session is heard through its target state alone; every other goal has its own voice.
       const inputs = { ...measured, goal: a.spec.train ? null : sessionGoal(a.view.sessionType ?? 'free', measured) };
       this.updateOpening(a, inputs, out);
@@ -1559,8 +1561,8 @@ export class SessionController {
     this.set({
       session: null,
       finished: {
-        sessionId: a.id, kind: a.spec.kind, mode: a.mode, programName: a.programName, record, stored: a.mode === 'live', completed: done,
-        journalOpen: a.mode === 'live', journal: null, elapsedS: Math.max(0, t - a.tStart), results, keyRows: a.sampler.rows,
+        sessionId: a.id, kind: a.spec.kind, mode: a.mode, programId: a.spec.programId, programName: a.programName, record, stored: a.mode === 'live', completed: done,
+        journalOpen: a.mode === 'live', journal: null, zone: null, elapsedS: Math.max(0, t - a.tStart), results, keyRows: a.sampler.rows,
       },
     });
   }
@@ -1599,7 +1601,25 @@ export class SessionController {
     } catch (e) {
       this.set({ notice: `The journal entry could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
     }
-    this.set({ finished: { ...fin, journalOpen: false, journal, record } });
+    const curFin = this.state.finished;
+    if (curFin && curFin.sessionId === stored.id) this.set({ finished: { ...curFin, journalOpen: false, journal, record } });
+  }
+
+  /** Single 1 to 5 "in the zone" rating after Flow and Drift. Pass null to clear it. */
+  async submitZone(zone: number | null): Promise<void> {
+    const ctx = this.finishedCtx;
+    const fin = this.state.finished;
+    if (!ctx || !fin || fin.sessionId !== ctx.stored.id) return;
+    if (zone !== null && !(Number.isInteger(zone) && zone >= 1 && zone <= 5)) return;
+    const stored: StoredSession = { ...ctx.stored, zone };
+    this.finishedCtx = { ...ctx, stored };
+    try {
+      await this.deps.persist.saveSession(stored);
+    } catch (e) {
+      this.set({ notice: `The rating could not be saved on this device: ${e instanceof Error ? e.message : String(e)}` });
+    }
+    const curFin = this.state.finished;
+    if (curFin && curFin.sessionId === stored.id) this.set({ finished: { ...curFin, zone } });
   }
 
   // ---- calibration minute, mind index and results (app/src/mind, app/src/results) --------------

@@ -208,6 +208,8 @@ export interface RunnerOutput {
     raw: number;
     tauS: number;
     gated: boolean;
+    /** True while reward is withheld under easeOut and the level is still falling toward 0. */
+    easing?: boolean;
     why: Reason | 'muscle' | 'motion' | 'eyes' | 'feedback_off' | 'no_threshold' | null;
   };
   targets: TargetReading[];
@@ -898,6 +900,8 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
     },
     output() {
       const b = cur?.plan ?? null;
+      const gated = raw === 0 && gatedWhy !== null;
+      const easing = gated && plan.gating.easeOut && (b?.feedback ?? false) && level > 0.01;
       return {
         phase,
         t: tNow,
@@ -906,7 +910,7 @@ export function createSessionRunner(plan: SessionPlan, opts: RunnerOptions): Ses
         blockElapsedS: cur && tNow !== null ? tNow - cur.tStart : null,
         blockRemainingS: cur && tNow !== null ? cur.tEnd - tNow : null,
         feedback: b?.feedback ?? false,
-        reward: { level, raw, tauS: plan.rewardTauS, gated: raw === 0 && gatedWhy !== null, why: gatedWhy },
+        reward: { level, raw, tauS: plan.rewardTauS, gated, easing, why: gatedWhy },
         targets: lastReadings,
         pacerBpm: b?.pacerBpm ?? null,
         signature: sigReading,
