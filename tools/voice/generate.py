@@ -355,7 +355,9 @@ def record(jobs):
 
                 f = raw_path(j["voice"], j["mood"], j["say"])
                 f.parent.mkdir(parents=True, exist_ok=True)
-                sf.write(f, wavs[max(right, key=score)], SR, subtype="PCM_16")
+                part = f.with_suffix(".part")  # a run that is stopped here leaves no half file behind
+                sf.write(part, wavs[max(right, key=score)], SR, subtype="PCM_16", format="WAV")
+                part.replace(f)
                 done += 1
             print(f"round {rnd + 1}: {done} of {len(jobs)} sentences, {len(again)} to retry", flush=True)
         left = again
