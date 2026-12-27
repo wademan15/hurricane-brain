@@ -380,7 +380,11 @@ export interface AudioSettings {
   bloomChance: 'a' | 'b';
 
   // --- Heart ----------------------------------------------------------------------------------
-  /** Fixed latency from Beat.t (session clock) to the pulse in the ear, seconds. */
+  /**
+   * Fixed latency from Beat.t (session clock) to the pulse in the ear, seconds. It has to be longer than the engine
+   * takes to be sure of a beat, or every beat is dropped as late: 1.0 to 1.5 s for the headset's optical pulse
+   * (measured in the simulator), up to 1.3 s for the strap (rr_latency_max_s). The rhythm heard is exact, only later.
+   */
   heartLatencyS: number;
   /** A beat that would play later than its slot by more than this is dropped, never shifted. */
   heartLateToleranceS: number;
@@ -464,7 +468,7 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   blooms: { phi: { on: true, level: 1 }, octave: { on: true, level: 1 }, both: { on: true, level: 1 } },
   bloomChance: 'a',
 
-  heartLatencyS: 0.3,
+  heartLatencyS: 1.6,
   heartLateToleranceS: 0.1,
   heartPitchHz: 76,
   heartPulseS: 0.42,

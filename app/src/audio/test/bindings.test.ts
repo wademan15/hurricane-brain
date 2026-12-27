@@ -92,6 +92,14 @@ describe('FrameBinder', () => {
     const o2 = b.handleFrame(heartFrame(10.2, [{ t: 10.05 }]), 3.2);
     expect(o2.beats.length).toBe(0);
   });
+  it('by default waits long enough for a headset pulse, which the engine confirms up to 1.5 s after it happened', () => {
+    const b = new FrameBinder({});
+    b.handleFrame(fastFrame(10, []), 10);
+    const lags = [1.07, 1.26, 1.47];
+    const got = lags.flatMap((lag, i) => b.handleFrame(heartFrame(12 + i, [{ t: 12 + i - lag }]), 12 + i).beats);
+    expect(got.map((x) => +(x.atS - x.t).toFixed(6))).toEqual([1.6, 1.6, 1.6]);
+    expect(b.droppedLateBeats).toBe(0);
+  });
 });
 
 describe('anchors', () => {

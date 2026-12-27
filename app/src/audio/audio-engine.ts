@@ -22,6 +22,7 @@ import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
 import { bedRecording } from './library/beds.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
+import { type RecordedVoice, loadRecorded, voicesFor } from './recorded.ts';
 import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
 import { type AudioSettings, type AudioSettingsPatch, type BioStateKey, type BreathCustomTiming, type BreathPatternId, DEFAULT_AUDIO_SETTINGS, type SoundscapeId, mergeSettings } from './settings.ts';
@@ -276,6 +277,8 @@ export class AudioEngine {
       };
       node.connect(ctx.destination);
       this.library = makeLibrary(ctx, this.settings);
+      this.sentTakes.clear();
+      this.sendRecorded();
       this.library?.setShownEye(this.shownEye);
       this.library?.setKeyAlphaHz(this.keyAlphaHz);
       this.startedAt = ctx.currentTime;
@@ -534,6 +537,24 @@ export class AudioEngine {
     this.library?.setSounds(this.settings.stateSounds, this.settings.sessionSound);
     this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
+    this.sendRecorded();
+  }
+
+  /** Recordings the worklet has, or is about to be sent. */
+  private sentTakes = new Set<RecordedVoice>();
+
+  /** Give the worklet the real recordings its short sounds can call on under these settings. */
+  private sendRecorded(): void {
+    const lib = this.library;
+    if (!lib) return;
+    const want = voicesFor(this.settings.feedback).filter((v) => !this.sentTakes.has(v));
+    if (want.length === 0) return;
+    for (const v of want) this.sentTakes.add(v);
+    void loadRecorded(want, (f) => lib.read(f)).then((takes) => {
+      // A recording that could not be read is asked for again at the next change of settings.
+      for (const v of want) if (!takes[v]) this.sentTakes.delete(v);
+      if (this.library === lib) this.post({ type: 'recorded', takes });
+    });
   }
 
   /**

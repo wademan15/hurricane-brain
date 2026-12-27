@@ -66,6 +66,9 @@ class HurricaneSynthProcessor extends AudioWorkletProcessor {
       case 'previewStop':
         this.core.stopPreview();
         break;
+      case 'recorded':
+        this.core.setRecorded(m.takes);
+        break;
       case 'dispose':
         this.alive = false;
         break;

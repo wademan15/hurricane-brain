@@ -35,6 +35,7 @@
 import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
 import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtSeconds, pacerAt, sameTiming } from './breath-pacer.ts';
 import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
+import type { Recorded } from './recorded.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { isLibraryId } from './library/catalog.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, STATE_KEYS, type SoundscapeId, type StateKey, type StateSoundId, mergeSettings } from './settings.ts';
@@ -716,6 +717,11 @@ export class SynthCore {
   }
 
   /** Headset feedback targets (from FeedbackBinder). Events in it play now. */
+  /** Real recordings for the heart note, drops, rewards and settle; each replaces its computed voice. */
+  setRecorded(takes: Recorded): void {
+    this.fb.setRecorded(takes);
+  }
+
   setFeedback(c: FeedbackControl): void {
     this.fb.setControl(c);
   }

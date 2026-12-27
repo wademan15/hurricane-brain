@@ -78,6 +78,7 @@ in frequency will beat against each other, because that is what they are).
 | `feedback-binder.ts` | `FeedbackBinder`: inputs in, mapped and de-duplicated control out, plus a trace per feedback layer. |
 | `feedback-core.ts` | `FeedbackCore` (inside SynthCore): soundscape, heart layer, drops, harmony, rewards, wake rise, previews, output-mode masks, sleep fade, session fade. |
 | `soundscapes.ts` | The eleven procedural soundscapes (`createSoundscape`, `SCAPE_PARAMS`), and `DropVoice`. |
+| `recorded.ts` | Real recordings for the heartbeat, drops, rewards and settle: which file, its cut, pitch, band and level (`RECORDED_CUTS`, `RECORDED_PARAMS`), and `TakePlayer`, which plays them sample by sample in the worklet. The computed voices below sound only until the recordings have been read. |
 | `rewards.ts` | Reward sounds (harp, swell, bowl hum) and the recovery settle (`RewardBank`, `REWARD_PARAMS`). |
 | `breath-pacer.ts` | Breath patterns, stages, the lung curve, `pacerAt`, `PacerState` (the API the paced-breath trainer uses). |
 | `dsp.ts` | Seeded noise, filters, smooth aperiodic random, ping pool, partial bank, fades. |
@@ -315,7 +316,7 @@ All in `settings.ts` (`DEFAULT_AUDIO_SETTINGS`), clamped by `mergeSettings`:
 | `blooms` | `{ phi, octave, both }`, each `{ on: true, level: 1 }` | level 0..2 |
 | `bloomChance` | `'a'` (reads `excess_a`; `'b'` reads `excess_b`) | `'a'` or `'b'` |
 | `sessionJumpS` | 2 s | 0.5..60 |
-| `heartLatencyS`, `heartLateToleranceS` | 0.3 s, 0.1 s | |
+| `heartLatencyS`, `heartLateToleranceS` | 1.6 s, 0.1 s | |
 | `heartPitchHz`, `heartPulseS`, `heartFlaggedLevel` | 58 Hz, 0.42 s, 0.5 | |
 | `breathGuide` | `{ enabled: false, bpm: 6, pattern: 'rate', custom: 4-0-6-0, voice: 'air' }` | bpm 2..20; see "Breath guide patterns" |
 | `breathFadeS` | 2 s | >= 1 |
@@ -344,7 +345,8 @@ The heartbeat is scheduled, not immediate: `Beat.t` is mapped to the audio clock
 observed (audio time minus frame time) over the last ~10 s of frames, then `heartLatencyS` is added.
 Beats from a slow source (for example the headset's optical pulse) that arrive later than the latency
 allows are dropped and counted (`getDebug().droppedLateBeats`), never shifted. If many are dropped,
-raise `heartLatencyS`.
+raise `heartLatencyS`. The default, 1.6 s, clears the 1.0 to 1.5 s the engine takes to be sure of a headset
+pulse: the beats are heard at their measured spacing, that much after they happened.
 
 ## Worklet loading (Vite)
 
