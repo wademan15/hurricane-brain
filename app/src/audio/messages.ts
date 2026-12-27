@@ -2,6 +2,7 @@
 
 import type { AnchorSynthParams } from './anchors.ts';
 import type { AudioSettingsPatch } from './settings.ts';
+import type { Recorded } from './recorded.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import type { SoundscapeId } from './settings.ts';
 import type { SynthControl, SynthStatus } from './synth-core.ts';
@@ -24,7 +25,9 @@ export type ToWorklet =
   | { type: 'sessionEnd' }
   /** Preview a soundscape for `seconds` (Settings screen). */
   | { type: 'preview'; id: SoundscapeId; seconds: number }
-  | { type: 'previewStop' };
+  | { type: 'previewStop' }
+  /** Real recordings for the short sounds the core times itself (recorded.ts). */
+  | { type: 'recorded'; takes: Recorded };
 
 export type FromWorklet = { type: 'status'; status: SynthStatus };
 

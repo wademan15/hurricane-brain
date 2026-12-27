@@ -460,6 +460,12 @@ export class LibraryPlayer {
     return p;
   }
 
+  /** Read and decode a recording without keeping it, for a caller that cuts its own notes from it. */
+  read(file: string): Promise<AudioBuffer | null> {
+    const get = this.opts.loadBuffer ?? (async (u: string) => this.ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()));
+    return get(this.opts.baseUrl + file).catch(() => null);
+  }
+
   private makeVoice(sound: LibrarySound, slot: Slot): Voice {
     const wet = this.ctx.createGain();
     slot.out.connect(wet);

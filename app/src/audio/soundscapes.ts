@@ -23,6 +23,7 @@
  */
 
 import { Brown, DEFAULT_ROOT_HZ, OnePole, Partials, Pings, Pink, Rng, Svf, type Tuning, Wander, lerp } from './dsp.ts';
+import { RECORDED_PARAMS, type Take, TakePlayer } from './recorded.ts';
 import type { SoundscapeId } from './settings.ts';
 
 export interface Soundscape {
@@ -366,6 +367,10 @@ export class DropVoice {
   private tuning: Tuning;
   private root: number;
   private decay: readonly [number, number];
+  /** Real drops, when they have been read: the same moments, notes and levels, voiced by a recording. */
+  takes: readonly Take[] | null = null;
+  private water: TakePlayer;
+  private nth = 0;
   /** `root`: the drops' lowest note as a multiple of the tuning root. */
   constructor(sr: number, seed: number, root: number, decay: readonly [number, number], tuning: Tuning = FIXED) {
     this.sr = sr;
@@ -374,6 +379,7 @@ export class DropVoice {
     this.decay = decay;
     this.rng = new Rng(seed);
     this.pings = new Pings(10, sr);
+    this.water = new TakePlayer(sr, 10);
     this.next = this.rng.interval(0.5, sr);
   }
   /** One sample. `ratePerS` drops per second, `a` 0..1 shortens decay and brightens slightly. */
@@ -383,11 +389,19 @@ export class DropVoice {
         const r = DROP_RATIOS[Math.floor(this.rng.next() * DROP_RATIOS.length)];
         const f = this.tuning.rootHz * this.root * r;
         const roll = f > 700 ? Math.pow(700 / f, 0.5) : 1;
-        this.pings.trigger(f, this.rng.range(0.12, 0.27) * roll, 0.12, lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2), 'exp', 1, 0.06);
+        const amp = this.rng.range(0.12, 0.27) * roll;
+        const ring = lerp(this.decay[0], this.decay[1], a) * this.rng.range(0.7, 1.2);
+        if (this.takes) {
+          const P = RECORDED_PARAMS.drop;
+          const take = this.takes[this.nth++ % this.takes.length];
+          let hz = f;
+          while (hz < P.minRate * take.hz) hz *= 2;
+          this.water.trigger(take, hz, amp, P.attackS, 0, P.lengthS);
+        } else this.pings.trigger(f, amp, 0.12, ring, 'exp', 1, 0.06);
       }
       this.next = this.rng.interval(Math.max(0.02, ratePerS), this.sr);
     }
-    return this.pings.run();
+    return this.pings.run() + this.water.run();
   }
 }
 

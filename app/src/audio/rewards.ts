@@ -19,6 +19,7 @@
 
 import { DEFAULT_ROOT_HZ, Partials, Pings, TWO_PI, type Tuning } from './dsp.ts';
 import { DEFAULT_CHARACTER, RichNote, type SoundCharacterId, brightnessCap } from './timbre.ts';
+import { RECORDED_PARAMS, type Recorded, type Take, TakePlayer, nearestTake } from './recorded.ts';
 import type { RewardSound } from './settings.ts';
 import type { FeedbackEventKind } from './feedback-types.ts';
 
@@ -190,6 +191,60 @@ class Settle implements Voice {
   }
 }
 
+/** One note of a recorded phrase. */
+interface PhraseNote {
+  at: number;
+  hz: number;
+  amp: number;
+  riseS: number;
+  holdS: number;
+  releaseS: number;
+}
+
+/** A reward or settle voiced by a recording: the same notes, moments and levels as the computed one. */
+class RecordedPhrase implements Voice {
+  private player: TakePlayer;
+  private n = 0;
+  private notes: PhraseNote[];
+  private takes: readonly Take[];
+  private sr: number;
+  private send: number;
+  constructor(sr: number, takes: readonly Take[], notes: PhraseNote[], send: number) {
+    this.sr = sr;
+    this.takes = takes;
+    this.notes = notes;
+    this.send = send;
+    this.player = new TakePlayer(sr, notes.length);
+  }
+  run(out: { dry: number; send: number }): boolean {
+    while (this.notes.length && this.notes[0].at * this.sr <= this.n) {
+      const p = this.notes.shift()!;
+      this.player.trigger(nearestTake(this.takes, p.hz), p.hz, p.amp, p.riseS, p.holdS, p.releaseS);
+    }
+    const y = this.player.run();
+    out.dry += y * 0.6;
+    out.send += y * this.send;
+    this.n++;
+    return this.notes.length > 0 || this.player.active > 0;
+  }
+}
+
+/** The recorded voice of a reward, or null where its recording has not been read. */
+function recordedReward(sr: number, rec: Recorded, root: number, kind: FeedbackEventKind, sound: Exclude<RewardSound, 'none'>): Voice | null {
+  const P = REWARD_PARAMS;
+  if (sound === 'harp') {
+    const R = RECORDED_PARAMS.harp;
+    return rec.harp ? new RecordedPhrase(sr, rec.harp, (KIND_PHRASE[kind] ?? KIND_PHRASE.calm).map((r, k) => ({ at: k * P.harp.stepS, hz: root * r, amp: P.harp.level * P.harp.shape[k], riseS: R.attackS, holdS: R.ringS, releaseS: R.releaseS })), P.harp.send) : null;
+  }
+  if (sound === 'swell') {
+    const a = [1, 0.6, 0.4, 0.2];
+    return rec.strings ? new RecordedPhrase(sr, rec.strings, (KIND_CHORD[kind] ?? KIND_CHORD.calm).map((r, k) => ({ at: 0, hz: root * r, amp: P.swell.level * a[k], riseS: P.swell.riseS, holdS: P.swell.holdS, releaseS: P.swell.releaseS })), 0.4) : null;
+  }
+  let hz = root * (KIND_RATIO[kind] ?? 1);
+  while (hz > P.bowl.maxHz) hz /= 2;
+  return rec.bowl ? new RecordedPhrase(sr, rec.bowl, [{ at: 0, hz, amp: P.bowl.level, riseS: P.bowl.riseS, holdS: 0, releaseS: P.bowl.releaseS }], 0.4) : null;
+}
+
 /** Plays rewards and recoveries; at most 3 at once (an extra one replaces nothing: it is skipped). */
 export class RewardBank {
   private voices: Voice[] = [];
@@ -199,6 +254,8 @@ export class RewardBank {
   /** The sound character the pitched rewards are voiced in (set by the feedback core from settings). */
   character: SoundCharacterId = DEFAULT_CHARACTER;
   private tuning: Tuning;
+  /** Real recordings, when they have been read (recorded.ts). */
+  recorded: Recorded = {};
   constructor(sr: number, seed: number, tuning: Tuning = { rootHz: DEFAULT_ROOT_HZ }) {
     this.sr = sr;
     void seed;
@@ -214,11 +271,12 @@ export class RewardBank {
     const P = REWARD_PARAMS;
     const root = this.tuning.rootHz;
     this.voices.push(
-      sound === 'harp'
+      recordedReward(this.sr, this.recorded, root, kind, sound) ??
+      (sound === 'harp'
         ? new Harp(this.sr, root, KIND_PHRASE[kind] ?? KIND_PHRASE.calm, P.harp.level)
         : sound === 'swell'
           ? new Swell(this.sr, root, KIND_CHORD[kind] ?? KIND_CHORD.calm, P.swell.level, this.character)
-          : new BowlHum(this.sr, root, r, P.bowl.level),
+          : new BowlHum(this.sr, root, r, P.bowl.level)),
     );
     this.played++;
     return true;
@@ -226,7 +284,16 @@ export class RewardBank {
   /** Start the recovery settle. */
   recovery(kind: FeedbackEventKind): boolean {
     if (this.voices.length >= 3) return false;
-    this.voices.push(new Settle(this.sr, this.tuning.rootHz, KIND_RATIO[kind] ?? 1, REWARD_PARAMS.settle.level));
+    const ratio = KIND_RATIO[kind] ?? 1;
+    const strings = this.recorded.strings;
+    const S = RECORDED_PARAMS.settle;
+    const root = this.tuning.rootHz;
+    const note = (at: number, r: number, amp: number): PhraseNote => ({ at, hz: root * r, amp: REWARD_PARAMS.settle.level * 1.6 * amp, riseS: S.riseS, holdS: S.holdS, releaseS: S.releaseS });
+    this.voices.push(
+      strings
+        ? new RecordedPhrase(this.sr, strings, [note(0, noteAbove(ratio), 0.7), note(S.handS, ratio, 1)], 0.45)
+        : new Settle(this.sr, root, ratio, REWARD_PARAMS.settle.level),
+    );
     this.played++;
     return true;
   }

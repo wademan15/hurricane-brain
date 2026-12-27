@@ -14,6 +14,7 @@
 import { DEFAULT_ROOT_HZ, Fade, Partials, Pings, type Tuning, follow, tauCoef } from './dsp.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { SILENT_FEEDBACK } from './feedback-types.ts';
+import { RECORDED_PARAMS, type Recorded, TakePlayer, nearestTake } from './recorded.ts';
 import { RewardBank } from './rewards.ts';
 import type { AudioSettings, FeedbackSettings, OutputMode, SoundscapeId } from './settings.ts';
 import { DropVoice, type Soundscape, createSoundscape } from './soundscapes.ts';
@@ -59,6 +60,8 @@ export interface FeedbackStatus {
   preview: { id: SoundscapeId; t: number; durationS: number } | null;
   masks: Record<'scape' | 'feedback' | 'rewards' | 'rhythm' | 'heartbeat' | 'breath' | 'anchor' | 'wake', number>;
   pacerWanted: boolean;
+  /** The short sounds voiced by a real recording (recorded.ts). */
+  recorded: string[];
   watchdog: boolean;
 }
 
@@ -127,6 +130,8 @@ export class FeedbackCore {
   // heart layer
   private heartGate = new Fade();
   private heartPings: Pings;
+  private heartTakes: TakePlayer;
+  private recorded: Recorded = {};
   private heartBeats = 0;
 
   // drops
@@ -188,6 +193,7 @@ export class FeedbackCore {
     this.cur = { scape: createSoundscape(this.f.soundscape, sr, this.seed, this.tuning), x: new Fade() };
     this.cur.x.reset(1);
     this.heartPings = new Pings(4, sr);
+    this.heartTakes = new TakePlayer(sr, 4);
     const D = FEEDBACK_PARAMS.drops;
     this.drops = new DropVoice(sr, (this.seed * 7919 + 17) >>> 0, D.root, D.decayS, this.tuning);
     const H = FEEDBACK_PARAMS.harmony;
@@ -199,6 +205,13 @@ export class FeedbackCore {
     this.bank = new RewardBank(sr, (this.seed * 104729 + 3) >>> 0, this.tuning);
     this.vol = { ...this.f.volumes };
     this.setSettings(s);
+  }
+
+  /** Real recordings for the short sounds. Each one read replaces its computed voice from its next note on. */
+  setRecorded(takes: Recorded): void {
+    this.recorded = { ...this.recorded, ...takes };
+    this.bank.recorded = this.recorded;
+    this.drops.takes = this.recorded.drop ?? null;
   }
 
   setSettings(s: AudioSettings): void {
@@ -318,7 +331,16 @@ export class FeedbackCore {
   onBeat(level: number): void {
     if (this.heartGate.target === 0 || this.masks.feedback.target === 0) return;
     this.heartBeats++;
-    if (this.f.heartSound === 'crickets') {
+    const takes = this.f.heartSound === 'pulse' ? this.recorded.heartPulse : this.recorded.heartNote;
+    if (takes) {
+      const R = RECORDED_PARAMS.heart;
+      const pulse = this.f.heartSound === 'pulse';
+      const bpm = this.c.heartBpm;
+      const len = bpm !== null && bpm > 20 ? Math.min(R.maxS, (R.ibiFraction * 60) / bpm) : R.maxS;
+      const hz = this.tuning.rootHz * (pulse ? FEEDBACK_PARAMS.heartPulse.root : FEEDBACK_PARAMS.heartChirp.root);
+      const amp = pulse ? FEEDBACK_LEVELS.heartPulse : R.noteLevel;
+      this.heartTakes.trigger(nearestTake(takes, hz), hz, amp * level, R.attackS, 0, len - R.attackS);
+    } else if (this.f.heartSound === 'crickets') {
       const P = FEEDBACK_PARAMS.heartChirp;
       const bpm = this.c.heartBpm;
       const len = bpm !== null && bpm > 20 ? Math.min(P.maxS, (P.ibiFraction * 60) / bpm) : P.maxS;
@@ -483,8 +505,8 @@ export class FeedbackCore {
     const fbLvl = v.feedback * this.f.mix.feedback * mFb * sleepG;
     // ---- heart layer (beat-locked) ----
     const hg = this.heartGate.tick();
-    if (this.heartPings.active > 0) {
-      const y = this.heartPings.run() * hg * fbLvl;
+    if (this.heartPings.active > 0 || this.heartTakes.active > 0) {
+      const y = (this.heartPings.run() + this.heartTakes.run()) * hg * fbLvl;
       dry += y;
       send += y * 0.25;
     }
@@ -579,6 +601,7 @@ export class FeedbackCore {
       preview: this.previewScape ? { id: this.previewId, t: this.previewT / this.sr, durationS: this.previewLen / this.sr } : null,
       masks,
       pacerWanted: this.pacerWanted,
+      recorded: Object.keys(this.recorded),
       watchdog: this.watchdog,
     };
   }
