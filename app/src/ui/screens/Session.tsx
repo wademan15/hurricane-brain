@@ -3,9 +3,11 @@ import { useTrainStart } from './Train';
 import type { SoundStateKey } from '../../audio/settings';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { HurricaneView, StormView, stormForced, subscribeStormForced } from '../../viz';
-import type { RatingKey } from '../../training';
+import { getProgram, type RatingKey } from '../../training';
 import { BlockTable } from '../components/BlockTable';
 import { JournalForm } from '../components/Journal';
+import { QuietGlow } from '../components/QuietGlow';
+import { ZoneRating } from '../components/ZoneRating';
 import { PHOTOSENSITIVITY } from '../copy';
 import { Button, Card, FoldCard, Modal, Note, PageHeader } from '../components/kit';
 import { StateLadderPanel } from '../components/StateLadder';
@@ -108,17 +110,23 @@ function FinishedPanel({ navigate }: { navigate: (to: string) => void }) {
   if (!f) return null;
   const target = f.results?.target?.state as SoundStateKey | undefined;
   const again = target && TRAIN_STATE_BY_KEY[target] ? target : null;
+  const asksZone = Boolean(f.stored && f.programId && getProgram(f.programId)?.asksZone);
   return (
     <div className="stack">
       <PageHeader title={f.programName} sub={<span data-testid="finished-summary">{fmtDuration(f.elapsedS)}{f.stored ? ', saved on this device' : ''}</span>} />
       {st.notice ? <Note tone="warn">{st.notice}</Note> : null}
-      {f.results ? <SessionResultsView results={f.results} rows={f.keyRows} onReflect={f.stored ? (v) => void controller.submitReflection(v) : undefined} /> : null}
+      {asksZone ? (
+        <Card>
+          <ZoneRating value={f.zone ?? null} onRate={(v) => void controller.submitZone(v)} />
+        </Card>
+      ) : null}
+      {f.results ? <SessionResultsView results={f.results} rows={f.keyRows} onReflect={f.stored && !asksZone ? (v) => void controller.submitReflection(v) : undefined} /> : null}
       {f.record ? <FoldCard title="Blocks" sub="Each part of the program, with its measures"><BlockTable record={f.record} /></FoldCard> : null}
-      {f.stored && f.journalOpen ? (
+      {!asksZone && f.stored && f.journalOpen ? (
         <Card>
           <JournalForm nowIso={() => new Date().toISOString()} onSave={(j) => void controller.submitJournal(j)} onSkip={() => void controller.submitJournal(null)} />
         </Card>
-      ) : f.journal ? (
+      ) : !asksZone && f.journal ? (
         <Card><p className="dim">Journal saved with the session.</p></Card>
       ) : null}
       <div className="ready-bar">
@@ -147,14 +155,21 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   const [confirmStop, setConfirmStop] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
+  const [glowOpen, setGlowOpen] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const s = st.session;
   const replay = st.replay;
   const fin = st.finished;
+  const sessionId = s?.id ?? null;
   useWakeLock(!!s && settings.keepScreenOn);
   const lostContact = useContactWatch(settings.fitCheck.contactLossS, !!s);
   const running = !!s || !!replay;
   const lostS = useLostFor(liveSig, !!s);
+
+  // Never open the glow by itself when a new session starts.
+  useEffect(() => {
+    setGlowOpen(false);
+  }, [sessionId]);
 
   // The live screen is the only thing in the tab order, and it takes focus when it opens.
   useEffect(() => {
@@ -205,6 +220,9 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
   }
 
   const isReplay = s ? s.mode === 'replay' : true;
+  const canGlow = !!s && !isReplay && s.programId === 'flow';
+  const still = settings.reducedMotion === 'on'
+    || (settings.reducedMotion === 'system' && typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   // Finished only when the engine has stopped sending frames (replay.ended), not when the recording's own end note was read: a backlog may still be draining.
   const replayDone = !s && !!replay && replay.ended;
   const museState = deviceText(st.muse, 'Headset');
@@ -288,7 +306,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         name={<>{isReplay && !replayDone ? 'Replay: ' : ''}{title}</>}
         time={`${elapsed !== null ? fmtDuration(elapsed) : ''}${s?.durationS ? ` / ${fmtDuration(s.durationS)}` : ''}`}
         target={s?.target ? { name: TRAIN_STATE_BY_KEY[s.target]?.name ?? s.target, holding: !!s.targetHolding, heldS: s.targetHeldS ?? 0, longestS: s.targetLongestS ?? 0, measured: !!s.targetMeasured, approach: s.targetApproach ?? null, tint: TRAIN_STATE_BY_KEY[s.target]?.tint } : null}
-        opening={!isReplay ? s?.opening?.line ?? null : null}
+        opening={!isReplay ? s?.opening ?? null : null}
         titleRef={titleRef}
         view={ap.readouts === 'minimal' ? 'calm' : ap.readouts === 'standard' ? 'balanced' : 'full'}
         layout={look.layout}
@@ -297,6 +315,7 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
         picture={<div className="inst-storm" key={ap.look}>{picture}</div>}
         tStart={s && !isReplay ? s.tStart : null}
         breathing={!!s?.breathGuide && !isReplay}
+        extra={canGlow ? <button type="button" className="btn small" data-testid="open-glow" onClick={() => setGlowOpen(true)} data-info="Fills the screen with a soft light that follows this session and your breathing. Tap it to come back.">Glow</button> : null}
         overlay={s?.firstRun ? <FirstSession tStart={s.tStart} /> : null}
         stop={stopButton}
         soundOn={s && !isReplay ? st.soundOn : null}
@@ -319,6 +338,10 @@ export function Session({ navigate }: { navigate: (to: string) => void }) {
           </div>
         }
       />
+
+      {canGlow && glowOpen && !s?.ratingRequest ? (
+        <QuietGlow controller={controller} level={lostS > 0 ? null : s?.output?.reward.level ?? null} still={still} onClose={() => setGlowOpen(false)} />
+      ) : null}
 
       {!settings.photoNoticeSeen ? (
         <Modal

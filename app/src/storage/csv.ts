@@ -60,6 +60,11 @@ export function sessionSummaryCsv(s: StoredSession): string {
   out.push('# journal (written by the person after the session; empty = not answered)');
   out.push(line(['note', 'mood_1_5', 'ease_1_5', 'depth_1_5', 'tags', 'written_at']));
   if (s.journal) out.push(line([s.journal.note, s.journal.mood, s.journal.ease, s.journal.depth, s.journal.tags.join('; '), s.journal.writtenAt]));
+  if (typeof s.zone === 'number') {
+    out.push('');
+    out.push('# zone (how in the zone it felt, 1 to 5)');
+    out.push(line([s.zone]));
+  }
   out.push('');
   out.push('# cascade events (golden ratio, octave, and both at once; derived from the engine frames)');
   out.push(cascadeEventsHeader());

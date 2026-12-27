@@ -66,7 +66,7 @@ export interface LiveInstrumentProps {
   /** A training session's target: its name leads the readout, with how long it has held (measured). */
   target?: { name: string; holding: boolean; heldS: number; longestS?: number; measured: boolean; approach?: Approach | null; tint?: string } | null;
   /** A goal session's own line: learning your start and when sound can begin, then how close the goal is. */
-  opening?: string | null;
+  opening?: { word: string | null; line: string | null } | null;
   titleRef?: React.Ref<HTMLHeadingElement>;
   stop: ReactNode;
   soundOn: boolean | null;
@@ -94,6 +94,8 @@ export interface LiveInstrumentProps {
   overlay?: ReactNode;
   /** A breath guide is running: show it. */
   breathing?: boolean;
+  /** One more button in the bottom bar (Flow's quiet glow). */
+  extra?: ReactNode;
 }
 
 function clampHolds(sig: LiveSignal, sinceS: number): LiveSignal {
@@ -119,6 +121,11 @@ function stateOf(sig: LiveSignal | null, tStart: number | null): StateNow {
   if (!sig) return { word: '–', cls: '', sub: null };
   if (sig.harmony?.locked) return { word: 'Harmony', cls: 'harm', sub: `golden triplet locked · held ${fmtHold(Math.min(sig.harmony.heldS ?? 0, since))}` };
   return { word: 'Listening', cls: '', sub: sig.strongest ? `${sig.strongest.hz.toFixed(1)} Hz peak · ${Math.round(sig.strongest.db)} dB above background` : null };
+}
+
+/** A session with its own goal leads with that goal; an alignment that holds meanwhile keeps its place in the small text. */
+function goalState(word: string, s: StateNow): StateNow {
+  return { word, cls: '', sub: s.cls && s.sub ? `${s.word} · ${s.sub}` : s.sub };
 }
 
 /** Golden ratio and octave, each with its own chance by the same procedure. */
@@ -226,6 +233,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
       : null;
   const approach = p.lostS >= LOST_AFTER_S ? null : p.target?.approach ?? null;
   const opening = p.lostS >= LOST_AFTER_S || p.target ? null : p.opening ?? null;
+  const goalWord = opening?.word ?? null;
   // A frame from before this session started is not this session's data.
   const fresh = p.sig && (p.tStart === null || p.sig.t >= p.tStart) ? p.sig : null;
   // Holds count from this session's start at the earliest.
@@ -238,7 +246,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           ? 'Not measured yet'
           : `${p.target.holding ? 'Holding' : 'Held'} ${fmtHold(p.target.heldS)}${p.target.longestS && p.target.longestS >= 1 ? ` · best ${fmtHold(p.target.longestS)}` : ''}`,
       }
-    : stateOf(sig, p.tStart);
+    : goalWord !== null ? goalState(goalWord, stateOf(sig, p.tStart)) : stateOf(sig, p.tStart);
   const calm = p.view === 'calm';
   // The stage shows the vortex or the look's own picture; the choice is kept on this device.
   const [stage, setStageState] = useState<'vortex' | 'own'>(() => {
@@ -284,11 +292,11 @@ export function LiveInstrument(p: LiveInstrumentProps) {
   const breath = p.breathing ? <BreathLine now={breathNow} /> : null;
 
   const word = (
-    <div className="inst-word" role="status" data-info="The state now: Golden when golden ratio alignment holds above chance, Octave for octave alignment, Both when they hold together. Under it, how long it has held; while listening, your strongest peak.">
+    <div className="inst-word" role="status" data-info="The state now: Golden when golden ratio alignment holds above chance, Octave for octave alignment, Both when they hold together. A session with its own goal shows that goal instead: whether you are there. Under it, how long it has held; while listening, your strongest peak.">
       <span className={`w ${st.cls}`}>{st.word}</span>
       {calm ? null : <small>{st.sub ?? ' '}</small>}
       {breath}
-      {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening && !breath ? <OpeningLine line={opening} /> : null}
+      {approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening?.line && !breath ? <OpeningLine line={opening.line} /> : null}
     </div>
   );
 
@@ -332,6 +340,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         </button>
       ) : null}
       <PictureButton onChoose={showPicture} />
+      {p.extra}
       <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
     </footer>
   );
@@ -464,7 +473,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
             <div className="inst-page-line" role="status">
               {/* A held state's name wears its signal's colour, so the word and the light in the picture read as one. */}
               <span className={`w ${st.cls}`} style={p.target?.holding && p.target.tint ? { color: p.target.tint } : undefined}>{st.word}</span>
-              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening ? <OpeningLine line={opening} /> : ap.stateLights ? <StateLights compact /> : null}
+              {p.overlay ? <div className="inst-page-cue">{p.overlay}</div> : breath ? breath : soundNote ? <span className="inst-sound-note" data-testid="sound-status">{soundNote}</span> : approach ? <ApproachLine a={approach} tint={p.target?.tint} /> : opening?.line ? <OpeningLine line={opening.line} /> : ap.stateLights && goalWord === null ? <StateLights compact /> : null}
             </div>
           </section>
           {pages.length > 1 ? <section className="inst-page" aria-label={pages[1].name} data-info={stageInfoOwn}>
@@ -588,6 +597,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           </button>
         ) : null}
         <PictureButton onChoose={showPicture} />
+      {p.extra}
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
         {soundNote ? <p className="inst-sound-status" data-testid="sound-status" role="status">{soundNote}</p> : null}
       </footer>

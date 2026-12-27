@@ -92,6 +92,46 @@ On every real recording, first and second look together:
 
 Six of the eight moments are from two controls, one from a novice and one from an experienced meditator. A moment of 2 s cannot open the storm's eye, which takes sustained golden and a strong wind, so on these recordings the eye would stay closed. That is worked out from the inputs; only one recording was drawn.
 
+## Harmony
+
+Spec 8.7, unchanged, on every recording. 27 December 2026. "Times chance" is the lock over its time-shifted copies; the mark needs 4. One figure per separate two-minute stretch, median.
+
+| Row (meditation studies, lab caps, 220 recordings) | hours measured | locked | times chance | over 1.95 (5 % if unrelated) |
+| --- | --- | --- | --- | --- |
+| golden, alpha on top | 7.7, in 130 recordings | never | 1.06 | 7 % |
+| golden, alpha in the middle | 6.5, in 120 | never | 1.20 | 12 % |
+| control 1.5 | 6.8, in 123 | 18 s, in 1 recording | 1.15 | 10 % |
+| control 1.8 | 6.5, in 120 | 1,002 s, in 7 | 1.52 | 31 % |
+| octave, alpha on top | 7.7, in 130 | 4 s, in 1 | 1.08 | 6 % |
+| octave above alpha | 6.5, in 120 | 7,543 s, in 37 | 2.43 | 67 % |
+
+- Golden does not stand out from the controls beside it. The rows rise towards 2, which is what alpha's own overtone and its sidebands would do. The lock on the octave above alpha is most likely that overtone. The harmonic test (6.6) needs a confirmed peak there, and marked only 4 % of those seconds.
+- The 1.8 control locks by itself in 7 recordings, so a golden lock needs its controls beside it.
+- Muse: not measurable. Of 155 recordings, one held a confirmed alpha for a clean minute. The Muse 2 blocks are one minute long and the films are watched with eyes open.
+- **The paper's model** (Kramer 2022, PMC10181851), rebuilt from its equations and run for 200 s: golden locked in 8 of 8. A network spaced at 1.5 also locked the golden rows in 4 of 8, and one at 1.8 marked a golden row at some point in 4 of 8. This is the limit stated in 8.7: Harmony cannot tell the golden ratio from 1.5 or 1.8.
+- **Is it too strict?** The paper warns that a measure that needs a constant phase may be. It is, somewhat: with a phase that drifts over about 8 s, Harmony locked in 3 of 6 made-up recordings. A lock taken in 4, 10 or 30 s windows and averaged found all 6, and none of 6 unrelated ones. On 170 real recordings (27 hours) it put golden no higher than the 1.5 control (p 0.18 to 0.33).
+- Joint swells in strength are common in every row (golden 75 %, control 1.5 73 %), so they say nothing about golden.
+
+## Beta and alpha's overtone
+
+Muse 2, eyes closed, one reading a second: the beta gate is open in 13 %. A track marked as alpha's harmonic never opened it. In about 30 % of the openings the rise is no longer clear of the background once 1.5 Hz each side of twice alpha is left out (an estimate: the standard error was kept as it was).
+
+## The background slope as a sound control
+
+The 1/f exponent of the slow frame (the depth frame copies the all-sensor one). Muse 2, 61 recordings (closed and open); Muse S, 93 films (eyes open, median 6 minutes); Athena, one recording. Muscle is raw 65 to 95 Hz power, because `emg_db` is taken against the same fitted background and moves the wrong way with it.
+
+| | ears | forehead | all |
+| --- | --- | --- | --- |
+| Eyes closed minus open, median | +0.10 | +0.28 | +0.19 |
+| Steeper with eyes closed | 8 of 11 people | 11 of 11 | 9 of 11 |
+| Wobble in a film, 1 s readings | 0.30 | 0.24 | 0.28 |
+| Wobble, 20 s averages | 0.20 | 0.18 | 0.19 |
+| Wobble, 60 s averages | 0.14 | 0.14 | 0.13 |
+| Change per dB of muscle | -0.05 | -0.09 | -0.06 |
+| Share of the wobble that muscle and 1 to 4 Hz power account for | 27 % | 52 % | 30 % |
+
+Not usable for sound as it stands. No averaging time up to a minute brings the wobble under a half of the change from closing the eyes. At the forehead 3 dB of muscle moves the slope as far as closing the eyes does. At the ears muscle matters less, but the wobble is as large as the change. With muscle and slow power taken out afterwards, 60 s averages at the ears wobble by 0.10; that fit used the whole recording, so live it would do worse. Some of the wobble may be real: the films change.
+
 ## Theta and gamma in meditators
 
 The engine's theta over the background is higher when the 66 experienced people of ds003969 meditate than when they think (median difference 0.29 dB, up in 46 of 66, p = 0.0007). Controls lean the same way (0.20 dB, 18 of 31, p = 0.09), and the two groups do not differ reliably. Gamma does not differ between meditating and thinking or between groups. A few people hold a gamma peak for 5 to 38 % of the time, controls among them.

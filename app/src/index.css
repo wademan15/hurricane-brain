@@ -411,3 +411,8 @@ textarea { resize: vertical; }
 .chip-grid.three .seg { grid-template-columns: repeat(3, 1fr); }
 @media (min-width: 640px) { .chip-grid.six .seg { grid-template-columns: repeat(3, 1fr); } .chip-grid.four .seg { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 900px) { .coupling-dock { position: static; background: none; } }
+
+/* quiet glow (Flow live screen): measured brightness and breath scale only, no CSS motion */
+.quiet-glow { position: fixed; inset: 0; z-index: 40; border: 0; padding: 0; background: var(--live-bg); cursor: default; overflow: hidden; }
+.quiet-glow i { position: absolute; inset: 0; display: block; pointer-events: none; background: radial-gradient(circle at center, color-mix(in srgb, var(--sig-alpha) 55%, transparent) 0%, color-mix(in srgb, var(--sig-theta) 28%, transparent) 38%, transparent 70%); }
+.quiet-glow:focus-visible { outline: 2px solid color-mix(in srgb, var(--live-text) 35%, transparent); outline-offset: -4px; }

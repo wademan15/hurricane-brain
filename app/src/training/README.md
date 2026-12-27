@@ -68,6 +68,12 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
 - Reward is 0 when the target is null, the frame is stale, gating withholds the moment (fast-frame
   artifact, required channels unusable or below the clean fraction, muscle above baseline + allowance),
   or in feedback-off blocks (baseline, rest, strategy sampler, transfer, probe).
+- Optional and bonus targets: under `combine: 'mean'`, a target with `whenMissing: 'skip'` is
+  left out of the mean and `combinedIn` (without gating or firing `check_fit`) when its value or
+  threshold is null. A `bonus: true` target (absolute threshold, adaptation disabled) is excluded
+  from the base combination and `combinedIn`, never sets gating, and adds `weight * reward` on top
+  (capped at 1) only when the base combination is not withheld, the normal gate passes, and EMG
+  stays within `bonusMaxEmgRiseDb` of the person's baseline.
 - Thresholds start from the session baseline (or the profile's) and adapt only between feedback
   blocks, toward the level's success centre (60-80% band), with steps capped in baseline SDs.
 - Events: `block_start`, `block_end`, `instruction`, `pacer` (bpm or null), `play_anchor`
@@ -77,6 +83,11 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
   results, ratings, notes, skip, stop.
 - Determinism: block boundaries are scheduled times; the same plan, options and frames give a
   byte-identical record (tested).
+- Soft gate release (`gating.easeOut`): when true and reward is withheld during a feedback block
+  while `level > 0.01`, `output().reward.easing` is true so the sound fades with `rewardTauS`
+  instead of cutting off at once; `level` still decays toward 0 and nothing is held.
+- Post-session zone rating (`asksZone`): programs that set `asksZone: true` ask one 1 to 5 "how
+  in the zone it felt" question after the session instead of per-block ratings and the journal.
 
 ## Programs
 
@@ -87,8 +98,9 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
 | `stillness_soft_landing` | Soft Landing | `quality[*].emg_db` down | A |
 | `alpha_eyes_closed` | Calm Alpha | `fast.track[alpha].height_db` or `spectra[temporal].bands.alpha.above_bg_db` | B |
 | `alpha_eyes_open` | Open-Eyed Calm | same, eyes-open baseline | B |
-| `theta_drift` | Theta Drift | `spectra[temporal].bands.theta.above_bg_db` | B-C |
-| `alpha_theta_twilight` | Twilight | theta + `diff(theta, alpha)` | B-C |
+| `flow` | Flow | theta + alpha, `spectra[temporal].bands.*.above_bg_db` | C |
+| `theta_drift` | Deep Theta | `spectra[temporal].bands.theta.above_bg_db` | B-C |
+| `alpha_theta_twilight` | Drift | theta + `diff(theta, alpha)` | B-C |
 | `sleep_onset_descent` | Descent | `diff(theta, alpha)`; delta displayed only, low confidence | B-C |
 | `golden_ratio_alignment` | Golden Ratio Alignment | `cascades.phi.excess_a` (or `_b`), slow reward | C |
 | `golden_cascade_growing` | Growing the Cascade | `cascades.phi.steps` + excess | C |
@@ -99,6 +111,7 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
 | `hrv_resonance_breathing` | Calm Heart | `heart.resonance_strength` (or RMSSD, LF) | A |
 | `high_hrv_state` | High Variability | `heart.rmssd_ms` | A-B |
 | `brain_heart_calm` | Brain and Heart | alpha + `heart.resonance_strength`, coupling displayed with chance | B-C |
+| `compassion` | Compassion | alpha + theta (+ optional `heart.coherence.score`; gamma peak bonus while face is soft) | C |
 | `emotional_state_practice` | Emotional State Practice | none (marked state/contrast blocks) | B |
 | `signature_practice` | Signature Practice | personal signature score | B |
 | `anchor_pairing` | Anchor Pairing | signature; anchor plays only while detected | C |

@@ -45,6 +45,7 @@ const FAMILY_MOOD: Record<ProgramFamily, VoiceMood> = {
   delta: 'sleep',
   beta: 'focus',
   gamma: 'calm',
+  flow: 'focus',
   heart: 'heart',
   brain_heart: 'heart',
   emotion: 'heart',
