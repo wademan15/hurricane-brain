@@ -38,6 +38,12 @@ describe('the opening line of a session with its own goal', () => {
     expect(p({ out: out(2, 100), goal: 0 })).toMatchObject({ settled: true, line: 'Not on target yet' });
     expect(p({ out: out(3, 5), wasSettled: true }).line).toBe('Sound rests until the end');
   });
+  it('says when gamma adds to a program, and only while it does', () => {
+    const p = (reward: number, feedback = true) => at({ type: 'program', blocks, goal: 0.5, out: { ...out(2, 100), feedback, targets: [{ id: 'gamma', bonus: true, reward }] } as unknown as RunnerOutput }).line;
+    expect(p(0.4)).toBe('Gamma is joining in');
+    expect(p(0)).toBe('On target');
+    expect(p(0.4, false)).toBe('On target');
+  });
   it('leaves free play, training and breath to their own readouts', () => {
     for (const type of ['free', 'breath'] as const) expect(at({ type }).line).toBeNull();
   });

@@ -20,6 +20,8 @@ export const TRAINING_PARAMS = {
   minCleanFraction: 0.6,
   /** Default EMG rise over the person's baseline above which reward is withheld, dB. */
   maxEmgRiseDb: 6,
+  /** Stricter face rule for a bonus target: max EMG rise over the person's own baseline, dB. */
+  bonusMaxEmgRiseDb: 2,
   /** Seconds of continuous gating before the UI is asked to suggest refitting the headband. */
   checkFitAfterS: 20,
   /** Fewest spectrum bins a custom band range (fields.ts range()) needs to give a value. */
