@@ -55,7 +55,7 @@ export function SleepSettingsForm() {
   return (
     <div className="stack">
       <Field label="Soundscape for the night">
-        <select value={s.soundscape} onChange={(e) => set({ soundscape: e.target.value })}>
+        <select value={s.soundscape === 'drone' ? 'ocean' : s.soundscape} onChange={(e) => set({ soundscape: e.target.value })}>
           {SLEEP_SOUNDSCAPES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </Field>

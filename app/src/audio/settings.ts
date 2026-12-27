@@ -162,17 +162,19 @@ export interface SleepSoundSettings {
 export interface SessionMix {
   /** Recorded state and goal sounds (the library player). */
   recordings: number;
-  soundscape: number;
   /** The measured feedback layers (drops, heart, harmony). */
   feedback: number;
+  /** Above 0: the soundscape and the wake-up rise are real recordings at this level (audio/library/beds.ts), and their computer-made versions stay silent. */
+  bed: number;
 }
 
 /**
  * Provisional (rule 9; mirrored in spec section 14). A night sits at the level of Night sounds, near
- * -25 dBFS RMS, not at the level of a training session: the recordings and the drops come down, and
- * the soundscape chosen for the night comes up so it is what is heard, steady whether lying still or not.
+ * -25 dBFS RMS, not at the level of a training session: the state recordings come down, the
+ * computer-made drops are off, and the soundscape chosen for the night is a real recording at the level
+ * Night sounds starts with, steady whether lying still or not.
  */
-export const SLEEP_MIX = { recordings: 0.28, soundscape: 2, feedback: 0.4, calmLevel: 1 } as const;
+export const SLEEP_MIX = { recordings: 0.28, feedback: 0, bed: 0.6, calmLevel: 1 } as const;
 
 export interface FeedbackSettings {
   soundscape: SoundscapeId;
@@ -224,7 +226,7 @@ export const DEFAULT_FEEDBACK_SETTINGS: FeedbackSettings = {
   recoverySound: 'settle',
   outputMode: 'full',
   volumes: { soundscape: 1, feedback: 1, rewards: 1, rhythm: 1, heartbeat: 1, breathGuide: 1 },
-  mix: { recordings: 1, soundscape: 1, feedback: 1 },
+  mix: { recordings: 1, feedback: 1, bed: 0 },
   sessionFadeInS: 8,
   sessionFadeOutS: 10,
   activityTauS: 4,
@@ -622,7 +624,7 @@ export function mergeFeedbackSettings(base: Partial<FeedbackSettings> | null | u
       soundscape: vol(v.soundscape, 1), feedback: vol(v.feedback, 1), rewards: vol(v.rewards, 1),
       rhythm: vol(v.rhythm, 1), heartbeat: vol(v.heartbeat, 1), breathGuide: vol(v.breathGuide, 1),
     },
-    mix: { recordings: clamp(mix.recordings, 0, 4, 1), soundscape: clamp(mix.soundscape, 0, 4, 1), feedback: clamp(mix.feedback, 0, 4, 1) },
+    mix: { recordings: clamp(mix.recordings, 0, 4, 1), feedback: clamp(mix.feedback, 0, 4, 1), bed: clamp(mix.bed, 0, 1, 0) },
     sessionFadeInS: clamp(m.sessionFadeInS, 1, 120, d.sessionFadeInS),
     sessionFadeOutS: clamp(m.sessionFadeOutS, 1, 120, d.sessionFadeOutS),
     activityTauS: clamp(m.activityTauS, 1, 30, d.activityTauS),
