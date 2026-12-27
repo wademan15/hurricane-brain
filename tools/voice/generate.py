@@ -34,13 +34,14 @@ SR = 24000
 # Every number in one place.
 DESIGN_TAKES = 10
 PITCH_WEIGHT = 0.05  # likeness that one semitone away from the voice's other moods costs
-TAKES = 3
+TAKES = 5
 ROUNDS = 5
 PACE_WEIGHT = 0.3  # likeness that a take e times too fast or too slow costs
-REF_SLOWEST = 0.75  # a reference is slowed at most to this speed before the voice reads from it
-LINE_SLOWEST = 0.88  # a finished sentence is slowed at most to this speed
+REF_SLOWEST = 0.65  # a reference is slowed at most to this speed before the voice reads from it
+LINE_SLOWEST = 0.85  # a finished sentence is slowed at most to this speed
 MIN_WORDS = 3  # a shorter sentence is read together with the next one
-BATCH = 16
+BATCH = 40
+GPU_SHARE = 0.8  # of the card; without a limit Windows lets freed memory pile up and spill, ten times slower
 LUFS = -20.0  # voice sits a little over the app's sounds, which play at about -24 dBFS RMS
 PEAK = 0.7  # about -3 dBFS
 MIN_LINE_LUFS_S = 0.5
@@ -157,9 +158,20 @@ def load_tts(kind):
     from qwen_tts import Qwen3TTSModel
 
     cuda = torch.cuda.is_available()
+    if cuda:
+        torch.cuda.set_per_process_memory_fraction(GPU_SHARE)
     folder = os.environ.get("VOICE_MODELS")
-    return Qwen3TTSModel.from_pretrained(
+    tts = Qwen3TTSModel.from_pretrained(
         str(Path(folder) / kind) if folder else f"Qwen/Qwen3-TTS-12Hz-1.7B-{kind}", device_map="cuda:0" if cuda else "cpu", dtype=torch.bfloat16 if cuda else torch.float32, attn_implementation="sdpa")
+    # Turning codes into sound takes the most memory, so it is done one take at a time.
+    decode = tts.model.speech_tokenizer.decode
+
+    def one_by_one(codes):
+        done = [decode([c]) for c in codes]
+        return [w for wavs, _ in done for w in wavs], done[0][1]
+
+    tts.model.speech_tokenizer.decode = one_by_one
+    return tts
 
 
 class Ears:
@@ -327,6 +339,7 @@ def record(jobs):
             says = [j["say"] for j in wide]
             torch.manual_seed(100000 * rnd + i)
             wavs, _ = tts.generate_voice_clone(text=says, language="English", voice_clone_prompt=[prompts[j["voice"], j["mood"]] for j in wide], max_new_tokens=limit_tokens(says))
+            drop()
             errs, heard = ears.errors(wavs, says)
             for k, j in enumerate(batch):
                 right = [t for t in range(k * TAKES, (k + 1) * TAKES) if errs[t] == 0 and len(wavs[t]) > SR // 3]
