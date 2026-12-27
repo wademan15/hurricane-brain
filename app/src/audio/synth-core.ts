@@ -35,7 +35,7 @@
 import { type AnchorSynthParams, sanitizeAnchor } from './anchors.ts';
 import { type BreathTiming, type PacerState, breathTiming, cycleSeconds, lungAtSeconds, pacerAt, sameTiming } from './breath-pacer.ts';
 import { FeedbackCore, type FeedbackStatus } from './feedback-core.ts';
-import type { Recorded } from './recorded.ts';
+import { LoopReader, RECORDED_PARAMS, type Recorded, type Take } from './recorded.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { isLibraryId } from './library/catalog.ts';
 import { type AudioSettings, type AudioSettingsPatch, DEFAULT_AUDIO_SETTINGS, STATE_KEYS, type SoundscapeId, type StateKey, type StateSoundId, mergeSettings } from './settings.ts';
@@ -509,6 +509,9 @@ export class SynthCore {
 
   // breath
   private breathGate = new Fade(true);
+  /** A real wind for the breath guide's air, once it has been read (recorded.ts). */
+  private brTake: Take | null = null;
+  private brLoop = new LoopReader();
   private breathPhase = 0;
   private breathTiming: BreathTiming = { inS: 5, holdInS: 0, outS: 5, holdOutS: 0 };
   private breathCycleN = 480000;
@@ -720,6 +723,7 @@ export class SynthCore {
   /** Real recordings for the heart note, drops, rewards and settle; each replaces its computed voice. */
   setRecorded(takes: Recorded): void {
     this.fb.setRecorded(takes);
+    this.brTake = takes.air?.[0] ?? this.brTake;
   }
 
   setFeedback(c: FeedbackControl): void {
@@ -1567,8 +1571,9 @@ export class SynthCore {
             this.brAir.set(hz, P.breathAirQ, sr);
             this.brAir2.set(hz * P.breathAir2Ratio, P.breathAir2Q, sr);
           }
-          this.brAir.run(air);
-          this.brAir2.run(air);
+          const wind = this.brTake ? RECORDED_PARAMS.airLevel * this.brLoop.run(this.brTake, this.brTake.sr / sr) : air;
+          this.brAir.run(wind);
+          this.brAir2.run(wind);
           // Heard warm: the hiss above the warm band is taken out, like every other sound of air in the app.
           this.brLp.run(this.brAir.bp + VOICE_PARAMS.breathAir2Level * a * this.brAir2.bp);
           y += LAYER_LEVELS.breath * this.brLp.lp;

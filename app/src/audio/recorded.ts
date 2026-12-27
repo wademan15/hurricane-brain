@@ -1,14 +1,15 @@
 /**
- * Real recordings for the short sounds the worklet times itself: the heartbeat note, the body drops, the
- * reward phrases and the recovery settle. The core decides when, how loud and at what pitch, exactly as it
+ * Real recordings for the sounds the app times itself: the heartbeat note, the body drops, the reward phrases,
+ * the recovery settle, the breath guide's air and the breath chord (in the worklet), and the session cues and the
+ * coupling chord (on the side bus). The core decides when, how loud and at what pitch, exactly as it
  * did for its computed voices; only the voice is a recording. The main thread cuts and levels the recordings
  * once (`cutTake`), so the same file always gives the same take. Until they arrive, or if a file cannot be
  * read, the core keeps its computed voice: a measured beat is never left without its sound.
  */
 
-import type { FeedbackSettings } from './settings.ts';
+import type { AudioSettings } from './settings.ts';
 
-export type RecordedVoice = 'heartNote' | 'heartPulse' | 'drop' | 'harp' | 'strings' | 'bowl';
+export type RecordedVoice = 'heartNote' | 'heartPulse' | 'drop' | 'harp' | 'strings' | 'bowl' | 'air' | 'stringsHeld' | 'clarinet' | 'recorder';
 
 /** One recorded note, mono, levelled so its loudest stretch is as loud as a sine of amplitude 1. */
 export interface Take {
@@ -26,6 +27,8 @@ interface Cut {
   /** Where the note starts in the file, and how much of it is used, seconds. */
   fromS: number;
   lengthS: number;
+  /** Held sounds: the end is folded into the start over this long, so the cut loops without a seam, seconds. */
+  loopS?: number;
 }
 
 const DROP_AT = [2.1, 4.64, 10.585, 15.69, 18.22, 26.735, 31.805, 38.595] as const;
@@ -33,9 +36,9 @@ const DROP_AT = [2.1, 4.64, 10.585, 15.69, 18.22, 26.735, 31.805, 38.595] as con
 /** Provisional (rule 9; mirrored in spec section 14): the cuts, their measured pitch, and how each is shaped. */
 export const RECORDED_PARAMS = {
   /** Loudness is measured over the loudest stretch of this length, seconds. */
-  levelWindowS: { heartNote: 0.1, heartPulse: 0.1, drop: 0.05, harp: 0.2, strings: 1, bowl: 1 } satisfies Record<RecordedVoice, number>,
+  levelWindowS: { heartNote: 0.1, heartPulse: 0.1, drop: 0.05, harp: 0.2, strings: 1, bowl: 1, air: 4, stringsHeld: 2, clarinet: 1, recorder: 1 } satisfies Record<RecordedVoice, number>,
   /** Each cut keeps this band, Hz (two gentle poles a side, 0 = open): no wooden knock on a heartbeat, no rumble under the bowl. */
-  bandHz: { heartNote: [0, 900], heartPulse: [0, 350], drop: [300, 2500], harp: [0, 2000], strings: [0, 2000], bowl: [180, 2000] } satisfies Record<RecordedVoice, readonly [number, number]>,
+  bandHz: { heartNote: [0, 900], heartPulse: [0, 350], drop: [300, 2500], harp: [0, 2000], strings: [0, 2000], bowl: [180, 2000], air: [70, 0], stringsHeld: [0, 1200], clarinet: [0, 2000], recorder: [0, 2500] } satisfies Record<RecordedVoice, readonly [number, number]>,
   /** Attack and release of each cut's own edges, seconds: a cut never clicks. */
   edgeS: 0.01,
   /** Heartbeat: a marimba note, about 10 dB under the session's music (it is what a Heart session is for), that keeps its own ring for at most this long, and this share of the beat. */
@@ -43,6 +46,10 @@ export const RECORDED_PARAMS = {
   /** Drops: real water. Notes are lifted by octaves until the recording is slowed no further than this. */
   drop: { attackS: 0.03, lengthS: 0.55, minRate: 0.4 },
   harp: { attackS: 0.06, ringS: 3, releaseS: 1.5 },
+  /** Breath guide: the wind stands in for the computed air, before the same breath filters, at this level. */
+  airLevel: 0.22,
+  /** Held sounds are evened out over this long, seconds: the player's own swells must not read as a change in the breath. */
+  evenS: 0.4,
   /** Settle: the upper note hands over to the lower this long after it starts, seconds. */
   settle: { handS: 1.4, riseS: 1, holdS: 0.4, releaseS: 2.4 },
 } as const;
@@ -54,6 +61,11 @@ export const RECORDED_CUTS: Record<RecordedVoice, readonly Cut[]> = {
   drop: DROP_AT.map((fromS) => ({ file: 'nature/droplets.ogg', hz: 1116, fromS, lengthS: 0.6 })),
   harp: [[9, 233], [11, 293.8], [13, 369.2], [15, 466], [17, 585.9]].map(([i, hz]) => ({ file: `${M}harp-folk/${i}.ogg`, hz, fromS: 0, lengthS: 5.4 })),
   strings: [[5, 219.8], [7, 293], [9, 440.3]].map(([i, hz]) => ({ file: `${M}strings/${i}.ogg`, hz, fromS: 0.3, lengthS: 9.6 })),
+  // The steadiest air in the library (it varies by under 1 dB), so only the breath curve moves it.
+  air: [{ file: 'nature/wind-in-trees.ogg', hz: 1, fromS: 2, lengthS: 21, loopS: 1 }],
+  stringsHeld: [[3, 147.1], [5, 219.8], [7, 293], [9, 440.3]].map(([i, hz]) => ({ file: `${M}strings/${i}.ogg`, hz, fromS: 0.8, lengthS: 9.1, loopS: 2 })),
+  clarinet: [[2, 233.5], [3, 294.7], [4, 349.2]].map(([i, hz]) => ({ file: `${M}clarinet/${i}.ogg`, hz, fromS: 0.4, lengthS: 9.5 })),
+  recorder: [[0, 261.6], [2, 329.6], [4, 415.3]].map(([i, hz]) => ({ file: `${M}recorder/${i}.ogg`, hz, fromS: 0.3, lengthS: 9.5 })),
   bowl: [{ file: 'chime/singing-bowl.ogg', hz: 225.4, fromS: 0, lengthS: 15.5 }],
 };
 
@@ -61,7 +73,7 @@ export const RECORDED_CUTS: Record<RecordedVoice, readonly Cut[]> = {
 export function cutTake(channels: readonly Float32Array[], sr: number, cut: Cut, windowS: number, band: readonly [number, number] = [0, 0]): Take {
   const from = Math.round(cut.fromS * sr);
   const n = Math.max(0, Math.min(Math.round(cut.lengthS * sr), (channels[0]?.length ?? 0) - from));
-  const data = new Float32Array(n);
+  let data = new Float32Array(n);
   for (const c of channels) for (let i = 0; i < n; i++) data[i] += c[from + i] / channels.length;
   for (let pole = 0; pole < 2; pole++) {
     for (const [hz, high] of [[band[0], true], [band[1], false]] as const) {
@@ -82,19 +94,41 @@ export function cutTake(channels: readonly Float32Array[], sr: number, cut: Cut,
     if (i >= w - 1 && sum > best) best = sum;
   }
   const g = best > 0 ? Math.SQRT1_2 / Math.sqrt(best / w) : 0;
+  if (cut.loopS) {
+    // Even out the slow swells: every stretch is brought to the same loudness.
+    const h = Math.max(1, Math.round((RECORDED_PARAMS.evenS * sr) / 2));
+    const sq = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) sq[i + 1] = sq[i] + data[i] * data[i];
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - h);
+      const b = Math.min(n, i + h);
+      const loud = Math.sqrt((sq[b] - sq[a]) / (b - a));
+      data[i] *= loud > 0 ? Math.SQRT1_2 / loud : 0;
+    }
+    const x = Math.min(Math.floor(n / 2), Math.round(cut.loopS * sr));
+    for (let i = 0; i < x; i++) {
+      const u = (Math.PI / 2) * (i / x);
+      data[i] = data[i] * Math.sin(u) + data[n - x + i] * Math.cos(u);
+    }
+    data = data.slice(0, n - x);
+    return { data, sr, hz: cut.hz };
+  }
   const e = Math.max(1, Math.round(RECORDED_PARAMS.edgeS * sr));
   for (let i = 0; i < n; i++) data[i] *= g * Math.min(1, i / e, (n - 1 - i) / e);
   return { data, sr, hz: cut.hz };
 }
 
 /** The recordings a session's own choices can call on. */
-export function voicesFor(f: FeedbackSettings): RecordedVoice[] {
+export function voicesFor(s: AudioSettings): RecordedVoice[] {
+  const f = s.feedback;
   const out: RecordedVoice[] = [];
   // A session with its feedback layers off (sleep) needs none of theirs.
   const on = f.mix.feedback > 0;
   const any = f.mode === 'combined' || f.mode === 'program';
   if (on && (any || f.mode === 'heart')) out.push(f.heartSound === 'pulse' ? 'heartPulse' : 'heartNote');
   if (on && (any || f.mode === 'body')) out.push('drop');
+  if (on && (any || f.mode === 'breath')) out.push('stringsHeld');
+  if (s.breathGuide.voice !== 'tone' && (s.breathGuide.enabled || any || f.mode === 'breath')) out.push('air');
   if (f.rewardSound === 'harp') out.push('harp');
   if (f.rewardSound === 'bowl') out.push('bowl');
   if (f.rewardSound === 'swell' || f.recoverySound === 'settle') out.push('strings');
@@ -119,6 +153,31 @@ export async function loadRecorded(voices: readonly RecordedVoice[], load: (file
     }),
   );
   return out;
+}
+
+/** Load recordings for a sound outside the worklet, decoded by its own context. */
+export function fetchRecorded(ctx: BaseAudioContext, voices: readonly RecordedVoice[]): Promise<Recorded> {
+  const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+  return loadRecorded(voices, async (f) => {
+    try {
+      return await ctx.decodeAudioData(await (await fetch(`${base}sounds/${f}`)).arrayBuffer());
+    } catch {
+      return null;
+    }
+  });
+}
+
+/** Reads a looped take one sample at a time, at any pitch. */
+export class LoopReader {
+  private pos = 0;
+  run(take: Take, step: number): number {
+    const d = take.data;
+    const i = Math.floor(this.pos);
+    const f = this.pos - i;
+    const y = d[i] * (1 - f) + d[i + 1 < d.length ? i + 1 : 0] * f;
+    this.pos = (this.pos + step) % d.length;
+    return y;
+  }
 }
 
 /** The take nearest a pitch, so a recording is bent as little as possible. */
