@@ -19,7 +19,7 @@ export interface StormNow {
   /** Stage name as shown ('Still air' ... 'Hurricane, category 5'). */
   stage: string;
   /**
-   * How open and calm the eye is, 0..1, read from the model's own fields: 0 with no eye, 1 for a clear,
+   * How open and calm the eye is, 0..1, read from the model's own wind and rain (eye.ts): 0 with no eye, 1 for a clear,
    * still centre inside a strong ring. The sound calms by it. Absent or null: not worked out.
    */
   eye?: number | null;
@@ -59,6 +59,8 @@ export interface StormPicture {
   /** The graphics chip as the browser names it, or '' when it does not say. */
   chip: string;
   kept: number | null;
+  /** Pictures drawn per second in the last check window; null while nothing moves (no frames arriving). */
+  fps: number | null;
   /** True once the picture was drawn coarser to keep up. */
   coarse: boolean;
 }

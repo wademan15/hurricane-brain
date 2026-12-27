@@ -325,10 +325,19 @@ export const VIZ_STORM = {
   GOVERN_EVEN_WINDOWS: 5,
   /** Seconds between readings of the storm's own numbers (wind, pressure) for the readout. */
   READOUT_EVERY_S: 0.5,
+  /** The eye (0..1 for the sound): how far out the ring is looked for, m; the ring's mean wind where an eye starts to count and counts fully, m/s. */
+  EYE_REACH_M: 180000,
+  EYE_WIND_MIN: 14,
+  EYE_WIND_FULL: 30,
+  /** Wind inside the eye as a share of the ring's: calm at or under the first, not an eye at the second. The same for rain against the wall's. */
+  EYE_CALM: 0.35,
+  EYE_ROUGH: 0.8,
+  EYE_DRY: 0.25,
+  EYE_WET: 0.8,
   /** Smoothing of inputs that act on the wind (shear, travel, drag, seed, patchy air), session seconds. */
   TAU_FAST_S: 1.5,
   /** Smoothing of inputs that act on heat and moisture (sea, moist air, storm top, warm-water depth), session seconds. */
-  TAU_SLOW_S: 10,
+  TAU_SLOW_S: 3,
   /** A band counts as fully present at this many dB above the fitted background. */
   BAND_FULL_DB: 6,
   /** A confirmed rhythm this many dB above the background is a full-strength seed. */
@@ -336,7 +345,7 @@ export const VIZ_STORM = {
   /** A cascade counts only with at least this many confirmed members. */
   CASCADE_MIN_MEMBERS: 3,
   /** Sea heat with nothing aligned (K): equal to the resting air, so there is no fuel. */
-  SEA_REST_K: 352,
+  SEA_REST_K: 358,
   /** Sea heat added by full fuel (brain-heart link, heart coherence, slow rhythms), K. The cascades add none. */
   SEA_FUEL_K: 24,
   /** Share of full fuel that full heart coherence alone gives, and that full delta or theta alone gives. The brain-heart link alone gives all of it. */
@@ -345,12 +354,12 @@ export const VIZ_STORM = {
   /** A brain-heart coupling counts toward the link only when at most this share of its time-shifted surrogates reach it. */
   LINK_P_MAX: 0.05,
   /** The sea's inertia: smoothing of the fuel, session seconds. */
-  TAU_SEA_S: 15,
+  TAU_SEA_S: 4.5,
   /** Sea-to-air exchange as a multiple of the model's own: with no octave cascade, and with a full one. */
   CE_NO_OCT: 0.5,
   CE_OCT: 1.3,
   /** Eddy viscosity as a multiple of the model's own with no golden cascade (a full one gives 1). */
-  VISC_NO_PHI: 8,
+  VISC_NO_PHI: 2,
   /** The Earth's spin under the storm (Coriolis, 1/s): with no octave cascade, and with a full one. */
   F_MIN: 3e-5,
   F_MAX: 7e-5,
@@ -361,7 +370,7 @@ export const VIZ_STORM = {
   IAF_HI_HZ: 12,
   /** Moisture of the middle air (K): dry, the range alpha adds, and what full high beta takes away. */
   THE1_DRY_K: 326,
-  THE1_ALPHA_K: 10,
+  THE1_ALPHA_K: 14,
   THE1_BETA_K: 4,
   /** Storm top (K): warm, and the drop full artifact-free gamma gives. */
   THE2_WARM_K: 344,

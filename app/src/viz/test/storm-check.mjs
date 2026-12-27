@@ -87,7 +87,7 @@ if (want('null')) {
 if (want('alpha')) {
   const page = await open();
   await page.evaluate(() => window.__storm.run('alpha'));
-  const s = await until(page, (x) => x.hours >= 80, 1200, 'alpha only');
+  const s = await until(page, (x) => x.hours >= 240, 1800, 'alpha only');
   await shot(page, 'b-alpha');
   check('(b) alpha with no cascade: a swirl turns', s.wind >= 2, `wind ${s.wind} m/s`);
   check('(b) alpha with no cascade: never a hurricane', s.wind < 33, s.stage);
