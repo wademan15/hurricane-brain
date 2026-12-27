@@ -81,7 +81,9 @@ function live(i: OpeningInput): { word: string | null; line: string | null } {
   }
   const w = WAY[i.type];
   if (!w) return { word: null, line: null };
-  if (!(i.goal > 0)) return { word: w.missing, line: w.why };
+  // A program's sound fades out slowly after the target is lost; the word follows the reading itself, not the fade.
+  const there = i.type === 'program' && i.out ? i.out.reward.raw > 0 : i.goal > 0;
+  if (!there) return { word: w.missing, line: w.why };
   const gamma = i.type === 'program' && i.out?.feedback && i.out.targets.some((t) => t.bonus && t.reward > 0);
   return { word: w.there, line: gamma ? 'Gamma is joining in' : null };
 }
