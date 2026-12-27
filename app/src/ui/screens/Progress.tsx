@@ -15,6 +15,8 @@ import {
 import { dedupeByDay, readiness } from '../../heart-training';
 import { progressSettings, type StoredSession } from '../../storage';
 import { Badge, Button, Card, Note, PageHeader, Segmented } from '../components/kit';
+import { shownAge, type BrainAgeEntry } from '../../brain-age';
+import { AgeReading, BrainAgeTrend } from './BrainAge';
 import { Bar, DotSeries, ReadinessRing, VagalTrendChart } from '../components/HeartCharts';
 import { useAsync, useProfile, useProfileInfo, useProgress, useServices, useSettings } from '../state/app';
 import { isChild } from '../session/child';
@@ -133,6 +135,17 @@ function StatesCard({ results, navigate }: { results: SessionResults[]; navigate
   );
 }
 
+function BrainAgeCard({ entries, navigate }: { entries: BrainAgeEntry[]; navigate: (to: string) => void }) {
+  const r = shownAge(entries);
+  return (
+    <Card>
+      <h2 className="h-sm" data-info="An age read from three minutes of quiet, eyes-closed brainwaves, with the range it stands for.">Brain age</h2>
+      {r ? <><AgeReading r={r} of={r.of} /><BrainAgeTrend entries={entries} /></> : <p className="dim">Three quiet minutes with your eyes closed, read as an age.</p>}
+      <Button onClick={() => navigate('brain-age')}>{r ? 'Read again' : 'Read my brain age'}</Button>
+    </Card>
+  );
+}
+
 export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const { storage, settings: settingsStore } = useServices();
   const settings = useSettings();
@@ -168,6 +181,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
       <PageHeader title="Progress" sub="Your journey, day by day." />
       <StatesCard results={results.data ?? []} navigate={navigate} />
       {!child ? <ReadinessCard navigate={navigate} /> : null}
+      <BrainAgeCard entries={p.brainAge} navigate={navigate} />
 
       <Card>
         <h2 className="h-sm">This week</h2>

@@ -3,6 +3,7 @@
  * coherence level history. Kept on the device (storage key progress:<profileId>), exported with
  * everything else, never sent anywhere.
  */
+import type { BrainAgeEntry } from '../brain-age';
 import type { MorningReading, VagalBrakeResult, InteroceptionResult } from '../heart-training';
 
 export const PROGRESS_FORMAT_VERSION = 1;
@@ -48,10 +49,12 @@ export interface ProgressData {
   tags: Record<string, string[]>;
   checkIns: CheckInEntry[];
   coherence: CoherenceEntry[];
+  /** Brain age readings, oldest first. */
+  brainAge: BrainAgeEntry[];
 }
 
 export function emptyProgress(profileId: string): ProgressData {
-  return { version: PROGRESS_FORMAT_VERSION, profileId, readings: [], brake: [], intero: [], tags: {}, checkIns: [], coherence: [] };
+  return { version: PROGRESS_FORMAT_VERSION, profileId, readings: [], brake: [], intero: [], tags: {}, checkIns: [], coherence: [], brainAge: [] };
 }
 
 /** Fill any missing lists (data from an older version). */

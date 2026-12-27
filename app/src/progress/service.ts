@@ -3,6 +3,7 @@
  * keeps a HeartLog of the live heart frames so assessments can be scored. Observable for React.
  */
 import type { SessionRecord } from '../training';
+import type { BrainAgeEntry } from '../brain-age';
 import { HeartLog, type FrameSourceLike } from '../heart-training';
 import { applySession, type SessionOutcome } from './apply';
 import { normalizeProgress, type CheckInEntry, type ProgressData } from './types';
@@ -89,6 +90,12 @@ export class ProgressService {
     // Keep the morning reading's own tags in step.
     const readings = d.readings.map((r) => (r.day === day ? { ...r, tags: clean } : r));
     await this.put({ ...d, tags: next, readings });
+  }
+
+  async addBrainAge(e: BrainAgeEntry): Promise<void> {
+    const d = await this.ensure();
+    if (!d) return;
+    await this.put({ ...d, brainAge: [...d.brainAge, e] });
   }
 
   async addCheckIn(e: CheckInEntry): Promise<void> {

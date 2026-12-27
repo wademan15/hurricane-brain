@@ -1168,6 +1168,22 @@ halves had an alpha peak in 17, a median of 0.42 Hz apart. Before the headset's 
 the 21.33 Hz one passed for an octave of alpha. With them out, eight halves had an alpha peak and
 another rhythm: golden 1 hit against 1.6 by chance, octave 3 against 1.1, none beyond chance.
 
+### Brain age (app, `app/src/brain-age/params.ts`)
+
+An age read from three minutes of eyes-closed rest, from the raw samples of the four sensors. It is
+app code and changes nothing in the engine. The model's own numbers (`model.json`) are written by
+`lab/brain_age/train.py`; the study is `docs/research/brain-age.md`.
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `durationS` | 180 s | length of a reading, that of the recordings the model learned from |
+| `minCleanWindows` | 45 | clean 4 s windows needed, of 89; otherwise "not measured" |
+| `youngest` | 20 y | youngest age it learned from; the range shown never starts below it |
+| `averageOf` | 5 | the number shown is the average of up to this many latest readings |
+
+It is always shown with its range, never compared with the person's real age (the model leans to the
+middle), and readings from the simulator are not kept.
+
 ## 15. User settings and things to verify
 
 The owner's standing rule: where a design choice is a matter of the user's preference, the user gets the setting, with a sensible default. These three were first written as open decisions and are now settings. Each is saved with the session, and none of them can switch off the rules in section 2.
