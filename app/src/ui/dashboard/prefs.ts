@@ -23,7 +23,7 @@ export interface DashboardWidgetMeta {
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetMeta[] = [
   { id: 'storm', title: 'Live storm', desc: 'Fluid vortex driven by golden ratio, octave, shear, drag, and warmth', wide: true },
-  { id: 'flow', title: 'Quiet forehead', desc: 'Back-of-head over forehead spectrum balance, alpha/theta, and cascade' },
+  { id: 'flow', title: 'Quiet forehead', desc: 'How much quieter your forehead is than in your first minute' },
   { id: 'link', title: 'Brain-heart 0.1 Hz link', desc: 'Heart Mayer wave against inverted slow brain waves with surrogate chance' },
   { id: 'blood', title: 'Prefrontal blood flow', desc: 'Oxygen behind the forehead, left and right' },
   { id: 'hemispheres', title: 'Left and right', desc: 'The alpha at each ear, which side is stronger, and how alike the two are' },

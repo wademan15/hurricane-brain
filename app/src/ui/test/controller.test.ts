@@ -161,7 +161,10 @@ describe('SessionController live path', () => {
     expect(last.meta.sessions[0].sessionId).toBe(saved.sessions[0].id);
     const parsed = readRecording(last.bytes);
     const kinds = parsed.records.filter((r) => r.kind === 'note').map((r) => (r.json as { type: string }).type);
-    expect(kinds.filter((k) => k !== 'headset')).toEqual(['session_start', 'marker', 'session_end']);
+    expect(kinds.filter((k) => k !== 'headset')).toEqual(['session_start', 'engine', 'marker', 'session_end']);
+    // The first minute a quiet forehead is measured against is in the recording, so a replay takes the same one.
+    const engineNotes = parsed.records.filter((r) => r.kind === 'note' && (r.json as { type: string }).type === 'engine');
+    expect(JSON.stringify(engineNotes[0])).toContain('"op":"rest"');
     // The headset log notes the status change that the connect made.
     expect(parsed.records.some((r) => r.kind === 'note' && (r.json as { type: string; event?: string; state?: string }).event === 'status')).toBe(true);
     expect(c.getState().finished?.stored).toBe(true);

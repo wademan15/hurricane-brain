@@ -28,6 +28,8 @@ export interface EngineClient {
   setPacerPattern?(pattern: [number, number, number, number] | null): void;
   /** The session's calibration window (session seconds) for body and heart rate zones. */
   markCalibration?(t0: number, t1: number): void;
+  /** A session begins at `t0`: the quiet forehead reading takes the wearer's reference minute from there. */
+  beginRest?(t0: number): void;
   /**
    * Optics focus effort marking: true while the person is making the effort (the focus score then
    * counts only those stretches), false while resting, null to clear (score over every bin).

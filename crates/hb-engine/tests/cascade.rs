@@ -570,3 +570,60 @@ fn fim_contact_noise_percent() {
     let ch2 = late(&cascade(&fh), 5.0);
     assert!(frac(&ch2, |x| x.emg.len() == 4 && !x.emg[2].noise_ok && x.emg[0].noise_ok) > 0.9);
 }
+
+/// The back sensors read stronger than the forehead on nearly everyone, so the quiet forehead
+/// reading is held against the wearer's own first minute: nothing in that minute, about nothing
+/// when nothing changes, and the size of the change when the forehead really quietens.
+#[test]
+fn quiet_forehead_is_measured_against_the_first_minute() {
+    let n = (150.0 * RATE) as usize;
+    let base = |seed: u64| {
+        let mut ch = four(n, 1.0, &[r(10.0, 12.0)], 12.0, seed);
+        for c in [1, 2] {
+            ch[c].iter_mut().for_each(|v| *v *= 0.5);
+        }
+        ch
+    };
+    let quiet = |ch: &[Vec<f64>], from: f64| -> Vec<f64> {
+        let (f, _) = run(ch, 1, &[]);
+        cascade(&f).iter().filter(|c| c.t >= from).filter_map(|c| c.in_the_flow.quiet_db.v).collect()
+    };
+    let same = quiet(&base(5), 0.0);
+    assert!(!same.is_empty());
+    println!("nothing changes: over 0.5 dB in {:.3} of readings", frac(&same, |v| *v > 0.5));
+    assert!(frac(&same, |v| *v > 0.5) < 0.1);
+
+    let mut ch = base(5);
+    let from = (75.0 * RATE) as usize;
+    for c in [1, 2] {
+        ch[c][from..].iter_mut().for_each(|v| *v *= 0.5); // 6 dB
+    }
+    let (f, _) = run(&ch, 1, &[]);
+    let c = cascade(&f);
+    assert!(c.iter().filter(|c| c.t < 60.0).all(|c| c.in_the_flow.quiet_db.v.is_none()), "a value inside the reference minute");
+    let after = quiet(&ch, 95.0);
+    let mean = after.iter().sum::<f64>() / after.len() as f64;
+    println!("forehead 6 dB quieter: read {mean:.1} dB past the first minute");
+    assert!(mean > 3.0 && mean < 6.5 && frac(&after, |v| *v > 0.5) > 0.95);
+    // Everything 6 dB weaker, back included, is a contact or gain change and not a quiet forehead.
+    let mut all = base(5);
+    for c in 0..4 {
+        all[c][from..].iter_mut().for_each(|v| *v *= 0.5);
+    }
+    let gain = quiet(&all, 95.0);
+    assert!(frac(&gain, |v| *v > 0.5) < 0.1);
+}
+
+/// A session that begins later takes its reference from there.
+#[test]
+fn a_new_session_takes_a_new_first_minute() {
+    let ch = four((100.0 * RATE) as usize, 1.0, &[r(10.0, 12.0)], 12.0, 6);
+    let mut e = hb_engine::Engine::new(config(1, &[])).unwrap();
+    let data = interleave(&ch);
+    let cut = (80.0 * RATE) as usize * 4;
+    let a = run_engine(&mut e, &data[..cut], 4, 64);
+    assert!(cascade(&a).iter().any(|c| c.in_the_flow.quiet_db.v.is_some()));
+    e.begin_rest(80.0);
+    let b = run_engine(&mut e, &data[cut..], 4, 64);
+    assert!(cascade(&b).iter().filter(|c| c.t >= 80.0).all(|c| c.in_the_flow.quiet_db.v.is_none()));
+}

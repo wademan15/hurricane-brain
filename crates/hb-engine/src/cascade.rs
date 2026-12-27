@@ -77,6 +77,54 @@ impl Ema {
     }
 }
 
+/// The wearer's own first minute, for the quiet forehead reading (spec 9.2): the last few seconds
+/// of forehead size and back over front ratio, and the reference they are held against.
+#[derive(Clone, Debug, Default)]
+struct Rest {
+    /// Where the minute begins; None until the first reading after `begin`.
+    from: Option<f64>,
+    /// Readings before this do not count.
+    not_before: f64,
+    recent: VecDeque<(f64, f64, f64)>,
+    /// Lowest smoothed forehead size and highest smoothed ratio of the reference, dB.
+    lowest_front: Option<f64>,
+    highest_ratio: Option<f64>,
+}
+
+impl Rest {
+    fn begin(&mut self, t0: f64) {
+        *self = Rest { not_before: t0, ..Rest::default() };
+    }
+
+    /// One clean reading. The margin past the whole reference, or None while it is being taken.
+    fn push(&mut self, t: f64, front: f64, ratio: f64, minute_s: f64, smooth_s: f64) -> Option<f64> {
+        if t < self.not_before {
+            return None;
+        }
+        let from = *self.from.get_or_insert(t);
+        self.recent.push_back((t, front, ratio));
+        while self.recent.front().is_some_and(|r| r.0 < t - smooth_s) {
+            self.recent.pop_front();
+        }
+        let n = self.recent.len() as f64;
+        let f = self.recent.iter().map(|r| r.1).sum::<f64>() / n;
+        let q = self.recent.iter().map(|r| r.2).sum::<f64>() / n;
+        if t < from + smooth_s {
+            return None;
+        }
+        if t < from + minute_s || self.lowest_front.is_none() {
+            self.lowest_front = Some(self.lowest_front.map_or(f, |v| v.min(f)));
+            self.highest_ratio = Some(self.highest_ratio.map_or(q, |v| v.max(q)));
+            return None;
+        }
+        // The window must have left the reference behind.
+        if t < from + minute_s + smooth_s {
+            return None;
+        }
+        Some((self.lowest_front? - f).min(q - self.highest_ratio?).max(0.0))
+    }
+}
+
 /// Two cascaded complex one-pole resonators: unit gain at the centre, a bell close to a Morlet
 /// wavelet's in width.
 #[derive(Clone, Debug)]
@@ -420,6 +468,7 @@ pub struct Cascade {
     /// left/right and IN THE FLOW readouts (a single 2 s periodogram is too ragged per channel).
     side: Vec<Vec<f64>>,
     seen: u64,
+    rest: Rest,
 }
 
 impl Cascade {
@@ -480,6 +529,7 @@ impl Cascade {
             frames: 0,
             knee_prev: None,
             side: vec![],
+            rest: Rest::default(),
             seen: 0,
         };
         for n in names {
@@ -533,6 +583,11 @@ impl Cascade {
         let ne = self.nemg / 2;
         let dfe = rate / ne as f64;
         self.resp_emg = (0..=ne / 2).map(|k| resp_at(k as f64 * dfe)).collect();
+    }
+
+    /// A session begins at `t0`: the wearer's reference minute is taken again from there.
+    pub fn begin_rest(&mut self, t0: f64) {
+        self.rest.begin(t0);
     }
 
     pub fn set_profile_iaf(&mut self, hz: Option<f64>) {
@@ -1264,6 +1319,7 @@ impl Cascade {
             let v: Vec<f64> = set.iter().filter(|c| use_ch.contains(c)).map(|c| band(&per_ch[*c], p.cascade_fit_lo_hz, p.cascade_fit_hi_hz)).collect();
             if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) }
         };
+        let front_db = size(&self.frontal).filter(|f| *f > 0.0).map(|f| 10.0 * m::log10(f));
         let size_db = match (size(&self.temporal), size(&self.frontal)) {
             (Some(b), Some(f)) if b > 0.0 && f > 0.0 => Some(10.0 * m::log10(b / f)),
             _ => None,
@@ -1292,6 +1348,10 @@ impl Cascade {
             (Some(a), Some(b)) => Some(a.max(b)),
             _ => None,
         };
+        let quiet = match (frozen, front_db, size_db) {
+            (false, Some(f), Some(sd)) => self.rest.push(t, f, sd, p.cascade_quiet_rest_s, p.cascade_quiet_smooth_s),
+            _ => None,
+        };
         let in_the_flow = if frozen {
             InTheFlow::null(Reason::Artifact)
         } else if let Some(sd) = size_db {
@@ -1299,6 +1359,8 @@ impl Cascade {
             let parts = [bar, if iaf.is_some() { 1.0 } else { 0.0 }, if theta.is_some() { 1.0 } else { 0.0 }, cascade_bar.unwrap_or(0.0)];
             InTheFlow {
                 size_ratio_db: Measured::ok(sd),
+                front_db: mo(front_db, Reason::BadContact),
+                quiet_db: mo(quiet, Reason::WarmingUp),
                 size_bar: Measured::ok(bar),
                 alpha_hz: mo(iaf, Reason::NotConfirmed),
                 theta_hz: mo(theta, Reason::NotConfirmed),

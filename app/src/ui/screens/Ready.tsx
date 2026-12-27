@@ -81,7 +81,7 @@ export function Ready({ navigate }: { navigate: (to: string) => void }) {
       {error ? <Note tone="bad">{error}</Note> : null}
       {noHeadset ? <Note tone="warn">No headset is connected, so there is no signal to check.</Note> : null}
       {battery && st.muse.battery !== null ? <Note tone="warn">{battery === 'critical' ? FIT_COPY.batteryCritical(st.muse.battery) : FIT_COPY.batteryLow(st.muse.battery)}</Note> : null}
-      {calibrates ? <Note>{p.kind === 'train' ? `You train from the first second. The first ${settings.calibration.lengthS} also set today's reference.` : `${CALIBRATION_COPY.title}: the session starts with ${settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.`}</Note> : null}
+      {calibrates ? <Note>{p.kind === 'train' && p.req.target === 'flow' ? 'Your first minute is your starting point. After it, your forehead is measured against that minute.' : p.kind === 'train' ? `You train from the first second. The first ${settings.calibration.lengthS} also set today's reference.` : `${CALIBRATION_COPY.title}: the session starts with ${settings.calibration.lengthS} seconds of letting your mind wander, to set today's reference.`}</Note> : null}
       {usesHeadset(p) ? (
         <p className="room-line" data-testid="room-line">
           {room.profile && room.active
