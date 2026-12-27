@@ -7,6 +7,7 @@
  * in place of "not measured". Percentages are 0..100 of the MEASURED seconds of that part.
  */
 import type { DepthResults } from '../depth/session';
+import type { SessionAverage } from './average';
 import type { CalibrationResult } from '../mind';
 import type { SessionType } from '../mind';
 
@@ -162,6 +163,10 @@ export interface SessionResults {
   depth?: DepthResults | null;
   /** Additive: a training session's target state and how long it was held (absent in older records). */
   target?: TargetResults | null;
+  /** Additive: the whole-session average spectrum (absent in older records, null with under about a minute of clear signal). */
+  average?: SessionAverage | null;
+  /** Additive: the same person's earlier averages as one curve, fixed when the session was saved. */
+  averageBefore?: { sessions: number; db: number[]; alphaHz: number | null } | null;
 }
 
 /** A training session's target (ui/session/target.ts): seconds held, longest hold, seconds measurable. */

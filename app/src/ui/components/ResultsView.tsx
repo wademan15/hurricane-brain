@@ -17,6 +17,7 @@ import { Badge, Button, Card, FoldCard } from './kit';
 import { SessionPortrait } from './SessionPortrait';
 import { hasPortrait, portraitNotes } from '../session/portrait';
 import { DepthResultsCard } from './DepthResultsCard';
+import { AverageCard } from './AverageCard';
 
 const pctText = (v: number | null | undefined) => (v === null || v === undefined ? RESULTS_COPY.notMeasured : `${Math.round(v)}%`);
 const bpm = (v: number | null | undefined) => (v === null || v === undefined ? 'not measured' : `${Math.round(v)} bpm`);
@@ -154,6 +155,7 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
           <div className="gem" data-info="How long the session ran."><dt>Length</dt><dd>{fmtDuration(r.durationS)}</dd></div>
         </dl>
       </section>
+      {r.average ? <AverageCard average={r.average} before={r.averageBefore} /> : null}
       {order.map((k) => sections[k])}
       {r.depth ? <DepthResultsCard d={r.depth} /> : null}
       {r.spo2 ? (
