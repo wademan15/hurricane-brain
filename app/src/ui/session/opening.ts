@@ -74,6 +74,9 @@ function liveLine(i: OpeningInput): string | null {
     const n = Math.round(Math.abs(d));
     return n === 0 ? 'At your starting heart rate' : `${n} bpm ${d < 0 ? 'below' : 'above'} your start`;
   }
+  if (i.type === 'program' && i.out?.feedback && i.out.targets.some((t) => t.bonus && t.reward > 0)) {
+    return 'Gamma is joining in';
+  }
   const w = WAY[i.type];
   return w ? w[i.goal > 0 ? 1 : 0] : null;
 }

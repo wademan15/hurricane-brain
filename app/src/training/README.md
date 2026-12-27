@@ -68,6 +68,12 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
 - Reward is 0 when the target is null, the frame is stale, gating withholds the moment (fast-frame
   artifact, required channels unusable or below the clean fraction, muscle above baseline + allowance),
   or in feedback-off blocks (baseline, rest, strategy sampler, transfer, probe).
+- Optional and bonus targets: under `combine: 'mean'`, a target with `whenMissing: 'skip'` is
+  left out of the mean and `combinedIn` (without gating or firing `check_fit`) when its value or
+  threshold is null. A `bonus: true` target (absolute threshold, adaptation disabled) is excluded
+  from the base combination and `combinedIn`, never sets gating, and adds `weight * reward` on top
+  (capped at 1) only when the base combination is not withheld, the normal gate passes, and EMG
+  stays within `bonusMaxEmgRiseDb` of the person's baseline.
 - Thresholds start from the session baseline (or the profile's) and adapt only between feedback
   blocks, toward the level's success centre (60-80% band), with steps capped in baseline SDs.
 - Events: `block_start`, `block_end`, `instruction`, `pacer` (bpm or null), `play_anchor`
@@ -99,6 +105,7 @@ and store it in `profile.signatures`. It is `still_learning` until it passes hel
 | `hrv_resonance_breathing` | Calm Heart | `heart.resonance_strength` (or RMSSD, LF) | A |
 | `high_hrv_state` | High Variability | `heart.rmssd_ms` | A-B |
 | `brain_heart_calm` | Brain and Heart | alpha + `heart.resonance_strength`, coupling displayed with chance | B-C |
+| `compassion` | Compassion | alpha + theta (+ optional `heart.coherence.score`; gamma peak bonus while face is soft) | C |
 | `emotional_state_practice` | Emotional State Practice | none (marked state/contrast blocks) | B |
 | `signature_practice` | Signature Practice | personal signature score | B |
 | `anchor_pairing` | Anchor Pairing | signature; anchor plays only while detected | C |
