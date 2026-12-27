@@ -327,13 +327,13 @@ export const VIZ_STORM = {
   READOUT_EVERY_S: 0.5,
   /** The eye (0..1 for the sound): how far out the ring is looked for, m; the ring's mean wind where an eye starts to count and counts fully, m/s. */
   EYE_REACH_M: 180000,
-  EYE_WIND_MIN: 14,
-  EYE_WIND_FULL: 30,
-  /** Wind inside the eye as a share of the ring's: calm at or under the first, not an eye at the second. The same for rain against the wall's. */
+  EYE_WIND_MIN: 8,
+  EYE_WIND_FULL: 18,
+  /** Wind inside the eye as a share of the ring's: calm at or under the first, not an eye at the second. The same for rain against the wall's: an eye that fills with rain is closing. */
   EYE_CALM: 0.35,
   EYE_ROUGH: 0.8,
-  EYE_DRY: 0.25,
-  EYE_WET: 0.8,
+  EYE_DRY: 0.15,
+  EYE_WET: 0.45,
   /** Smoothing of inputs that act on the wind (shear, travel, drag, seed, patchy air), session seconds. */
   TAU_FAST_S: 1.5,
   /** Smoothing of inputs that act on heat and moisture (sea, moist air, storm top, warm-water depth), session seconds. */
@@ -344,7 +344,7 @@ export const VIZ_STORM = {
   SEED_FULL_DB: 10,
   /** A cascade counts only with at least this many confirmed members. */
   CASCADE_MIN_MEMBERS: 3,
-  /** Sea heat with nothing aligned (K): equal to the resting air, so there is no fuel. */
+  /** Sea heat with nothing aligned (K): 12 K over the resting air (346 K), enough for a weak storm and no more. Fuel comes on top. */
   SEA_REST_K: 358,
   /** Sea heat added by full fuel (brain-heart link, heart coherence, slow rhythms), K. The cascades add none. */
   SEA_FUEL_K: 24,

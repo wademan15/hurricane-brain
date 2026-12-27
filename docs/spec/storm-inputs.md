@@ -35,7 +35,8 @@ Not emergent, stated plainly:
 
 - **The first swirl is pushed in.** Any confirmed rhythm pushes the wind toward a weak broad swirl (at most
   a few m/s, and only where the wind is weaker than that). Real storms also start from an existing
-  disturbance. Without fuel this swirl stays a weak swirl.
+  disturbance. Without fuel or a cascade this swirl grows only to about 12 m/s in
+  240 storm hours.
 - **Cloud is a picture of the model's rain and moist air, not part of the physics.** Rain makes cloud
   tracers that the model's own winds carry; warm moist surface air makes thin low cloud. Low cloud rides the
   lower layer's wind. High cloud is kilometres deep and reaches into both layers, so it rides mostly the
@@ -109,9 +110,28 @@ spiral or the wind directly.
 | Head movement, artifacts | Surface drag (rough ground); patchy air pauses | 1.5 s |
 | Unorganised activity per electrode and band | Small patches of warmer or cooler air round the storm | 1.5 s |
 
-The levers are kept apart: only the first row heats the sea. With fuel alone there is no storm. With fuel
-and the golden cascade there is a tight moderate storm; with fuel and the octave cascade a broad moderate
-one; with all three a hurricane. With both cascades and no fuel there is a weak swirl.
+The levers are kept apart: only the first row heats the sea. The sea at rest is already 12 K over the resting
+air, so every confirmed rhythm can grow a weak storm. Strongest wind in steady test storms, with alpha present
+(`storm-truth.mjs`'s steady signals, full fuel from theta, cascades at 0.9):
+
+| Signals | Wind | After |
+| --- | --- | --- |
+| Alpha, no fuel, no cascade | 12 m/s | 240 h |
+| Both cascades, no fuel | 22 m/s | 240 h |
+| Fuel alone | 17 m/s | 160 h |
+| Fuel and golden cascade | 15 m/s | 160 h |
+| Fuel and octave cascade | 36 m/s, a hurricane | 100 h |
+| Fuel and both cascades | 34 m/s, a hurricane | 110 h |
+
+The octave cascade is what makes a hurricane. The golden cascade changes the flow and the picture, but does not
+make the storm stronger.
+
+## 3c. The calm eye the sound hears
+
+`eye.ts` reads one number, 0 to 1, from the model's wind and rain: a strong enough ring (average wind 8 to 18 m/s),
+times a calm centre, a dry centre and rain on all sides. A tropical storm can open an eye, not only a hurricane.
+When the centre fills with rain the number falls. The limits are chosen numbers, set beside the pictures of one
+recorded simulator session and one test hurricane.
 
 Golden ratio alignment is always read beside octave alignment and the chance level; both cascades count
 only by their excess over chance from the same procedure.

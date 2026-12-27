@@ -1,6 +1,6 @@
 /**
  * How open and calm the storm's eye is, 0..1, read from the model's own wind and rain and from nothing else.
- * 0: no eye. 1: a dry, still centre with rain all the way round it and hurricane wind in the ring.
+ * 0: no eye. 1: a dry, still centre with rain all the way round it and at least a tropical storm's wind in the ring.
  *
  * The four things that make an eye are multiplied, so all must hold: the ring is strong, the centre is calm,
  * the centre is dry, and the wall is closed. The limits are chosen numbers (VIZ_STORM.EYE_*).
