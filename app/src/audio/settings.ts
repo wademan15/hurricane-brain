@@ -14,6 +14,7 @@
 import type { Site } from '../engine/frames.ts';
 import { LIBRARY, LIBRARY_IDS, type LibraryId } from './library/catalog.ts';
 import { DEFAULT_REINFORCE, REINFORCE_METHODS, REINFORCE_STRENGTHS, type ReinforceSettings } from './library/beat-cycle.ts';
+import type { JourneyFollow, SoundPackageId } from './packages.ts';
 import { DEFAULT_CHARACTER, SOUND_CHARACTER_IDS, type SoundCharacterId } from './timbre.ts';
 
 export const AUDIO_SETTINGS_VERSION = 1;
@@ -279,6 +280,10 @@ export interface TurbulenceSettings {
 }
 
 /** Eye of the storm: the optional spatial scene (library/eye.ts). Off unless the person turns it on. */
+export interface JourneySetting {
+  sound: LibraryId | null;
+  follow: JourneyFollow | null;
+}
 export interface EyeSetting {
   on: boolean;
   /** Headphones place sound all around the head; speakers use plain left to right placement. */
@@ -356,6 +361,12 @@ export interface AudioSettings {
   /** Continuously retune an active Reinforce beat to follow the live measured peak frequency (default on). */
   reinforceTrackLive: boolean;
   eye: EyeSetting;
+  /** The sound package in use (packages.ts); null: none picked. */
+  soundPackage: SoundPackageId | null;
+  /** A journey package also plays the orchestra's voice of each held state. */
+  packageMusic: boolean;
+  /** The weather journey a package plays, and the measured thing that carries it. Set for each session, never by hand. */
+  journey: JourneySetting;
   /** One-pole smoothing between a state's strength and its sound's level, seconds (1..30). */
   stateSoundTauS: number;
   /** Bed presence fade (on/off with the alpha measurement), raised cosine, seconds (>= 1). */
@@ -455,6 +466,9 @@ export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
   reinforce: { ...DEFAULT_REINFORCE },
   reinforceTrackLive: true,
   eye: DEFAULT_EYE,
+  soundPackage: null,
+  packageMusic: false,
+  journey: { sound: null, follow: null },
   stateSoundTauS: 3,
   tuning: 'stack',
   noteFadeS: 0.7,
@@ -549,6 +563,9 @@ export function mergeSettings(base: AudioSettings, patch: AudioSettingsPatch = {
     reinforce: mergeReinforce(base.reinforce, patch.reinforce),
     reinforceTrackLive: m.reinforceTrackLive !== false,
     eye: mergeEye({ ...base.eye, ...patch.eye }),
+    soundPackage: m.soundPackage ?? null,
+    packageMusic: m.packageMusic === true,
+    journey: m.journey ?? d.journey,
     stateSoundTauS: clamp(m.stateSoundTauS, 1, 30, d.stateSoundTauS),
     tuning: m.tuning === 'exact' ? 'exact' : m.tuning === 'stack' ? 'stack' : d.tuning,
     noteFadeS: clamp(m.noteFadeS, 0.3, 5, d.noteFadeS),

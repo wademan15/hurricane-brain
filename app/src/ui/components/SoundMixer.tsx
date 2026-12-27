@@ -10,6 +10,8 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { createPortal } from 'react-dom';
 import { LIBRARY_CATEGORIES, libraryByCategory, librarySound, type LibraryCategory } from '../../audio/library/catalog';
 import { libraryPreviewState, stopLibraryPreview, subscribeLibraryPreview, toggleLibraryPreview } from '../../audio/library/preview';
+import { activePackage, SOUND_PACKAGES } from '../../audio/packages';
+import { PackageArt } from './PackageArt';
 import { activeListen, activeSoundPack, LISTEN_PRESETS, listenPatch, SOUND_PACK_PRESETS, soundPackPatch, soundReason } from '../../audio/presets';
 import { DEFAULT_AUDIO_SETTINGS, mergeHeadsetFeedback, mergeSettings, STATE_SOUND_NAMES, type HeadsetFeedbackPatch, type SoundStateKey, type StateSoundId } from '../../audio/settings';
 import type { ReinforceSettings } from '../../audio/library/beat-cycle';
@@ -50,6 +52,51 @@ const REINFORCE_LEVELS: { value: ReinforceSettings['strength']; label: string }[
   { value: 'medium', label: 'Medium' },
   { value: 'full', label: 'Full' },
 ];
+
+/**
+ * The first thing anyone meets about sound: a few picture cards, one tap each. The full mixer
+ * appears only under "My own mix". `strip` is the sideways row on the Train page.
+ */
+export function SoundPackages({ strip, onOwn }: { strip?: boolean; onOwn?: () => void }) {
+  const { settings } = useServices();
+  const audio = useSettings().audio;
+  const now = activePackage(audio);
+  const prev = useSyncExternalStore(subscribeLibraryPreview, libraryPreviewState, libraryPreviewState);
+  useEffect(() => () => stopLibraryPreview(), []);
+  return (
+    <>
+      <div className={`pkgs${strip ? ' strip' : ''}`} role="radiogroup" aria-label="Sound package" data-testid="sound-packages">
+        {SOUND_PACKAGES.map((p) => {
+          const heard = p.sample !== undefined && prev.id === p.sample && prev.status !== 'idle';
+          return (
+            <div key={p.id} className={`pkg${now.id === p.id ? ' selected' : ''}`}>
+              <PackageArt id={p.id} />
+              <button type="button" role="radio" aria-checked={now.id === p.id} className="pkg-pick" data-testid={`package-${p.id}`}
+                onClick={() => { stopLibraryPreview(); settings.updateAudio({ soundPackage: p.id }); if (p.id === 'own') onOwn?.(); }}>
+                <strong>{p.label}</strong>
+                <small>{p.line}</small>
+              </button>
+              {p.sample ? (
+                <button type="button" className={`pkg-play${heard ? ' playing' : ''}`} aria-pressed={heard} aria-label={heard ? `Stop ${p.label}` : `Hear ${p.label}`} onClick={() => toggleLibraryPreview(p.sample!)}>
+                  {heard ? (prev.status === 'loading' ? '…' : '■') : '▶'}
+                </button>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+      {now.journey ? (
+        <div className="mix-row toggle pkg-music">
+          <span>
+            Add music
+            <small className="small dim" style={{ display: 'block', fontSize: '0.76rem' }}>An instrument joins the weather while you hold a state</small>
+          </span>
+          <Switch label="Add music" on={audio.packageMusic === true} onChange={(on) => settings.updateAudio({ packageMusic: on })} />
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 /** One row per state: its level, quick preview play, and sound picker. Used in the session mixer and in Settings. */
 export function StateSoundList({ holding = null, only }: { holding?: HoldingState | null; preview?: (id: StateSoundId | null) => void; only?: SoundStateKey }) {
@@ -345,6 +392,7 @@ export function SoundMixer(p: SoundMixerProps) {
   const type = p.sessionType ?? 'free';
   const mode = modeAudioPatch(type, null).feedback?.mode ?? hf.mode;
   const muted = p.soundOn === false;
+  const own = activePackage(cfg.audio).id === 'own';
   // Master volume as 0..1 on the slider, -40..+6 dB underneath (the Settings slider's own range, top part).
   const volPos = (audio.masterDb + 40) / 46;
 
@@ -370,6 +418,9 @@ export function SoundMixer(p: SoundMixerProps) {
             <Level label="Volume" value={volPos} max={1} onChange={(v) => settings.updateAudio({ masterDb: Math.round(v * 46 - 40) })} />
           </div>
 
+          <SoundPackages />
+
+          {own ? (<>
           <Group title="State sounds" info="Tap a preset for a whole sound family, tap Play on any row to hear that sound right away, or tap a sound name to swap it. Nothing plays without a measured state.">
             <StateSoundList holding={p.holding} />
             <div className="mix-row toggle" data-info="Show a row of live indicator lights on screen so you can see which state just lit up when its sound plays.">
@@ -428,6 +479,7 @@ export function SoundMixer(p: SoundMixerProps) {
               </>
             ) : null}
           </Group>
+          </>) : null}
 
           {mode === 'heart' || mode === 'combined' ? (
             <Group title="Heart">

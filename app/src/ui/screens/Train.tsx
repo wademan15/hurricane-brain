@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { BreathPatternId, SoundStateKey } from '../../audio/settings';
 import { Button, Card, Icon, Note, PageHeader, Segmented } from '../components/kit';
-import { SoundMixer } from '../components/SoundMixer';
+import { SoundMixer, SoundPackages } from '../components/SoundMixer';
 import { BREATH_PATTERN_LABEL, MODE_TAGS, SESSION_MODE_COPY } from '../copy';
 import { MODE_ICON } from '../components/modeLook';
 import { MODE_NAMES, type SessionModeId } from '../session/plan';
@@ -118,21 +118,21 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
       {waiting || waitingFree ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
       {error && error !== st.notice ? <Note tone="bad">{error}</Note> : null}
 
+      <div className="section-title"><h2>Sound</h2><Button size="small" variant="ghost" onClick={() => setMixOpen(true)} data-testid="train-sound-alerts">Volume and more</Button></div>
+      <SoundPackages strip onOwn={() => setMixOpen(true)} />
+
       <Card className="free-play-card" data-testid="free-play-card">
         <div className="row split">
           <div style={{ flex: '1 1 220px' }}>
             <span className="eyebrow gold">Multi-state sandbox</span>
             <h2 style={{ margin: '0 0 4px' }}>Free play</h2>
             <p className="small dim" style={{ margin: 0 }}>
-              Every state sound you arm in Sound alerts plays and harmonises in key as your brainwaves, flow, heart link, and blood flow move.
+              Your sound follows your brainwaves, flow, heart link and blood flow as they move.
             </p>
           </div>
           <div className="row" style={{ gap: 8 }}>
             <Button variant="primary" onClick={startFreePlay} aria-busy={waitingFree} data-testid="start-free-play">
               Start free play
-            </Button>
-            <Button size="small" variant="ghost" onClick={() => setMixOpen(true)} data-testid="train-sound-alerts">
-              Sound alerts
             </Button>
             <Button size="small" variant="ghost" onClick={() => navigate('dashboard')} data-testid="train-open-dashboard">
               Custom dashboard

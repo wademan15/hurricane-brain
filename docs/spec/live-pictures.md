@@ -36,4 +36,12 @@ comparison. The numbers beside chance are in the readouts at Full data and on th
   confirmed peak, is fully lit and has its field, but no waves: it has no measured frequency. Power the gate does not
   let through glows at 30%.
 - **The brain's form** is made from formulas. It is a likeness, not a scan of the person.
+- **Water's head outline** is a drawing, shown only while a sensor measures, so the pool reads as a head seen from above.
+- **Upright screens:** Brain and Spiral come closer, and the stair is drawn 1.45 times taller, so both fill a phone.
 - **Aurora:** the width, folds and rays of a curtain are a drawing. Brightness, place, height and speed are measured.
+
+## Explaining themselves
+
+Words stay off the picture. The Picture sheet gives each one two lines (what you are looking at, what changes when
+you relax or focus) and one colour key for all. The name under the phone picture wears its signal's colour while the
+state holds. "Relax" means more alpha and "focus" more beta: the usual direction, and only what is measured is drawn.
