@@ -20,6 +20,7 @@ import { type AudioBaseline, type BindingTrace, FrameBinder } from './bindings.t
 import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
+import { bedRecording } from './library/beds.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
 import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
 import { type FromWorklet, PROCESSOR_NAME, type ToWorklet, type WorkletOptions } from './messages.ts';
@@ -68,6 +69,8 @@ export interface AudioDebug {
   eye: { running: boolean; loaded: boolean; calm: number; octave: number; breath: number; headYaw: number } | null;
   /** The key the recorded instruments are locked to, Hz. */
   recordingKeyHz: number | null;
+  /** The recorded soundscape and wake-up rise of a sleep session. */
+  beds: ReturnType<LibraryPlayer['bedsDebug']> | null;
 }
 
 export interface AudioSoundStatus {
@@ -327,6 +330,13 @@ export class AudioEngine {
         }
       : null;
     lib.update(states, status.bed.rootHz, gain, open === 1);
+    // A sleep session's soundscape and wake-up rise are recordings; the core says how much of each.
+    const fs = this.settings.feedback;
+    const bed = fs.mix.bed * fs.volumes.soundscape * f.sessionGain * Math.pow(10, this.settings.masterDb / 20);
+    lib.setBeds(
+      { id: bed > 0 ? bedRecording(f.soundscape) : null, level: bed * f.scape.level * f.masks.scape * f.sleep.gain },
+      { id: bed > 0 ? bedRecording(fs.sleep.wakeSoundscape) : null, level: bed * f.masks.wake * fs.sleep.wakeLevel * Math.pow(f.wake.level, 1.5) },
+    );
     this.driveReinforce(lib, open === 1 && gain > 0 && states !== null);
   }
 
@@ -684,6 +694,7 @@ export class AudioEngine {
       library: this.library?.debug() ?? [],
       reinforce: this.reinforceNow,
       eye: this.library?.eyeDebug() ?? null,
+      beds: this.library?.bedsDebug() ?? null,
       recordingKeyHz: this.library?.recordingKeyHz() ?? null,
     };
   }

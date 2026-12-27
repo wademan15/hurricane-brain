@@ -10,6 +10,7 @@
  */
 import { type EyeSetting, SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
 import { EYE_PARAMS, LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
+import { Bed } from './beds.ts';
 import { EyeScene, type EyeInput, eyeInput } from './eye.ts';
 import { BEAT_PARAMS, BeatStage, type BeatStrength } from './beat-stage.ts';
 import type { CycleBeat, ReinforceState, StateInput } from './beat-cycle.ts';
@@ -104,6 +105,7 @@ export class LibraryPlayer {
   private ctx: BaseAudioContext;
   private master: GainNode;
   private room: ConvolverNode;
+  private beds: { night: Bed; wake: Bed };
   private roomReturn: GainNode;
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private slots: Slot[] = [];
@@ -138,6 +140,7 @@ export class LibraryPlayer {
     limit.ratio.value = 8;
     limit.attack.value = 0.01;
     limit.release.value = 0.4;
+    this.beds = { night: new Bed(ctx, limit, (f) => this.load(f)), wake: new Bed(ctx, limit, (f) => this.load(f)) };
     this.master = ctx.createGain();
     this.master.gain.value = 0;
     this.master.connect(limit).connect(dest);
@@ -199,6 +202,21 @@ export class LibraryPlayer {
   }
   eyePreviewing(): boolean {
     return this.ctx.currentTime < this.eyePreviewUntil;
+  }
+
+  /** The night's soundscape and the wake-up rise of a sleep session: which recording, and how much of it now (every fade already in it). */
+  setBeds(night: { id: string | null; level: number }, wake: { id: string | null; level: number }): void {
+    if (this.disposed) return;
+    const now = this.ctx.currentTime;
+    const file = (id: string | null) => {
+      const s = id === null ? null : librarySound(id);
+      return s?.category === 'nature' ? s.file : null;
+    };
+    this.beds.night.update(now, file(night.id), night.level);
+    this.beds.wake.update(now, file(wake.id), wake.level);
+  }
+  bedsDebug() {
+    return { night: this.beds.night.now(), wake: this.beds.wake.now() };
   }
 
   /** How open the eye on screen is, 0..1 (null: no storm in view). It makes the music simpler, softer and wider. */
@@ -420,6 +438,8 @@ export class LibraryPlayer {
       s.stage?.dispose();
     }
     this.eye?.dispose();
+    this.beds.night.stop();
+    this.beds.wake.stop();
     try {
       this.master.disconnect();
     } catch {

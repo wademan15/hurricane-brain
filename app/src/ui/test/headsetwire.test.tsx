@@ -16,6 +16,8 @@ import {
   eventKindsFor, feedbackInputs, FeedbackTracker, heartFrameEvents, modeAudioPatch, movement01, pacerPattern, breathTimingFor, sleepSoundscapeId,
 } from '../session/feedback';
 import { modeSessionSpec } from '../session/plan';
+import { bedRecording } from '../../audio/library/beds';
+import { librarySound } from '../../audio/library/catalog';
 import { SLEEP_SOUNDSCAPES } from '../../sleep/ui/labels';
 import { FakeEngine, fakeAudio, ManualSource } from './fakes';
 import { headsetHeart } from './headsetFrames';
@@ -133,7 +135,11 @@ describe('modes, pacer and soundscapes', () => {
     // A night plays its recordings and drops well under a training session, and its soundscape steadily.
     const s = modeAudioPatch('sleep', null).feedback!;
     expect(s.mix!.recordings!).toBeLessThan(0.35);
-    expect(s.mix!.feedback!).toBeLessThan(0.5);
+    // Real recordings only: the computer-made drops are off and the soundscape comes from the library.
+    expect(s.mix!.feedback!).toBe(0);
+    expect(s.mix!.bed!).toBeGreaterThan(0);
+    for (const o of SLEEP_SOUNDSCAPES) if (o.id !== 'silence') expect(librarySound(bedRecording(sleepSoundscapeId(o.id))!)?.category, o.id).toBe('nature');
+    expect(bedRecording('silence')).toBeNull();
     expect(s.calmLevel).toBe(1);
     expect(modeAudioPatch('free', null)).toEqual({});
   });

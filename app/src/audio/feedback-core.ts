@@ -445,10 +445,12 @@ export class FeedbackCore {
     if (sg > 0 || !this.scapeGate.idle) {
       this.act = follow(this.act, this.actTarget, this.kAct, this.floorAct);
     }
-    if (sg > 0 && mScape > 0) {
+    // A session whose soundscape is a recording (mix.bed) plays it from the library; only the gate and the level come from here.
+    const made = this.f.mix.bed === 0;
+    if (sg > 0 && mScape > 0 && made) {
       const a = this.act;
       const calm = this.f.calmLevel;
-      const lvl = FEEDBACK_LEVELS.scape * v.soundscape * this.f.mix.soundscape * sg * mScape * sleepG * (calm + (1 - calm) * a);
+      const lvl = FEEDBACK_LEVELS.scape * v.soundscape * sg * mScape * sleepG * (calm + (1 - calm) * a);
       const cx = this.cur.x.tick();
       const y = this.cur.scape.run(a) * cx;
       dry += lvl * y;
@@ -525,7 +527,7 @@ export class FeedbackCore {
     const wr = this.c.wakeRise;
     const wakeTarget = wr !== null && Number.isFinite(wr) ? (wr < 0 ? 0 : wr > 1 ? 1 : wr) : 0;
     if (this.wakeVal !== wakeTarget) this.wakeVal = follow(this.wakeVal, wakeTarget, this.kWake, this.floorWake);
-    if (this.wakeVal > 0 && mWake > 0) {
+    if (this.wakeVal > 0 && mWake > 0 && made) {
       if (!this.wakeScape) this.wakeScape = createSoundscape(this.f.sleep.wakeSoundscape, this.sr, (this.seed + 4242) >>> 0, this.tuning);
       const wv = this.wakeVal;
       const y = this.wakeScape.run(0.15 + 0.6 * wv) * FEEDBACK_LEVELS.wake * v.soundscape * mWake * this.f.sleep.wakeLevel * wv * Math.sqrt(wv);

@@ -1,3 +1,4 @@
+import { SLEEP_SOUNDSCAPES } from '../../sleep/ui/labels';
 import { useEffect, useRef, useState } from 'react';
 import { AudioEngine } from '../../audio/audio-engine';
 import {
@@ -241,8 +242,8 @@ export function HeadsetSoundPanel({ value, onChange, onReset }: { value: Partial
         </Field>
       ) : null}
       <Field label="Wake-up soundscape" group>
-        <select aria-label="Wake-up soundscape" value={h.sleep.wakeSoundscape} onChange={(e) => set({ sleep: { wakeSoundscape: e.target.value as SoundscapeId } })}>
-          {SOUNDSCAPE_IDS.filter((id) => id !== 'silence').map((id) => <option key={id} value={id}>{SOUNDSCAPE_LABEL[id]}</option>)}
+        <select aria-label="Wake-up soundscape" value={h.sleep.wakeSoundscape === 'drone' ? 'ocean' : h.sleep.wakeSoundscape} onChange={(e) => set({ sleep: { wakeSoundscape: e.target.value as SoundscapeId } })}>
+          {SLEEP_SOUNDSCAPES.filter((o) => o.id !== 'silence').map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
         </select>
       </Field>
       <Field label={`Wake-up loudness: ${Math.round(h.sleep.wakeLevel * 100)}%`}>

@@ -576,7 +576,7 @@ under the sleep fade. A new session returns the sleep fade to awake over `return
 | `layerFadeS` | 3 s | 1..20 |
 | `crossfadeS` (soundscape change) | 4 s | 1..20 |
 | `calmLevel` | 0.4 (1 in sleep sessions) | 0..1 |
-| `mix` | 1, 1, 1; `SLEEP_MIX` in sleep sessions | 0..4 |
+| `mix` | recordings 1, feedback 1, bed 0; `SLEEP_MIX` in sleep sessions | 0..4 |
 | `heartRangeBpm` | 10 | 2..40 |
 | `rewardGapS` | 4 s | 1..60 |
 | `eventMaxAgeS` | 5 s | 0.5..60 |
@@ -720,3 +720,9 @@ others step back, everything is a little softer and the room is wider. In the Ey
 the wall falls back by the same number. The eye starts no sound: silence stays silence, and the rain
 sings no further than the measured lock. With no storm in view the scene opens by the lock alone, as
 before. Because it follows what was drawn, it can differ slightly between devices; scores never read it.
+
+## The night's recordings (2026-12-27)
+
+In a sleep session the soundscape and the wake-up rise are real recordings (`library/beds.ts`). The core
+still works out how much of each there should be (the gate, smart fade, the wake rise) and `SLEEP_MIX.bed`
+sets their level; its computer-made versions, and the drops, stay silent.
