@@ -273,7 +273,7 @@ describe('session modes through the controller', () => {
     await h.c.stop();
     const parsed = readRecording(h.saved.recordings.at(-1)!);
     const calls = parsed.records.filter((x) => x.kind === 'note' && (x.json as { type: string }).type === 'engine').map((x) => (x as { json: { call: { op: string } } }).json.call.op);
-    expect(calls).toEqual(['calibration', 'baseline']);
+    expect(calls).toEqual(['rest', 'calibration', 'baseline']);
   }, 30000);
 
   it('a Breath session gives the engine the pacer the person hears, follows a settings change, and turns it off at the end', async () => {
