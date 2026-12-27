@@ -3,6 +3,7 @@
  * on as soon as the signal is ready, wherever in the app it was tapped.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { describeError } from '../../device';
 import type { Program } from '../../training';
 import type { ControllerState } from '../session/controller';
 import { useController, useServices } from './app';
@@ -17,15 +18,17 @@ export function useConnectThen(run: () => void) {
   const st = useController();
   const { controller } = useServices();
   const [waiting, setWaiting] = useState(false);
+  /** Why the headset did not come in. The tap still stands: if a headset or the simulator connects next, it carries on. */
   const [error, setError] = useState<string | null>(null);
   const ready = headsetReady(st);
   const latest = useRef(run);
   latest.current = run;
   useEffect(() => {
-    if (!waiting || !ready || st.session) return;
+    if ((!waiting && error === null) || !ready || st.session) return;
     setWaiting(false);
+    setError(null);
     latest.current();
-  }, [waiting, ready, st.session]);
+  }, [waiting, error, ready, st.session]);
   const start = useCallback(() => {
     // Inside the tap, so the browser allows sound when the session starts later.
     controller.primeAudio();
@@ -35,7 +38,7 @@ export function useConnectThen(run: () => void) {
     if (headsetComing(st)) return;
     controller.connectMuse(st.rememberedMuse ? { remembered: true } : {}).catch((e: unknown) => {
       setWaiting(false);
-      setError(e instanceof Error ? e.message : String(e));
+      setError(describeError(e));
     });
   }, [controller, ready, st]);
   return { start, waiting, error, ready };

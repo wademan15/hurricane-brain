@@ -9,8 +9,6 @@
    Reduced motion turns every one of these off. */
 
 :root, .theme-scope {
-  --logo-ink: var(--text);
-  --logo-gold: var(--gold);
   --font-brand: 'Raleway', var(--font-system);
 
   /* measured drivers, 0..1, set on the root by AuroraBinder; 0 when nothing is measured */
@@ -21,17 +19,6 @@
   --px: 0;
   --py: 0;
 
-  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
-  --glass-2: color-mix(in srgb, var(--surface-2) 78%, transparent);
-  --glass-edge: color-mix(in srgb, var(--text) 9%, transparent);
-  --glass-hi: color-mix(in srgb, var(--text) 7%, transparent);
-  --glow-accent: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 14px 34px -16px rgba(0, 0, 0, 0.7);
-  --glow-gold: 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 14px 40px -16px color-mix(in srgb, var(--gold) 45%, transparent);
-  /* the primary control is the brand's cream (ink on light modes): quiet, solid, expensive */
-  --grad-primary: linear-gradient(180deg, color-mix(in srgb, var(--text) 100%, #fff 0%) 0%, color-mix(in srgb, var(--text) 86%, var(--bg)) 100%);
-  --on-primary: var(--bg);
-  --grad-gold: linear-gradient(180deg, color-mix(in srgb, var(--gold) 80%, #fff) 0%, var(--gold) 55%, color-mix(in srgb, var(--gold) 82%, #000) 100%);
-  --grad-text: linear-gradient(100deg, var(--text) 10%, color-mix(in srgb, var(--gold) 70%, var(--text)) 55%, color-mix(in srgb, var(--octave) 70%, var(--text)) 100%);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --t-tap: 160ms;
   --t-move: 420ms;
@@ -46,8 +33,25 @@
   --shade-light: rgba(30, 30, 60, 0.28);
   --hi: rgba(255, 255, 255, 0.45);
 }
+/* Colours mixed from the palette. The session screen has its own palette (dark by default, also in
+   light mode), so they are mixed again there: a mix made on the root keeps the root's colours. */
+:root, .theme-scope, .live {
+  --logo-ink: var(--text);
+  --logo-gold: var(--gold);
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-2: color-mix(in srgb, var(--surface-2) 78%, transparent);
+  --glass-edge: color-mix(in srgb, var(--text) 9%, transparent);
+  --glass-hi: color-mix(in srgb, var(--text) 7%, transparent);
+  --glow-accent: 0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent), 0 14px 34px -16px rgba(0, 0, 0, 0.7);
+  --glow-gold: 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent), 0 14px 40px -16px color-mix(in srgb, var(--gold) 45%, transparent);
+  /* the primary control is the brand's cream (ink on light modes): quiet, solid, expensive */
+  --grad-primary: linear-gradient(180deg, color-mix(in srgb, var(--text) 100%, #fff 0%) 0%, color-mix(in srgb, var(--text) 86%, var(--bg)) 100%);
+  --on-primary: var(--bg);
+  --grad-gold: linear-gradient(180deg, color-mix(in srgb, var(--gold) 80%, #fff) 0%, var(--gold) 55%, color-mix(in srgb, var(--gold) 82%, #000) 100%);
+  --grad-text: linear-gradient(100deg, var(--text) 10%, color-mix(in srgb, var(--gold) 70%, var(--text)) 55%, color-mix(in srgb, var(--octave) 70%, var(--text)) 100%);
+}
 /* light modes: softer glass, no white glow */
-:root[data-mode='light'], .theme-scope[data-mode='light'] {
+:root[data-mode='light'], .theme-scope[data-mode='light'], .live[data-pal='light'] {
   --glass: color-mix(in srgb, var(--surface) 80%, transparent);
   --glass-2: color-mix(in srgb, var(--surface-2) 85%, transparent);
   --glass-edge: color-mix(in srgb, var(--text) 10%, transparent);
@@ -803,7 +807,7 @@ details > summary:hover { color: var(--accent); }
 .mix-quick-play:active:not(:disabled) { transform: scale(0.92); }
 .mix-quick-play.playing { background: color-mix(in srgb, var(--accent) 22%, var(--glass-2)); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent); }
 .mix-quick-play:disabled { opacity: 0.25; cursor: default; }
-.mix-sound { font: inherit; font-size: 0.84rem; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.mix-sound { font: inherit; font-size: 0.84rem; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--glass-edge); color: var(--text); cursor: pointer; line-height: 1.15; overflow-wrap: anywhere; text-align: center; }
 .mix-sound[aria-expanded='true'] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .mix-pick { display: grid; gap: 8px; padding: 4px 0 8px; }
 .mix-opts { display: grid; grid-template-columns: 1fr; gap: 6px; grid-auto-rows: min-content; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
@@ -1171,3 +1175,6 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 .picture-list button { display: grid; gap: 2px; min-height: 56px; padding: 10px 14px; text-align: left; color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); border: 1px solid var(--glass-edge); border-radius: var(--radius-lg); cursor: pointer; font: inherit; }
 .picture-list button span { color: var(--dim); font-size: 0.86rem; }
 .picture-list button[aria-checked='true'] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+/* a message at the foot of the screen: the text on its own line, its buttons under it, so it stays short on a phone */
+@media (max-width: 640px) { .toast { flex-wrap: wrap; } .toast p { flex: 1 1 100%; font-size: 0.92rem; } }
+.gap-top { margin-top: 16px; }

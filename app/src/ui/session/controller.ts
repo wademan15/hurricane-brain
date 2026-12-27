@@ -600,6 +600,8 @@ export class SessionController {
   async connectMuse(opts: { simulate?: boolean | SimScene; simModel?: SimModel; remembered?: boolean } = {}): Promise<void> {
     // A source left idle (chooser closed), stopped or failed does not block a new try.
     if (this.link?.sources.some((s) => s.kind === 'muse' && !DEAD_STATES.has(s.state))) return;
+    // A new try: the last one's message no longer applies.
+    this.set({ notice: null });
     const link = this.ensureLiveLink(false);
     link.sources = link.sources.filter((s) => !(s.kind === 'muse' && s.state === 'idle'));
     const clock = link.clock as SessionClock;

@@ -160,10 +160,11 @@ export function Modal({ title, children, onClose, actions }: { title: string; ch
   );
 }
 
-export function Toast({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+export function Toast({ children, action = null, onClose }: { children: ReactNode; action?: ReactNode; onClose: () => void }) {
   return (
     <div className="toast" role="status">
       <p>{children}</p>
+      {action}
       <Button size="small" variant="ghost" onClick={onClose} aria-label="Dismiss message">
         Dismiss
       </Button>

@@ -6,7 +6,7 @@
  *  2. Twelve 1-tap state trainers across Brainwaves, Alignment, and Flow / Heart / Blood Flow.
  *  3. Heart, breath and body headset modes, Rest and sleep, and Go deeper courses.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { BreathPatternId, SoundStateKey } from '../../audio/settings';
 import { Button, Card, Icon, Note, PageHeader, Segmented } from '../components/kit';
 import { SoundMixer } from '../components/SoundMixer';
@@ -15,6 +15,7 @@ import { MODE_ICON } from '../components/modeLook';
 import { MODE_NAMES, type SessionModeId } from '../session/plan';
 import { modeAvailability } from '../state/modes';
 import { useController, useServices, useSettings } from '../state/app';
+import { describeError } from '../../device';
 import { useConnectThen } from '../state/connectThen';
 import { useStarter } from '../state/start';
 import { TrainTiles } from '../train/TrainTiles';
@@ -31,6 +32,8 @@ export function useTrainStart(navigate: (to: string) => void) {
   const { begin } = useStarter(navigate);
   const [want, setWant] = useState<SoundStateKey | 'free' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** A tap whose connect failed: it carries on if a headset or the simulator connects next. */
+  const missed = useRef<SoundStateKey | 'free' | null>(null);
   const ready = st.link?.kind === 'live' && st.engine === 'ready' && /streaming/.test(st.muse.state) && !st.link.heartOnly;
   const go = (k: SoundStateKey | 'free') => {
     setError(null);
@@ -44,30 +47,28 @@ export function useTrainStart(navigate: (to: string) => void) {
     begin({ kind: 'train', req: { target: k, durationS } }).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   };
   useEffect(() => {
-    if (want && ready && !st.session) {
-      const k = want;
+    const k = want ?? missed.current;
+    if (k && ready && !st.session) {
+      missed.current = null;
       setWant(null);
       go(k);
     }
   }, [want, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- start once, when the headset becomes ready
-  const start = (k: SoundStateKey) => {
+  const begins = (k: SoundStateKey | 'free') => {
     if (st.session) { navigate('session'); return; }
     controller.primeAudio();
+    missed.current = null;
     if (ready) { go(k); return; }
     setWant(k);
     setError(null);
-    const remembered = !!st.rememberedMuse;
-    controller.connectMuse(remembered ? { remembered: true } : {}).catch((e: unknown) => { setWant(null); setError(e instanceof Error ? e.message : String(e)); });
+    controller.connectMuse(st.rememberedMuse ? { remembered: true } : {}).catch((e: unknown) => {
+      missed.current = k;
+      setWant(null);
+      setError(describeError(e));
+    });
   };
-  const startFreePlay = () => {
-    if (st.session) { navigate('session'); return; }
-    controller.primeAudio();
-    if (ready) { go('free'); return; }
-    setWant('free');
-    setError(null);
-    const remembered = !!st.rememberedMuse;
-    controller.connectMuse(remembered ? { remembered: true } : {}).catch((e: unknown) => { setWant(null); setError(e instanceof Error ? e.message : String(e)); });
-  };
+  const start = (k: SoundStateKey) => begins(k);
+  const startFreePlay = () => begins('free');
   return { start, startFreePlay, error, waiting: want === 'free' ? null : want, waitingFree: want === 'free', ready };
 }
 
@@ -115,7 +116,7 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
         />
       </div>
       {waiting || waitingFree ? <Note>Connecting your headset. The session starts as soon as the signal is ready.</Note> : null}
-      {error ? <Note tone="bad">{error}</Note> : null}
+      {error && error !== st.notice ? <Note tone="bad">{error}</Note> : null}
 
       <Card className="free-play-card" data-testid="free-play-card">
         <div className="row split">
