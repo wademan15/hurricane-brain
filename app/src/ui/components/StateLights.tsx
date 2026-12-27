@@ -46,7 +46,7 @@ function readLiveLights(controller: ReturnType<typeof useServices>['controller']
 
   if (controller.hasAudio()) {
     for (const v of controller.getAudio().getDebug().library) {
-      if (v.state !== 'preview' && v.state !== 'session' && v.held) lit.add(v.state);
+      if (v.state !== 'preview' && v.state !== 'session' && v.state !== 'journey' && v.held) lit.add(v.state);
     }
   }
 

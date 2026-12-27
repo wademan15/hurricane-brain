@@ -31,6 +31,7 @@ import { Depths } from './ui/screens/Depths';
 import { useAppearance, useController, useProfile, useProfileInfo, useSettings } from './ui/state/app';
 import { TEXT_SIZE, useResolvedMode } from './ui/themes';
 import { Signal } from './ui/screens/Signal';
+import { BrainAge } from './ui/screens/BrainAge';
 import { Coupling } from './ui/screens/Coupling';
 import { NightSounds } from './ui/screens/NightSounds';
 import { Dashboard } from './ui/screens/Dashboard';
@@ -49,7 +50,7 @@ const NAV: NavItem[] = [
   { to: 'home', label: 'Home', icon: 'home', places: [], members: [] },
   { to: 'train', label: 'Train', icon: 'sessions', places: [], members: ['sessions', 'programs', 'sleep', 'sounds', 'discover', 'sentic', 'signatures', 'ready'] },
   { to: 'lab', label: 'Lab', icon: 'lab', places: [], members: ['dashboard', 'blood', 'space', 'signal', 'first-contact', 'fit', 'record', 'coupling', 'heart', 'depths'] },
-  { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results'] },
+  { to: 'progress', label: 'Journey', icon: 'progress', places: [{ to: 'progress', label: 'Progress' }, { to: 'history', label: 'Sessions' }], members: ['results', 'brain-age'] },
   { to: 'settings', label: 'You', icon: 'settings', places: [{ to: 'settings', label: 'Settings' }, { to: 'profiles', label: 'People' }, { to: 'learn', label: 'Learn' }], members: [] },
 ];
 const groupOf = (section: string) => NAV.find((n) => n.to === section || n.places.some((p) => p.to === section) || n.members.includes(section)) ?? null;
@@ -59,13 +60,14 @@ const BACK: Record<string, { to: string; label: string }> = {
   discover: { to: 'train', label: 'Train' }, sentic: { to: 'train', label: 'Train' }, signatures: { to: 'train', label: 'Train' },
   dashboard: { to: 'lab', label: 'Lab' }, blood: { to: 'lab', label: 'Lab' }, space: { to: 'lab', label: 'Lab' },
   coupling: { to: 'lab', label: 'Lab' }, heart: { to: 'lab', label: 'Lab' }, depths: { to: 'lab', label: 'Lab' },
+  'brain-age': { to: 'progress', label: 'Journey' },
   signal: { to: 'lab', label: 'Lab' }, 'first-contact': { to: 'lab', label: 'Lab' }, fit: { to: 'lab', label: 'Lab' }, record: { to: 'lab', label: 'Lab' },
 };
 
 const TITLES: Record<string, string> = {
   home: 'Home', programs: 'Programs', progress: 'Progress', heart: 'Heart lab', depths: 'Depths', discover: 'Find your way in', sentic: 'Feelings', signatures: 'Personal anchors', history: 'History', learn: 'Learn', settings: 'Settings',
   sleep: 'Sleep', sessions: 'Train', train: 'Train', lab: 'Lab', dashboard: 'Custom dashboard', blood: 'Prefrontal blood flow', space: 'Space & field', record: 'Record calibration', sounds: 'Night sounds', coupling: 'Heart and brain together', signal: 'Signal',
-  ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
+  'brain-age': 'Brain age', ready: 'Get ready', 'first-contact': 'Tune in', profiles: 'People', fit: 'Fit and signal check', session: 'Session', results: 'Results',
 };
 
 export function App() {
@@ -77,6 +79,8 @@ export function App() {
   const { controller } = useServices();
   const section = path[0] ?? 'home';
   useEffect(() => {
+    // A link to one Learn topic opens at that topic (Learn scrolls to it).
+    if (path[0] === 'learn' && path[1]) return;
     document.getElementById('main')?.scrollTo?.({ top: 0 });
   }, [path.join('/')]); // eslint-disable-line react-hooks/exhaustive-deps -- the route string is the dependency
   // Reduced motion also applies to the shell (the picture has its own `motion` prop).
@@ -196,6 +200,9 @@ export function App() {
       break;
     case 'depths':
       screen = <Depths navigate={navigate} />;
+      break;
+    case 'brain-age':
+      screen = <BrainAge />;
       break;
     case 'coupling':
       screen = <Coupling navigate={navigate} />;

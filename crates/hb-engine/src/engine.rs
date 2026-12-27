@@ -325,6 +325,25 @@ struct ChanceCache {
     b_p_floor: f64,
 }
 
+/// The second look for a golden cascade (spec 8.8).
+#[derive(Default)]
+struct SecondLook {
+    /// Eigenspectra of the temporal channels, one entry per look: (update, one per channel).
+    windows: VecDeque<(u64, Vec<Member>)>,
+    /// The peaks of the latest look and the ids they carry: (id, first seen, peak).
+    peaks: Vec<(u32, f64, Peak)>,
+    /// The golden cascade of the latest look, when it holds one that beats chance.
+    found: Option<LookCascade>,
+}
+
+struct LookCascade {
+    scored: Vec<ScoreTrack>,
+    cascade: ratios::CascadeResult,
+    stat: Result<f64, Reason>,
+    dist: NullDist,
+    threshold: Option<f64>,
+}
+
 /// The signal engine. Feed it samples; drain frames.
 pub struct Engine {
     p: Params,
@@ -374,6 +393,7 @@ pub struct Engine {
     baselines: Baselines,
     baseline_start: Option<f64>,
     chance: ChanceCache,
+    second: SecondLook,
     states: [StateMachine; 2],
     /// The combined state (both targets active) and when it last changed.
     both: (bool, Option<f64>),
@@ -552,6 +572,7 @@ impl Engine {
             motion: MotionState::default(),
             update_count: 0,
             nonoverlap,
+            second: SecondLook::default(),
             persist: vec![VecDeque::new(); nsites],
             tracks: Vec::new(),
             dormant: Vec::new(),
@@ -1852,6 +1873,8 @@ impl Engine {
         self.detect_harmonics(t, end, &p);
         let harmony_out = self.harmony_update(t, end, u, &p);
 
+        self.second_look(t, u, &analyses, &mains, &p);
+
         // Ratios, cascades, chance, states.
         let (pairs_out, cascades, states) = self.score(t, u, &p);
 
@@ -1890,7 +1913,16 @@ impl Engine {
             .collect();
         let edges = self.band_edges();
         let spectra: Vec<SiteSpectrum> = (0..nsites).map(|s| self.site_output(s, &analyses[s], &edges, &p)).collect();
-        let tracks_out: Vec<Track> = self.tracks.iter().map(|tr| self.track_output(tr, t, &p)).collect();
+        let mut tracks_out: Vec<Track> = self.tracks.iter().map(|tr| self.track_output(tr, t, &p)).collect();
+        // Members that only the second look can see are output while their cascade is.
+        for (id, born, pk) in &self.second.peaks {
+            if cascades.phi.tracks.contains(id) && !self.tracks.iter().any(|tr| tr.id == *id) {
+                let mut tr = TrackInt::new(*id, *born, &Obs { site: self.temporal_site.unwrap_or(0), peak: pk.clone() }, nsites);
+                tr.f_int = Some((pk.f, pk.se));
+                tr.per_site[tr.site] = Some(pk.clone());
+                tracks_out.push(self.track_output(&tr, t, &p));
+            }
+        }
         let dominant = self
             .tracks
             .iter()
@@ -2352,6 +2384,97 @@ impl Engine {
         if self.diag.events.len() > 10_000 {
             let d = self.diag.events.len() - 10_000;
             self.diag.events.drain(0..d);
+        }
+    }
+
+    /// The second look (spec 8.8): the same peak test on the mean of the last few slow windows,
+    /// for a golden cascade too weak for one window. Its chance level is computed from all of
+    /// its own peaks, by the same scorer. It adds nothing to the bands or to the octave: an
+    /// octave step must first be shown not to be an overtone, which needs a tracked rhythm.
+    fn second_look(&mut self, t: f64, u: u64, analyses: &[Result<SiteAnalysis, Reason>], mains: &[f64], p: &Params) {
+        let Some(site) = self.temporal_site else { return };
+        let n = p.second_look_windows as u64;
+        let every = (m::round(p.second_look_every_s / p.slow_update_s) as u64).max(1);
+        // Data a reinforcement beat may have touched can never support a cascade (spec 16.3).
+        if n == 0 || self.stim_slow.is_some() || self.stim_entry_block {
+            self.second = SecondLook::default();
+            return;
+        }
+        if u % every != 0 {
+            return;
+        }
+        self.second.found = None;
+        if let Ok(a) = &analyses[site] {
+            self.second.windows.push_back((u, a.spec.members.clone()));
+        }
+        let span = n * self.nonoverlap;
+        while self.second.windows.front().is_some_and(|w| u - w.0 >= span) {
+            self.second.windows.pop_front();
+        }
+        // The windows that lie end to end, counting back from now. One may be missing.
+        let used: Vec<&Vec<Member>> =
+            (0..n).filter_map(|k| self.second.windows.iter().find(|w| u - w.0 == k * self.nonoverlap - (k * self.nonoverlap) % every).map(|w| &w.1)).collect();
+        let peaks = if (used.len() as u64) < n.saturating_sub(1).max(1) || !analyses[site].is_ok() {
+            Vec::new()
+        } else {
+            let one = used.iter().flat_map(|w| w.iter().map(|mb| mb.eig.len())).min().unwrap_or(0);
+            // Each window is one member, so that the channels of one window stay together.
+            let mut spec = SiteSpec::from_members(used.iter().flat_map(|w| w.iter().cloned()).collect());
+            // The mean of n windows has n times the degrees of freedom. The background's misfit is
+            // allowed what one window is allowed, in absolute terms: sqrt(n) times as many of the
+            // smaller standard deviations.
+            spec.k = one * used.len();
+            let rt = m::sqrt(used.len() as f64);
+            let pf = Params { bg_fit_max_ratio: p.bg_fit_max_ratio * rt, bg_lack_of_fit_max: p.bg_lack_of_fit_max * rt, ..p.clone() };
+            match crate::spectral::fit_background(&spec.s, self.mt.df, spec.k, &pf, mains, &self.response) {
+                Ok((fit, bg)) => {
+                    let flat: Vec<f64> = spec.s.iter().zip(bg.iter()).map(|(s, b)| s / b).collect();
+                    let ps = crate::spectral::PeakSearch { p, df: self.mt.df, mains, alpha_site: p.alpha_peak, fit: &fit, window_s: p.slow_window_s, fixed_height: Some(m::pow(10.0, 0.1 * p.second_look_min_db)) };
+                    crate::spectral::find_peaks(&spec, &bg, &flat, &ps).peaks
+                }
+                Err(_) => Vec::new(),
+            }
+        };
+        let hi = ratios::ratio_hi(p);
+        let before = std::mem::take(&mut self.second.peaks);
+        let mut taken: BTreeSet<u32> = BTreeSet::new();
+        for pk in peaks.into_iter().filter(|q| q.f <= hi) {
+            // The id of the tracked rhythm it is, or the one it had in the last look, or a new one.
+            let near = |f: f64| (f - pk.f).abs() <= p.track_join_hz.min(p.track_join_max_rel * pk.f);
+            let tracked = self.tracks.iter().filter(|tr| near(tr.ref_f().0) && !taken.contains(&tr.id)).min_by(|a, b| (a.ref_f().0 - pk.f).abs().total_cmp(&(b.ref_f().0 - pk.f).abs()));
+            let seen = before.iter().filter(|b| near(b.2.f) && !taken.contains(&b.0)).min_by(|a, b| (a.2.f - pk.f).abs().total_cmp(&(b.2.f - pk.f).abs()));
+            let (id, born) = match (tracked, seen) {
+                (Some(tr), _) => (tr.id, tr.born_t),
+                (None, Some(b)) => (b.0, b.1),
+                _ => {
+                    self.next_track_id += 1;
+                    (self.next_track_id - 1, t)
+                }
+            };
+            taken.insert(id);
+            self.second.peaks.push((id, born, pk));
+        }
+        let mut scored: Vec<ScoreTrack> = self.second.peaks.iter().map(|(id, _, pk)| ScoreTrack { id: *id, f: pk.f, se: pk.se }).collect();
+        if scored.len() < p.state_min_members {
+            return;
+        }
+        scored.sort_by(|a, b| a.f.total_cmp(&b.f).then(a.id.cmp(&b.id)));
+        let (none, baselines) = (BTreeSet::new(), self.baselines.clone());
+        let mut ctx = ScoreCtx::new(p, &none, &baselines);
+        let edges = self.band_edges();
+        let bands: Vec<[f64; 2]> = BandName::ALL.iter().map(|b| *edges.get(*b)).collect();
+        ctx.null_bands = ratios::clip_null_bands(&bands, p);
+        let sc = ratios::score_set(&scored, &ctx);
+        let cascade = sc.cascades[0].clone();
+        if cascade.members.len() < p.state_min_members {
+            return;
+        }
+        let mut rng = Rng::derive(self.seed, 0xC, scored.len() as u64);
+        let [dist, _] = ratios::chance_a(&scored, &ctx, &mut rng);
+        let beats = cascade.closeness.as_ref().ok().and_then(|c| dist.excess(cascade.steps, *c, p.excess_level)).is_some_and(|e| e.0 > 0.0);
+        if beats {
+            let threshold = ratios::static_threshold(&dist, p);
+            self.second.found = Some(LookCascade { scored, cascade, stat: sc.stat[0], dist, threshold });
         }
     }
 
@@ -2996,10 +3119,15 @@ impl Engine {
             })
             .collect();
 
-        // Cascades.
+        // Cascades. The second look stands in for golden only while the first holds no cascade.
+        let look = if sc.cascades[0].members.len() < p.state_min_members { self.second.found.take() } else { None };
         let mut casc: Vec<Cascade> = Vec::with_capacity(2);
         for (ci, target) in [CascadeTarget::Phi, CascadeTarget::Octave].into_iter().enumerate() {
-            let cr = &sc.cascades[ci];
+            let lk = if ci == 0 { look.as_ref() } else { None };
+            let cr = lk.map_or(&sc.cascades[ci], |l| &l.cascade);
+            let scored = lk.map_or(&scored, |l| &l.scored);
+            let dist_a = lk.map(|l| &l.dist).or(self.chance.a.as_ref().map(|d| &d[ci]));
+            let dist_b = if lk.is_some() { None } else { self.chance.b.as_ref().map(|d| &d[ci]) };
             let steps = cr.steps;
             // held_s: time since the cascade first had at least this many steps without a break.
             let hs = &mut self.held_since[ci];
@@ -3019,14 +3147,14 @@ impl Engine {
             let obs_c = cr.closeness.ok();
             // Each level carries the chance line (spec 8.5): the closeness only `excess_level`
             // of surrogates reach (`ref_closeness`).
-            let level_a = match &self.chance.a {
-                Some(d) => d[ci].level(steps, obs_c, p.excess_level),
+            let level_a = match dist_a {
+                Some(d) => d.level(steps, obs_c, p.excess_level),
                 None => ChanceLevel::null(if scored.len() < 2 { Reason::NotConfirmed } else { Reason::WarmingUp }),
             };
-            let level_b = match &self.chance.b {
+            let level_b = match dist_b {
                 Some(d) => {
                     // A history of a few correlation times cannot support a small p-value.
-                    let mut lv = d[ci].level(steps, obs_c, p.excess_level);
+                    let mut lv = d.level(steps, obs_c, p.excess_level);
                     let floor = self.chance.b_p_floor;
                     // A history too short to support a percentile that small has no such line.
                     if floor > p.excess_level {
@@ -3056,8 +3184,8 @@ impl Engine {
                     },
                 }
             };
-            let excess_a = excess(self.chance.a.as_ref().map(|d| &d[ci]), &level_a, 0.0);
-            let excess_b = excess(self.chance.b.as_ref().map(|d| &d[ci]), &level_b, self.chance.b_p_floor);
+            let excess_a = excess(dist_a, &level_a, 0.0);
+            let excess_b = excess(dist_b, &level_b, self.chance.b_p_floor);
             let closeness = match cr.closeness {
                 Ok(c) => Measured::ok(c),
                 Err(w) => Measured::null(w),
@@ -3080,7 +3208,9 @@ impl Engine {
         // States.
         let mut st: Vec<AlignedState> = Vec::with_capacity(2);
         for (ci, target) in [CascadeTarget::Phi, CascadeTarget::Octave].into_iter().enumerate() {
+            let lk = if ci == 0 { look.as_ref() } else { None };
             let enter = match p.state_chance.as_str() {
+                _ if lk.is_some() => lk.and_then(|l| l.threshold),
                 "b" => self.chance.thr_b[ci],
                 "both" => match (self.chance.thr_a[ci], self.chance.thr_b[ci]) {
                     (Some(a), Some(b)) => Some(a.max(b)),
@@ -3095,7 +3225,7 @@ impl Engine {
             // state needs evidence for the target, not only less evidence against it.
             let enter = enter.map(|e| e.max(p.state_min_evidence));
             let exit = enter.map(|e| e - p.state_hysteresis);
-            let stat = sc.stat[ci];
+            let stat = lk.map_or(sc.stat[ci], |l| l.stat);
             // With no usable channel at this moment there is no current evidence: a state may not
             // start (an integrated statistic alone must not switch one on while the signal is lost),
             // and one that is on starts its exit dwell. The same goes for a cascade that is short of
@@ -3125,6 +3255,10 @@ impl Engine {
         }
         let so = st.pop().unwrap();
         let sp = st.pop().unwrap();
+        // The latest look stands until the next one is due.
+        if self.second.found.is_none() {
+            self.second.found = look;
+        }
         // The combined state: both at once. No statistic of its own.
         let both_now = sp.active && so.active;
         if self.both.1.is_none() || both_now != self.both.0 {

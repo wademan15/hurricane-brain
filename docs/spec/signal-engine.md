@@ -595,6 +595,18 @@ The false-lock figures say "none in 96 recordings", which bounds the rate under 
 - A reclock costs over a minute of darkness (seen in 1 of 12 recordings above: the clocks were set on a young track's first estimate, 9.65 Hz, and the rhythm was later read at 10.17). Because the clocks sum, slots taken at different clocks are comparable, so the slots could be kept through a slow drift and dropped only on a jump to another rhythm. Not built; untested.
 - Presets: the span (120 s), the minimum span (60 s) and the thresholds do not follow the response-speed setting of section 15.
 
+### 8.8 The second look for a golden cascade
+
+Decision (27 December 2026, real recordings): one 8 s window sees a golden cascade only when each rhythm stands about 10 dB over the background. So when the first look holds no golden cascade, the engine looks once more, every second, at the mean of the last four windows laid end to end (32 s; one may be missing).
+
+**The rule: three or more rhythms in golden series, each at least 3 dB over the background in that mean, and closer to the series than chance.**
+
+The background fit, the resolved limit, the tolerance, the scoring and chance A are the ones above. Chance is computed from every rhythm the second look sees, not only the ones in the series. The state follows from the same cascade by 8.4. Members that only the second look sees are output as tracks for as long as their cascade is.
+
+It does nothing else. It never opens a band and never replaces a cascade of the first look. It does not look for octaves: a weak rhythm at twice alpha is most often alpha's own overtone, and only a tracked rhythm can be shown not to be (6.6). It is off while its 32 s may hold a reinforcement beat (section 16). It is slower: a cascade shows after about half a minute and fades over a similar time. Chance B is null for it.
+
+How often it is right and wrong: `docs/research/real-recordings.md`.
+
 ## 9. Outputs: the measurement frame
 
 The engine emits two kinds of frames, plus a once-a-second depth frame and a display trace eight times a second (the wave frame; both at the end of this section). Every field is a value, an uncertainty where it applies, and a validity (ok, or null with a reason). Field names here are indicative. The signal architect fixes the exact schema, versioned, before implementation starts.
@@ -982,6 +994,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Dwell before leaving a state | 5 s (at once when no rhythm is confirmed) | 8.4 |
 | Lowest entry threshold of a state (evidence) | 2; exit 1 below entry | 8.4 |
 | Fewest rhythms in series for a state, `state_min_members` | 3 | 8.4 |
+| Second look: windows, lowest peak, interval | 4 of 8 s; 3 dB; 1 s | 8.8 |
 | Excess alignment level | 5% of surrogates | 8.5 |
 | False entries allowed | 1 per 10 minutes | 8.4 |
 | Surrogates per chance estimate | 200 | 8.5 |
@@ -1051,6 +1064,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
 | FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
 | Heart second-order spectrum (ours): window `ceps_window_s`, beat train `ceps_fs_hz`, first band `ceps_spec_lo_hz`..`ceps_spec_hi_hz`, pad `ceps_pad`, peak range `ceps_peak_lo`..`ceps_peak_hi`, at least `ceps_min_beats` beats and `ceps_min_clean` clean | 16 s, 64 Hz, 0.4-10 Hz, 8, 0.4-1.2, 10, 0.8 | 13 |
+| Alpha across sessions (Progress, `progress/alphaTrend.ts`): measured alpha a session needs; sessions in "where you started" and in "now"; least difference called a change | 60 s; 3 and 3; 1 dB, or the sessions' own scatter when larger | 14 |
 
 Team review, 1 December 2026: decided before the first Muse 2 recording is opened, so that the recordings test settled values instead of setting them by eye. "Engine" in the last column means the number is an engine parameter of that name; "display" means the engine carries and records it but does not use it; "decision" means a rule that is written here and not yet a parameter.
 
@@ -1132,6 +1146,8 @@ Reinforce (section 16), owner's go-ahead 3 December 2026. Starting values, to mo
 | `RECORDED_PARAMS` | levelWindowS 0.05 to 1 by voice; bandHz: heart note up to 900, heart pulse up to 350, drops 300 to 2,500, harp and strings up to 2,000, bowl 180 to 2,000; edgeS 0.01; heart note level 0.11, attack 0.05 s, at most 0.6 s and 0.6 of the beat; drop attack 0.03 s, length 0.55 s, slowed to 0.4 at most; harp attack 0.06 s, ring 3 s, release 1.5 s; settle hands over after 1.4 s, rise 1, hold 0.4, release 2.4 s; breath air level 0.22; held sounds evened over 0.4 s | Real recordings for the short sounds the core times (`audio/recorded.ts`): marimba for the heartbeat, water drops for movement, folk harp, strings and singing bowl for rewards, strings for the settle and the breath chord, wind in trees for the breath guide (through the same breath filters), and clarinet, strings and singing bowl for the session cues. Timing, pitch and level are those of the computed voices, which sound only until a recording has been read |
 | `eyeOthers`, `eyeLead`, `eyeRoom`, `eyeTauS` | 0.35, 0.8, 1.6, 1.5 s | At a fully open eye in the storm on screen: level of the other voices and of the leading one, room return, smoothing (`LIBRARY_PARAMS`) |
 | `harmonyThin` | 0.55 | Share of its level every other state voice falls to while Harmony sounds (`LIBRARY_PARAMS`) |
+| `journeyAlphaDb` | 10 dB | Sound package journeys: alpha this far above background is full calm. Real Muse 2 rest (four recordings, two people) reads 0 to 3 dB with eyes open and 5 to 11 dB closed, so the weather keeps moving with eyes closed (`LIBRARY_PARAMS`) |
+| `journeyStrongest` | alpha, theta, golden ratio, octave, both | States a journey listens to in free play; the strongest one leads (`LIBRARY_PARAMS`) |
 
 ### Session goal voice (app, `app/src/audio/session-goal.ts`)
 
@@ -1167,6 +1183,22 @@ recordings listening to music (doi 10.5281/zenodo.24517674, CC BY 4.0), each spl
 halves had an alpha peak in 17, a median of 0.42 Hz apart. Before the headset's lines were left out,
 the 21.33 Hz one passed for an octave of alpha. With them out, eight halves had an alpha peak and
 another rhythm: golden 1 hit against 1.6 by chance, octave 3 against 1.1, none beyond chance.
+
+### Brain age (app, `app/src/brain-age/params.ts`)
+
+An age read from three minutes of eyes-closed rest, from the raw samples of the four sensors. It is
+app code and changes nothing in the engine. The model's own numbers (`model.json`) are written by
+`lab/brain_age/train.py`; the study is `docs/research/brain-age.md`.
+
+| Parameter | Value | Meaning |
+| --- | --- | --- |
+| `durationS` | 180 s | length of a reading, that of the recordings the model learned from |
+| `minCleanWindows` | 45 | clean 4 s windows needed, of 89; otherwise "not measured" |
+| `youngest` | 20 y | youngest age it learned from; the range shown never starts below it |
+| `averageOf` | 5 | the number shown is the average of up to this many latest readings |
+
+It is always shown with its range, never compared with the person's real age (the model leans to the
+middle), and readings from the simulator are not kept.
 
 ## 15. User settings and things to verify
 

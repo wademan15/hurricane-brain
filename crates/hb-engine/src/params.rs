@@ -451,6 +451,13 @@ params! {
     /// Fewest rhythms in series, all present now, that can hold an aligned state (spec 8.4). A
     /// golden or octave cascade is several peaks, never one pair (the owner's definition).
     state_min_members: usize = 3,
+    /// Second look (spec 8.8): when the 8 s look holds no golden cascade, look for one in the mean
+    /// of this many slow windows, end to end. 0 turns it off.
+    second_look_windows: usize = 4,
+    /// Lowest peak the second look accepts, dB over the background.
+    second_look_min_db: f64 = 3.0,
+    /// Time between second looks, s.
+    second_look_every_s: f64 = 1.0,
     /// Excess alignment is zero unless the observed cascade beats all but this fraction of
     /// the surrogates (spec 8.5).
     excess_level: f64 = 0.05,

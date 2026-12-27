@@ -53,6 +53,7 @@ import type { SoundStateKey } from '../../audio/settings';
 import { breathTimingFor, eventKindsFor, FeedbackTracker, modeAudioPatch, pacerPattern, sleepSoundscapeId } from './feedback';
 import type { FeedbackInputs } from '../../audio/feedback-types';
 import { sessionGoal } from '../../audio/session-goal';
+import { activePackage, journeyFollow, packageAudio, packageStateSounds } from '../../audio/packages';
 import { mergeHeadsetFeedback } from '../../audio/settings';
 import type { SleepSoundCommand } from '../../sleep/control';
 import { MindSession, mindConfigFor, sessionTypeOf, type MindEvent, type MindView, type SessionType } from '../../mind';
@@ -252,6 +253,16 @@ interface Link {
   eegRate: number;
   sessions: RecordingSessionRef[];
   lastSavedBytes: number;
+}
+
+/** The sound settings this session plays with: the person's package laid over their stored settings. */
+function sessionAudio(s: AppSettings, a: ActiveSession | null) {
+  return packageAudio(s.audio, a && !a.finishing ? journeyFollow(a.view.sessionType ?? 'free', a.spec.train?.target ?? null) : 'strongest');
+}
+/** What the opening line may promise about sound. */
+function openingSound(audio: AppSettings['audio'] | undefined): { voiced: boolean; weather: boolean } {
+  const weather = activePackage(audio).journey !== undefined;
+  return { weather, voiced: weather || packageAudio(audio, null).sessionSound?.sound !== 'none' };
 }
 
 interface ActiveSession {
@@ -1073,8 +1084,9 @@ export class SessionController {
     this.lastSleepScape = null;
     this.active = a;
     if (this.audio) {
+      this.audio.setSettings(sessionAudio(settings, a));
       this.audio.setSettings(modeAudioPatch(sessionType, modeSpec, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
-      if (a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, settings.audio?.stateSounds));
+      if (a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, packageStateSounds(settings.audio)));
     }
     if (mode === 'live') {
       link.recorder?.note({ type: 'session_start', id, t: t0, spec, startedAt: a.startedAtIso, programName });
@@ -1197,7 +1209,7 @@ export class SessionController {
     const was = a.view.opening;
     const opening = openingNow({
       type, heard: !!a.heard, wasSettled: !!was?.settled, goal: inputs.goal ?? null, inputs, mind: a.mind?.view() ?? null, out,
-      blocks: a.blocks ?? null, voiced: this.deps.getSettings().audio?.sessionSound?.sound !== 'none',
+      blocks: a.blocks ?? null, ...openingSound(this.deps.getSettings().audio),
     });
     if (was && was.heard === opening.heard && was.settled === opening.settled && was.line === opening.line) return;
     a.view = { ...a.view, opening };
@@ -1219,7 +1231,7 @@ export class SessionController {
   private snapshotSettings(settings: AppSettings): SessionSettings {
     const info = this.state.engineInfo;
     return {
-      audio: this.audio?.getSettings() ?? mergeSettings(DEFAULT_AUDIO_SETTINGS, { ...settings.audio, bloomChance: settings.chanceDriver }),
+      audio: this.audio?.getSettings() ?? mergeSettings(DEFAULT_AUDIO_SETTINGS, { ...sessionAudio(settings, this.active), bloomChance: settings.chanceDriver }),
       viz: { quality: settings.vizQuality, rampS: VIZ_SMOOTHING.RAMP_S, slowStaleS: VIZ_SMOOTHING.SLOW_STALE_S, heartStaleS: VIZ_SMOOTHING.HEART_STALE_S },
       mains: settings.mains,
       chanceDriver: settings.chanceDriver,
@@ -1241,12 +1253,12 @@ export class SessionController {
     if (!this.audio) this.audio = this.deps.createAudio();
     this.audio.setShownEye?.(stormNow()?.eye ?? null);
     this.audio.setKeyAlphaHz?.(this.deps.getProfile()?.calibrations.at(-1)?.iafHz ?? null);
-    this.audio.setSettings({ ...settings.audio, bloomChance: settings.chanceDriver });
+    this.audio.setSettings({ ...sessionAudio(settings, this.active), bloomChance: settings.chanceDriver });
     this.audio.setSettings(headsetFeedbackToAudioPatch(settings.headsetFeedback));
     this.audio.setSettings({ breathGuide: { enabled: false } });
     const a = this.active;
     if (a && !a.finishing) this.audio.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(settings.headsetFeedback).mindInvert));
-    if (a && !a.finishing && a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, settings.audio?.stateSounds));
+    if (a && !a.finishing && a.spec.train) this.audio.setSettings(trainingAudioPatch(a.spec.train.target, packageStateSounds(settings.audio)));
     const au = this.audio;
     // Reinforce: every change of the beat goes to the engine and into the recording before it is heard.
     // A replay hears no new beat: its recorded ones are already in its frames.
@@ -1278,12 +1290,12 @@ export class SessionController {
   /** Settings changed: apply the sound settings to a sound that is running. */
   applyAudioSettings(): void {
     const s = this.deps.getSettings();
-    this.audio?.setSettings({ ...s.audio, bloomChance: s.chanceDriver });
+    this.audio?.setSettings({ ...sessionAudio(s, this.active), bloomChance: s.chanceDriver });
     this.audio?.setSettings(headsetFeedbackToAudioPatch(s.headsetFeedback));
     const a = this.active;
     if (a && !a.finishing) {
       this.audio?.setSettings(modeAudioPatch(a.view.sessionType ?? 'free', a.spec.mode ?? null, mergeHeadsetFeedback(s.headsetFeedback).mindInvert));
-      if (a.spec.train) this.audio?.setSettings(trainingAudioPatch(a.spec.train.target, s.audio?.stateSounds));
+      if (a.spec.train) this.audio?.setSettings(trainingAudioPatch(a.spec.train.target, packageStateSounds(s.audio)));
       if (this.lastSleepScape) {
         const [scape, fade] = this.lastSleepScape.split('|');
         this.audio?.setSettings({ feedback: { soundscape: sleepSoundscapeId(scape), sleep: { fadeOutS: Number(fade) } } });
@@ -1524,7 +1536,7 @@ export class SessionController {
         id: a.id, kind: a.spec.kind, startedAt: a.startedAtIso, endedAt: endIso, programId: a.spec.programId, programName: a.programName,
         state: record?.program.state ?? null, recordingId: link.recordingId, tStart: a.tStart, tEnd: t, record, keyRows: a.sampler.rows,
         settings: a.sessionSettings ?? this.snapshotSettings(this.deps.getSettings()), completed: done, notes: a.notes,
-        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null, ...(a.reinforced ? { reinforced: true } : {}),
+        profileId: this.deps.getProfile()?.userId ?? 'local', cascadeEvents: a.cascades.finish(), journal: null, ...(a.reinforced ? { reinforced: true } : {}), ...(this.simulating ? { simulated: true } : {}),
       };
       this.finishedCtx = { runner: a.runner, stored, t };
       results = this.sessionResults(a, stored.profileId, endIso, done, t, stored.cascadeEvents);

@@ -1,6 +1,6 @@
 import { fmtDuration } from '../measured';
 /**
- * Progress: today's readiness, weekly goal, streak, trends over weeks, vagal brake and heartbeat
+ * Progress: your alpha across sessions, today's readiness, weekly goal, streak, trends over weeks, vagal brake and heartbeat
  * sense history, coherence, personal experiments, the weekly check-in, courses and milestones.
  * Everything shown is computed from stored measurements; nothing is estimated or invented.
  */
@@ -14,7 +14,10 @@ import {
 } from '../../progress';
 import { dedupeByDay, readiness } from '../../heart-training';
 import { progressSettings, type StoredSession } from '../../storage';
-import { Badge, Button, Card, Note, PageHeader, Segmented } from '../components/kit';
+import { shownAge, type BrainAgeEntry } from '../../brain-age';
+import { AlphaTrendCard } from '../components/AlphaTrendCard';
+import { AgeReading, BrainAgeTrend } from './BrainAge';
+import { Badge, Button, Card, FoldCard, Note, PageHeader, Segmented } from '../components/kit';
 import { Bar, DotSeries, ReadinessRing, VagalTrendChart } from '../components/HeartCharts';
 import { useAsync, useProfile, useProfileInfo, useProgress, useServices, useSettings } from '../state/app';
 import { isChild } from '../session/child';
@@ -133,6 +136,17 @@ function StatesCard({ results, navigate }: { results: SessionResults[]; navigate
   );
 }
 
+function BrainAgeCard({ entries, navigate }: { entries: BrainAgeEntry[]; navigate: (to: string) => void }) {
+  const r = shownAge(entries);
+  return (
+    <Card>
+      <h2 className="h-sm" data-info="An age read from three minutes of quiet, eyes-closed brainwaves, with the range it stands for.">Brain age</h2>
+      {r ? <><AgeReading r={r} of={r.of} /><BrainAgeTrend entries={entries} /></> : <p className="dim">Three quiet minutes with your eyes closed, read as an age.</p>}
+      <Button onClick={() => navigate('brain-age')}>{r ? 'Read again' : 'Read my brain age'}</Button>
+    </Card>
+  );
+}
+
 export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const { storage, settings: settingsStore } = useServices();
   const settings = useSettings();
@@ -143,6 +157,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const child = isChild(info.ageGroup);
   const sessions = useAsync(() => storage.listSessions(profile?.userId), [profile?.userId, p]);
   const results = useAsync(() => storage.listResults(profile?.userId), [profile?.userId, p]);
+  const recordings = useAsync(() => storage.listRecordings(), [p]);
   const today = dayOf(new Date());
   const lite = useMemo(() => (sessions.data ?? []).map(toLite), [sessions.data]);
   const [expTag, setExpTag] = useState<string>('caffeine');
@@ -166,8 +181,10 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
   return (
     <div className="stack">
       <PageHeader title="Progress" sub="Your journey, day by day." />
+      {sessions.data && results.data && recordings.data ? <AlphaTrendCard sessions={sessions.data} results={results.data} recordings={recordings.data} navigate={navigate} /> : null}
       <StatesCard results={results.data ?? []} navigate={navigate} />
       {!child ? <ReadinessCard navigate={navigate} /> : null}
+      <BrainAgeCard entries={p.brainAge} navigate={navigate} />
 
       <Card>
         <h2 className="h-sm">This week</h2>
@@ -181,6 +198,8 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
         </div>
       </Card>
 
+      <FoldCard title="Heart over time" sub="Vagal tone, vagal brake, heartbeat sense, coherence and your experiments">
+        <div className="stack">
       {!child ? (
         <Card>
           <div className="row split">
@@ -229,6 +248,9 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
           {exp.ci ? <p className="small dim">Difference {exp.diff!.toFixed(3)} ln units (90% interval {exp.ci[0].toFixed(3)} to {exp.ci[1].toFixed(3)}), {exp.nTagged} tagged and {exp.nOther} other mornings, permutation p = {exp.p!.toFixed(3)}.</p> : null}
         </Card>
       ) : null}
+
+        </div>
+      </FoldCard>
 
       {ps.weeklyCheckIn ? <CheckInCard child={child} /> : null}
 

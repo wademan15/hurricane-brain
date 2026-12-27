@@ -161,6 +161,13 @@ export const LIBRARY_PARAMS = {
   journeyBackTauS: 9,
   journeyNearAt: 0.45,
   journeyPreviewS: 18,
+  /**
+   * A package's journey reads alpha over a wide range, dB above background, so it keeps moving once the
+   * eyes are closed. Real Muse 2 rest (four recordings, two people): eyes open 0 to 3 dB, closed 5 to 11.
+   * Then the states free play listens to.
+   */
+  journeyAlphaDb: 10,
+  journeyStrongest: ['alpha', 'theta', 'phi', 'octave', 'both'],
   /** Overall level of the library against the rest of the mix. */
   level: 1.0,
 } as const;
@@ -262,14 +269,15 @@ const NATURE: NatureSound[] = LIBRARY_DATA.nature.map((n) => ({ ...n, category: 
 const j = (id: string, name: string, desc: string, away: string, near: string, home: string, mix: readonly [number, number, number] = [0.8, 0.8, 1]): JourneySound => ({
   category: 'journey', id: `journey-${id}` as LibraryId, name, desc, away: `nature-${away}` as LibraryId, near: `nature-${near}` as LibraryId, home: `nature-${home}` as LibraryId, mix,
 });
+// The four used as sound packages (packages.ts) are levelled so the calm end is about 3 to 4 dB softer than the storm.
 const JOURNEYS: JourneySound[] = [
-  j('eye-of-the-storm', 'Eye of the storm', 'Thunderstorm clears to morning birds', 'storm', 'light-rain', 'birds-morning'),
+  j('eye-of-the-storm', 'Eye of the storm', 'A storm clears to morning birds', 'storm', 'rain-on-leaves', 'birds-morning', [0.9, 1, 0.9]),
   j('rain-to-forest', 'Rain to forest', 'Heavy rain thins to a forest waking', 'heavy-rain', 'rain-on-leaves', 'forest-birds'),
   j('gale-to-still-lake', 'Gale to still lake', 'Howling wind settles onto calm water', 'howling-wind', 'wind-in-trees', 'lake-boat'),
-  j('rough-sea-to-shore', 'Rough sea to shore', 'Open ocean eases to a quiet beach', 'ocean-waves', 'beach-waves', 'seagulls', [0.8, 0.8, 0.7]),
+  j('rough-sea-to-shore', 'Rough sea to shore', 'Open ocean eases to a quiet beach', 'ocean-waves', 'beach-waves', 'seagulls', [0.9, 0.75, 0.55]),
   j('thunder-to-night', 'Thunder to quiet night', 'Thunder rolls away to crickets', 'thunder', 'rain-on-tent', 'night-crickets'),
-  j('falls-to-stream', 'Waterfall to stream', 'Roaring water narrows to a brook', 'waterfall', 'river', 'stream'),
-  j('storm-to-fireside', 'Storm to fireside', 'Rain on the window, then only the fire', 'storm', 'rain-on-window', 'fireplace'),
+  j('falls-to-stream', 'Waterfall to stream', 'Roaring water narrows to a brook', 'waterfall', 'river', 'stream', [0.9, 0.7, 0.65]),
+  j('storm-to-fireside', 'Storm to fireside', 'Rain on the window, then only the fire', 'storm', 'rain-on-window', 'fireplace', [0.9, 0.75, 0.6]),
   j('wind-to-jungle', 'Wind to jungle', 'Wind drops and the jungle comes alive', 'wind', 'droplets', 'jungle'),
 ];
 

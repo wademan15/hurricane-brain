@@ -342,7 +342,7 @@ export class FrameBinder {
       return g.by !== null ? g.strength : null;
     };
     const theta = bandState('theta');
-    const bands = { delta: bandState('delta'), beta: bandState('beta'), gamma: bandState('gamma') };
+    const bands = { alphaDb: ag.gateDb, delta: bandState('delta'), beta: bandState('beta'), gamma: bandState('gamma') };
 
     this.traces = traces;
     return { voices, bed: { on: bedOn, warmth, artifact, freqHz: bedOn ? bedFreq : null }, theta, bands };

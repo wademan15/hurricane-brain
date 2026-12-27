@@ -1,4 +1,5 @@
 import type { AudioSettingsPatch } from '../../audio';
+import { hasOwnSounds } from '../../audio/packages';
 import { createProfile, deriveSeed, ingestSession, learnSignature, type SafetyAnswers, type Questionnaire, type SessionRecord, type UserProfile } from '../../training';
 import { DEFAULT_APP_SETTINGS, migrateSettings, resolveAppearance, type Appearance, type AgeGroup, type AppSettings, type Journal, type ProfileInfo } from '../../storage';
 
@@ -58,7 +59,9 @@ export class SettingsStore extends Store<AppSettings> {
     void this.save(next).catch((e) => console.error('could not save settings', e));
   }
   updateAudio(patch: AudioSettingsPatch): void {
-    this.update({ audio: mergeAudio(this.get().audio, patch) });
+    // Choosing a sound by hand is choosing "My own mix".
+    const own = patch.soundPackage === undefined && hasOwnSounds(patch);
+    this.update({ audio: mergeAudio(this.get().audio, own ? { ...patch, soundPackage: 'own' } : patch) });
   }
   resetAudio(): void {
     this.update({ audio: {} });

@@ -35,6 +35,8 @@ export interface OpeningInput {
   blocks: readonly { durationS: number; feedback: boolean }[] | null;
   /** False when the person set the session goal's sound to Silence. */
   voiced: boolean;
+  /** A weather journey is already sounding, so what comes next is the weather answering, not the first sound. */
+  weather?: boolean;
 }
 
 /** Seconds from now until the next block with feedback: 0 inside one, null when none is left. */
@@ -76,6 +78,8 @@ function liveLine(i: OpeningInput): string | null {
   return w ? w[i.goal > 0 ? 1 : 0] : null;
 }
 
+const next = (i: OpeningInput): string => (i.weather ? 'The weather can change' : 'Sound can start');
+
 /** The opening state now, or null for sessions that have no goal of their own (free, training, sleep). */
 export function openingNow(i: OpeningInput): Opening {
   const base = { heard: i.heard, settled: i.wasSettled, leftS: null };
@@ -88,9 +92,9 @@ export function openingNow(i: OpeningInput): Opening {
     const left = secondsToFeedback(i.out, i.blocks);
     if (left === 0) return { heard: true, settled: true, leftS: 0, line: liveLine(i) };
     // Between two trained parts the plan rests; before the first it takes the person's own reference.
-    const what = i.wasSettled ? 'Sound rests for this part' : learning;
-    if (left === null) return { ...base, line: 'Sound rests until the end' };
-    const back = i.wasSettled ? `Back in ${clock(left)}` : `Sound can start in ${clock(left)}`;
+    const what = i.wasSettled ? (i.weather ? 'No feedback in this part' : 'Sound rests for this part') : learning;
+    if (left === null) return { ...base, line: i.weather ? 'No more feedback until the end' : 'Sound rests until the end' };
+    const back = i.wasSettled ? `Back in ${clock(left)}` : `${next(i)} in ${clock(left)}`;
     return { ...base, leftS: left, line: i.voiced ? `${what}. ${back}` : what };
   }
 
@@ -101,5 +105,5 @@ export function openingNow(i: OpeningInput): Opening {
   if (!i.voiced) return { ...base, leftS: left, line: learning };
   // A body session already answers movement with water drops while it learns, so it promises no first sound.
   if (i.type === 'body') return { ...base, leftS: left, line: left ? `${learning}, ${clock(left)} left` : learning };
-  return { ...base, leftS: left, line: left !== null && left > 0 ? `${learning}. Sound can start ${i.type === 'focus' ? 'within' : 'in'} ${clock(left)}` : `${learning}. Your sound comes next` };
+  return { ...base, leftS: left, line: left !== null && left > 0 ? `${learning}. ${next(i)} ${i.type === 'focus' ? 'within' : 'in'} ${clock(left)}` : `${learning}. ${i.weather ? 'The weather follows you next' : 'Your sound comes next'}` };
 }

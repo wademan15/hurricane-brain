@@ -8,7 +8,8 @@
  * Music voices share one chord clock and one key, the key being the measured alpha root, so any
  * set of states sounding together stays in harmony.
  */
-import { type EyeSetting, SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
+import type { JourneyFollow } from '../packages.ts';
+import { type EyeSetting, type JourneySetting, SOUND_STATE_KEYS, type SoundStateKey, type StateSoundSetting } from '../settings.ts';
 import { EYE_PARAMS, LIBRARY_PARAMS as P, type ChimeSound, type JourneySound, type LibrarySound, type MusicSound, type NatureSound, type ToneSound, libraryFiles, librarySound } from './catalog.ts';
 import { Bed } from './beds.ts';
 import { EyeScene, type EyeInput, eyeInput } from './eye.ts';
@@ -21,6 +22,8 @@ export interface StateStrength {
   presence: number;
   /** 0..1: how far the state has formed. */
   strength: number;
+  /** 0..1 over the wide range a weather journey reads (alpha only); left out where the strength serves. */
+  journey?: number;
 }
 export type LibraryStates = Partial<Record<SoundStateKey | 'session', StateStrength>>;
 
@@ -33,7 +36,7 @@ export interface LibraryPlayerOptions {
 }
 
 export interface LibraryVoiceDebug {
-  state: SoundStateKey | 'session' | 'preview';
+  state: SoundStateKey | 'session' | 'journey' | 'preview';
   sound: string;
   held: boolean;
   level: number;
@@ -55,7 +58,7 @@ interface Voice {
 }
 
 interface Slot {
-  key: SoundStateKey | 'session' | 'preview';
+  key: SoundStateKey | 'session' | 'journey' | 'preview';
   id: string;
   voice: Voice | null;
   out: GainNode;
@@ -101,6 +104,17 @@ export function eyeShare(open: number, leads: boolean, thin: number): number {
   return leads ? thin * (1 - (1 - P.eyeLead) * open) : Math.min(thin, 1 - (1 - P.eyeOthers) * open);
 }
 
+/**
+ * How far a package's journey has come, 0..1: the followed state's own strength, or the storm's open
+ * eye. Alpha brings its own wide-range value (`journey`): its sound strength is full a few dB above
+ * the background, which closed eyes alone reach, and the weather would have nowhere left to go.
+ */
+export function journeyDepth(states: LibraryStates | null, follow: JourneyFollow, eyeOpen: number): number {
+  const of = (k: SoundStateKey | 'session') => states?.[k]?.journey ?? (states?.[k]?.strength ?? 0) / P.journeyFullAt;
+  const v = follow === 'strongest' ? Math.max(...P.journeyStrongest.map(of)) : of(follow);
+  return Math.max(eyeOpen, Math.min(1, v));
+}
+
 export class LibraryPlayer {
   private ctx: BaseAudioContext;
   private master: GainNode;
@@ -110,6 +124,9 @@ export class LibraryPlayer {
   private buffers = new Map<string, Promise<AudioBuffer | null>>();
   private slots: Slot[] = [];
   private preview: Slot;
+  /** The package's weather journey: one voice of its own, beside the state slots. */
+  private journey: Slot;
+  private journeySet: JourneySetting = { sound: null, follow: null };
   private previewUntil = 0;
   private previewFrom = 0;
   private t0: number;
@@ -152,6 +169,7 @@ export class LibraryPlayer {
     for (const key of KEYS) this.slots.push(this.makeSlot(key));
     this.slots.push(this.makeSlot('session'));
     this.preview = this.makeSlot('preview');
+    this.journey = this.makeSlot('journey');
   }
 
   private makeSlot(key: Slot['key']): Slot {
@@ -165,13 +183,18 @@ export class LibraryPlayer {
   /** The person's choice for each state. A state's sound is swapped while that state is silent, or at once when it is not held. */
   setSounds(s: Record<SoundStateKey, StateSoundSetting>, session?: StateSoundSetting): void {
     for (const slot of this.slots) {
-      if (slot.key === 'preview') continue;
+      if (slot.key === 'preview' || slot.key === 'journey') continue;
       if (slot.key === 'session') {
         if (session) slot.setting = session;
         continue;
       }
       slot.setting = s[slot.key];
     }
+  }
+
+  /** The package's weather journey and what carries it. */
+  setJourney(j: JourneySetting): void {
+    this.journeySet = j;
   }
 
   /** The optional Eye of the storm scene: on or off, headphones or speakers, and its level. */
@@ -270,7 +293,7 @@ export class LibraryPlayer {
     const thin = 1 - (1 - P.harmonyThin) * summitUp;
     // The calm eye sounds calm: as the storm's eye opens, one voice leads and the rest step back.
     this.eyeOpen += (Math.min(1, Math.max(0, this.shownEye ?? 0)) - this.eyeOpen) * (1 - Math.exp(-0.1 / P.eyeTauS));
-    this.lead = leadVoice(this.slots, this.lead, (k) => states?.[k]?.strength ?? 0);
+    this.lead = leadVoice(this.slots, this.lead, (k) => states?.[k as SoundStateKey | 'session']?.strength ?? 0);
     this.roomReturn.gain.setTargetAtTime(P.roomLevel * (1 + (P.eyeRoom - 1) * this.eyeOpen), now, 0.4);
     for (const slot of this.slots) {
       const key = slot.key as SoundStateKey | 'session';
@@ -283,6 +306,11 @@ export class LibraryPlayer {
         // A journey sounds for as long as the session is measuring: rough weather is the state being away.
         this.drive(slot, set.sound, live && states !== null ? 1 : 0, set.level, now, Math.max(this.eyeOpen, Math.min(1, v / P.journeyFullAt)));
       } else this.drive(slot, set.sound, v, set.level * eyeShare(this.eyeOpen, slot.key === this.lead, key === 'both' ? 1 : thin), now);
+    }
+    const j = this.journeySet;
+    if (j.sound !== null || this.journey.id !== 'none') {
+      const on = j.follow !== null && live && states !== null;
+      this.drive(this.journey, j.sound ?? 'none', on ? 1 : 0, 1, now, on ? journeyDepth(states, j.follow!, this.eyeOpen) : 0);
     }
     if (this.preview.id !== 'none') {
       const on = now < this.previewUntil;
@@ -426,14 +454,14 @@ export class LibraryPlayer {
   }
 
   debug(): LibraryVoiceDebug[] {
-    return [...this.slots, this.preview]
+    return [...this.slots, this.journey, this.preview]
       .filter((s) => s.voice !== null)
       .map((s) => ({ state: s.key, sound: s.id, held: s.held, level: s.level, loaded: s.voice!.loaded }));
   }
 
   dispose(): void {
     this.disposed = true;
-    for (const s of [...this.slots, this.preview]) {
+    for (const s of [...this.slots, this.journey, this.preview]) {
       s.voice?.shutdown();
       s.stage?.dispose();
     }

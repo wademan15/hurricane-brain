@@ -66,7 +66,7 @@ describe('FrameBinder', () => {
   it('theta and beta may open on band rise; delta and gamma need a peak', () => {
     const out = new FrameBinder({ warmthRangeDb: 6 }).handleFrame(slowFrame(0, { alphaDb: 0, thetaDb: 4, bandDb: { delta: 4, beta: 4, gamma: 4 }, bandSe: 0.5, tracks: [] }), 0).control;
     expect(out.theta).toBeCloseTo(0.5, 9);
-    expect(out.bands).toEqual({ delta: null, beta: 0.5, gamma: null });
+    expect(out.bands).toMatchObject({ delta: null, beta: 0.5, gamma: null });
   });
 
   it('with no spectrum at the bound site, the gate reads every sensor that touches', () => {

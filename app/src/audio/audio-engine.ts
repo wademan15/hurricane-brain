@@ -21,6 +21,7 @@ import { type PacerState, breathTiming, pacerAt } from './breath-pacer.ts';
 import { FeedbackBinder, type FeedbackTrace } from './feedback-binder.ts';
 import type { FeedbackInputs } from './feedback-types.ts';
 import { bedRecording } from './library/beds.ts';
+import { LIBRARY_PARAMS } from './library/catalog.ts';
 import { LibraryPlayer, type LibraryVoiceDebug } from './library/player.ts';
 import { type RecordedVoice, loadRecorded, voicesFor } from './recorded.ts';
 import { type CycleBeat, REINFORCE_STATES, ReinforceCycle, type ReinforceParams, type ReinforceState, isReinforceState, perState } from './library/beat-cycle.ts';
@@ -322,6 +323,7 @@ export class AudioEngine {
     const states = status.states
       ? {
           ...status.states,
+          alpha: { ...status.states.alpha, journey: Math.max(0, b?.alphaDb ?? 0) / LIBRARY_PARAMS.journeyAlphaDb },
           delta: band(b?.delta),
           beta: band(b?.beta),
           gamma: band(b?.gamma),
@@ -535,6 +537,7 @@ export class AudioEngine {
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
     this.library?.setSounds(this.settings.stateSounds, this.settings.sessionSound);
+    this.library?.setJourney(this.settings.journey);
     this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
     this.sendRecorded();
@@ -737,6 +740,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
     lib.setSounds(settings.stateSounds, settings.sessionSound);
+    lib.setJourney(settings.journey);
     lib.setEye(settings.eye);
     return lib;
   } catch {
