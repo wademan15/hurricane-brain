@@ -1211,7 +1211,7 @@ export class SessionController {
       type, heard: !!a.heard, wasSettled: !!was?.settled, goal: inputs.goal ?? null, inputs, mind: a.mind?.view() ?? null, out,
       blocks: a.blocks ?? null, ...openingSound(this.deps.getSettings().audio),
     });
-    if (was && was.heard === opening.heard && was.settled === opening.settled && was.line === opening.line) return;
+    if (was && was.heard === opening.heard && was.settled === opening.settled && was.word === opening.word && was.line === opening.line) return;
     a.view = { ...a.view, opening };
     this.set({ session: a.view });
   }
