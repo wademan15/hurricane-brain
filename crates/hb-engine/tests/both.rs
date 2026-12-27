@@ -68,7 +68,9 @@ fn a_pair_that_was_never_in_a_harmonics_band_is_never_pending() {
     let on = count(&late, &|f| f.states.phi.active);
     println!("golden pair: frames {}, pair marked harmonic or pending in {marked}, step in {step}, state in {on}", late.len());
     assert_eq!(marked, 0, "a golden ratio pair was kept out as a possible harmonic");
-    assert!(step as f64 >= 0.9 * late.len() as f64 && on as f64 >= 0.8 * late.len() as f64, "step {step}, state {on} of {}", late.len());
+    assert!(step as f64 >= 0.9 * late.len() as f64, "step {step} of {}", late.len());
+    // However well it matches, one pair is not a cascade and never holds the state.
+    assert_eq!(on, 0, "a single golden pair held the golden state in {on} of {}", late.len());
 }
 
 /// Fault: the background level was set by the median of all fit bins, which six rhythms lift.

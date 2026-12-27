@@ -61,7 +61,15 @@ Counting rungs from the alpha peak instead of from peak to peak (FlameInMind's p
 
 Octaves are about twice chance, in meditators and controls alike. The likely reason is alpha's own harmonic at twice its frequency, which the engine leaves out of octave cascades by design (`exclude_harmonics`).
 
+**In the engine itself** the 220 meditation recordings (the first 15 minutes of each in ds001787) hold a golden cascade of three or more in one recording, for 0.3 % of it, and an octave cascade of three in none. That one is a control's.
+
+They did show a fault: 13 of the 10-minute recordings held the golden or octave state, for up to 27 % of the recording, on a single pair of rhythms while the cascade on screen was empty. The state plays the golden and octave sounds. It now needs three rhythms in series (`state_min_members`).
+
 So the thresholds are not loosened: a looser one would show golden at the rate of chance.
+
+## Theta and gamma in meditators
+
+The engine's theta over the background is higher when the 66 experienced people of ds003969 meditate than when they think (median difference 0.29 dB, up in 46 of 66, p = 0.0007). Controls lean the same way (0.20 dB, 18 of 31, p = 0.09), and the two groups do not differ reliably. Gamma does not differ between meditating and thinking or between groups. A few people hold a gamma peak for 5 to 38 % of the time, controls among them.
 
 ## The storm
 

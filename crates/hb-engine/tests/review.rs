@@ -367,17 +367,11 @@ fn ratio_3_is_scored_and_the_combined_state_needs_both() {
     assert!(!sc.pairs[0].aligned[0] && !sc.pairs[0].aligned[1]);
     assert_eq!(sc.cascades[0].steps + sc.cascades[1].steps, 0);
 
-    // A golden ratio cascade (4, 6.47, 10.47 Hz) and an octave cascade (13.5, 27 Hz... with 6.75
-    // absent, so 13.5 and 27) in one recording.
+    // A golden ratio cascade (5, 8.09, 13.09 Hz) and an octave cascade (5, 10, 20 Hz) in one
+    // recording. Three members each: an octave pair alone holds no state (`state_min_members`).
     let g = phi();
     let n = (150.0 * RATE) as usize;
-    let rh = [
-        Rhythm { f: 4.0, bw: 0.25, snr_db: 13.0 },
-        Rhythm { f: 4.0 * g, bw: 0.25, snr_db: 13.0 },
-        Rhythm { f: 4.0 * g * g, bw: 0.25, snr_db: 13.0 },
-        Rhythm { f: 15.0, bw: 0.3, snr_db: 13.0 },
-        Rhythm { f: 30.0, bw: 0.3, snr_db: 13.0 },
-    ];
+    let rh = [5.0, 5.0 * g, 5.0 * g * g, 10.0, 20.0].map(|f| Rhythm { f, bw: 0.25, snr_db: 13.0 });
     let ch = four(n, 1.5, &rh, 12.0, 5);
     let (frames, _) = run(&ch, 1, &[]);
     let s = slow(&frames);

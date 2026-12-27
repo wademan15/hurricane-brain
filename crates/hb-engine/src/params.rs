@@ -448,6 +448,9 @@ params! {
     /// Lowest entry threshold of an aligned state, nats of log evidence: the state needs
     /// evidence for the target whatever the chance threshold says (spec 8.4).
     state_min_evidence: f64 = 2.0,
+    /// Fewest rhythms in series, all present now, that can hold an aligned state (spec 8.4). A
+    /// golden or octave cascade is several peaks, never one pair (the owner's definition).
+    state_min_members: usize = 3,
     /// Excess alignment is zero unless the observed cascade beats all but this fraction of
     /// the surrogates (spec 8.5).
     excess_level: f64 = 0.05,
