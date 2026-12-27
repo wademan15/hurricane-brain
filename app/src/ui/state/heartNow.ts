@@ -16,6 +16,6 @@ export function heartNowOf(f: HeartFrame): HeartNow {
     hrWhy: f.hr_bpm.why,
     rmssd: strap ? fin(f.rmssd_ms.v) : null,
     rmssdWhy: f.rmssd_ms.why,
-    rmssdNote: f.source === 'headset_ppg' ? 'estimate in Heart lab' : null,
+    rmssdNote: f.source === 'headset_ppg' ? 'see Heart lab' : null,
   };
 }

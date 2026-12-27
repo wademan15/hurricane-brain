@@ -145,7 +145,7 @@ describe('RMSSD on the live screen', () => {
     const h = heartNowOf({ ...heartFrame(5, { hr: 64, rmssd: 38 }), source: 'headset_ppg' });
     expect(h.hr).toBe(64);
     expect(h.rmssd).toBeNull();
-    expect(h.rmssdNote).toBe('estimate in Heart lab');
+    expect(h.rmssdNote).toBe('see Heart lab');
   });
 
   it('shows neither without a heart source', () => {
