@@ -95,7 +95,7 @@ spiral or the wind directly.
 | Brain-heart link (the engine's link frame `sst`, spec 13.1; else the strongest brain-heart coupling beyond chance), heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 4.5 s |
 | Delta, theta, prefrontal oxygenation | Depth of the warm water (how long the fuel lasts under strong wind) | 3 s |
 | Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 3 s |
-| Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: the flow is smoother, the ring tighter | 3 s |
+| Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: less is mixed into the centre, so an eye can open | 3 s |
 | Any confirmed rhythm | The first weak swirl | 1.5 s |
 | Alpha above background | Moisture of the middle air | 3 s |
 | Alpha frequency | Width of the first swirl | 3 s |
@@ -111,20 +111,22 @@ spiral or the wind directly.
 | Unorganised activity per electrode and band | Small patches of warmer or cooler air round the storm | 1.5 s |
 
 The levers are kept apart: only the first row heats the sea. The sea at rest is already 12 K over the resting
-air, so every confirmed rhythm can grow a weak storm. Strongest wind in steady test storms, with alpha present
+air, so every confirmed rhythm can grow a weak storm. Steady test storms, with alpha present
 (`storm-truth.mjs`'s steady signals, full fuel from theta, cascades at 0.9):
 
-| Signals | Wind | After |
+| Signals | Wind | Eye number (3c) |
 | --- | --- | --- |
-| Alpha, no fuel, no cascade | 12 m/s | 240 h |
-| Both cascades, no fuel | 22 m/s | 240 h |
-| Fuel alone | 17 m/s | 160 h |
-| Fuel and golden cascade | 15 m/s | 160 h |
-| Fuel and octave cascade | 36 m/s, a hurricane | 100 h |
-| Fuel and both cascades | 34 m/s, a hurricane | 110 h |
+| Alpha, no fuel, no cascade | 12 m/s at 240 h | 0 |
+| Both cascades, no fuel | 18 m/s at 240 h | 1.0 |
+| Fuel alone | 15 m/s at 160 h | 0 until 130 h, 0.2 at 160 h: closed |
+| Fuel and golden cascade | 17 m/s at 160 h | 0.5 at 100 h, 0.95 at 160 h |
+| Fuel and octave cascade | 36 m/s at 100 h, a hurricane | 0 at 60 h, 1.0 at 100 h |
+| Fuel and both cascades | 38 m/s at 100 h, a hurricane | 1.0 already at 60 h |
 
-The octave cascade is what makes a hurricane. The golden cascade changes the flow and the picture, but does not
-make the storm stronger.
+The octave cascade gives the storm its strength. The golden cascade opens its eye: with none, large eddies mix
+cloud and rain into the centre and it stays closed for longer; with a full one the eye clears and the outer bands
+run longer. The two numbers that set this, 5 times the model's own mixing with no golden cascade and 2 times with a
+full one (`VISC_NO_PHI`, `VISC_PHI`), are chosen. Below about 2 the storm grows ragged and weaker again.
 
 ## 3c. The calm eye the sound hears
 

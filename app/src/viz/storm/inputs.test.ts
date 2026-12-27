@@ -37,7 +37,7 @@ describe('storm inputs', () => {
     for (let k = 0; k < 400; k++) i = advanceInputs(i, { ...measure(golden(k / 4)), delta: null, theta: null, slope: null }, false, 0.25);
     const d = stormDrive(i, Storm.DEFAULTS);
     expect(d.sea).toBe(VIZ_STORM.SEA_REST_K);
-    expect(d.nuB).toBeCloseTo(Storm.DEFAULTS.nuB! * (VIZ_STORM.VISC_NO_PHI + 0.8 * (1 - VIZ_STORM.VISC_NO_PHI)), -2);
+    expect(d.nuB).toBeCloseTo(Storm.DEFAULTS.nuB! * (VIZ_STORM.VISC_NO_PHI + 0.8 * (VIZ_STORM.VISC_PHI - VIZ_STORM.VISC_NO_PHI)), -2);
     expect(stormDrive(REST_INPUTS, Storm.DEFAULTS).nuB).toBeCloseTo(Storm.DEFAULTS.nuB! * VIZ_STORM.VISC_NO_PHI, 0);
     expect(i.seed).toBeGreaterThan(0.9);
   });
