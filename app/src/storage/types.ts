@@ -267,6 +267,8 @@ export interface StoredSession {
   /** Golden ratio, octave and combined-state events derived from the slow frames. */
   cascadeEvents: CascadeEvent[];
   journal: Journal | null;
+  /** How in the zone the session felt, 1 to 5, answered by the person after Flow and Drift. Absent or null: not answered. */
+  zone?: number | null;
   /** Free-text or marked notes the user added during the session. */
   notes: { t: number; text: string }[];
   /**

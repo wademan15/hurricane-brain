@@ -23,7 +23,7 @@ export type Num = number | { var: string };
 
 export type ProgramFamily =
   | 'stillness' | 'alpha' | 'theta' | 'alpha_theta' | 'sleep_onset' | 'alignment' | 'hemisphere'
-  | 'asymmetry' | 'delta' | 'beta' | 'gamma' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
+  | 'asymmetry' | 'delta' | 'beta' | 'gamma' | 'flow' | 'heart' | 'brain_heart' | 'emotion' | 'signature' | 'anchor' | 'profiling' | 'calibration'
   /** Measured checks with no feedback (readiness, vagal brake, interoception). */
   | 'assessment';
 
@@ -103,6 +103,8 @@ export interface GatingSpec {
   stillness?: boolean;
   /** Withhold reward while any channel shows a blink or eye movement in the slow window. */
   eyeArtifact?: boolean;
+  /** While reward is withheld the sound fades with the reward's own time constant instead of stopping at once, so a blink or a reach does not cut it. The level still falls toward 0: nothing is held. */
+  easeOut?: true;
 }
 
 export type SoundElement =
@@ -203,6 +205,8 @@ export interface Program {
   variables: VariableSpec[];
   /** Uses the shared five-level ladder (design 6.1): guidance, transfer and success band by level. */
   ladder: boolean;
+  /** After the session, ask one question: how in the zone it felt (1 to 5), kept with the session. */
+  asksZone?: true;
   strategies: { recommended: string[]; usesProfile: boolean };
   watches: WatchSpec[];
   contraindications: string[];
@@ -524,7 +528,7 @@ export interface SessionPlan {
   targets: PlanTarget[];
   combine: 'all' | 'mean' | 'any';
   rewardTauS: number;
-  gating: { channels: string[]; channelRule: 'all' | 'any'; minCleanFraction: number; fastArtifact: boolean; maxEmgRiseDb: number | null; heart: boolean; stillness: boolean; eyeArtifact: boolean };
+  gating: { channels: string[]; channelRule: 'all' | 'any'; minCleanFraction: number; fastArtifact: boolean; maxEmgRiseDb: number | null; heart: boolean; stillness: boolean; eyeArtifact: boolean; easeOut: boolean };
   blocks: PlannedBlock[];
   /** All fields that get block statistics: targets plus observe. */
   statFields: string[];
@@ -693,6 +697,7 @@ export function instantiateProgram(p: Program, opts: InstantiateOptions = {}): S
       heart: p.gating.heart,
       stillness: p.gating.stillness ?? false,
       eyeArtifact: p.gating.eyeArtifact ?? false,
+      easeOut: p.gating.easeOut ?? false,
     },
     blocks,
     statFields,

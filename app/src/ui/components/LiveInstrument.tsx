@@ -94,6 +94,8 @@ export interface LiveInstrumentProps {
   overlay?: ReactNode;
   /** A breath guide is running: show it. */
   breathing?: boolean;
+  /** One more button in the bottom bar (Flow's quiet glow). */
+  extra?: ReactNode;
 }
 
 function clampHolds(sig: LiveSignal, sinceS: number): LiveSignal {
@@ -338,6 +340,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
         </button>
       ) : null}
       <PictureButton onChoose={showPicture} />
+      {p.extra}
       <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
     </footer>
   );
@@ -594,6 +597,7 @@ export function LiveInstrument(p: LiveInstrumentProps) {
           </button>
         ) : null}
         <PictureButton onChoose={showPicture} />
+      {p.extra}
         <button type="button" className="btn small" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>More</button>
         {soundNote ? <p className="inst-sound-status" data-testid="sound-status" role="status">{soundNote}</p> : null}
       </footer>
