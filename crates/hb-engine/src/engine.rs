@@ -206,6 +206,8 @@ struct Chan {
     name: String,
     hp: Biquad,
     notch: Option<Biquad>,
+    /// The headset's own electronic lines (`device_lines_hz`).
+    lines: Vec<Biquad>,
     /// 4th-order Butterworth low-pass at `lowpass_hz` (two sections), when below Nyquist.
     lp100: Vec<Biquad>,
     steplp: Biquad,
@@ -458,6 +460,7 @@ impl Engine {
                 name: name.clone(),
                 hp: Biquad::highpass(rate, p.highpass_hz, q),
                 notch: mains.filter(|f| (*f as f64) < nyq).map(|f| Biquad::notch(rate, f as f64, p.notch_q)),
+                lines: p.device_line_notches(rate),
                 lp100: if p.lowpass_hz > 0.0 && p.lowpass_hz < nyq * 0.95 {
                     [0.541_196_100_146_197, 1.306_562_964_876_376_6].iter().map(|qq| Biquad::lowpass(rate, p.lowpass_hz, *qq)).collect()
                 } else {
@@ -596,7 +599,9 @@ impl Engine {
 
     /// The high-pass filter's power response on the spectral grid, for the background model.
     /// (The notch is left out: its zone is excluded from the fit and the peak search, and
-    /// dividing by it would only blow up the flattened display at the mains line.)
+    /// dividing by it would only blow up the flattened display at the mains line. The notches on
+    /// the headset's own lines are left out too: they are far narrower than the spectrum's own
+    /// smoothing, and dividing by them would put the lines back.)
     fn update_response(&mut self) {
         let ch = &self.chans[0];
         self.response = (0..self.mt.nstore)
@@ -906,7 +911,7 @@ impl Engine {
                         if let Some(n) = ch.notch.as_mut() {
                             n.reset();
                         }
-                        for f in ch.lp100.iter_mut() {
+                        for f in ch.lines.iter_mut().chain(ch.lp100.iter_mut()) {
                             f.reset();
                         }
                         ch.steplp.reset();
@@ -919,7 +924,7 @@ impl Engine {
                         Some(n) => n.process(h),
                         None => h,
                     };
-                    for f in ch.lp100.iter_mut() {
+                    for f in ch.lines.iter_mut().chain(ch.lp100.iter_mut()) {
                         y = f.process(y);
                     }
                     ch.x.push(y as f32);
@@ -3201,6 +3206,8 @@ impl Engine {
             if let Some(n) = &ch.notch {
                 gd += n.group_delay_samples(w);
             }
+            // The notches on the headset's own lines are left out: a rhythm is many times wider than
+            // they are, so they delay none of it beyond a sliver either side of the line.
             for f in &ch.lp100 {
                 gd += f.group_delay_samples(w);
             }

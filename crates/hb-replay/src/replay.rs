@@ -320,6 +320,8 @@ pub struct ReplayOpts {
     pub timed: bool,
     /// Only push input whose session time is below this (benchmarks on a prefix).
     pub until_s: Option<f64>,
+    /// Keep long arrays (spectra) in the frames instead of replacing them by their length.
+    pub keep_arrays: bool,
 }
 
 /// Replay the recording through a fresh Core.
@@ -416,7 +418,9 @@ pub fn replay(p: &Prepared, params: &Map<String, Value>, opts: &ReplayOpts) -> R
                         out.wave_frames += 1;
                         continue;
                     }
-                    slim(&mut fr);
+                    if !opts.keep_arrays {
+                        slim(&mut fr);
+                    }
                     // Brain-heart link frames (kind "link", their own frame kind) are also offered
                     // under kind "heart_link" as `{t, link: <frame>}`, the shape the link sections
                     // read, so a `link` block inside heart frames and a separate link frame both work.

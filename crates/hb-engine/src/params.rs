@@ -278,6 +278,13 @@ params! {
     track_history_s: f64 = 600.0,
     /// Notch quality factor.
     notch_q: f64 = 30.0,
+    /// The headset's own electronic lines, Hz, comma separated (empty: off). Real Muse 2, Muse S and
+    /// Athena recordings carry them at these exact frequencies whoever wears the headset (multiples
+    /// of 8/3 Hz, and 33.33 Hz on the Muse S), narrower than 0.06 Hz, which no brain rhythm is.
+    /// docs/research/real-recordings.md.
+    device_lines_hz: String = "21.3333333,24,32,33.3333333,34.6666667,40,42.6666667,45.3333333".to_string(),
+    /// Width of the notch on each of them, Hz. Far narrower than any rhythm, so a real one stays.
+    device_line_width_hz: f64 = 0.2,
     /// Mains detection: seconds of data per check, and line-over-neighbourhood ratio needed, dB.
     mains_detect_s: f64 = 4.0,
     mains_detect_db: f64 = 10.0,
@@ -612,6 +619,19 @@ params! {
 }
 
 impl Params {
+    /// One notch per headset line (`device_lines_hz`) that lies below the Nyquist frequency.
+    pub fn device_line_notches(&self, rate: f64) -> Vec<crate::dsp::biquad::Biquad> {
+        if !(self.device_line_width_hz > 0.0) {
+            return vec![];
+        }
+        self.device_lines_hz
+            .split(',')
+            .filter_map(|x| x.trim().parse::<f64>().ok())
+            .filter(|f| *f > 0.0 && *f < rate / 2.0 * 0.95)
+            .map(|f| crate::dsp::biquad::Biquad::notch(rate, f, f / self.device_line_width_hz))
+            .collect()
+    }
+
     /// Build from defaults plus overrides. Unknown names and type errors are reported.
     pub fn from_overrides(over: Option<&BTreeMap<String, ParamValue>>) -> Result<Params, String> {
         let mut p = Params::default();
