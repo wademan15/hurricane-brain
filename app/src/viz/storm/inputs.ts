@@ -265,8 +265,8 @@ const PATCH_ANGLE = [(3 * Math.PI) / 4, Math.PI / 4, (5 * Math.PI) / 4, (7 * Mat
  */
 export function stormDrive(i: StormInputs, base: Record<string, number>): StormDrive {
   const turn = Math.PI + i.faa * P.STEER_TURN_RAD;
-  // The golden cascade is how smoothly the air flows: with none the eddies are large, with a full one they are the model's own.
-  const visc = lerp(P.VISC_NO_PHI, 1, i.phi) * lerp(1, lerp(P.VISC_FLAT_FACTOR, 1, i.slope), i.slopeW);
+  // The golden cascade is how smoothly the air flows: with none the eddies are large and fill the eye, with a full one they are small.
+  const visc = lerp(P.VISC_NO_PHI, P.VISC_PHI, i.phi) * lerp(1, lerp(P.VISC_FLAT_FACTOR, 1, i.slope), i.slopeW);
   const patches: { x: number; y: number; a: number }[] = [];
   for (let k = 0; k < 16; k++) {
     const a = Math.max(-P.PATCH_MAX, Math.min(P.PATCH_MAX, P.PATCH_K_PER_XI * (i.xi[k] ?? 0)));

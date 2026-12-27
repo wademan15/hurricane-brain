@@ -358,8 +358,9 @@ export const VIZ_STORM = {
   /** Sea-to-air exchange as a multiple of the model's own: with no octave cascade, and with a full one. */
   CE_NO_OCT: 0.5,
   CE_OCT: 1.3,
-  /** Eddy viscosity as a multiple of the model's own with no golden cascade (a full one gives 1). */
-  VISC_NO_PHI: 2,
+  /** Eddy viscosity as a multiple of the model's own: with no golden cascade the eye stays closed, with a full one it opens. */
+  VISC_NO_PHI: 5,
+  VISC_PHI: 2,
   /** The Earth's spin under the storm (Coriolis, 1/s): with no octave cascade, and with a full one. */
   F_MIN: 3e-5,
   F_MAX: 7e-5,
