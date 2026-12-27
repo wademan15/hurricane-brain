@@ -213,8 +213,10 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0x8653bdfabecb8465
-- digest(7, 150) = 0xd54e0d5425c39997
+- digest(7, 45) = 0x9d8167ee8a729d3f
+- digest(7, 150) = 0x205bc388f2ea8025
+
+Regenerated 27 December 2026 for the second look for a golden cascade (spec 8.8). Before: 0x8653bdfabecb8465 / 0xd54e0d5425c39997.
 
 Regenerated 27 December 2026 for `state_min_members` (an aligned state needs three rhythms in series). Before: 0x0e08b8b2b2b5948d / 0x977487bf0d745c85.
 
