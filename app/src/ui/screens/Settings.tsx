@@ -1,4 +1,5 @@
-import { StateSoundList } from '../components/SoundMixer';
+import { SoundPackages, StateSoundList } from '../components/SoundMixer';
+import { activePackage } from '../../audio/packages';
 import { useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings, type AudioSettings } from '../../audio/settings';
 import { sanitizeCueSettings, sanitizeHandsFree, sanitizeMediaFeedback, sanitizeVoiceGuide } from '../../cues';
@@ -275,8 +276,9 @@ function SettingsBody() {
           </label>
           <Note>{HEADPHONES[0]} {HEADPHONES[1]}</Note>
           {LEVELS.map((s) => <Range key={s.key} s={s} value={audio[s.key] as number} onChange={(v) => setA(s.key, v)} />)}
-          <h3 className="settings-sub" data-info="Each state plays the sound you choose for as long as you hold it, and fades when you leave. A training session plays only the state you are training.">Your state sounds</h3>
-          <div className="settings-states"><StateSoundList /></div>
+          <h3 className="settings-sub" data-info="One package for every session. My own mix opens the sound of each state.">Your sound</h3>
+          <SoundPackages />
+          {activePackage(cfg.audio).id === 'own' ? <div className="settings-states"><StateSoundList /></div> : null}
           <h3 className="settings-sub">Breath guide</h3>
           <label className="check">
             <input type="checkbox" checked={!!cfg.audio.breathGuide?.enabled} onChange={(e) => settings.updateAudio({ breathGuide: { enabled: e.target.checked } })} />

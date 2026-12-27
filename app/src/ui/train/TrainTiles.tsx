@@ -4,6 +4,7 @@
  */
 import type { SoundStateKey } from '../../audio/settings';
 import { STATE_SOUND_NAMES } from '../../audio/settings';
+import { activePackage, packageStateSounds } from '../../audio/packages';
 import { useSettings } from '../state/app';
 import { TRAIN_STATES, trainingSoundId, type TrainState } from './states';
 
@@ -31,11 +32,12 @@ export function TrainTiles({ onStart, disabled, busy, group, groups, compact }: 
   compact?: boolean;
 }) {
   const cfg = useSettings();
+  const pkg = activePackage(cfg.audio);
   const list = TRAIN_STATES.filter((s) => (groups ? groups.includes(s.group) : !group || s.group === group));
   return (
     <div className={`train-tiles${compact ? ' compact' : ''}`} data-group={group}>
       {list.map((s) => {
-        const sound = STATE_SOUND_NAMES[trainingSoundId(s.key, cfg.audio?.stateSounds)] ?? 'Silence';
+        const sound = pkg.journey ? pkg.label : (STATE_SOUND_NAMES[trainingSoundId(s.key, packageStateSounds(cfg.audio))] ?? 'Silence');
         return (
           <button
             key={s.key}
