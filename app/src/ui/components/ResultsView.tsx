@@ -113,7 +113,7 @@ function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
           {t.newLongestBest ? <Badge tone="ok">New personal best unbroken hold</Badge> : null}
         </>
       ) : (
-        <span className="target-sub">Not measured: the signal was not clear enough to read it.</span>
+        <span className="target-sub">Not measured in this session. It needs a clear signal, and up to a minute to find your starting level.</span>
       )}
     </div>
   );
@@ -189,7 +189,7 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
 function MindCard({ r, cal, open }: { r: SessionResults; open: boolean; cal: NonNullable<SessionResults['mind']>['calibration'] }) {
   const m = r.mind;
   return (
-      <FoldCard title={MIND_COPY.heading} sub={m && m.measuredS > 0 ? `Calm ${pctText(m.pctCalm)}, active ${pctText(m.pctActive)}` : undefined} defaultOpen={open} info={MIND_COPY.what}>
+      <FoldCard title={MIND_COPY.heading} sub={m && m.measuredS > 0 ? `Calm ${pctText(m.pctCalm)}, active ${pctText(m.pctActive)}, read for ${fmtDuration(m.measuredS)}` : undefined} defaultOpen={open} info={MIND_COPY.what}>
         {m && m.measuredS > 0 ? (
           <>
             <ZoneBar label={MIND_ZONE_WORDS.calm} pct={m.pctCalm} />

@@ -1,5 +1,6 @@
 /** Connect from the page you are on. Shows nothing once a headset is streaming. */
 import { useState } from 'react';
+import { describeError } from '../../device';
 import { useController, useServices } from '../state/app';
 import { headsetComing } from '../state/connectThen';
 import { Button, Note } from './kit';
@@ -12,7 +13,7 @@ export function ConnectHere({ children }: { children: string }) {
   const busy = headsetComing(st);
   const connect = (o: { remembered?: boolean; simulate?: boolean }) => {
     setError(null);
-    controller.connectMuse(o).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    controller.connectMuse(o).catch((e: unknown) => setError(describeError(e)));
   };
   return (
     <div className="connect-here" data-testid="connect-here">

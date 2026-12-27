@@ -187,7 +187,7 @@ function RawWavesCard({ waves }: { waves: SpaceSnapshot['waves'] }) {
   );
 }
 
-export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
+export function SpaceScanner() {
   const { controller } = useServices();
   const st = useController();
   const { profile, active: filterOn } = useSyncExternalStore(subscribeRoomProfile, roomProfileSnapshot);
@@ -476,9 +476,6 @@ export function SpaceScanner({ navigate }: { navigate: (to: string) => void }) {
         <Card><p className="dim">Collecting initial 4-second 1024-sample window...</p></Card>
       ) : null}
 
-      <div className="row" style={{ marginTop: 12 }}>
-        <Button size="small" variant="ghost" onClick={() => navigate('lab')}>Back to Lab</Button>
-      </div>
     </div>
   );
 }

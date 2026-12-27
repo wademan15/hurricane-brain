@@ -21,7 +21,7 @@ const TIMERS: { value: number; label: string }[] = [
   { value: 45, label: '45 min' },
   { value: 60, label: '1 hour' },
   { value: 90, label: '90 min' },
-  { value: 0, label: 'Until I stop' },
+  { value: 0, label: 'Open' },
 ];
 
 const NATURE_SOUNDS = nightSoundsList();

@@ -139,11 +139,23 @@ function VariableInput({ v, value, onChange }: { v: VariableSpec; value: VarValu
 }
 
 export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: string) => void }) {
+  const program = getProgram(id);
+  if (!program) {
+    return (
+      <Card>
+        <h2>Program not found</h2>
+        <Button onClick={() => navigate('programs')}>Back to programs</Button>
+      </Card>
+    );
+  }
+  return <ProgramPage key={program.id} program={program} navigate={navigate} />;
+}
+
+function ProgramPage({ program, navigate }: { program: Program; navigate: (to: string) => void }) {
   const { begin } = useStarter(navigate);
   const st = useController();
   const profile = useProfile();
   const info = useProfileInfo();
-  const program = getProgram(id);
   const [values, setValues] = useState<Record<string, VarValue>>({});
   const allowHolds = heartTrainingSettings(useSettings()).allowBreathHolds;
   const [level, setLevel] = useState<number | null>(null);
@@ -159,12 +171,12 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
 
   const merged = useMemo(() => {
     const m: Record<string, VarValue> = {};
-    for (const v of program?.variables ?? []) m[v.id] = values[v.id] ?? v.default;
+    for (const v of program.variables) m[v.id] = values[v.id] ?? v.default;
     return m;
   }, [program, values]);
 
   const plannedS = useMemo(() => {
-    if (!program || !profile) return null;
+    if (!profile) return null;
     try {
       const plan = instantiateProgram(program, {
         values: merged,
@@ -178,14 +190,6 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
     }
   }, [program, profile, merged, level]);
 
-  if (!program) {
-    return (
-      <Card>
-        <h2>Program not found</h2>
-        <Button onClick={() => navigate('programs')}>Back to programs</Button>
-      </Card>
-    );
-  }
   const locked = lockedReason(program, profile, info.ageGroup);
   const step = firstStep(program, profile);
   const usesUserChoice = JSON.stringify(program.blocks).includes('"user_choice"');
@@ -195,6 +199,9 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
   const anchors = (profile?.anchors ?? []).filter((a) => !a.retired);
   const recommended = program.strategies.recommended.map((sid) => getStrategy(sid)).filter((s) => !!s);
   const cautions = [...new Set(recommended.flatMap((s) => s?.cautions ?? []))];
+
+  // Most programs ask for a posture themselves; the general question is for the ones that do not.
+  const ownPosture = program.variables.some((v) => v.id === 'posture');
 
   const needs = programNeeds(program, st);
   const blocker = locked ?? (needs.connect ? null : needs.why);
@@ -210,7 +217,7 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
         values,
         level: program.ladder ? currentLevel : undefined,
         userStrategy: strategy || undefined,
-        posture,
+        posture: ownPosture ? (merged.posture as Posture) : posture,
         anchorId: anchorId || undefined,
         checkIn: { caffeine, ...(sleepHours && Number.isFinite(sh) ? { sleepHours: sh } : {}), ...(mood ? { mood: Number(mood) } : {}), ...(energy ? { energy: Number(energy) } : {}) },
       } });
@@ -245,9 +252,15 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
         <p className="small"><a href={`#/learn/programs/${program.id}`}>The science behind {program.name}</a></p>
       </Card>
 
+      {error ? <Note tone="bad">{error}</Note> : null}
+      {blocker ? <p className="dim" role="status">{blocker}</p> : link.waiting ? <p className="dim" role="status">Connecting your headset. The program starts as soon as the signal is ready.</p> : needs.connect ? <p className="dim">{needs.why}</p> : null}
+      <Button variant="primary" size="big" block disabled={!!blocker || busy || link.waiting} onClick={() => (needs.connect ? link.start() : void start())}>
+        {busy ? 'Starting' : step ? step.label : 'Start this program'}
+      </Button>
 
-      <Card>
-        <h2>Your choices</h2>
+      <Card className="gap-top">
+        <details>
+        <summary>Change the settings</summary>
         {program.ladder ? (
           <Field label={`Level: ${LADDER[currentLevel - 1].name}`} hint="Level 1 is fully guided. Higher levels give less guidance and test whether the skill holds without the sound. The app moves you up when your sessions meet the criterion.">
             <select value={currentLevel} onChange={(e) => setLevel(Number(e.target.value))}>
@@ -289,13 +302,13 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
             </select>
           </Field>
         ) : null}
-        <Field label="Posture">
+        {ownPosture ? null : <Field label="Posture">
           <select value={posture} onChange={(e) => setPosture(e.target.value as Posture)}>
             <option value="upright">Sitting upright</option>
             <option value="reclined">Reclined</option>
             <option value="lying">Lying down</option>
           </select>
-        </Field>
+        </Field>}
         <details>
           <summary>Optional check-in (helps you read your history later)</summary>
           <label className="check"><input type="checkbox" checked={caffeine} onChange={(e) => setCaffeine(e.target.checked)} /> <span>I have had caffeine today</span></label>
@@ -305,14 +318,8 @@ export function ProgramDetail({ id, navigate }: { id: string; navigate: (to: str
             <RangeNumber label="Energy (1 to 5)" min={1} max={5} step={1} value={energy} onChange={setEnergy} />
           </div>
         </details>
+        </details>
       </Card>
-
-      {error ? <Note tone="bad">{error}</Note> : null}
-      {link.error ? <Note tone="bad">{link.error}</Note> : null}
-      {blocker ? <p className="dim" role="status">{blocker}</p> : link.waiting ? <p className="dim" role="status">Connecting your headset. The program starts as soon as the signal is ready.</p> : needs.connect ? <p className="dim">{needs.why}</p> : null}
-      <Button variant="primary" size="big" block disabled={!!blocker || busy || link.waiting} onClick={() => (needs.connect ? link.start() : void start())}>
-        {busy ? 'Starting' : step ? step.label : 'Start this program'}
-      </Button>
     </div>
   );
 }

@@ -84,7 +84,7 @@ async function holdWake(on: boolean) {
 }
 
 // ---- screen -----------------------------------------------------------------------------------------
-export function RecordCalibration({ navigate }: { navigate: (to: string) => void }) {
+export function RecordCalibration() {
   const { run, view } = useRun();
   const st = useController();
   const { controller } = useServices();
@@ -173,7 +173,6 @@ export function RecordCalibration({ navigate }: { navigate: (to: string) => void
             Before you start: sit comfortably, put your phone on silent and keep the screen on. The recorder settles for 30 seconds of stillness first. Record all three protocols, then export the three files.
           </p>
           <Saved />
-          <p className="small dim"><button type="button" className="rec-link" onClick={() => navigate('lab')}>‹ Back to Lab</button></p>
         </>
       )}
     </div>

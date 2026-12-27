@@ -168,10 +168,10 @@ export function App() {
       screen = <BloodFlow navigate={navigate} />;
       break;
     case 'space':
-      screen = <SpaceScanner navigate={navigate} />;
+      screen = <SpaceScanner />;
       break;
     case 'record':
-      screen = <RecordCalibration navigate={navigate} />;
+      screen = <RecordCalibration />;
       break;
     case 'ready':
       screen = <Ready navigate={navigate} />;
@@ -284,7 +284,14 @@ export function App() {
             </a>
           ))}
         </nav>
-        {st.notice && section !== 'home' && !live ? <Toast onClose={() => controller.dismissNotice()}>{st.notice}</Toast> : null}
+        {st.notice && section !== 'home' && !live ? (
+          <Toast
+            onClose={() => controller.dismissNotice()}
+            action={st.muse.state === 'streaming' ? null : <Button size="small" onClick={() => void controller.connectMuse({ simulate: true }).catch(() => {})}>Use the simulator</Button>}
+          >
+            {st.notice}
+          </Toast>
+        ) : null}
       </div>
     </InfoModeProvider>
   );
