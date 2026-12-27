@@ -114,8 +114,8 @@ export function measure(frame: SlowFrame | null, ctx: MeasureContext = {}): Stor
     const q = frame.quality.find((c) => c.name === sp.site);
     return !!q && q.usable && (VORTEX_ELECTRODES as readonly string[]).includes(String(sp.site));
   });
-  const band = (name: 'delta' | 'theta' | 'alpha' | 'gamma', sites = usable): number | null =>
-    mean(sites.map((sp) => sp.bands[name]?.above_bg_db.v ?? null).filter((v): v is number => v !== null).map((v) => clamp01(v / P.BAND_FULL_DB)));
+  const band = (name: 'delta' | 'theta' | 'alpha' | 'gamma', sites = usable, full: number = P.BAND_FULL_DB): number | null =>
+    mean(sites.map((sp) => sp.bands[name]?.above_bg_db.v ?? null).filter((v): v is number => v !== null).map((v) => clamp01(v / full)));
   const range = (r: [number, number], sites: SiteSpectrum[]): number | null =>
     mean(sites.map((sp) => flatDb(sp, r[0], r[1])).filter((v): v is number => v !== null).map((v) => clamp01(v / P.BAND_FULL_DB)));
   // Gamma only where the muscle band is quiet: a clenched jaw is not a cold storm top.
@@ -123,6 +123,8 @@ export function measure(frame: SlowFrame | null, ctx: MeasureContext = {}): Stor
     const q = frame.quality.find((c) => c.name === sp.site)!;
     return !q.artifacts.includes('muscle') && (q.emg_db === null || q.emg_db < P.EMG_GATE_DB);
   });
+  // Alpha lives at the back of the head: the forehead has almost none, and averaging it in would halve a strong alpha.
+  const back = usable.filter((sp) => sp.site === 'TP9' || sp.site === 'TP10');
   const frontal = usable.filter((sp) => sp.site === 'AF7' || sp.site === 'AF8');
   const aPow = (site: string): number | null => {
     const v = usable.find((sp) => sp.site === site)?.bands.alpha?.power.v ?? null;
@@ -174,7 +176,7 @@ export function measure(frame: SlowFrame | null, ctx: MeasureContext = {}): Stor
     seed,
     delta: band('delta'),
     theta: band('theta'),
-    alpha: band('alpha'),
+    alpha: band('alpha', back.length ? back : usable, P.ALPHA_FULL_DB),
     gamma: band('gamma', quiet),
     smr: range(P.SMR_HZ, frontal),
     highBeta: range(P.HIGH_BETA_HZ, usable),
