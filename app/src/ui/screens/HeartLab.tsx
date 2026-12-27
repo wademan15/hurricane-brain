@@ -59,7 +59,7 @@ export function HeartLab({ navigate }: { navigate: (to: string) => void }) {
         </dl>
         <p className="small dim">
           Measured over the last minute of beats
-          {h ? ` (${h.source === 'chest_strap' ? 'from chest strap' : 'an estimate from the headset pulse, which reads high when the pulse is noisy; a chest strap gives the exact value'})` : ''}.
+          {h ? ` (${h.source === 'chest_strap' ? 'from chest strap' : 'from the headset pulse, which reads high when the pulse is noisy; a chest strap gives exact beat-to-beat RMSSD'})` : ''}.
         </p>
       </Card>
       <Card>
