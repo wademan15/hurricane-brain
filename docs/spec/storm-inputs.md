@@ -97,7 +97,7 @@ spiral or the wind directly.
 | Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 3 s |
 | Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: less is mixed into the centre, so an eye can open | 3 s |
 | Any confirmed rhythm | The first weak swirl | 1.5 s |
-| Alpha above background | Moisture of the middle air | 3 s |
+| Alpha above background at the back pair (TP9, TP10; the front pair only when neither is usable), full at 9 dB | Moisture of the middle air | 3 s |
 | Alpha frequency | Width of the first swirl | 3 s |
 | 20 to 30 Hz | Wind shear, and drier middle air | 1.5 s |
 | Gamma, only where the muscle band is quiet | Colder storm top | 3 s |
@@ -116,21 +116,30 @@ air, so every confirmed rhythm can grow a weak storm. Steady test storms, with a
 
 | Signals | Wind | Eye number (3c) |
 | --- | --- | --- |
-| Alpha, no fuel, no cascade | 12 m/s at 240 h | 0 |
-| Both cascades, no fuel | 18 m/s at 240 h | 1.0 |
-| Fuel alone | 15 m/s at 160 h | 0 until 130 h, 0.2 at 160 h: closed |
-| Fuel and golden cascade | 17 m/s at 160 h | 0.5 at 100 h, 0.95 at 160 h |
-| Fuel and octave cascade | 36 m/s at 100 h, a hurricane | 0 at 60 h, 1.0 at 100 h |
-| Fuel and both cascades | 38 m/s at 100 h, a hurricane | 1.0 already at 60 h |
+| Alpha at 0.3, no fuel, no cascade | 6 m/s at 160 h | 0 |
+| Alpha at 0.7, no fuel, no cascade | 11 m/s at 240 h | 0 |
+| Alpha at 1, no cascade | 23 m/s at 160 h | 0 at 60 h, 0.8 at 160 h: a small eye |
+| Both cascades, no fuel | 23 m/s at 240 h | 0.1 at 100 h, 0.8 at 240 h |
+| Fuel alone | 22 m/s at 160 h | 0.2 at 100 h, 0.7 at 160 h: a small eye |
+| Fuel and golden cascade | 21 m/s at 160 h | 0.7 at 100 h and at 160 h |
+| Fuel and octave cascade | 36 m/s at 100 h, a hurricane | 1.0 |
+| Fuel and both cascades | 38 m/s at 100 h, a hurricane | 1.0 |
 
-The octave cascade gives the storm its strength. The golden cascade opens its eye: with none, large eddies mix
-cloud and rain into the centre and it stays closed for longer; with a full one the eye clears and the outer bands
-run longer. The two numbers that set this, 5 times the model's own mixing with no golden cascade and 2 times with a
-full one (`VISC_NO_PHI`, `VISC_PHI`), are chosen. Below about 2 the storm grows ragged and weaker again.
+Steady alpha can open a small eye by itself, because moist air lets the storm gather. The octave cascade gives the
+storm its strength. The golden cascade opens the eye earlier and wider: with none, large eddies mix cloud and rain
+into the centre. The two numbers that set this, 6 times the model's own mixing with no golden cascade and 2 times
+with a full one (`VISC_NO_PHI`, `VISC_PHI`), are chosen. Below about 2 the storm grows ragged and weaker again.
+
+Checked on four Muse 2 recordings of two people (a minute with eyes closed, then a minute with eyes open). Alpha at the
+back pair ran 7 to 9 dB with eyes closed and 0 to 4 dB with eyes open, and about 0 to 1 dB at the forehead, which is why the
+forehead is left out. With the eyes-closed minute repeated to four minutes, an eye opened in three of the four after
+two to three minutes (eye number 0.1 to 0.7). The fourth lost contact for a fifth of the time and stayed closed.
+Adding a golden cascade of 0.6 with the moderate theta that comes with one opened it in all four (0.2 to 0.9). With eyes open, or after
+the single minute as recorded, no eye opened. No person in them produced a golden cascade; that part is added by hand.
 
 ## 3c. The calm eye the sound hears
 
-`eye.ts` reads one number, 0 to 1, from the model's wind and rain: a strong enough ring (average wind 8 to 18 m/s),
+`eye.ts` reads one number, 0 to 1, from the model's wind and rain: a strong enough ring (average wind 8 to 28 m/s, so a small storm's eye calms less than a hurricane's),
 times a calm centre, a dry centre and rain on all sides. A tropical storm can open an eye, not only a hurricane.
 When the centre fills with rain the number falls. The limits are chosen numbers, set beside the pictures of one
 recorded simulator session and one test hurricane.

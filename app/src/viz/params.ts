@@ -328,7 +328,7 @@ export const VIZ_STORM = {
   /** The eye (0..1 for the sound): how far out the ring is looked for, m; the ring's mean wind where an eye starts to count and counts fully, m/s. */
   EYE_REACH_M: 180000,
   EYE_WIND_MIN: 8,
-  EYE_WIND_FULL: 18,
+  EYE_WIND_FULL: 28,
   /** Wind inside the eye as a share of the ring's: calm at or under the first, not an eye at the second. The same for rain against the wall's: an eye that fills with rain is closing. */
   EYE_CALM: 0.35,
   EYE_ROUGH: 0.8,
@@ -340,6 +340,8 @@ export const VIZ_STORM = {
   TAU_SLOW_S: 3,
   /** A band counts as fully present at this many dB above the fitted background. */
   BAND_FULL_DB: 6,
+  /** The same for alpha at the back of the head, where strong alpha with eyes closed runs 5 to 11 dB: the storm must still answer up there. */
+  ALPHA_FULL_DB: 9,
   /** A confirmed rhythm this many dB above the background is a full-strength seed. */
   SEED_FULL_DB: 10,
   /** A cascade counts only with at least this many confirmed members. */
@@ -359,7 +361,7 @@ export const VIZ_STORM = {
   CE_NO_OCT: 0.5,
   CE_OCT: 1.3,
   /** Eddy viscosity as a multiple of the model's own: with no golden cascade the eye stays closed, with a full one it opens. */
-  VISC_NO_PHI: 5,
+  VISC_NO_PHI: 6,
   VISC_PHI: 2,
   /** The Earth's spin under the storm (Coriolis, 1/s): with no octave cascade, and with a full one. */
   F_MIN: 3e-5,
@@ -370,8 +372,8 @@ export const VIZ_STORM = {
   IAF_LO_HZ: 8,
   IAF_HI_HZ: 12,
   /** Moisture of the middle air (K): dry, the range alpha adds, and what full high beta takes away. */
-  THE1_DRY_K: 326,
-  THE1_ALPHA_K: 14,
+  THE1_DRY_K: 328,
+  THE1_ALPHA_K: 17,
   THE1_BETA_K: 4,
   /** Storm top (K): warm, and the drop full artifact-free gamma gives. */
   THE2_WARM_K: 344,

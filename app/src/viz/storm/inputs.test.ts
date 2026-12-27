@@ -81,6 +81,15 @@ describe('storm inputs', () => {
     expect(measure(loud).gamma).toBeNull();
   });
 
+  it('alpha is read at the back of the head, and still answers when it is strong', () => {
+    const f = golden(1);
+    const at = (back: number, front: number, sites = ['AF7', 'AF8', 'TP9', 'TP10']) =>
+      measure({ ...f, spectra: sites.map((site) => { const s = spectrum(site, []); s.bands.alpha = { above_bg_db: m(site.startsWith('TP') ? back : front), power: m(10) }; return s; }) }).alpha;
+    expect(at(6, 0)).toBeCloseTo(6 / VIZ_STORM.ALPHA_FULL_DB);
+    expect(at(8, 0)!).toBeGreaterThan(at(7, 0)!);
+    expect(at(6, 3, ['AF7', 'AF8'])).toBeCloseTo(3 / VIZ_STORM.ALPHA_FULL_DB); // no back sensor in contact
+  });
+
   it('an artifact is rough ground and pauses the patchy air', () => {
     const mm = { ...measure(golden(1)), xi: new Array<number>(16).fill(5) };
     const a = advanceInputs(REST_INPUTS, mm, true, 5);
