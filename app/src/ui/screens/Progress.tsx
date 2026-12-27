@@ -14,7 +14,9 @@ import {
 } from '../../progress';
 import { dedupeByDay, readiness } from '../../heart-training';
 import { progressSettings, type StoredSession } from '../../storage';
+import { shownAge, type BrainAgeEntry } from '../../brain-age';
 import { AlphaTrendCard } from '../components/AlphaTrendCard';
+import { AgeReading, BrainAgeTrend } from './BrainAge';
 import { Badge, Button, Card, FoldCard, Note, PageHeader, Segmented } from '../components/kit';
 import { Bar, DotSeries, ReadinessRing, VagalTrendChart } from '../components/HeartCharts';
 import { useAsync, useProfile, useProfileInfo, useProgress, useServices, useSettings } from '../state/app';
@@ -134,6 +136,17 @@ function StatesCard({ results, navigate }: { results: SessionResults[]; navigate
   );
 }
 
+function BrainAgeCard({ entries, navigate }: { entries: BrainAgeEntry[]; navigate: (to: string) => void }) {
+  const r = shownAge(entries);
+  return (
+    <Card>
+      <h2 className="h-sm" data-info="An age read from three minutes of quiet, eyes-closed brainwaves, with the range it stands for.">Brain age</h2>
+      {r ? <><AgeReading r={r} of={r.of} /><BrainAgeTrend entries={entries} /></> : <p className="dim">Three quiet minutes with your eyes closed, read as an age.</p>}
+      <Button onClick={() => navigate('brain-age')}>{r ? 'Read again' : 'Read my brain age'}</Button>
+    </Card>
+  );
+}
+
 export function Progress({ navigate }: { navigate: (to: string) => void }) {
   const { storage, settings: settingsStore } = useServices();
   const settings = useSettings();
@@ -171,6 +184,7 @@ export function Progress({ navigate }: { navigate: (to: string) => void }) {
       {sessions.data && results.data && recordings.data ? <AlphaTrendCard sessions={sessions.data} results={results.data} recordings={recordings.data} navigate={navigate} /> : null}
       <StatesCard results={results.data ?? []} navigate={navigate} />
       {!child ? <ReadinessCard navigate={navigate} /> : null}
+      <BrainAgeCard entries={p.brainAge} navigate={navigate} />
 
       <Card>
         <h2 className="h-sm">This week</h2>

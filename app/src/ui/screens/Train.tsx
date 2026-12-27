@@ -178,6 +178,7 @@ export function Train({ navigate }: { navigate: (to: string) => void }) {
 
       <div className="section-title"><h2>Go deeper</h2></div>
       <div className="train-list">
+        <Row icon="progress" title="Brain age" line="Three quiet minutes, one number, and how it moves over time" to="brain-age" navigate={navigate} />
         <Row icon="programs" title="Guided programs" line="Block-by-block courses with adaptive targets" to="programs" navigate={navigate} />
         <Row icon="discover" title="Find your way in" line="Calibration, and which techniques move your brain" to="discover" navigate={navigate} />
         <Row icon="sentic" title="Feelings" line="Express a feeling by touch and see its shape" to="sentic" navigate={navigate} />
