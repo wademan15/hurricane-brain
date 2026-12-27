@@ -11,7 +11,7 @@ point to our code.
 | # | Title | Date |
 | --- | --- | --- |
 | V1 | Patrick Botte IN THE FLOW 4ch. Brainwave Biofeedback (YouTube 5AhpVpXKcDQ) | 2 Oct 2018 |
-| V2 | FlameinMind 3: Measuring the Heart-Brain Connection, Infrasound (YouTube W4jQqLGJAG4) | 25 Aug 2022 |
+| V2 | FlameinMind 3: Measuring the Heart-Brain Connection, Infrasound (YouTube bZG1bwp8Cnw) | 25 Aug 2022 |
 | V3 | Will I Get BLISS? Brainwaves vs Heart Deep Dive (YouTube HDLDHkPzW1g) | 19 Mar 2023 |
 | V4 | FlameInMind TUTO: FIRST USE (iOS screen recording) | 3 Jan 2022 |
 | V5 | FlameInMind TUTO: PlayBack 2 Channels Recording | 3 Jan 2022 |
@@ -49,6 +49,8 @@ Written sources:
   but only for Chladni audio.
 - **Tolerance and chain maths:** never stated. Any kernel, tolerance or longest-chain algorithm is
   **ours**.
+- **27 December 2026:** the whole channel has now been read. The rule with times, the peak readings and
+  a chance check are in `flameinmind-videos/README.md`. V2's id above was wrong and is corrected.
 
 ## 2. Octave cascade
 

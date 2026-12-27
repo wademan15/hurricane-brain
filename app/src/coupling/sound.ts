@@ -8,6 +8,7 @@
  * Levels glide with a declared time constant; nothing moves unless a reading moved.
  */
 
+import { type Recorded, fetchRecorded, nearestTake } from '../audio/recorded';
 import { resumeSideBus, sideBus } from '../audio/side-bus';
 import { COUPLING_PARAMS as P } from './params';
 import type { CouplingReading, RelationId } from './state';
@@ -47,13 +48,16 @@ export function couplingVoices(r: CouplingReading): { key: string; hz: number; l
   return out;
 }
 
-interface Voice { osc: OscillatorNode; gain: GainNode }
+/** A held string note (looped recording), or a computed tone where the recording could not be read. */
+interface Voice { src: AudioBufferSourceNode | OscillatorNode; tune: AudioParam; perHz: number; gain: GainNode }
 
 export class CouplingSound {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
   private voices = new Map<string, Voice>();
   private wave: PeriodicWave | null = null;
+  private recorded: Recorded | null = null;
+  private buffers = new Map<number, AudioBuffer>();
   private lp: BiquadFilterNode | null = null;
 
   private ensure(): AudioContext | null {
@@ -82,29 +86,56 @@ export class CouplingSound {
   }
 
   async start(): Promise<void> {
-    if (this.ensure()) await resumeSideBus();
+    const ctx = this.ensure();
+    if (!ctx) return;
+    await resumeSideBus();
+    this.recorded ??= await fetchRecorded(ctx, ['stringsHeld']);
+  }
+
+  private makeVoice(ctx: AudioContext, out: GainNode, hz: number): Voice {
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(out);
+    const takes = this.recorded?.stringsHeld;
+    if (!takes) {
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(this.wave!);
+      osc.frequency.value = hz;
+      osc.connect(gain);
+      osc.start();
+      return { src: osc, tune: osc.frequency, perHz: 1, gain };
+    }
+    const take = nearestTake(takes, hz);
+    let buf = this.buffers.get(take.hz);
+    if (!buf) {
+      buf = ctx.createBuffer(1, take.data.length, take.sr);
+      buf.copyToChannel(take.data as Float32Array<ArrayBuffer>, 0);
+      this.buffers.set(take.hz, buf);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.playbackRate.value = hz / take.hz;
+    src.connect(gain);
+    src.start();
+    return { src, tune: src.playbackRate, perHz: 1 / take.hz, gain };
   }
 
   update(r: CouplingReading): void {
     const ctx = this.ctx;
-    if (!ctx || !this.out || !this.wave) return;
+    // Voices wait for the recording, so none starts computed and stays so.
+    if (!ctx || !this.out || !this.wave || !this.recorded) return;
     const now = ctx.currentTime;
     const seen = new Set<string>();
     for (const v of couplingVoices(r)) {
       seen.add(v.key);
       let voice = this.voices.get(v.key);
       if (!voice) {
-        const osc = ctx.createOscillator();
-        osc.setPeriodicWave(this.wave);
-        osc.frequency.value = v.hz;
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        osc.connect(gain).connect(this.out);
-        osc.start();
-        voice = { osc, gain };
+        if (v.level <= 0) continue;
+        voice = this.makeVoice(ctx, this.out, v.hz);
         this.voices.set(v.key, voice);
       }
-      voice.osc.frequency.setTargetAtTime(v.hz, now, P.voiceTauS);
+      voice.tune.setTargetAtTime(v.hz * voice.perHz, now, P.voiceTauS);
       voice.gain.gain.setTargetAtTime(v.level * P.voiceLevel, now, P.voiceTauS);
     }
     for (const [k, voice] of this.voices) if (!seen.has(k)) voice.gain.gain.setTargetAtTime(0, now, P.voiceTauS);
@@ -125,11 +156,11 @@ export class CouplingSound {
     setTimeout(() => {
       for (const v of voices) {
         try {
-          v.osc.stop();
+          v.src.stop();
         } catch {
           /* already stopped */
         }
-        v.osc.disconnect();
+        v.src.disconnect();
       }
       out?.disconnect();
       lp?.disconnect();

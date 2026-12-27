@@ -547,7 +547,7 @@ export class AudioEngine {
   private sendRecorded(): void {
     const lib = this.library;
     if (!lib) return;
-    const want = voicesFor(this.settings.feedback).filter((v) => !this.sentTakes.has(v));
+    const want = voicesFor(this.settings).filter((v) => !this.sentTakes.has(v));
     if (want.length === 0) return;
     for (const v of want) this.sentTakes.add(v);
     void loadRecorded(want, (f) => lib.read(f)).then((takes) => {

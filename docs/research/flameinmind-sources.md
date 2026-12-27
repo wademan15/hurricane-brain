@@ -22,7 +22,11 @@ their own description differs from the five-stage write-up the owner pasted, we 
 
 Quotes below came through a fetch tool that summarises pages: faithful extracts, not byte-exact.
 
-## Videos (titles confirmed; transcripts not yet read)
+## Videos
+
+**Update, 27 December 2026:** the transcripts have been read. See `flameinmind-videos/README.md`. Tolerance
+and window are still never stated in them. The infrasound video is bZG1bwp8Cnw, not W4jQqLGJAG4.
+The rest of this section is the 3 December state.
 
 YouTube refused transcript access from the build machine, and no transcript mirror carries these
 videos (searched 3 December 2026), so there are **no timestamps yet**. When the transcripts are pasted

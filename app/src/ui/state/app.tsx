@@ -116,6 +116,12 @@ export async function createServices(storage: Storage = createStorage()): Promis
     play: (id) => void cues.play(id),
   });
   bridge.start();
+  let preparedFor: string | null = null;
+  controller.subscribe(() => {
+    const id = controller.getState().session?.id ?? null;
+    if (id !== null && id !== preparedFor) void cues.prepare();
+    preparedFor = id;
+  });
   const liveSession = () => {
     const st = controller.getState().session;
     return st && st.mode === 'live' ? st : null;

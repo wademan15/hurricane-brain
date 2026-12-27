@@ -14,7 +14,7 @@
 import { DEFAULT_ROOT_HZ, Fade, Partials, Pings, type Tuning, follow, tauCoef } from './dsp.ts';
 import type { FeedbackControl } from './feedback-types.ts';
 import { SILENT_FEEDBACK } from './feedback-types.ts';
-import { RECORDED_PARAMS, type Recorded, TakePlayer, nearestTake } from './recorded.ts';
+import { LoopReader, RECORDED_PARAMS, type Recorded, type Take, TakePlayer, nearestTake } from './recorded.ts';
 import { RewardBank } from './rewards.ts';
 import type { AudioSettings, FeedbackSettings, OutputMode, SoundscapeId } from './settings.ts';
 import { DropVoice, type Soundscape, createSoundscape } from './soundscapes.ts';
@@ -143,6 +143,8 @@ export class FeedbackCore {
   // harmony
   private harmonyGate = new Fade();
   private harmony: Partials;
+  private harmonyTakes: Take[] = [];
+  private harmonyLoops = FEEDBACK_PARAMS.harmony.ratios.map(() => new LoopReader());
   /** The root every pitched layer here stands on. The synth core keeps it on the measured alpha rhythm. */
   readonly tuning: Tuning = { rootHz: DEFAULT_ROOT_HZ };
   private warmth = 0;
@@ -534,7 +536,18 @@ export class FeedbackCore {
         a[2] = 0.35 * w;
         a[3] = 0.12 * w * w;
       }
-      const y = this.harmony.run() * FEEDBACK_LEVELS.harmony * hm * fbLvl * (0.5 + 0.5 * this.warmth);
+      let chord = 0;
+      const held = this.recorded.stringsHeld;
+      if (held) {
+        // The same chord, held by real strings: its notes come in with the breath exactly as the computed ones do.
+        const R = FEEDBACK_PARAMS.harmony.ratios;
+        for (let j = 0; j < R.length; j++) {
+          const hz = this.tuning.rootHz * R[j];
+          const t = (this.harmonyTakes[j] ??= nearestTake(held, hz));
+          chord += this.harmony.amps[j] * this.harmonyLoops[j].run(t, ((hz / t.hz) * t.sr) / this.sr);
+        }
+      } else chord = this.harmony.run();
+      const y = chord * FEEDBACK_LEVELS.harmony * hm * fbLvl * (0.5 + 0.5 * this.warmth);
       dry += y;
       send += y * 0.2;
     }

@@ -51,6 +51,9 @@ export const CUE_ROOT_HZ = 160;
 /** Share of each cue sent into the app's shared room (audio/side-bus), on top of its own small room. */
 export const CUE_SPACE_SEND = 0.18;
 
+/** A cue waits at most this long for its recording before it plays its computed voice, ms. */
+export const CUE_READ_WAIT_MS = 1500;
+
 /** Spacing between in-session cues, so they never pile up, s. */
 export const CUE_SPACING = {
   /** Any two cues. */
