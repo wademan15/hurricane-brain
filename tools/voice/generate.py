@@ -13,6 +13,7 @@ Every take is transcribed (Whisper, MIT weights) and a take is used only if the 
 import argparse
 import csv
 import gc
+import hashlib
 import json
 import os
 import re
@@ -27,13 +28,18 @@ from scipy.signal import butter, resample_poly, sosfiltfilt
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "app" / "public" / "sounds" / "voice"
 REFS = HERE / "refs"
+WORK = HERE / "work"  # every sentence as it was read, before finishing; not in git
 SR = 24000
 
 # Every number in one place.
 DESIGN_TAKES = 10
 PITCH_WEIGHT = 0.05  # likeness that one semitone away from the voice's other moods costs
-TAKES = 2
+TAKES = 3
 ROUNDS = 5
+PACE_WEIGHT = 0.3  # likeness that a take e times too fast or too slow costs
+REF_SLOWEST = 0.75  # a reference is slowed at most to this speed before the voice reads from it
+LINE_SLOWEST = 0.88  # a finished sentence is slowed at most to this speed
+MIN_WORDS = 3  # a shorter sentence is read together with the next one
 BATCH = 16
 LUFS = -20.0  # voice sits a little over the app's sounds, which play at about -24 dBFS RMS
 PEAK = 0.7  # about -3 dBFS
@@ -42,7 +48,6 @@ EDGE_S = 0.06
 FADE_IN_S, FADE_OUT_S = 0.03, 0.15
 SILENCE_DB = -42.0  # below the loudest 20 ms frame
 MIN_PAUSE_S = 0.14
-MAX_PAUSE_S = 2.2
 MP3_KBPS = 64
 
 CFG = json.loads((HERE / "voices.json").read_text("utf8"))
@@ -71,46 +76,57 @@ def trim(x):
     return x[max(0, loud[0] * hop - pad) : min(len(x), (loud[-1] + 1) * hop + 2 * pad)]
 
 
-def set_pauses(x, sentences, gap_s):
-    """Let the pauses between sentences breathe: the longest silences, one per sentence end, last gap_s."""
-    runs = [r for r in quiet_runs(x) if r[0] > 0 and r[1] < len(x) - SR // 10 and r[1] - r[0] >= MIN_PAUSE_S * SR]
-    longest = sorted(runs, key=lambda r: r[0] - r[1])[: max(0, sentences - 1)]
-    out, at = [], 0
-    for a, b in sorted(runs):
-        mid, have = (a + b) // 2, b - a
-        want = max(have, int(gap_s * SR)) if (a, b) in longest else have
-        want = min(want, int(MAX_PAUSE_S * SR))
-        if want >= have:
-            out += [x[at:mid], np.zeros(want - have, x.dtype)]
-            at = mid
+def sentences(text):
+    """A line's sentences, each read on its own so the pauses between them are exact."""
+    out = []
+    for part in re.split(r"(?<=[.!?])\s+", text.strip()):
+        if out and len(out[-1].split()) < MIN_WORDS:
+            out[-1] += " " + part
         else:
-            cut = (have - want) // 2
-            out.append(x[at : mid - cut])
-            at = mid + cut
-    out.append(x[at:])
-    return np.concatenate(out)
+            out.append(part)
+    return out
 
 
-def finish(x, sr, text, gap_s):
-    x = np.asarray(x, np.float64)
-    if sr != SR:
-        x = resample_poly(x, SR, sr)
-    x = sosfiltfilt(butter(2, 60, "highpass", fs=SR, output="sos"), x)
+def pace(x, text):
+    """Words a minute while speaking, pauses left out."""
     x = trim(x)
-    x = set_pauses(x, len(re.findall(r"[.!?](?:\s|$)", text)), gap_s)
-    meter = pyloudnorm.Meter(SR)
+    quiet = sum(b - a for a, b in quiet_runs(x) if b - a >= MIN_PAUSE_S * SR)
+    return len(text.split()) / ((len(x) - quiet) / SR) * 60
+
+
+def slowed(x, speed):
+    """The same voice and pitch at a slower speed."""
+    if speed > 0.99:
+        return x
+    raw = subprocess.run([ffmpeg(), "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={speed:.3f}", "-f", "f32le", "-"], input=np.asarray(x, "<f4").tobytes(), capture_output=True, check=True)
+    return np.frombuffer(raw.stdout, "<f4").astype(np.float64)
+
+
+def level(x):
     long = x if len(x) > MIN_LINE_LUFS_S * SR else np.pad(x, (0, int(MIN_LINE_LUFS_S * SR)))
-    x = x * 10 ** ((LUFS - meter.integrated_loudness(long)) / 20)
+    return x * 10 ** ((LUFS - pyloudnorm.Meter(SR).integrated_loudness(long)) / 20)
+
+
+def edges(x):
+    n, k = int(FADE_IN_S * SR), int(FADE_OUT_S * SR)
+    x = x.copy()
+    x[:n] *= 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))
+    x[-k:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, k))
+    return x
+
+
+def finish(parts, texts, mood):
+    """One line from its sentences: each at the mood's pace and one loudness, with the mood's pause between."""
+    out = []
+    for x, text in zip(parts, texts):
+        x = trim(sosfiltfilt(butter(2, 60, "highpass", fs=SR, output="sos"), np.asarray(x, np.float64)))
+        x = slowed(x, min(1.0, max(LINE_SLOWEST, mood["wpm"] / pace(x, text))))
+        out += [edges(level(x)), np.zeros(int(mood["gapS"] * SR))]
+    x = level(np.concatenate(out[:-1]))
     # The rare louder syllable is rounded off softly rather than turning the whole line down.
     k = PEAK * 0.7
     over = np.abs(x) > k
     x[over] = np.sign(x[over]) * (k + (PEAK - k) * np.tanh((np.abs(x[over]) - k) / (PEAK - k)))
-    for n, edge in ((int(FADE_IN_S * SR), "in"), (int(FADE_OUT_S * SR), "out")):
-        ramp = 0.5 - 0.5 * np.cos(np.linspace(0, np.pi, n))
-        if edge == "in":
-            x[:n] *= ramp
-        else:
-            x[-n:] *= ramp[::-1]
     return x
 
 
@@ -162,6 +178,8 @@ class Ears:
 
     def errors(self, wavs, texts):
         """Word errors per take."""
+        # A little silence around a short sentence keeps the checker from inventing words.
+        wavs = [np.pad(np.asarray(w, np.float32), SR // 2) for w in wavs]
         heard = self.asr([{"raw": resample_poly(np.asarray(w, np.float32), 2, 3).astype(np.float32), "sampling_rate": 16000} for w in wavs], batch_size=8, generate_kwargs={"language": "en"}, return_timestamps=True)
         return [edits(self.norm(t), self.norm(h["text"])) for t, h in zip(texts, heard)], [h["text"].strip() for h in heard]
 
@@ -282,56 +300,84 @@ def design(args):
         sf.write(REFS / f"{v}-{m}.wav", takes[v, m][picked[v, m]], SR, subtype="PCM_16")
 
 
-def speak(args):
+def raw_path(voice, mood, sentence):
+    return WORK / voice / mood / f"{hashlib.sha1(sentence.encode()).hexdigest()[:16]}.wav"
+
+
+def record(jobs):
+    """Reads every sentence that has no recording yet, and keeps the take that is right, alike and unhurried."""
     import torch
 
-    lines = json.loads((HERE / "lines.json").read_text("utf8"))
-    voices = args.voice or list(CFG["voices"])
-    jobs = [dict(l, voice=v, path=OUT / v / l["mood"] / f"{l['key']}.mp3") for v in voices for l in lines]
-    keep = {str(OUT / v / l["mood"] / f"{l['key']}.mp3") for v in CFG["voices"] for l in lines}
-    for f in OUT.rglob("*.mp3"):
-        if str(f) not in keep:
-            f.unlink()
-            print("removed unused", f.relative_to(OUT))
-    jobs = [j for j in jobs if not j["path"].exists()][: args.limit]
-    print(len(jobs), "lines to make", flush=True)
-    if not jobs:
-        return catalogue(args)
     tts, ears = load_tts("Base"), Ears()
     prompts, masters = {}, {}
     for v, m in {(j["voice"], j["mood"]) for j in jobs}:
-        wav, sr = sf.read(REFS / f"{v}-{m}.wav", dtype="float32")
-        prompts[v, m] = tts.create_voice_clone_prompt(ref_audio=(wav, sr), ref_text=CFG["moods"][m]["ref"])[0]
+        mood = CFG["moods"][m]
+        wav = sf.read(REFS / f"{v}-{m}.wav", dtype="float32")[0]
         masters[v, m] = embed(tts, wav)
-    jobs.sort(key=lambda j: len(j["text"]))
-    left, done = jobs, 0
+        # The voice keeps the rhythm of what it hears first, so an unhurried reference gives unhurried lines.
+        slow = slowed(wav, min(1.0, max(REF_SLOWEST, mood["wpm"] / pace(wav, mood["ref"])))).astype(np.float32)
+        prompts[v, m] = tts.create_voice_clone_prompt(ref_audio=(slow, SR), ref_text=mood["ref"])[0]
+    left, done = sorted(jobs, key=lambda j: len(j["say"])), 0
+    size = max(1, BATCH // TAKES)
     for rnd in range(ROUNDS):
         again = []
-        for i in range(0, len(left), BATCH // TAKES):
-            batch = left[i : i + BATCH // TAKES]
+        for i in range(0, len(left), size):
+            batch = left[i : i + size]
             wide = [j for j in batch for _ in range(TAKES)]
-            says = [j.get("say", j["text"]) for j in wide]
-            torch.manual_seed(1000 * rnd + i)
+            says = [j["say"] for j in wide]
+            torch.manual_seed(100000 * rnd + i)
             wavs, _ = tts.generate_voice_clone(text=says, language="English", voice_clone_prompt=[prompts[j["voice"], j["mood"]] for j in wide], max_new_tokens=limit_tokens(says))
             errs, heard = ears.errors(wavs, says)
             for k, j in enumerate(batch):
-                takes = []
-                for t in range(k * TAKES, (k + 1) * TAKES):
-                    if errs[t] == 0 and len(wavs[t]) > SR // 2:
-                        takes.append((float(embed(tts, wavs[t]) @ masters[j["voice"], j["mood"]]), t))
-                if not takes:
+                right = [t for t in range(k * TAKES, (k + 1) * TAKES) if errs[t] == 0 and len(wavs[t]) > SR // 3]
+                if not right:
                     j.setdefault("heard", []).append(heard[k * TAKES])
                     again.append(j)
                     continue
-                x = finish(wavs[max(takes)[1]], SR, says[k * TAKES], CFG["moods"][j["mood"]]["gapS"])
-                write_mp3(j["path"], x, j["text"], j["voice"].title())
+                want = CFG["moods"][j["mood"]]["wpm"]
+
+                def score(t):
+                    like = float(embed(tts, wavs[t]) @ masters[j["voice"], j["mood"]])
+                    return like - PACE_WEIGHT * abs(np.log(pace(np.asarray(wavs[t]), j["say"]) / want))
+
+                f = raw_path(j["voice"], j["mood"], j["say"])
+                f.parent.mkdir(parents=True, exist_ok=True)
+                sf.write(f, wavs[max(right, key=score)], SR, subtype="PCM_16")
                 done += 1
-            print(f"round {rnd + 1}: {done} done, {len(again)} to retry", flush=True)
+            print(f"round {rnd + 1}: {done} of {len(jobs)} sentences, {len(again)} to retry", flush=True)
         left = again
         if not left:
             break
     for j in left:
-        print("NOT MADE", j["voice"], j["mood"], j["key"], "|", j.get("say", j["text"]), "| heard:", j["heard"])
+        print("NOT MADE", j["voice"], j["mood"], "|", j["say"], "| heard:", j["heard"])
+
+
+def speak(args):
+    lines = json.loads((HERE / "lines.json").read_text("utf8"))
+    keep = {OUT / v / l["mood"] / f"{l['key']}.mp3" for v in CFG["voices"] for l in lines}
+    for f in OUT.rglob("*.mp3"):
+        if f not in keep:
+            f.unlink()
+            print("removed unused", f.relative_to(OUT))
+    jobs = []
+    for v in args.voice or CFG["voices"]:
+        todo = [l for l in lines if args.again or not (OUT / v / l["mood"] / f"{l['key']}.mp3").exists()]
+        if args.trial:
+            todo = [max((l for l in lines if l["mood"] == m and len(l["text"]) < 150), key=lambda l: len(l["text"])) for m in CFG["moods"]]
+        jobs += [dict(l, voice=v, parts=sentences(l.get("say", l["text"]))) for l in todo]
+    want = {(j["voice"], j["mood"], s) for j in jobs for s in j["parts"]}
+    missing = [{"voice": v, "mood": m, "say": s} for v, m, s in sorted(want) if not raw_path(v, m, s).exists()]
+    print(len(jobs), "lines to make,", len(missing), "sentences to record", flush=True)
+    if missing:
+        record(missing)
+    made = 0
+    for j in jobs:
+        files = [raw_path(j["voice"], j["mood"], s) for s in j["parts"]]
+        if all(f.exists() for f in files):
+            x = finish([sf.read(f)[0] for f in files], j["parts"], CFG["moods"][j["mood"]])
+            write_mp3(OUT / j["voice"] / j["mood"] / f"{j['key']}.mp3", x, j["text"], j["voice"].title())
+            made += 1
+    print(made, "of", len(jobs), "lines written")
     catalogue(args)
 
 
@@ -350,8 +396,8 @@ def catalogue(_):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("command", choices=["design", "speak", "catalogue"])
-    p.add_argument("--again", action="store_true", help="design: replace the references that exist")
+    p.add_argument("--again", action="store_true", help="design: replace the references that exist; speak: finish every line again (recorded sentences are kept)")
     p.add_argument("--voice", action="append", choices=list(CFG["voices"]), help="only this voice (design: together with --again)")
-    p.add_argument("--limit", type=int, help="speak: at most this many lines")
+    p.add_argument("--trial", action="store_true", help="speak: only one longer line per mood")
     a = p.parse_args()
     {"design": design, "speak": speak, "catalogue": catalogue}[a.command](a)

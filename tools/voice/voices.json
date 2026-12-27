@@ -10,27 +10,32 @@
     "calm": {
       "instruct": "Mood: serene and present. Slow, spacious pace, soft falling endings, long restful pauses between sentences. Never performs, never sells, never sounds like an announcer.",
       "ref": "You have arrived. There is nothing to fix, and nowhere else to be. Let the breath come, and let it go.",
-      "gapS": 1.1
+      "gapS": 1.2,
+      "wpm": 120
     },
     "drift": {
       "instruct": "Mood: dreamy and floating, on the edge of sleep yet softly aware. Very slow pace, words drifting down one after another, long pauses.",
       "ref": "Let yourself float now, light as a leaf on still water. Images may come. Let them pass, and drift a little further.",
-      "gapS": 1.4
+      "gapS": 1.6,
+      "wpm": 110
     },
     "sleep": {
       "instruct": "Mood: sleepy, heavy and soothing, a bedtime story told in the dark. Very slow, low and quiet, each sentence settling lower than the last, long pauses.",
       "ref": "The day is over now. The lamp is low, and the house is quiet. You can put everything down, and rest.",
-      "gapS": 1.5
+      "gapS": 1.7,
+      "wpm": 105
     },
     "focus": {
       "instruct": "Mood: clear, light and gently alert, like morning light in an empty hall. Calm, crisp and steady, a natural unhurried pace, short pauses. Encouraging without excitement.",
       "ref": "Sit tall, and let the face be soft. One point, one breath. When the mind wanders, simply begin again.",
-      "gapS": 0.8
+      "gapS": 0.8,
+      "wpm": 130
     },
     "heart": {
       "instruct": "Mood: loving and tender, full of warmth and quiet gratitude, as if speaking to someone dear. Slow, smiling, open-hearted pace, soft pauses.",
       "ref": "Think of someone you love. Feel how the chest softens, and the breath grows warm. Let that kindness stay with you.",
-      "gapS": 1.1
+      "gapS": 1.2,
+      "wpm": 115
     }
   }
 }

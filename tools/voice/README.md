@@ -32,8 +32,12 @@ with another source (recordings, another service), put files at the paths in `ca
 
 The references are chosen together: takes that sound alike within a voice and unlike the other voices.
 
-Each take is transcribed and used only if every word is right. Then: rumble below 60 Hz removed, pauses between
-sentences opened to the mood's length, loudness set to -20 LUFS, soft edges, 64 kbps mono mp3.
+Each sentence is read on its own, three times, from a reference slowed to the mood's pace (`wpm`). A take is used
+only if every word is right when transcribed; among those, the one most like the voice and closest to the pace is
+kept in `work/` (not in git). Then: rumble below 60 Hz removed, slowed a little more if still quick, -20 LUFS, soft
+edges, and exactly the mood's pause (`gapS`) between sentences. 64 kbps mono mp3.
+
+Changing `wpm` a little or `gapS` needs no new recordings: `python generate.py speak --again`.
 
 ## Licences
 
