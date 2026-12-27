@@ -110,7 +110,7 @@ export const OCTAVE_ALIGNMENT: Program = program({
   family: 'alignment',
   state: 'octave',
   summary: 'Explore when your rhythms fall into whole-number (2:1) relationships, the coupled counterpart of golden ratio spacing.',
-  description: 'Feedback follows octave alignment beyond chance. Octave (2:1) coupling between alpha and theta goes with active thinking and golden ratio spacing with rest, so this program lets you explore how your rhythms couple and uncouple, side by side with golden ratio alignment and the chance levels. Rhythms that are simply harmonics of another are excluded.',
+  description: 'Feedback follows octave alignment beyond chance. In studies, octave (2:1) steps between theta and alpha came up more often during mental arithmetic than at rest, and least often in meditation, so this program lets you explore how your rhythms couple and uncouple, side by side with golden ratio alignment and the chance levels. Rhythms that are simply harmonics of another are excluded.',
   evidence: { ...ALIGN_EVIDENCE, summary: 'Transient 2:1 alpha-to-theta relations have been linked to active cognition in one well-designed research line (Grade B); training them is untested (Grade C). Offered as exploration.' },
   experimental: false,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },
