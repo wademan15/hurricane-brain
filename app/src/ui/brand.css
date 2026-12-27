@@ -1187,3 +1187,26 @@ input.mix-level:disabled { opacity: 0.38; cursor: default; }
 /* a message at the foot of the screen: the text on its own line, its buttons under it, so it stays short on a phone */
 @media (max-width: 640px) { .toast { flex-wrap: wrap; } .toast p { flex: 1 1 100%; font-size: 0.92rem; } }
 .gap-top { margin-top: 16px; }
+
+/* The whole session averaged (components/AverageCard.tsx). */
+.average { margin: 10px 0 12px; }
+.average-pic { position: relative; border-radius: var(--radius-md); background: color-mix(in srgb, var(--bg) 60%, var(--surface)); border: 1px solid var(--glass-edge); }
+.average-pic svg { display: block; width: 100%; height: clamp(170px, 28vh, 230px); }
+.average .av-base { stroke: var(--text); stroke-width: 1; opacity: 0.25; vector-effect: non-scaling-stroke; }
+.average .av-before { fill: none; stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: 0.55; vector-effect: non-scaling-stroke; }
+.average .av-fill { fill: currentColor; opacity: 0.28; }
+.average .av-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.av-peak { position: absolute; transform: translateX(-50%); margin-bottom: 3px; font-size: 0.78rem; font-weight: 600; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg); }
+.av-peak.elec { font-weight: 400; color: var(--dim); }
+.av-steps { display: grid; gap: 3px; margin-top: 6px; }
+.av-steps div { position: relative; height: 7px; }
+.av-steps i { position: absolute; top: 0; width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px; background: currentColor; }
+.av-steps .phi, .av-scores .phi dt { color: var(--sig-phi); }
+.av-steps .oct, .av-scores .oct dt { color: var(--sig-octave); }
+.av-axis { position: relative; height: 1.3em; margin-top: 4px; font-size: 0.7rem; color: var(--dim); }
+.av-axis span { position: absolute; transform: translateX(-50%); }
+.av-scores { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 10px; }
+.av-scores dt { font-size: 0.8rem; }
+.av-scores dd { margin: 0; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.av-scores small { color: var(--dim); font-size: 0.8rem; margin-left: 4px; }
+.room-line { margin: 0 0 12px; font-size: 0.88rem; color: var(--dim); }

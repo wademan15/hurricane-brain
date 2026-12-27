@@ -188,7 +188,7 @@ function RawWavesCard({ waves }: { waves: SpaceSnapshot['waves'] }) {
 }
 
 export function SpaceScanner() {
-  const { controller } = useServices();
+  const { controller, pending } = useServices();
   const st = useController();
   const { profile, active: filterOn } = useSyncExternalStore(subscribeRoomProfile, roomProfileSnapshot);
 
@@ -272,6 +272,8 @@ export function SpaceScanner() {
         title="Space & field scanner"
         sub="Un-gated ambient spectrum (0.5 to 100 Hz), 15-second room hum notch capture, Schumann and Planck-phi landmarks, and high-impedance living-field contact."
       />
+
+      {pending.get() ? <p><a href="#/ready">Back to your session</a></p> : null}
 
       <div style={{ marginBottom: 14 }}>
         <Segmented<SpaceMode>
