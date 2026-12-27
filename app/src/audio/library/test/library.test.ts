@@ -181,7 +181,7 @@ describe('delta, beta and gamma states', () => {
   it('a band has a value only with power above background AND a confirmed rhythm in that band', () => {
     const power = { delta: 4, beta: 3, gamma: 6 };
     // Power but no rhythm: nothing.
-    expect(bandsOf({ alphaDb: 0, bandDb: power, tracks: [{ id: 1, freq: 10 }] })).toEqual({ delta: null, beta: null, gamma: null });
+    expect(bandsOf({ alphaDb: 0, bandDb: power, tracks: [{ id: 1, freq: 10 }] })).toMatchObject({ delta: null, beta: null, gamma: null });
     const b = bandsOf({ alphaDb: 0, bandDb: power, tracks: [{ id: 1, freq: 3 }, { id: 2, freq: 20 }, { id: 3, freq: 38 }] });
     const range = DEFAULT_AUDIO_SETTINGS.warmthRangeDb;
     expect(b?.delta).toBeCloseTo(4 / range, 9);

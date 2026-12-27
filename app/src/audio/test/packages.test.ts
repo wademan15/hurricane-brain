@@ -69,12 +69,14 @@ describe('sound packages', () => {
     for (const t of ['sleep', 'timer'] as const) expect(journeyFollow(t, null)).toBeNull();
   });
   it('moves only with the followed measurement, and the open eye completes it', () => {
-    expect(journeyDepth(null, 'alpha', 0, true)).toBe(0);
-    expect(journeyDepth(at({ beta: 1, theta: 1 }), 'alpha', 0, true)).toBe(0);
-    expect(journeyDepth(at({ alpha: 1 }), 'alpha', 0, true)).toBe(0.8);
-    expect(journeyDepth(at({ alpha: 1 }), 'alpha', 1, true)).toBe(1);
-    expect(journeyDepth(at({ alpha: 1 }), 'alpha', 0, false)).toBe(1);
-    expect(journeyDepth(at({ session: 0.3 }), 'session', 0, true)).toBeCloseTo(0.5);
-    expect(journeyDepth(at({ beta: 1, theta: 0.3 }), 'strongest', 0, false)).toBeCloseTo(0.5);
+    expect(journeyDepth(null, 'alpha', 0)).toBe(0);
+    expect(journeyDepth(at({ beta: 1, theta: 1 }), 'alpha', 0)).toBe(0);
+    expect(journeyDepth(at({ session: 0.3 }), 'session', 0)).toBeCloseTo(0.5);
+    expect(journeyDepth(at({ beta: 1, theta: 0.3 }), 'strongest', 0)).toBeCloseTo(0.5);
+    // Alpha's sound is already full here, and the weather still has a way to go.
+    const alpha = { alpha: { presence: 1, strength: 1, journey: 0.7 } };
+    expect(journeyDepth(alpha, 'alpha', 0)).toBe(0.7);
+    expect(journeyDepth(alpha, 'strongest', 0)).toBe(0.7);
+    expect(journeyDepth(alpha, 'alpha', 1)).toBe(1);
   });
 });

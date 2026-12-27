@@ -161,8 +161,12 @@ export const LIBRARY_PARAMS = {
   journeyBackTauS: 9,
   journeyNearAt: 0.45,
   journeyPreviewS: 18,
-  /** A package's journey: how far a held state carries it while a storm is on screen (its open eye completes it), and the states free play listens to. */
-  journeyStateDepth: 0.8,
+  /**
+   * A package's journey reads alpha over a wide range, dB above background, so it keeps moving once the
+   * eyes are closed. Real Muse 2 rest (four recordings, two people): eyes open 0 to 3 dB, closed 5 to 11.
+   * Then the states free play listens to.
+   */
+  journeyAlphaDb: 10,
   journeyStrongest: ['alpha', 'theta', 'phi', 'octave', 'both'],
   /** Overall level of the library against the rest of the mix. */
   level: 1.0,

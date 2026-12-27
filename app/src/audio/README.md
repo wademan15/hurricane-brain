@@ -738,6 +738,8 @@ is laid over the stored mix when a session sounds (`packageAudio`), so the mix i
 - Journeys (storm, sea, falls, fireside) use one voice of their own in `LibraryPlayer`. It follows the
   trained state, the session's own goal, or in free play the strongest settling state
   (`journeyFollow`), and the storm's open eye completes it (`journeyDepth`). Sleep and Timer have none.
+  Alpha is read over 10 dB (`journeyAlphaDb`), wider than its sound gate: on four real Muse 2 rest recordings
+  the gate's own range was full for the whole eyes-closed minute, so the weather stopped moving.
 - Add music (`packageMusic`) lets the orchestra's voice of a held state join a journey.
 - Orchestra and Bells are the existing sound worlds with every state voiced.
 - The heartbeat, drops, rewards and cues are the same in every package.
