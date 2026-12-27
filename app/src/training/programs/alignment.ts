@@ -91,7 +91,7 @@ export const GOLDEN_CASCADE: Program = program({
   gating: { channels: ['TP9', 'TP10'], channelRule: 'any', minCleanFraction: { var: 'min_clean' }, fastArtifact: true, maxEmgRiseDb: { var: 'muscle_gate_db' }, heart: false },
   blocks: standardSession({
     eyes: 'closed',
-    train: b.train({ eyes: 'closed', strategy: 'profile_best', title: 'Cascade', text: 'Eyes closed and very still. Let your practice deepen gently; the spiral grows arms slowly as more rhythms fall into step.', cues: [{ atS: 120, text: 'Stillness lets the rhythms show.', sparse: true }] }),
+    train: b.train({ eyes: 'closed', strategy: 'profile_best', title: 'Cascade', text: 'Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time.', cues: [{ atS: 120, text: 'Stillness lets the rhythms show.', sparse: true }] }),
   }),
   bindings: { sound: ALIGN_SOUND, visual: ALIGN_VISUAL, display: [...ALIGNMENT_DISPLAY, 'cascades.phi.held_s', 'cascades.phi.chance.a.p_steps'] },
   observe: ['cascades.phi.steps', 'cascades.octave.steps', 'cascades.phi.held_s', 'cascades.phi.excess_a', 'cascades.octave.excess_a', 'track_count', F.emg],
@@ -120,7 +120,7 @@ export const OCTAVE_ALIGNMENT: Program = program({
   gating: { channels: ['TP9', 'TP10'], channelRule: 'any', minCleanFraction: { var: 'min_clean' }, fastArtifact: true, maxEmgRiseDb: { var: 'muscle_gate_db' }, heart: false },
   blocks: standardSession({
     eyes: 'closed',
-    train: b.train({ eyes: 'closed', strategy: 'user_choice', title: 'Octave', text: 'Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the rings respond, slowly.', cues: [{ atS: 90, text: 'Gently engaged, still body.', sparse: true }] }),
+    train: b.train({ eyes: 'closed', strategy: 'user_choice', title: 'Octave', text: 'Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly.', cues: [{ atS: 90, text: 'Gently engaged, still body.', sparse: true }] }),
   }),
   bindings: { sound: ALIGN_SOUND, visual: ALIGN_VISUAL, display: [...ALIGNMENT_DISPLAY] },
   observe: ['cascades.octave.excess_a', 'cascades.phi.excess_a', 'cascades.octave.steps', 'states.octave.active', 'states.phi.active', F.alphaFreq, F.thetaFreq, F.emg],

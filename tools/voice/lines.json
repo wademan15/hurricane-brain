@@ -10,11 +10,6 @@
   "text": "A short breath out. Stay with it."
  },
  {
-  "key": "16t6axghw0q",
-  "mood": "calm",
-  "text": "Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the rings respond, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
- },
- {
   "key": "17p0220r14t",
   "mood": "calm",
   "text": "Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat."
@@ -81,6 +76,11 @@
   "text": "Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
  },
  {
+  "key": "1jtdn9bdbgb",
+  "mood": "calm",
+  "text": "Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+ },
+ {
   "key": "1jtr080hnsp",
   "mood": "calm",
   "text": "Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
@@ -96,14 +96,14 @@
   "text": "Sit upright and still. Breathe naturally. Nothing is measured yet."
  },
  {
+  "key": "1nf1l4800sc",
+  "mood": "calm",
+  "text": "Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+ },
+ {
   "key": "1o6zevkp2ac",
   "mood": "calm",
   "text": "Let your eyes close. Breathe out slowly, and let the sound find you."
- },
- {
-  "key": "1o7j829zwah",
-  "mood": "calm",
-  "text": "Eyes closed and very still. Let your practice deepen gently; the spiral grows arms slowly as more rhythms fall into step. The sound stays neutral for this block. Carry on as if it were still with you."
  },
  {
   "key": "1om59mgnoz0",
@@ -119,6 +119,11 @@
   "key": "1rataf3olkd",
   "mood": "calm",
   "text": "Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+ },
+ {
+  "key": "1v52fealljy",
+  "mood": "calm",
+  "text": "Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
  },
  {
   "key": "1vrb0rziabc",
@@ -161,6 +166,11 @@
   "text": "Stop counting. Rest and let your body come back to calm. Breathe naturally."
  },
  {
+  "key": "21rcj517c9i",
+  "mood": "calm",
+  "text": "Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+ },
+ {
   "key": "22z6d7n2iu4",
   "mood": "calm",
   "text": "Slow and steady. Nothing to chase."
@@ -169,11 +179,6 @@
   "key": "24v995acih2",
   "mood": "calm",
   "text": "Eyes closed. Just rest for half a minute while the app learns your calm."
- },
- {
-  "key": "253niyjazfu",
-  "mood": "calm",
-  "text": "Eyes closed and very still. Let your practice deepen gently; the spiral grows arms slowly as more rhythms fall into step."
  },
  {
   "key": "263nbj803pe",
@@ -256,11 +261,6 @@
   "text": "Rest a moment."
  },
  {
-  "key": "eoth1wi7vu",
-  "mood": "calm",
-  "text": "Eyes closed, very still. Let everything settle; both kinds of alignment form together."
- },
- {
   "key": "eu2ejth2ye",
   "mood": "calm",
   "text": "Let the jaw hang. Let the light spread."
@@ -281,11 +281,6 @@
   "text": "Allow, rather than try."
  },
  {
-  "key": "mevgr2den",
-  "mood": "calm",
-  "text": "Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the rings respond, slowly."
- },
- {
   "key": "mj7nautgr5",
   "mood": "calm",
   "text": "Let the head rest still, like a heavy ball balanced on the neck."
@@ -304,6 +299,11 @@
   "key": "t2b45a212d",
   "mood": "calm",
   "text": "Keep counting. Breathe naturally."
+ },
+ {
+  "key": "upxoupahy4",
+  "mood": "calm",
+  "text": "Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
  },
  {
   "key": "w6bg1h6j74",
@@ -456,11 +456,6 @@
   "text": "Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
  },
  {
-  "key": "1musnk8x86a",
-  "mood": "focus",
-  "text": "Hold steady, unhurried concentration on one mental task while keeping face and jaw still. Uses Muse S Athena optics."
- },
- {
   "key": "1qfxocu17e6",
   "mood": "focus",
   "text": "Carry on, and let the sound look after itself."
@@ -524,6 +519,11 @@
   "key": "cirk7n1xev",
   "mood": "focus",
   "text": "Open your eyes again, gaze soft on the same point."
+ },
+ {
+  "key": "fpyzrtvtt1",
+  "mood": "focus",
+  "text": "Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
  },
  {
   "key": "mfmxyqsjmo",
