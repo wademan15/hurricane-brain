@@ -728,3 +728,16 @@ before. Because it follows what was drawn, it can differ slightly between device
 In a sleep session the soundscape and the wake-up rise are real recordings (`library/beds.ts`). The core
 still works out how much of each there should be (the gate, smart fade, the wake rise) and `SLEEP_MIX.bed`
 sets their level; its computer-made versions, and the drops, stay silent.
+
+## Sound packages (`packages.ts`)
+
+The first choice about sound is one named package. A new user gets Storm to calm; anyone who had
+already picked a sound, the Eye scene or a beat is on My own mix and hears what they chose. A package
+is laid over the stored mix when a session sounds (`packageAudio`), so the mix is never overwritten.
+
+- Journeys (storm, sea, falls, fireside) use one voice of their own in `LibraryPlayer`. It follows the
+  trained state, the session's own goal, or in free play the strongest settling state
+  (`journeyFollow`), and the storm's open eye completes it (`journeyDepth`). Sleep and Timer have none.
+- Add music (`packageMusic`) lets the orchestra's voice of a held state join a journey.
+- Orchestra and Bells are the existing sound worlds with every state voiced.
+- The heartbeat, drops, rewards and cues are the same in every package.

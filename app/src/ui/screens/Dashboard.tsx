@@ -190,7 +190,7 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
         actions={
           <div className="row" style={{ gap: 8 }}>
             <Button size="small" variant={mixOpen ? 'gold' : 'default'} onClick={() => setMixOpen(true)} data-testid="dash-sound-alerts">
-              Sound alerts
+              Choose sound
             </Button>
             <Button size="small" variant={editing ? 'primary' : 'default'} onClick={() => setEditing((v) => !v)} data-testid="dash-customize">
               {editing ? 'Done arranging' : 'Customize'}
@@ -207,8 +207,8 @@ export function Dashboard({ navigate }: { navigate: (to: string) => void }) {
             <strong>{st.session ? `Running: ${st.session.programName}` : connected ? 'Live sensors streaming' : 'No sensor connected'}</strong>
             <div className="small dim">
               {st.session
-                ? 'Sound alerts play live right now. Tap Full storm for the distraction-free session view.'
-                : 'Start Free play so every enabled sound alert plays and harmonises together.'}
+                ? 'Your sound is live right now. Tap Full storm for the distraction-free session view.'
+                : 'Start Free play to hear your sound follow every measured state.'}
             </div>
           </div>
           <div className="row" style={{ gap: 8 }}>

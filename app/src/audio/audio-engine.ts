@@ -535,6 +535,7 @@ export class AudioEngine {
     this.binder.setSettings(patch);
     this.feedbackBinder.setSettings(patch);
     this.library?.setSounds(this.settings.stateSounds, this.settings.sessionSound);
+    this.library?.setJourney(this.settings.journey);
     this.library?.setEye(this.settings.eye);
     this.post({ type: 'settings', patch });
     this.sendRecorded();
@@ -737,6 +738,7 @@ function makeLibrary(ctx: AudioContext, settings: AudioSettings): LibraryPlayer 
     const base = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
     const lib = new LibraryPlayer(ctx, ctx.destination, { baseUrl: `${base}sounds/`, seed: settings.seed });
     lib.setSounds(settings.stateSounds, settings.sessionSound);
+    lib.setJourney(settings.journey);
     lib.setEye(settings.eye);
     return lib;
   } catch {

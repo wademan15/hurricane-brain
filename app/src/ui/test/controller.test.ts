@@ -1,3 +1,4 @@
+import type { AudioSettingsPatch } from '../../audio';
 import { slowFrame } from '../../training/test-fixtures';
 import { describe, expect, it, vi } from 'vitest';
 import { readRecording } from '../../device';
@@ -454,6 +455,7 @@ describe('training session sound isolation on start', () => {
   it('immediately applies trainingAudioPatch on startTraining so default-silent targets play and other states silence', async () => {
     const src = new ManualSource('muse');
     const h = makeDeps({ museFactory: () => src });
+    h.deps.getSettings = () => ({ ...DEFAULT_APP_SETTINGS, audio: { soundPackage: 'own' } });
     const c = new SessionController(h.deps);
     await c.connectMuse();
     src.emit('status', { slot: 0, state: 'streaming' });
@@ -468,6 +470,22 @@ describe('training session sound isolation on start', () => {
     expect(lastStatePatch?.stateSounds?.theta?.sound).toBe('none');
     expect(lastStatePatch?.stateSounds?.phi?.sound).toBe('none');
     expect(lastStatePatch?.stateSounds?.octave?.sound).toBe('none');
+    await c.stop();
+    await c.disconnect();
+  });
+
+  it('a new user hears the storm-to-calm journey, carried by the state being trained', async () => {
+    const src = new ManualSource('muse');
+    const h = makeDeps({ museFactory: () => src });
+    const c = new SessionController(h.deps);
+    await c.connectMuse();
+    src.emit('status', { slot: 0, state: 'streaming' });
+    src.emit('streams', { eeg: { rate_hz: 256, channels: ['TP9', 'AF7', 'AF8', 'TP10'], bits: 12, model: 'Muse-2' }, ppg: null, motion: null, chest_strap: null });
+    await vi.waitFor(() => expect(c.getState().engine).toBe('ready'));
+    await c.startTraining({ target: 'phi', durationS: 600 });
+    const patches = h.audios[0].calls.settings as AudioSettingsPatch[];
+    expect([...patches].reverse().find((p) => p.journey)?.journey).toEqual({ sound: 'journey-eye-of-the-storm', follow: 'phi' });
+    expect([...patches].reverse().find((p) => p.stateSounds)?.stateSounds?.phi?.sound).toBe('none');
     await c.stop();
     await c.disconnect();
   });
