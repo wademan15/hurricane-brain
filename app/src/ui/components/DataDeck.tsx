@@ -308,7 +308,7 @@ export function HeartRow() {
       Math.round(x)
     );
   return (
-    <div className="deck-card deck-heart" data-info="Heart rate in beats a minute, and heart rate variability (RMSSD, milliseconds): how much the gap between beats changes. Higher variability usually goes with a calmer body. Variability is shown from a chest strap.">
+    <div className="deck-card deck-heart" data-info="Heart rate in beats a minute, and heart rate variability (RMSSD, milliseconds): how much the gap between beats changes. Higher variability usually goes with a calmer body. A chest strap times each beat exactly, so the number shows here with a strap. Heart lab shows the reading from the headset's pulse.">
       <div className="heart-cell"><span className="heart-v">{v(h?.hr, h?.hrWhy ?? 'no_frame')}</span><span className="heart-l">Heart rate</span></div>
       <div className="heart-cell"><span className="heart-v">{v(h?.rmssd, h?.rmssdWhy ?? 'no_frame', h?.rmssdNote ?? null)}</span><span className="heart-l">HRV ms</span></div>
     </div>

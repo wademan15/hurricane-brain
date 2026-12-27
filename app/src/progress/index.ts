@@ -10,3 +10,4 @@ export * from './courses';
 export * from './milestones';
 export * from './apply';
 export * from './service';
+export * from './alphaTrend';
