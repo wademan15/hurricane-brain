@@ -20,16 +20,18 @@ function vortex(top: number, inner: number, wall: (turn: number) => number, leas
 describe('eye of the storm, from the model', () => {
   it('is open for a calm dry centre inside a closed hurricane ring', () => {
     expect(vortex(40, 0, () => 1)).toBeGreaterThan(0.9);
+    expect(vortex(17, 0, () => 1)).toBeGreaterThan(0.8); // a tropical storm can open one too
   });
   it('is shut in still air, a weak swirl, a wet centre, a rough centre and a broken wall', () => {
     expect(vortex(0, 0, () => 0)).toBe(0);
-    expect(vortex(12, 0, () => 1)).toBe(0);
+    expect(vortex(7, 0, () => 1)).toBe(0);
     expect(vortex(40, 1, () => 1)).toBe(0);
+    expect(vortex(40, 0.38, () => 1)).toBeLessThan(0.3); // an eye filling with rain as the storm fades
     expect(vortex(40, 0, () => 1, 0.95)).toBeLessThan(0.2);
     expect(vortex(40, 0, (t) => (t < 0.45 ? 1 : 0))).toBe(0);
   });
   it('opens steadily as the wind grows', () => {
-    const e = [15, 20, 25, 30, 35].map((w) => vortex(w, 0, () => 1));
+    const e = [8, 10, 13, 16, 20].map((w) => vortex(w, 0, () => 1));
     for (let k = 1; k < e.length; k++) expect(e[k]!).toBeGreaterThanOrEqual(e[k - 1]!);
     expect(e[2]!).toBeGreaterThan(0.2);
     expect(e[2]!).toBeLessThan(0.95);
