@@ -112,9 +112,12 @@ function step(S, drive) {
     return [nu_, nv_];
   }
   const fc = (a, q, q0) => 0.5 * (a[q] + a[q0]);
+  // The sea feels the wind of the storm plus the storm's own travel, so it is windier on one side (Shapiro 1983).
+  // The drag on the travelling surroundings themselves is taken as balanced.
+  const Vs = Math.hypot(Vsx, Vsy);
   const [nub, nvb] = mom(ub, vb, phiB, P.nuB, (dir, q, q0, self, other) => {
-    const wdn = Math.max(0, -fc(w, q, q0)), spd = Math.hypot(self, other);
-    return -P.cd * spd * self / P.h0 + wdn * ((dir ? v1 : u1)[q] - self) / P.h0;
+    const wdn = Math.max(0, -fc(w, q, q0)), Vd = dir ? Vsy : Vsx, spd = Math.hypot(self + Vd, other + (dir ? Vsx : Vsy));
+    return -P.cd * (spd * (self + Vd) - Vs * Vd) / P.h0 + wdn * ((dir ? v1 : u1)[q] - self) / P.h0;
   }, seedS > 0);
   const [nu1, nv1] = mom(u1, v1, phi1, P.nu, (dir, q, q0, self) => P.mu * ((dir ? v2 : u2)[q] - self) / fc(h1, q, q0), seedS > 0);
   const [nu2, nv2] = mom(u2, v2, phi2, P.nu, (dir, q, q0, self) => {
@@ -138,7 +141,7 @@ function step(S, drive) {
     const q = j * n + i, wup = Math.max(0, w[q]), wdn = Math.max(0, -w[q]);
     nh1[q] = h1[q] + dt * (-flux(nu1, nv1, h1, i, j) - (Q[q] - wup) - wdn - (h1[q] - P.H1) / P.tauRad);
     nh2[q] = h2[q] + dt * (-flux(nu2, nv2, h2, i, j) - (Usx * (h2[I(i + 1, j)] - h2[I(i - 1, j)]) + Usy * (h2[I(i, j + 1)] - h2[I(i, j - 1)])) / (2 * dx) + Q[q] / P.eps - (h2[q] - P.H2) / P.tauRad);
-    const uc = 0.5 * (nub[q] + (i < n - 1 ? nub[q + 1] : 0)), vc = 0.5 * (nvb[q] + (j < n - 1 ? nvb[q + n] : 0)), spd = Math.hypot(uc, vc);
+    const uc = 0.5 * (nub[q] + (i < n - 1 ? nub[q + 1] : 0)), vc = 0.5 * (nvb[q] + (j < n - 1 ? nvb[q + n] : 0)), spd = Math.hypot(uc + Vsx, vc + Vsy);
     const t0 = thB[q], dtx = 0.5 * (thB[I(i + 1, j)] - thB[I(i - 1, j)]), dty = 0.5 * (thB[I(i, j + 1)] - thB[I(i, j - 1)]);
     const lap = thB[I(i + 1, j)] + thB[I(i - 1, j)] + thB[I(i, j + 1)] + thB[I(i, j - 1)] - 4 * t0;
     nth[q] = t0 + dt * (-(uc * dtx + vc * dty) / dx + wdn * (thE1 - t0) / P.h0 + P.ce * (spd + P.gust) * (thS0 + sst[q] - P.dThS * phi1[q] - t0) / P.h0 + P.nuB * lap / (dx * dx));

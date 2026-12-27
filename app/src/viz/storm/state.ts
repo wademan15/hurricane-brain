@@ -14,17 +14,12 @@ export interface StormNow {
   ringKm: number;
   /** Fall of pressure at the centre, hPa (0 to about 80). */
   pressureFallHpa: number;
-  /**
-   * How open and calm the eye is, 0..1, measured from the model's own wind and rain (eye.ts): 0 no eye, 1 a dry
-   * still centre inside a closed ring of hurricane wind. Never set to suit the sound.
-   */
-  eye: number;
   /** Storm hours simulated since still air. */
   hours: number;
   /** Stage name as shown ('Still air' ... 'Hurricane, category 5'). */
   stage: string;
   /**
-   * How open and calm the eye is, 0..1, read from the model's own fields: 0 with no eye, 1 for a clear,
+   * How open and calm the eye is, 0..1, read from the model's own wind and rain (eye.ts): 0 with no eye, 1 for a clear,
    * still centre inside a strong ring. The sound calms by it. Absent or null: not worked out.
    */
   eye?: number | null;

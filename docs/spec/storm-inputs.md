@@ -12,8 +12,10 @@ Three layers of air over a sea, after Ooyama (1969) and DeMaria and Pickle (1988
 updraught (Emanuel 1993): a boundary layer that takes heat and moisture from the sea and loses momentum to
 it, and two layers above. Air converging near the surface rises, rains, warms the column, lowers the
 pressure and pulls in more air. The sea under strong wind cools. The surroundings are open.
+Warm moist surface air is lighter than cool dry air, so air runs from the dry pools between showers into the
+moist lines and rains there. That one term is what draws the rain out into spiral bands.
 
-It runs on a square grid (128 cells of 6 km in the app), third-order time stepping, on the graphics chip.
+It runs on a square grid (128 cells of 6 km in the app), third-order time stepping of 12 s, on the graphics chip.
 The graphics-chip version is checked against the plain reference to about 0.01% (`gpu-check.cjs`).
 
 One second of measured session time is one storm hour. The storm has no clock of its own: it advances only
@@ -25,6 +27,7 @@ Emerges from the equations, with nothing placing or shaping it:
 
 - whether a storm forms at all, and how fast it strengthens or decays
 - the eye, the ring of strongest wind and its radius, the pressure fall
+- the spiral rain bands: how many, how long and how tightly wound
 - where it rains, the outflow above, the lopsidedness under shear, the track under steering
 - the cooling of the sea behind the storm
 
@@ -50,9 +53,12 @@ Not emergent, stated plainly:
 - **A young storm starts with small, low cloud.** The lightest rain comes from many small clouds, which gather into
   fewer, larger clusters as it grows. Where air rises but rains little it makes low cloud (`kLow`); only harder rain
   reaches the ice and makes high cloud (half of it at `rDeep`). The order is what real storms do; the numbers are chosen.
-- **Spiral arms and showers.** The model's own rain falls in rings (the eyewall, sometimes a second wall); at 6 km
-  a cell it does not resolve separate rain bands. What it does make is long spiral arms of warmer, moister
-  surface air. Showers too small for the grid are assumed to rise where that air is over 0.3 K above its
+- **Two chosen numbers behind the bands.** How much lighter moist air is: 0.15 of its excess of heat and moisture
+  counts as lightness (`buoy`; the rest is latent and weighs almost nothing). And light wind still draws heat from the
+  sea through gusts too small for the grid, as if 4 m/s stronger (`gust`). Bands come out for a wide range of both;
+  the values set how fine and how strong they are. Cold air falling out of rain is not modelled.
+- **Spiral arms and showers.** Bands narrower than about 30 km are not resolved. Along the model's arms of warmer,
+  moister surface air, showers too small for the grid are assumed to rise where that air is over 0.3 K above its
   surroundings (30 to 50 km around) and the surface wind is organised (from 8 m/s, fully at 17): they add low cloud, a third as much high cloud, and stand out of the shield.
   Fair-weather cloud gathers along the arms and clears between them. The arms are the model's; that showers follow
   them, and how much cloud each makes, is a chosen rule. They feed nothing back.
@@ -85,20 +91,20 @@ spiral or the wind directly.
 
 | Measured | Physical term | Timescale |
 | --- | --- | --- |
-| Brain-heart link (the engine's link frame `sst`, spec 13.1; else the strongest brain-heart coupling beyond chance), heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 15 s |
-| Delta, theta, prefrontal oxygenation | Depth of the warm water (how long the fuel lasts under strong wind) | 10 s |
-| Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 10 s |
-| Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: the flow is smoother, the ring tighter | 10 s |
+| Brain-heart link (the engine's link frame `sst`, spec 13.1; else the strongest brain-heart coupling beyond chance), heart rhythm coherence, delta or theta above background | Heat of the sea (fuel) | 4.5 s |
+| Delta, theta, prefrontal oxygenation | Depth of the warm water (how long the fuel lasts under strong wind) | 3 s |
+| Octave cascade beyond chance (3 or more confirmed members) | Spin of the Earth under the storm, and how well wind draws heat from the sea | 3 s |
+| Golden ratio cascade beyond chance (3 or more confirmed members) | Lower eddy viscosity: the flow is smoother, the ring tighter | 3 s |
 | Any confirmed rhythm | The first weak swirl | 1.5 s |
-| Alpha above background | Moisture of the middle air | 10 s |
-| Alpha frequency | Width of the first swirl | 10 s |
+| Alpha above background | Moisture of the middle air | 3 s |
+| Alpha frequency | Width of the first swirl | 3 s |
 | 20 to 30 Hz | Wind shear, and drier middle air | 1.5 s |
-| Gamma, only where the muscle band is quiet | Colder storm top | 10 s |
-| 12 to 15 Hz at the frontal pair | The storm's travel | 1.5 s |
+| Gamma, only where the muscle band is quiet | Colder storm top | 3 s |
+| 12 to 15 Hz at the frontal pair | The storm's travel, and wind over the sea stronger on one side | 1.5 s |
 | Frontal alpha asymmetry | Turn of its path | 1.5 s |
 | Left-right phase locking beyond chance | Coupling between the layers (upright storm) | 1.5 s |
 | Front-back phase locking beyond chance | Faster radiative cooling (ventilation) | 1.5 s |
-| Slope of the background spectrum | Eddy mixing (flat is more) | 10 s |
+| Slope of the background spectrum | Eddy mixing (flat is more) | 3 s |
 | The heart's 0.1 Hz wave from the link frame (`mayer_cos`, sized by its share of heart power); else breath phase and the breathing wave in the heart rate | A swing of up to 10% in sea-to-air exchange, in real time | live |
 | Head movement, artifacts | Surface drag (rough ground); patchy air pauses | 1.5 s |
 | Unorganised activity per electrode and band | Small patches of warmer or cooler air round the storm | 1.5 s |
@@ -136,8 +142,10 @@ pitch, eye size or eye sinking from a metric. Each would place a feature instead
 
 ## 5. Checks
 
+- `app/src/viz/test/storm-truth.mjs`: changes one signal at a time and times how soon the picture answers.
+- `app/src/viz/storm/eye.test.ts`: the number the sound calms by is open only for a strong closed ring with a dry still centre.
 - `gpu-check.cjs`: graphics chip against reference with every input on.
 - `app/src/viz/storm/inputs.test.ts`: null gives rest; each lever acts only on its own term; determinism.
-- `app/src/viz/test/storm-check.mjs`: the real view with fixture frames: nothing measured is a still
+- `app/src/viz/test/storm-check.mjs` (alpha for 240 storm hours): the real view with fixture frames: nothing measured is a still
   picture; alpha alone is never a hurricane; fuel with both cascades forms one; frames stop and the picture
   freezes; no WebGL shows the fallback.

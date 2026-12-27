@@ -7,6 +7,7 @@
  *   seen     seconds from the change until the two pictures differ visibly (root mean square of the brightness
  *            difference over SEEN, on a scale of 0..255, in the view a phone opens with)
  *   gone     seconds from the change back until they no longer differ, or '-' when they still do 60 s later
+ *   eye      the most the number for the sound reached in the whole run, steady > changed
  *   the rest the changed storm minus the steady one, at the end of the 40 s: wind, rain and brightness
  * Signals enter as `StormMeasures`, after the engine and before all smoothing.
  */
@@ -45,7 +46,7 @@ try {
   page.on('pageerror', (e) => { console.error('page error:', e.message); process.exitCode = 1; });
   await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/src/viz/test/storm-harness.html`);
   await page.evaluate(async () => {
-    const [I, { Storm }, { VIZ_STORM }] = await Promise.all(['/src/viz/storm/inputs.ts', '/src/viz/storm/solver.js', '/src/viz/params.ts'].map((m) => import(m)));
+    const [I, { eyeOf }, { Storm }, { VIZ_STORM }] = await Promise.all(['/src/viz/storm/inputs.ts', '/src/viz/storm/eye.ts', '/src/viz/storm/solver.js', '/src/viz/params.ts'].map((m) => import(m)));
     const W = 412, H = 700, cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const gl = cv.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
@@ -68,7 +69,7 @@ try {
           const g = new Float32Array((W >> 2) * (H >> 2));
           for (let y = 0; y < (H >> 2) * 4; y++) for (let x = 0; x < W; x++) g[(y >> 2) * (W >> 2) + (x >> 2)] += px[4 * (y * W + x) + 1] / 16;
           const s = sim.read(), dg = Storm.diagnose(s);
-          rows.push({ t, g, wind: dg.vmax, ring: dg.rmw, rain: s.Q.reduce((a, b) => a + b, 0) });
+          rows.push({ t, g, wind: dg.vmax, ring: dg.rmw, eye: eyeOf(s, dg.cx, dg.cy), rain: s.Q.reduce((a, b) => a + b, 0) });
           if (shots.includes(t)) pics[t] = cv.toDataURL('image/png');
         }
       }
@@ -82,14 +83,14 @@ try {
       let last = diff.length - 1; while (last >= 0 && diff[last] <= seen) last--;
       const e = at(100), at2 = (k) => +(diff[at(60 + k)] ?? 0).toFixed(1);
       return { seen: first < 0 || b[first].t > 100 ? '-' : b[first].t - 60, gone: last === diff.length - 1 ? '-' : last < 0 ? 0 : Math.max(0, b[last].t - 100), d2: at2(2), d5: at2(5), d10: at2(10), d20: at2(20), d40: at2(40),
-        wind: `${a[e].wind.toFixed(1)} > ${b[e].wind.toFixed(1)}`, rain: `${a[e].rain.toFixed(0)} > ${b[e].rain.toFixed(0)}`, bright: `${mean(a[e].g).toFixed(0)} > ${mean(b[e].g).toFixed(0)}`, pics: r.pics };
+        wind: `${a[e].wind.toFixed(1)} > ${b[e].wind.toFixed(1)}`, rain: `${a[e].rain.toFixed(0)} > ${b[e].rain.toFixed(0)}`, eye: `${Math.max(...a.map((x) => x.eye)).toFixed(2)} > ${Math.max(...b.map((x) => x.eye)).toFixed(2)}`, bright: `${mean(a[e].g).toFixed(0)} > ${mean(b[e].g).toFixed(0)}`, pics: r.pics };
     };
   });
-  console.log('signal'.padEnd(20), 'seen'.padEnd(6), 'gone'.padEnd(6), 'difference at 2, 5, 10, 20, 40 s'.padEnd(34), 'wind m/s'.padEnd(14), 'rain'.padEnd(12), 'brightness');
+  console.log('signal'.padEnd(20), 'seen'.padEnd(6), 'gone'.padEnd(6), 'difference at 2, 5, 10, 20, 40 s'.padEnd(34), 'wind m/s'.padEnd(14), 'rain'.padEnd(12), 'eye, most'.padEnd(14), 'brightness');
   for (const [name, before, after] of CASES) {
     if (only.length && !only.some((o) => name.includes(o))) continue;
     const r = await page.evaluate(([b, a, s]) => window.compare(b, a, s), [before, after, SEEN]);
-    console.log(name.padEnd(20), String(r.seen).padEnd(6), String(r.gone).padEnd(6), [r.d2, r.d5, r.d10, r.d20, r.d40].join('  ').padEnd(34), r.wind.padEnd(14), r.rain.padEnd(12), r.bright);
+    console.log(name.padEnd(20), String(r.seen).padEnd(6), String(r.gone).padEnd(6), [r.d2, r.d5, r.d10, r.d20, r.d40].join('  ').padEnd(34), r.wind.padEnd(14), r.rain.padEnd(12), r.eye.padEnd(14), r.bright);
     if (process.env.SHOTS) for (const [t, p] of Object.entries(r.pics)) writeFileSync(resolve(out, `truth-${name.replace(/\W+/g, '-')}-${t}.png`), Buffer.from(p.split(',')[1], 'base64'));
   }
 } finally {

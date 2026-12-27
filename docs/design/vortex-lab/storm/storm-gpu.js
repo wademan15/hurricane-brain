@@ -78,7 +78,7 @@ void main(){
     vec3 Kw = 0.25 * (Uw * Uw + Uc * Uc + Vw * Vw + inN * Vnw * Vnw) + PHI(bW) + LIGHT(cW);
     vec3 r = (f + 0.5 * (Z + Zn)) * vbar - (K - Kw) / dx + visc * (Ue + Uw + Un + Us - 4.0 * Uc) * idx2;
     float wf = 0.5 * (cC.b + cW.b), Qf = 0.5 * (cC.g + cW.g), wup = max(0.0, wf), wdn = max(0.0, -wf);
-    r.x += (-cd * length(vec2(Uc.x, vbar.x)) * Uc.x + wdn * (Uc.y - Uc.x)) / h0;
+    r.x += (-cd * (length(vec2(Uc.x, vbar.x) + steer) * (Uc.x + steer.x) - length(steer) * steer.x) + wdn * (Uc.y - Uc.x)) / h0;
     r.y += mu * (Uc.z - Uc.y) / (H1 + 0.5 * (bC.b + bW.b));
     r.z += (min(wup, Qf) * (Uc.x - Uc.z) + (max(0.0, Qf - wup) + mu) * (Uc.y - Uc.z)) / (eps * (H2 + 0.5 * (bC.a + bW.a)));
     r.z -= (shear.x * (Ue.z - Uw.z) + shear.y * (Un.z - Us.z)) / (2.0 * dx);
@@ -92,7 +92,7 @@ void main(){
     vec3 Ks = 0.25 * (Us * Us + inE * Use * Use + Vs * Vs + Vc * Vc) + PHI(bS) + LIGHT(cS);
     vec3 r = -(f + 0.5 * (Z + Ze)) * ubar - (K - Ks) / dx + visc * (Ve + Vw + Vn + Vs - 4.0 * Vc) * idx2;
     float wf = 0.5 * (cC.b + cS.b), Qf = 0.5 * (cC.g + cS.g), wup = max(0.0, wf), wdn = max(0.0, -wf);
-    r.x += (-cd * length(vec2(Vc.x, ubar.x)) * Vc.x + wdn * (Vc.y - Vc.x)) / h0;
+    r.x += (-cd * (length(vec2(ubar.x, Vc.x) + steer) * (Vc.x + steer.y) - length(steer) * steer.y) + wdn * (Vc.y - Vc.x)) / h0;
     r.y += mu * (Vc.z - Vc.y) / (H1 + 0.5 * (bC.b + bS.b));
     r.z += (min(wup, Qf) * (Vc.x - Vc.z) + (max(0.0, Qf - wup) + mu) * (Vc.y - Vc.z)) / (eps * (H2 + 0.5 * (bC.a + bS.a)));
     r.z -= (shear.x * (Ve.z - Vw.z) + shear.y * (Vn.z - Vs.z)) / (2.0 * dx);
@@ -126,7 +126,7 @@ void main(){
   vec2 flux = 0.5 * (vec2(aE.b, bE) * (H + h + hE) - vec2(a0.b, b0.r) * (H + h + hW) + vec2(aN.a, bN) * (H + h + hN) - vec2(a0.a, b0.g) * (H + h + hS)) / dx;
   float a1 = h.x + dt * (-flux.x - (Q - wup) - wdn - h.x / tauRad);
   float a2 = h.y + dt * (-flux.y - (shear.x * (hE.y - hW.y) + shear.y * (hN.y - hS.y)) / (2.0 * dx) + Q / eps - h.y / tauRad);
-  float uc = 0.5 * (a0.r + aE.r), vc = 0.5 * (a0.g + aN.g), spd = length(vec2(uc, vc));
+  float uc = 0.5 * (a0.r + aE.r), vc = 0.5 * (a0.g + aN.g), spd = length(vec2(uc, vc) + steer);
   float phi1 = g * (h.x + eps * h.y), full = thB0 + t.r, sst = t.a;
   float th = t.r + dt * (-(uc * 0.5 * (tE.r - tW.r) + vc * 0.5 * (tN.r - tS.r)) / dx + wdn * (thE1 - full) / h0 + ce * (spd + gust) * (thS0 + sst - dThS * phi1 - full) / h0
     + nuB * (tE.r + tW.r + tN.r + tS.r - 4.0 * t.r) / (dx * dx) + f0.r);
@@ -399,7 +399,7 @@ void main(){
 
     // The cloud pass's own constants.
     gl.useProgram(pCloud);
-    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 50000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.1e-3, cMaxHi: P.cMaxHi || 5, rFull: P.rFull || 0.15, rDeep: P.rDeep || 0.05, kLow: P.kLow || 2e-4, kMid: P.kMid || 0.27, clK: P.clK || 3, kS: P.kS || 2e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
+    const cloudC = { dtT: CLOUD_EVERY * P.dt, tauLo: P.tauLo || 14400, tauHi: P.tauHi || 25000, kLo: P.kLo || 1.5e-4, kHi: P.kHi || 1.1e-3, cMaxHi: P.cMaxHi || 5, rFull: P.rFull || 0.15, rDeep: P.rDeep || 0.05, kLow: P.kLow || 2e-4, kMid: P.kMid || 0.27, clK: P.clK || 3, kS: P.kS || 2e-4, kB: P.kB || 5.5e-6, cMax: P.cMax || 1.6, dWarm: P.dWarm || 1500, tauWarm: P.tauWarm || 3600 };
     for (const k in cloudC) gl.uniform1f(locs.get(pCloud)[k], cloudC[k]);
     // The grain's two records are cleared in turn, each once per GRAIN_PASSES cloud passes, half a period apart.
     const GRAIN_PASSES = 2 * Math.max(1, Math.round((P.grainT || 32400) / (2 * CLOUD_EVERY * P.dt)));
