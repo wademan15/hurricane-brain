@@ -134,6 +134,7 @@ fn locked_brain_beats_chance_and_independent_does_not() {
     let mut lock_hits = 0;
     let mut free_hits = 0;
     let (mut il, mut ifr) = (vec![], vec![]);
+    let (mut lit_l, mut lit_f, mut n_l, mut n_f) = (0, 0, 0, 0);
     for seed in 0..4 {
         for (locked, hits, idx) in [(true, &mut lock_hits, &mut il), (false, &mut free_hits, &mut ifr)] {
             let r = run(10 + seed, 200.0, locked, None, None);
@@ -143,7 +144,10 @@ fn locked_brain_beats_chance_and_independent_does_not() {
             let p = median(l.iter().filter_map(|f| f.plv_p.v).collect());
             let msc = median(l.iter().filter_map(|f| f.coherence.v).collect());
             let mch = median(l.iter().filter_map(|f| f.coherence_chance.v).collect());
-            idx.push(median(l.iter().filter_map(|f| f.index.v).collect()));
+            let v: Vec<f64> = l.iter().filter_map(|f| f.index.v).collect();
+            let lit = v.iter().filter(|x| **x > 0.05).count();
+            if locked { lit_l += lit; n_l += v.len() } else { lit_f += lit; n_f += v.len() }
+            idx.push(median(v));
             if p < 0.05 && plv > ch && msc > mch {
                 *hits += 1;
             }
@@ -151,6 +155,10 @@ fn locked_brain_beats_chance_and_independent_does_not() {
     }
     assert!(lock_hits >= 3, "locked detected in {lock_hits} of 4");
     assert!(free_hits <= 1, "independent detected in {free_hits} of 4");
+    // What the picture and the sound follow: lit for most of a real link, dark for nearly all of a false one.
+    let (sl, sf) = (lit_l as f64 / n_l as f64, lit_f as f64 / n_f as f64);
+    assert!(sl > 0.5 && sf < 0.1, "index lit {sl:.2} of the time locked, {sf:.2} free");
+    println!("index lit {sl:.2} locked, {sf:.2} free");
     assert!(median(il.clone()) > median(ifr.clone()), "index locked {il:?} free {ifr:?}");
 }
 

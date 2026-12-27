@@ -33,6 +33,36 @@ export const SCHUMANN_PHI_HZ: readonly number[] = [
   Number((7.83 * PHI * PHI * PHI).toFixed(2)),
 ];
 
+/** The headset's own electronic lines, the same on every Muse (docs/research/real-recordings.md; the engine's `device_lines_hz`). */
+export const HEADSET_LINES_HZ: readonly number[] = [21.33, 24, 32, 33.33, 34.67, 40, 42.67, 45.33];
+/** Is this peak one of them, within one bin of the spectrum? */
+export const isHeadsetLine = (hz: number): boolean => HEADSET_LINES_HZ.some((l) => Math.abs(l - hz) <= 0.25);
+
+/** How near a peak must be to a landmark to count as on it, Hz, and the range peaks are looked for in. */
+export const LANDMARK_TOL_HZ = 0.5;
+const PEAK_RANGE_HZ = [0.75, 46] as const;
+
+/**
+ * How many of `peaks` land on one of `lines`, and how many would if they fell anywhere in the range
+ * (even on a log scale, as the chain surrogates do). Many lines cover much of the range, so some
+ * peaks always land on one.
+ */
+export function landmarkCount(peaks: readonly number[], lines: readonly number[]): { on: number; chance: number } {
+  const [lo, hi] = PEAK_RANGE_HZ;
+  const spans = lines.map((l) => [Math.max(lo, l - LANDMARK_TOL_HZ), Math.min(hi, l + LANDMARK_TOL_HZ)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
+  let covered = 0;
+  let end: number = lo;
+  for (const [a, b] of spans) {
+    if (b <= end) continue;
+    covered += Math.log(b / Math.max(a, end));
+    end = b;
+  }
+  return {
+    on: peaks.filter((p) => lines.some((l) => Math.abs(l - p) <= LANDMARK_TOL_HZ)).length,
+    chance: (peaks.length * covered) / Math.log(hi / lo),
+  };
+}
+
 export interface HumLine {
   hz: number;
   prominenceDb: number;
@@ -418,7 +448,7 @@ export function scoreHarmonicChain(
   return {
     score: obs.score,
     chance,
-    aboveChance: obs.score > chance && p <= 0.08 && obs.pairs.length > 0,
+    aboveChance: obs.score > chance && p < 0.05 && obs.pairs.length > 0,
     pairs: obs.pairs,
   };
 }
@@ -651,7 +681,7 @@ export class SpaceAnalyzer {
     const peaks: SpacePeak[] = [];
     for (let i = 2; i < freqsHz.length - 2; i++) {
       const f = freqsHz[i];
-      if (f < 0.75 || f > 46) continue;
+      if (f < PEAK_RANGE_HZ[0] || f > PEAK_RANGE_HZ[1]) continue;
       if (Math.abs(f - 50) < 1.5 || Math.abs(f - 60) < 1.5) continue;
       const above = psdDb[i] - Math.max(bgDb[i], localMedDb[i]);
       if (above >= 4.2 && psdDb[i] > psdDb[i - 1] && psdDb[i] >= psdDb[i + 1]) {
@@ -674,7 +704,7 @@ export class SpaceAnalyzer {
       list.map((lm) => {
         let best: SpacePeak | null = null;
         for (const p of peaks) {
-          if (Math.abs(p.hz - lm) <= 0.5 && (!best || Math.abs(p.hz - lm) < Math.abs(best.hz - lm))) {
+          if (Math.abs(p.hz - lm) <= LANDMARK_TOL_HZ && (!best || Math.abs(p.hz - lm) < Math.abs(best.hz - lm))) {
             best = p;
           }
         }

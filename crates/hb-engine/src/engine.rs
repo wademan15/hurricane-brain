@@ -1585,7 +1585,8 @@ impl Engine {
         if any & flag::POP != 0 {
             arts.push(ArtifactKind::Pop);
         }
-        if any & (flag::INVALID | flag::REPAIRED | flag::SETTLE) != 0 {
+        // The filters settling after a start is not lost data; a real gap still has its own samples here.
+        if any & (flag::INVALID | flag::REPAIRED) != 0 {
             arts.push(ArtifactKind::Gap);
         }
         let cf = clean as f64 / w as f64;

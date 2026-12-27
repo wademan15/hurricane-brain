@@ -99,8 +99,16 @@ function chanceOf(rows: KeyRow[] | null, col: 'phi_chance_a' | 'oct_chance_a'): 
   return a === null ? null : <small className="gem-ch">chance {a.toFixed(2)}</small>;
 }
 
+const RARE = new Set(['phi', 'octave', 'both']);
+/** An alignment session that held nothing: how near it came, when a chain began, and that this is the usual result. */
+function rareLine(state: string, a: SessionResults['alignment']): string {
+  const steps = state === 'octave' ? a?.maxOctaveSteps ?? 0 : a?.maxPhiSteps ?? 0;
+  const near = steps > 0 ? `The longest chain linked ${steps + 1} rhythms. ` : '';
+  return `${near}Alignment is rare, and most sessions end here.`;
+}
+
 /** A training session's headline: how long the trained state held, and the longest unbroken stretch. */
-function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
+function TargetHero({ t, alignment }: { t: NonNullable<SessionResults['target']>; alignment: SessionResults['alignment'] }) {
   const name = TRAIN_STATE_BY_KEY[t.state as SoundStateKey]?.name ?? t.state;
   return (
     <div className="target-hero" data-testid="target-result" data-info={`Time ${name.toLowerCase()} was measured as held: the same time its sound played. Longest is the longest unbroken stretch.`}>
@@ -111,6 +119,7 @@ function TargetHero({ t }: { t: NonNullable<SessionResults['target']> }) {
             {name} held · longest {fmtDuration(t.longestS)}
             {t.previousBestLongestS != null && t.previousBestLongestS > 0 ? ` · prior best ${fmtDuration(t.previousBestLongestS)}` : ''}
           </span>
+          {t.heldS === 0 && RARE.has(t.state) ? <span className="target-sub">{rareLine(t.state, alignment)}</span> : null}
           {t.newLongestBest ? <Badge tone="ok">New personal best unbroken hold</Badge> : null}
         </>
       ) : (
@@ -141,7 +150,7 @@ export function SessionResultsView({ results: r, onReflect, rows = null }: { res
       <section className="reward-hero" aria-labelledby="reward-title">
         {r.completed ? <span className="eyebrow gold">Session complete</span> : null}
         <h2 id="reward-title" className="sr-only">{RESULTS_COPY.title}</h2>
-        {r.target ? <TargetHero t={r.target} /> : null}
+        {r.target ? <TargetHero t={r.target} alignment={r.alignment} /> : null}
         {hasPortrait(rows) ? <SessionPortrait rows={rows} tint={trained?.tint} /> : null}
         {notes.length ? <ul className="portrait-notes" data-testid="portrait-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul> : null}
         <dl className="reward-gems">

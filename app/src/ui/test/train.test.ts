@@ -117,12 +117,15 @@ describe('target hold, measured or null', () => {
       index: { v: 0.32, why: 'ok' },
       plv: { v: 0.68, why: 'ok' },
       plv_chance: { v: 0.35, why: 'ok' },
+      plv_p: { v: 0, why: 'ok' },
+      coherence_p: { v: 0, why: 'ok' },
       coherence: { v: 0.61, why: 'ok' },
       coherence_chance: { v: 0.30, why: 'ok' },
     } as unknown as LinkFrame;
     const linkBelowChance = {
       ...linkGood,
-      plv: { v: 0.25, why: 'ok' },
+      plv: { v: 0.4, why: 'ok' }, // over the average chance draw, but a third of the draws do as well
+      plv_p: { v: 0.33, why: 'ok' },
     } as unknown as LinkFrame;
     expect(linkStrength(linkBelowChance)).toBe(0);
     expect(linkStrength(linkGood)).toBeGreaterThan(0.4);

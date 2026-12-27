@@ -33,9 +33,9 @@ const STATES: { k: RowKey; label: string; glyph: string; cls: string; hold: Hold
   { k: 'delta', label: 'Delta', glyph: 'δ', cls: 'delta', hold: null, info: 'Plays while a delta rhythm is confirmed and strong.' },
   { k: 'beta', label: 'Beta', glyph: 'β', cls: 'beta', hold: null, info: 'Plays while a beta rhythm is confirmed and strong.' },
   { k: 'gamma', label: 'Gamma', glyph: 'γ', cls: 'gamma', hold: null, info: 'Plays while a gamma rhythm is confirmed and strong.' },
-  { k: 'flow', label: 'In the flow', glyph: '⇄', cls: 'flow', hold: null, info: 'Plays while your back-of-head spectrum leads your forehead with alpha, theta, or cascade alignment.' },
+  { k: 'flow', label: 'Quiet forehead', glyph: '⇄', cls: 'flow', hold: null, info: 'Plays while your back-of-head spectrum leads your forehead with alpha, theta, or cascade alignment.' },
   { k: 'link', label: 'Brain-heart link', glyph: '∿', cls: 'link', hold: null, info: 'Plays while your slow brain waves lock with the heart rhythm near 0.1 Hz above chance.' },
-  { k: 'sync', label: 'Hemisphere sync', glyph: '≡', cls: 'sync', hold: null, info: 'Plays while left and right ear alpha peaks lock on the same frequency with symmetric spectra.' },
+  { k: 'sync', label: 'Left and right', glyph: '≡', cls: 'sync', hold: null, info: 'Plays while both ears carry the same alpha, evenly.' },
   { k: 'blood', label: 'Blood flow', glyph: 'O₂', cls: 'blood', hold: null, info: 'Plays while prefrontal oxygenation holds above baseline on Muse S Athena.' },
   { k: 'session', label: 'Session goal', glyph: '◎', cls: 'goal', hold: null, info: 'Plays in Heart, Breath, Body, Mind, Focus and guided programs while you are meeting that session\'s own goal: a slower heart, breath in step, stillness, calm, focus, or the program\'s target.' },
 ];
