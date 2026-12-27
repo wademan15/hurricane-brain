@@ -729,6 +729,8 @@ pub struct PeakSearch<'a> {
     pub fit: &'a BgFit,
     /// Window length T, s.
     pub window_s: f64,
+    /// A fixed height (1 = background) in place of the false-peak test, for the second look.
+    pub fixed_height: Option<f64>,
 }
 
 pub struct PeakResult {
@@ -831,6 +833,9 @@ pub fn find_peaks(spec: &SiteSpec, bg: &[f64], flat: &[f64], ps: &PeakSearch) ->
     let kf = spec.k as f64;
     let lam = (kf * thr - (kf - 1.0)).max(0.0);
     let thr_at = |i: usize| {
+        if let Some(h) = ps.fixed_height {
+            return h;
+        }
         let sg = m::LN10 * ps.fit.pred_sd_log10(i as f64 * df);
         thr * m::exp(0.5 * lam * sg * sg)
     };
@@ -1117,7 +1122,7 @@ pub fn analyse_site(spec: SiteSpec, df: f64, p: &Params, mains: &[f64], alpha_si
     match fit_background(&spec.s, df, spec.k, p, mains, response) {
         Ok((fit, bg)) => {
             let flat: Vec<f64> = spec.s.iter().zip(bg.iter()).map(|(s, b)| s / b).collect();
-            let ps = PeakSearch { p, df, mains, alpha_site, fit: &fit, window_s };
+            let ps = PeakSearch { p, df, mains, alpha_site, fit: &fit, window_s, fixed_height: None };
             let pr = find_peaks(&spec, &bg, &flat, &ps);
             SiteAnalysis { spec, bg_fit: Ok(fit), bg, flat, peaks: pr.peaks, height_passes: pr.height_passes, threshold: pr.threshold }
         }
