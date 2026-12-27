@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { RECORDED_CUTS, type Recorded, type RecordedVoice, TakePlayer, cutTake, loadRecorded, nearestTake, voicesFor } from '../recorded';
+import { RECORDED_CUTS, type Recorded, type RecordedVoice, LoopReader, TakePlayer, cutTake, loadRecorded, nearestTake, voicesFor } from '../recorded';
 import { DEFAULT_AUDIO_SETTINGS, mergeSettings } from '../settings';
 import { SynthCore } from '../synth-core';
+import { CUE_RECORDING, renderCue } from '../../cues/synth';
+import { CUE_EVENT_IDS, DEFAULT_CUE_SETTINGS } from '../../cues/settings';
 import { SILENT_FEEDBACK } from '../feedback-types';
 
 const SR = 24000;
@@ -58,7 +60,7 @@ describe('the short sounds are real recordings', () => {
   });
   it('uses the nearest recording, asks only for the voices in use, reads a shared file once, and leaves out one it cannot read', async () => {
     expect(nearestTake(ALL.harp!, 300).hz).toBe(293.8);
-    const f = (p: object) => voicesFor(mergeSettings(DEFAULT_AUDIO_SETTINGS, { feedback: p }).feedback);
+    const f = (p: object) => voicesFor(mergeSettings(DEFAULT_AUDIO_SETTINGS, { feedback: p }));
     expect(f({ mode: 'heart' })).toEqual(['heartNote', 'harp', 'strings']);
     expect(f({ mode: 'body', rewardSound: 'none', recoverySound: 'none' })).toEqual(['drop']);
     const asked: string[] = [];
@@ -66,5 +68,39 @@ describe('the short sounds are real recordings', () => {
     const got = await loadRecorded(['drop', 'bowl'], async (x) => (asked.push(x), x.startsWith('nature') ? buf : null));
     expect(asked.length).toBe(2);
     expect(Object.keys(got)).toEqual(['drop']);
+  });
+  it('a held cut loops without a seam and stays at one level, however its player swelled', () => {
+    const swell = Float32Array.from({ length: 10 * SR }, (_, i) => (0.3 + 0.2 * Math.sin(i / SR)) * Math.sin((2 * Math.PI * 220 * i) / SR));
+    const t = cutTake([swell], SR, { file: '', hz: 220, fromS: 0, lengthS: 10, loopS: 2 }, 2);
+    const r = new LoopReader();
+    const y = Float32Array.from({ length: 20 * SR }, () => r.run(t, 1));
+    expect(jump(y)).toBeLessThan(0.1);
+    const levels = Array.from({ length: 5 }, (_, k) => rms(t.data.subarray(k * SR + 2 * SR, k * SR + 3 * SR)));
+    expect(Math.max(...levels) / Math.min(...levels)).toBeLessThan(1.1);
+  });
+  it('the breath guide keeps its timing: silent at the same moments, loudest at the same moments', () => {
+    const wind = (x: Recorded | null) => render({ breathGuide: { enabled: true } }, {}, x, [], 21);
+    const noise = new Float32Array(23 * SR);
+    let seed = 1;
+    for (let i = 0; i < noise.length; i++) noise[i] = ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 0.5;
+    const shape = (x: Float32Array) => Array.from({ length: 20 }, (_, k) => rms(x.subarray((k + 1) * SR, (k + 2) * SR)));
+    const made = shape(wind(null));
+    const real = shape(wind({ air: [cutTake([noise], SR, RECORDED_CUTS.air[0], 4)] }));
+    const order = (v: number[]) => ({ top: v.indexOf(Math.max(...v.slice(0, 9))), low: v.indexOf(Math.min(...v)) % 10 });
+    expect(Math.abs(order(real).top - order(made).top)).toBeLessThanOrEqual(1);
+    expect(order(real).low).toBe(order(made).low);
+  });
+  it('a cue keeps its length, its level and its shape over time', () => {
+    for (const id of CUE_EVENT_IDS) {
+      const cue = DEFAULT_CUE_SETTINGS.events[id];
+      expect(CUE_RECORDING[cue.voice]).not.toBeNull();
+      const made = renderCue(cue, SR);
+      const real = renderCue(cue, SR, { recorded: ALL });
+      expect(real.length).toBe(made.length);
+      expect(real).not.toEqual(made);
+      expect(Math.abs(20 * Math.log10(rms(real) / rms(made)))).toBeLessThan(2);
+      const at = (x: Float32Array, share: number) => { let e = 0; const all = x.reduce((a, v) => a + v * v, 0); for (let i = 0; i < x.length; i++) if ((e += x[i] * x[i]) >= share * all) return i / SR; return 0; };
+      for (const share of [0.05, 0.5, 0.95]) expect(Math.abs(at(real, share) - at(made, share)), `${id} ${share}`).toBeLessThan(0.6);
+    }
   });
 });

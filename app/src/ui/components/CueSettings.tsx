@@ -13,11 +13,11 @@ import { useServices, useSettings } from '../state/app';
 import { Button, download, Field, Segmented } from './kit';
 
 const CUE_VOICE_LABEL: Record<CueVoice, string> = {
-  hum: 'Warm hum',
+  hum: 'Soft clarinet',
   chord: 'Golden chord',
   bowl: 'Soft bowl',
   breath: 'Exhale',
-  flute: 'Wooden flute',
+  flute: 'Wooden recorder',
   strings: 'Low strings',
 };
 const CUE_CONTOUR_LABEL: Record<CueContour, string> = {

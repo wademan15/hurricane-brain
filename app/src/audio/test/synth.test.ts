@@ -245,7 +245,7 @@ describe('attacks: no layer starts with a step', () => {
   };
   it('tone', () => onsetCheck('tone', renderSession(session(() => [{ id: 1, freq: 10, height: 15 }]), 3).left, 0.05));
   it('bed', () => onsetCheck('bed', renderSession(session(() => [], () => ({ alphaDb: 4, tracks: ALPHA_ONLY })), 4).left, 0.05));
-  it('heartbeat', () => onsetCheck('heart', renderSession((t, k) => (k === 16 ? [heartFrame(t, [{ t }])] : [fastFrame(t, [])]), 2).left, 0.005));
+  it('heartbeat', () => onsetCheck('heart', renderSession((t, k) => (k === 16 ? [heartFrame(t, [{ t }])] : [fastFrame(t, [])]), 4).left, 0.005));
   it('breath guide', () => onsetCheck('breath', renderSession(() => [], 6, { breathGuide: { enabled: true } }).left, 0.05));
   it('anchor', () => onsetCheck('anchor', renderSession(() => [], 4, {}, (c) => c.playAnchor(anchorFromSeed(5))).left, 0.05));
   it('blooms', () => {
@@ -349,6 +349,8 @@ describe('state bed', () => {
 });
 
 describe('heartbeat', () => {
+  /** A short delay keeps these renders short; the default one is checked against the headset in bindings.test.ts. */
+  const SHORT = { heartLatencyS: 0.3 };
   const beats = renderSession((t, k) => (k % 32 === 16 ? [heartFrame(t, [{ t }])] : [fastFrame(t, [])]), 6);
   it('is low and rounded: centroid < 150 Hz, no broadband click', () => {
     const x = slice(beats.left, 1, 5);
@@ -360,11 +362,11 @@ describe('heartbeat', () => {
     expect(hi).toBeLessThan(1e-5);
   });
   it('plays at Beat.t + the declared latency, and drops beats that arrive too late', () => {
-    const r = renderSession((t, k) => (k === 32 ? [heartFrame(t, [{ t: 1.0 }])] : [fastFrame(t, [])]), 3);
+    const r = renderSession((t, k) => (k === 32 ? [heartFrame(t, [{ t: 1.0 }])] : [fastFrame(t, [])]), 3, SHORT);
     const onset = firstNonZero(r.left) / SR;
-    console.log(`beat at t=1.000 s sounds at ${onset.toFixed(4)} s (latency ${DEFAULT_AUDIO_SETTINGS.heartLatencyS} s)`);
+    console.log(`beat at t=1.000 s sounds at ${onset.toFixed(4)} s (latency ${SHORT.heartLatencyS} s)`);
     expect(Math.abs(onset - 1.3)).toBeLessThan(2 / SR);
-    const late = renderSession((t, k) => (k === 64 ? [heartFrame(t, [{ t: 1.0 }])] : [fastFrame(t, [])]), 3);
+    const late = renderSession((t, k) => (k === 64 ? [heartFrame(t, [{ t: 1.0 }])] : [fastFrame(t, [])]), 3, SHORT);
     expect(allZero(late.left)).toBe(true);
     expect(late.binder.droppedLateBeats).toBe(1);
   });
@@ -487,7 +489,7 @@ describe('consecutive sessions in one page load (fake test failure 5)', () => {
   /** Session A for 6 s (10 Hz), then session B whose clock restarts at 0 (12 Hz, same track id). */
   function twoSessions(explicit: boolean) {
     const core = new SynthCore(SR, synthVoices(DRY));
-    const binder = new FrameBinder();
+    const binder = new FrameBinder({ heartLatencyS: 0.3 });
     const total = 16 * SR;
     const left = new Float32Array(total);
     let tick = 0;

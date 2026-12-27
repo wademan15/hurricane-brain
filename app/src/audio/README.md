@@ -78,7 +78,7 @@ in frequency will beat against each other, because that is what they are).
 | `feedback-binder.ts` | `FeedbackBinder`: inputs in, mapped and de-duplicated control out, plus a trace per feedback layer. |
 | `feedback-core.ts` | `FeedbackCore` (inside SynthCore): soundscape, heart layer, drops, harmony, rewards, wake rise, previews, output-mode masks, sleep fade, session fade. |
 | `soundscapes.ts` | The eleven procedural soundscapes (`createSoundscape`, `SCAPE_PARAMS`), and `DropVoice`. |
-| `recorded.ts` | Real recordings for the heartbeat, drops, rewards and settle: which file, its cut, pitch, band and level (`RECORDED_CUTS`, `RECORDED_PARAMS`), and `TakePlayer`, which plays them sample by sample in the worklet. The computed voices below sound only until the recordings have been read. |
+| `recorded.ts` | Real recordings for the heartbeat, drops, rewards, settle, breath guide, breath chord, session cues and coupling chord: which file, its cut, pitch, band and level (`RECORDED_CUTS`, `RECORDED_PARAMS`), and `TakePlayer`, which plays them sample by sample in the worklet. The computed voices below sound only until the recordings have been read. |
 | `rewards.ts` | Reward sounds (harp, swell, bowl hum) and the recovery settle (`RewardBank`, `REWARD_PARAMS`). |
 | `breath-pacer.ts` | Breath patterns, stages, the lung curve, `pacerAt`, `PacerState` (the API the paced-breath trainer uses). |
 | `dsp.ts` | Seeded noise, filters, smooth aperiodic random, ping pool, partial bank, fades. |

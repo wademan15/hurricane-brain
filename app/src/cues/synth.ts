@@ -15,6 +15,7 @@
  */
 
 import { FADE, OnePole, Pink, Rng, Svf, TWO_PI } from '../audio/dsp';
+import { type Recorded, type RecordedVoice, nearestTake } from '../audio/recorded';
 import { CUE_LIMITS, CUE_ROOT_HZ } from './params';
 import { sanitizeCueSound, type CueContour, type CueSound, type CueVoice } from './settings';
 
@@ -86,6 +87,9 @@ const PARTIALS: Record<Exclude<CueVoice, 'breath'>, [number, number][]> = {
   chord: [[0.5, 0.45], [1, 1], [2, 0.18]],
 };
 
+/** The recording each cue voice plays: the same notes under the same envelope. "Exhale" is breath on a note, which no recording in the library is. */
+export const CUE_RECORDING: Record<CueVoice, RecordedVoice | null> = { hum: 'clarinet', flute: 'recorder', strings: 'strings', chord: 'strings', bowl: 'bowl', breath: null };
+
 /** Raised-cosine rise and an even (exponential) release around a body; exact zero at both ends. */
 function env(t: number, rise: number, body: number, release: number): number {
   if (t <= 0) return 0;
@@ -134,6 +138,8 @@ export interface RenderOptions {
   /** Master cue level 0..1 multiplied into the cue's own volume. */
   master?: number;
   seed?: number;
+  /** Real recordings, when they have been read. A voice without one is computed. */
+  recorded?: Recorded;
 }
 
 /** Total length of a cue, s: body plus release plus room tail. */
@@ -203,6 +209,29 @@ export function renderCueStereo(sound: CueSound, sr: number, opts: RenderOptions
       s.voice === 'bowl' || s.voice === 'chord'
         ? [...PARTIALS[s.voice], [(up * CUE_ROOT_HZ * LADDER[(base + note.step + 1) % LADDER.length]) / f, s.voice === 'bowl' ? 0.3 : 0.4], [(up * CUE_ROOT_HZ * LADDER[(base + note.step + 2) % LADDER.length]) / f, s.voice === 'bowl' ? 0.16 : 0.3]]
         : PARTIALS[s.voice];
+    const voice = CUE_RECORDING[s.voice];
+    const takes = voice && opts.recorded?.[voice];
+    if (takes) {
+      // One recorded note, or for the chord voice the note with the next two of the chord above it.
+      const sung = s.voice === 'chord' ? [[f, 1], ...parts.slice(-2).map(([r, a]) => [f * r, a])] : [[f, 1]];
+      for (const [hz0, amp] of sung) {
+        let hz = hz0;
+        // Never slowed so far that the instrument is no longer itself: the same note, an octave up.
+        while (hz < 0.6 * takes[0].hz) hz *= 2;
+        const take = nearestTake(takes, hz);
+        const step = ((hz / take.hz) * take.sr) / sr;
+        const lastS = (take.data.length - 2) / step / sr;
+        for (let i = 0; i < len && start + i < n; i++) {
+          const t = i / sr;
+          if (t >= lastS) break;
+          const k = Math.floor(i * step);
+          const u = i * step - k;
+          const x = take.data[k] * (1 - u) + take.data[k + 1] * u;
+          out[start + i] += x * amp * env(t, rise, note.len, noteRelease) * Math.min(1, (lastS - t) / 0.5) * note.amp;
+        }
+      }
+      continue;
+    }
     const phases = parts.map(() => rng.next() * TWO_PI);
     const breathy = s.voice === 'flute' ? new Pink() : null;
     const breathBp = breathy ? new Svf() : null;
