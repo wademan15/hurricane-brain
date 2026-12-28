@@ -1,26 +1,1201 @@
 voice,mood,seconds,file,text
-ember,calm,7.5,ember/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
-ember,drift,8.6,ember/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
-ember,focus,4.4,ember/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
-ember,heart,8.9,ember/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
-ember,sleep,7.8,ember/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
-moon,calm,8.4,moon/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
-moon,drift,8.7,moon/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
-moon,focus,4.5,moon/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
-moon,heart,8.9,moon/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
-moon,sleep,11.5,moon/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
-mountain,calm,8.3,mountain/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
-mountain,drift,8.7,mountain/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
-mountain,focus,4.3,mountain/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
-mountain,heart,9.3,mountain/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
-mountain,sleep,9.6,mountain/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
-pine,calm,7.6,pine/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
-pine,drift,7.8,pine/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
-pine,focus,3.6,pine/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
-pine,heart,8.4,pine/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
-pine,sleep,10.3,pine/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
-river,calm,7.8,river/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
-river,drift,7.1,river/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
-river,focus,3.6,river/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
-river,heart,7.2,river/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
-river,sleep,8.7,river/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+ember,calm,1.6,ember/calm/eefu41706c.mp3,Rest a moment.
+ember,calm,2.0,ember/calm/1a0bk7v2zqf.mp3,Wide and warm.
+ember,calm,2.0,ember/calm/1woenu3caqu.mp3,Soft and wide.
+ember,calm,2.1,ember/calm/2bg2igpssk0.mp3,Both sides at once.
+ember,calm,2.2,ember/calm/m1l6rcjr37.mp3,"Allow, rather than try."
+ember,calm,2.6,ember/calm/2b29a7uart4.mp3,Stillness lets the rhythms show.
+ember,calm,3.1,ember/calm/pi5pm1uhb8.mp3,Simply rest with your eyes closed.
+ember,calm,3.3,ember/calm/1f61xg36pcl.mp3,Soft jaw. Smooth brow.
+ember,calm,3.3,ember/calm/t2b45a212d.mp3,Keep counting. Breathe naturally.
+ember,calm,3.4,ember/calm/1fq2hcw9o6e.mp3,"Gently engaged, still body."
+ember,calm,3.6,ember/calm/w6bg1h6j74.mp3,Let the eyes be still between blinks.
+ember,calm,4.1,ember/calm/1cenuzsv74d.mp3,Let the eyes rest still behind the lids.
+ember,calm,4.8,ember/calm/13nz7h4jjil.mp3,A short breath out. Stay with it.
+ember,calm,5.0,ember/calm/22z6d7n2iu4.mp3,Slow and steady. Nothing to chase.
+ember,calm,5.3,ember/calm/eu2ejth2ye.mp3,Let the jaw hang. Let the light spread.
+ember,calm,5.8,ember/calm/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+ember,calm,6.2,ember/calm/5wpq9wyq6n.mp3,"Take a deeper breath, open your eyes, and notice how you feel."
+ember,calm,6.3,ember/calm/mj7nautgr5.mp3,"Let the head rest still, like a heavy ball balanced on the neck."
+ember,calm,6.4,ember/calm/f1dhburz94.mp3,"Rest once more. When you are ready, open your eyes."
+ember,calm,6.7,ember/calm/24v995acih2.mp3,Eyes closed. Just rest for half a minute while the app learns your calm.
+ember,calm,6.9,ember/calm/27218kz7j4b.mp3,"Listen evenly to both ears at once, balanced in the middle of the head."
+ember,calm,7.1,ember/calm/1ms8vxgsgyr.mp3,Sit upright and still. Breathe naturally. Nothing is measured yet.
+ember,calm,8.2,ember/calm/1o6zevkp2ac.mp3,"Let your eyes close. Breathe out slowly, and let the sound find you."
+ember,calm,8.3,ember/calm/29ohil3154f.mp3,Sit still with your eyes closed and breathe naturally while the pulse sensor finds your heartbeat.
+ember,calm,8.4,ember/calm/1om59mgnoz0.mp3,Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.
+ember,calm,8.5,ember/calm/203an2tps56.mp3,Sit as you normally would and rest. This sets today's reference for muscle tension.
+ember,calm,8.6,ember/calm/132tijt1yx0.mp3,Rest quietly with natural breathing. This is your heart's brake at rest.
+ember,calm,8.7,ember/calm/1q247s59dhw.mp3,"Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort."
+ember,calm,8.7,ember/calm/20cqfuiuf70.mp3,Stop counting. Rest and let your body come back to calm. Breathe naturally.
+ember,calm,8.7,ember/calm/5namueorz8.mp3,"Eyes closed, face soft. Let your attention rest without holding on to anything."
+ember,calm,8.8,ember/calm/1vrb0rziabc.mp3,"Close your eyes. Let the band settle, and let your breath slow on its own."
+ember,calm,8.8,ember/calm/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+ember,calm,8.8,ember/calm/j93dptb7yh.mp3,The sound now holds still. Keep the same calm on your own for one minute.
+ember,calm,9.1,ember/calm/1bfsw1xzbs.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives."
+ember,calm,9.1,ember/calm/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+ember,calm,9.1,ember/calm/2emds0erkd5.mp3,"Breathe naturally, as you normally would. Stay still. This is your heart rhythm for today."
+ember,calm,10.1,ember/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
+ember,calm,10.1,ember/calm/e47fgpiftz.mp3,"Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase."
+ember,calm,10.4,ember/calm/oc3a6yx165.mp3,"Follow the guidance for this technique, gently and without straining. The sound stays the same whatever happens."
+ember,calm,10.9,ember/calm/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+ember,calm,10.9,ember/calm/zbdivjl4at.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears."
+ember,calm,11.0,ember/calm/upxoupahy4.mp3,"Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
+ember,calm,11.3,ember/calm/21rcj517c9i.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+ember,calm,12.1,ember/calm/17p0220r14t.mp3,Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat.
+ember,calm,12.7,ember/calm/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+ember,calm,12.8,ember/calm/1nf1l4800sc.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+ember,calm,13.0,ember/calm/1e1iheayxnv.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on."
+ember,calm,13.0,ember/calm/2cncmlqfz28.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens."
+ember,calm,13.6,ember/calm/1zrn3ycroe.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you."
+ember,calm,14.0,ember/calm/1ibf6ene6er.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
+ember,calm,14.7,ember/calm/1awfm9a1cwl.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit."
+ember,calm,16.3,ember/calm/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+ember,calm,18.3,ember/calm/1ddl87xt97.mp3,"Count backwards silently from 1000 in steps of 7, as quickly and accurately as you can. If you lose your place, start again from any number. Keep breathing naturally."
+ember,calm,19.0,ember/calm/1knl4pcivt0.mp3,"Eyes closed. Without touching your pulse, silently count each heartbeat you feel, wherever you feel it. Count only beats you actually sense; do not guess from time. Stop when the sound softens."
+ember,calm,19.3,ember/calm/2648z1zncwp.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,21.1,ember/calm/1zflndyqm21.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,21.5,ember/calm/1v52fealljy.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,23.0,ember/calm/1jtdn9bdbgb.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,23.2,ember/calm/1rataf3olkd.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,23.2,ember/calm/2jh4zbpiq2.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,23.8,ember/calm/1xzpdvtlfne.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,24.2,ember/calm/1jtr080hnsp.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,calm,24.9,ember/calm/3rk21agcxf.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,drift,1.4,ember/drift/jorwzfedsp.mp3,Floating down.
+ember,drift,2.2,ember/drift/py48nejs0b.mp3,"Drifting, still aware."
+ember,drift,2.7,ember/drift/22mwme0j7ed.mp3,Stay just on the edge.
+ember,drift,2.8,ember/drift/1vl0nsj8w2j.mp3,Let images come and go.
+ember,drift,6.6,ember/drift/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+ember,drift,10.3,ember/drift/19oqbscwg4x.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go."
+ember,drift,10.3,ember/drift/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+ember,drift,10.7,ember/drift/6o8xpdvzgl.mp3,"Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware."
+ember,drift,10.8,ember/drift/39zl2tegtg.mp3,"Lean back and close your eyes. Follow the slow breath, in and out, with no effort."
+ember,drift,11.4,ember/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+ember,drift,11.5,ember/drift/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+ember,drift,11.5,ember/drift/26v05htyxau.mp3,Let your breathing go its own way now. Just rest; this sets your own starting point for today.
+ember,drift,11.6,ember/drift/1uit9zb5py1.mp3,"You may be drifting toward sleep. If you want to stay on the edge, take one slightly deeper breath."
+ember,drift,13.6,ember/drift/lq12dr51kq.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware."
+ember,drift,18.3,ember/drift/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+ember,drift,21.7,ember/drift/dw0e19ko9j.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,drift,25.0,ember/drift/1snjr4qcuf5.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,focus,1.7,ember/focus/1x5cl9mimh8.mp3,Swallow once.
+ember,focus,1.7,ember/focus/u415q7p216.mp3,Still and ready.
+ember,focus,1.9,ember/focus/1wq46nsfd7l.mp3,Clear and soft.
+ember,focus,2.7,ember/focus/12egooqcgya.mp3,Blink normally a few times.
+ember,focus,2.9,ember/focus/2eqyrbo1mw5.mp3,"Make a small, slow nod."
+ember,focus,3.0,ember/focus/1vrkpyy2kjk.mp3,"Soft face, alert mind."
+ember,focus,3.2,ember/focus/1ig39m87m2d.mp3,Close your eyes and simply rest.
+ember,focus,3.3,ember/focus/12qltr809bg.mp3,"Raise your eyebrows, then relax them."
+ember,focus,3.3,ember/focus/nilmlbj4hq.mp3,Close your eyes once more and rest.
+ember,focus,3.6,ember/focus/s0kuuv8p5.mp3,"Look up, then back to the front."
+ember,focus,4.2,ember/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
+ember,focus,4.3,ember/focus/1qfxocu17e6.mp3,"Carry on, and let the sound look after itself."
+ember,focus,4.8,ember/focus/cirk7n1xev.mp3,"Open your eyes again, gaze soft on the same point."
+ember,focus,5.3,ember/focus/1f3hjtarvff.mp3,"If you lose count, pick a new shape and begin again."
+ember,focus,5.4,ember/focus/1byw0zvk9d5.mp3,"Keeping your head still, look left, then right, a few times."
+ember,focus,5.5,ember/focus/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+ember,focus,6.2,ember/focus/6399rpktel.mp3,"Rest with your eyes open, gaze resting softly on one plain point."
+ember,focus,6.7,ember/focus/fpyzrtvtt1.mp3,"Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
+ember,focus,7.8,ember/focus/15wfeevgewa.mp3,"Begin now, at an easy pace. This first stretch sets your own starting point."
+ember,focus,8.2,ember/focus/1k28goeusxc.mp3,Sit upright and comfortable. Adjust the headband until every sensor shows good contact.
+ember,focus,9.0,ember/focus/18w0m55xxyo.mp3,Get your things ready and put the screen to one side. You will not need to look at it.
+ember,focus,9.1,ember/focus/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+ember,focus,9.5,ember/focus/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+ember,focus,9.9,ember/focus/2euaxzul2g4.mp3,"Eyes open on one point. Count something in silence, face and jaw soft, body still."
+ember,focus,11.5,ember/focus/1lwan61ja56.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
+ember,focus,12.1,ember/focus/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+ember,focus,14.4,ember/focus/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+ember,focus,16.7,ember/focus/2804x9vm86c.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose."
+ember,focus,20.0,ember/focus/mfmxyqsjmo.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,focus,25.2,ember/focus/uvbs6dsjk7.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,1.6,ember/heart/1ldsis61vzs.mp3,Rest neutrally.
+ember,heart,1.6,ember/heart/hp556y3h0v.mp3,Rest naturally.
+ember,heart,1.9,ember/heart/2zohwgt8f.mp3,Slow and warm.
+ember,heart,2.1,ember/heart/r0muxxr0fo.mp3,Warm and unhurried.
+ember,heart,2.7,ember/heart/1p4cgx2b6lw.mp3,Breathe naturally for a moment.
+ember,heart,2.8,ember/heart/1les4900w1e.mp3,Moving toward what you value.
+ember,heart,2.8,ember/heart/2bkthwgjkd.mp3,"Slow breath, easy mind."
+ember,heart,3.2,ember/heart/1g8zghoqxv3.mp3,Let the feeling fill the body.
+ember,heart,3.5,ember/heart/a187dnr2a0.mp3,Breathe naturally. Notice how you feel.
+ember,heart,3.6,ember/heart/1cg756r4qgs.mp3,"Easy and slow, not too deep."
+ember,heart,3.6,ember/heart/78w6e8vy4o.mp3,Offer yourself the same gentle kindness.
+ember,heart,3.7,ember/heart/1phvve5jfsl.mp3,Let the warmth rest quietly without effort.
+ember,heart,3.7,ember/heart/1tiij9sf2e1.mp3,Let the feeling go and rest neutrally.
+ember,heart,3.7,ember/heart/26m7oqaa1py.mp3,"Stay with the feeling, not the story."
+ember,heart,3.9,ember/heart/1scr5l4tqug.mp3,Sit comfortably. Breathe naturally.
+ember,heart,4.4,ember/heart/22pszd4c362.mp3,Let the same wish reach out in every direction.
+ember,heart,5.3,ember/heart/1nl95z2s2wc.mp3,"Rest. If you hear a sound, simply let it be."
+ember,heart,5.5,ember/heart/246ghfdpgfb.mp3,Sit upright and comfortable. Breathe naturally.
+ember,heart,5.7,ember/heart/1dgie8hxtfy.mp3,"Wide and warm. Soft face, loose jaw."
+ember,heart,5.7,ember/heart/stwetpri36.mp3,Rest neutrally. This sets where your signature score sits today.
+ember,heart,5.8,ember/heart/2b80mm5uzhs.mp3,Breathe naturally. This is your resting heart rhythm for today.
+ember,heart,6.0,ember/heart/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+ember,heart,6.3,ember/heart/koozu1vtcc.mp3,"Soft face, loose jaw. May you be at ease."
+ember,heart,6.5,ember/heart/r9yl52oxcp.mp3,"May I be at ease. Soft brow, loose jaw."
+ember,heart,7.3,ember/heart/2bg8pkzjp73.mp3,Rest for a moment. Breathe easily and keep the face soft.
+ember,heart,7.9,ember/heart/zr48wnf3io.mp3,The sound stays neutral now. Bring on your feeling just as before.
+ember,heart,8.0,ember/heart/1dubyzmqqk0.mp3,Sit upright and comfortable. Breathe naturally while the heart rhythm settles in.
+ember,heart,8.0,ember/heart/1o1aa021ezr.mp3,"Rest neutrally, or if you chose everyday thinking, quietly plan the rest of your day."
+ember,heart,8.1,ember/heart/rwudqpive6.mp3,Rest neutrally with your eyes closed. There is nothing to do in this session.
+ember,heart,8.3,ember/heart/29umsaaedpz.mp3,Rest for a moment. Keep your eyes closed and let your jaw stay loose.
+ember,heart,8.4,ember/heart/1tnq0zo2pn6.mp3,Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.
+ember,heart,8.7,ember/heart/wf7kwxrgxf.mp3,The feedback is off. Keep the same easy breath and warm feeling on your own.
+ember,heart,9.1,ember/heart/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+ember,heart,9.9,ember/heart/282u4uv5njb.mp3,Let the feeling go and rest neutrally. You may hear a neutral sound; just let it be.
+ember,heart,10.2,ember/heart/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+ember,heart,10.5,ember/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
+ember,heart,10.6,ember/heart/192xnqfshdv.mp3,"Let the feeling go. Rest neutrally, or quietly plan the rest of your day if you chose everyday thinking."
+ember,heart,11.4,ember/heart/1w8hz3a1bfc.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature.
+ember,heart,11.5,ember/heart/ns8h6dkshi.mp3,"Follow the pacer at 5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+ember,heart,11.7,ember/heart/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+ember,heart,11.7,ember/heart/1k4isex3jbm.mp3,"Rest with your eyes closed, face soft and jaw loose. Just be here; this sets your personal reference for today."
+ember,heart,11.7,ember/heart/1kb3uy0z4h0.mp3,"Follow the pacer at 6.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+ember,heart,11.8,ember/heart/6w4mp8eee5.mp3,"Follow the pacer at 6 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+ember,heart,11.8,ember/heart/goz12hfjkd.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens."
+ember,heart,12.1,ember/heart/1zdxvamjlf3.mp3,"The sound stays neutral now. Carry on with the same quiet wishes, face soft and jaw loose, on your own."
+ember,heart,12.1,ember/heart/yo602p4bm9.mp3,"The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there."
+ember,heart,12.6,ember/heart/1wlcbewlcdr.mp3,"Follow the pacer at 4.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+ember,heart,12.7,ember/heart/1kur5nqf49a.mp3,"Follow the pacer at 5.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+ember,heart,13.3,ember/heart/nxnveucgyl.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.
+ember,heart,13.4,ember/heart/fn5vfnnumo.mp3,Get comfortable and close your eyes. Let your face go soft and your jaw hang loose. Nothing is being scored yet.
+ember,heart,13.8,ember/heart/2441vszdap9.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow."
+ember,heart,14.3,ember/heart/1mnhv17v19x.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together.
+ember,heart,14.6,ember/heart/adnsha8qtm.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers."
+ember,heart,14.6,ember/heart/xpcpa8eqtm.mp3,"Bring on the feeling: recall a specific moment, its light and sounds, and notice where the feeling lives in your body. Let it grow a little."
+ember,heart,15.9,ember/heart/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+ember,heart,16.2,ember/heart/nffpdzle7t.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well."
+ember,heart,18.0,ember/heart/k900bd1cjc.mp3,"Face soft, jaw loose. Widen the circle to friends, neighbours, and everyone everywhere: may all beings be safe, may all beings be at ease, may all beings be well."
+ember,heart,18.7,ember/heart/23bjjfxrzuj.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave."
+ember,heart,19.2,ember/heart/1h0wx0t4ahe.mp3,"Eyes closed, face soft and jaw loose. Picture someone who is easy to love. Silently offer them simple wishes: may you be safe, may you be at ease, may you be well."
+ember,heart,20.4,ember/heart/6o6ws486xt.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,21.3,ember/heart/1ofxm2jklij.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature. The sound stays neutral for this block. Carry on as if it were still with you.
+ember,heart,21.7,ember/heart/25mz9jycrfe.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,23.2,ember/heart/2akhc24ngy7.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle. The sound stays neutral for this block. Carry on as if it were still with you.
+ember,heart,23.7,ember/heart/srz1zrca1r.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,24.2,ember/heart/zfsz2prpcs.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together. The sound stays neutral for this block. Carry on as if it were still with you.
+ember,heart,24.5,ember/heart/22jcdv3u77o.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,26.1,ember/heart/1afha4qdgn0.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,heart,28.5,ember/heart/m7oncm7lqp.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave. The sound stays neutral for this block. Carry on as if it were still with you."
+ember,sleep,1.8,ember/sleep/1zy08u1pumo.mp3,Heavy and still.
+ember,sleep,2.9,ember/sleep/1rmugf2u7mh.mp3,Heavier with each breath out.
+ember,sleep,4.9,ember/sleep/1xfr8c5k2ug.mp3,"Let the eyes rest, like stones under water."
+ember,sleep,6.5,ember/sleep/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+ember,sleep,8.6,ember/sleep/2ons0l9qxq.mp3,Rest with your eyes closed. This is your awake reference for tonight.
+ember,sleep,9.6,ember/sleep/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+ember,sleep,9.8,ember/sleep/246txoatbw7.mp3,"Mile after mile, the snow keeps falling, softening every sound, smoothing every edge of the country outside."
+ember,sleep,10.3,ember/sleep/urwpxysvbx.mp3,"Lie down or recline, eyes closed, head resting. Be still and let today's reference settle."
+ember,sleep,10.5,ember/sleep/18hao21402m.mp3,"Let go into the evening. As you settle deeper, the sound will fade away by itself."
+ember,sleep,10.5,ember/sleep/xgiobgx41u.mp3,"You notice how heavy the taper feels now, pleasantly heavy, the way your arms feel at the end of a long, good day."
+ember,sleep,10.7,ember/sleep/xb0fhnu60g.mp3,"Lie back, eyes closed, head heavy and still. Sink a little further with every breath out."
+ember,sleep,11.2,ember/sleep/1pzi3xpl050.mp3,Lie down comfortably. Let the headband settle against the pillow. Nothing to do.
+ember,sleep,12.3,ember/sleep/2ayduzo50us.mp3,"The rose fades to lilac. The first star appears, and then a second, and both of them appear again in the water below."
+ember,sleep,12.8,ember/sleep/1e0hil60ka1.mp3,"Somewhere a few carriages away, a door closes gently. Then there is only the rocking, and the rails, and the quiet."
+ember,sleep,12.8,ember/sleep/cv7o7xnuhu.mp3,"You can rest here as long as you like, under the deepening sky, while the stars gather in the water and the sea goes on breathing for you."
+ember,sleep,12.9,ember/sleep/8k54iy6fqq.mp3,"The wheels find their rhythm on the rails. A low, even sound, over and over, steady as a heartbeat."
+ember,sleep,13.0,ember/sleep/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+ember,sleep,13.4,ember/sleep/14i5g3k9aez.mp3,"By the fire there is a deep armchair with a wool blanket over one arm. You sit, and the chair takes your weight completely."
+ember,sleep,13.4,ember/sleep/1acs86xlfdc.mp3,The rock is still warm beneath you. The pool is still clear. There is nowhere else to be.
+ember,sleep,13.5,ember/sleep/qt8ipjxei4.mp3,"The sky turns from gold to rose, and the pool turns with it. You watch the colours change without trying to name them."
+ember,sleep,13.8,ember/sleep/17m4chqszxa.mp3,"Your eyes move more slowly across the page. The lines begin to blur together, soft and grey, like the rain on the windows."
+ember,sleep,13.8,ember/sleep/t8gqe8qm5v.mp3,You find a flat place beside a pool and sit down. The water in the pool is perfectly clear and perfectly still.
+ember,sleep,14.1,ember/sleep/7fewv02pbd.mp3,"You turn off the lamp. Now the window is a soft grey square, and the snow drifts across it, and the train carries you on."
+ember,sleep,14.3,ember/sleep/44zijbnwpq.mp3,"Somewhere, a rope creaks gently against a post, and then is still. The water laps once against the stone, and then is still."
+ember,sleep,14.5,ember/sleep/1wsvril096l.mp3,"You walk slowly between the shelves. The floorboards give a little under your feet, a soft, familiar creak, like an old house settling."
+ember,sleep,14.6,ember/sleep/120eccfzey1.mp3,"Above you, the rain keeps up its gentle drumming on the cedar roof. It is steady, and it is far away, and it has nothing to do with you."
+ember,sleep,14.7,ember/sleep/rjiqmor4wg.mp3,"The second lantern. The third. Each small light joins the others, and the wall behind you becomes a line of warm points, reflected in the dark water."
+ember,sleep,14.8,ember/sleep/1z0zmb0vx2u.mp3,"The fire settles. A log shifts and glows a deeper orange. The warmth reaches your hands, your face, your feet."
+ember,sleep,14.8,ember/sleep/i5aa23rr5e.mp3,"Outside, snow has begun to fall. In the glow from the window you can see the flakes drifting past, unhurried, each one finding its own way down."
+ember,sleep,14.9,ember/sleep/1t92yg1netl.mp3,"The rocking deepens, slow and wide. Your body moves with it, a little to one side, a little to the other, like a boat on a calm sea."
+ember,sleep,15.8,ember/sleep/1j9dtgha39c.mp3,"You close the door and walk on. Your footsteps are slow on the stones. Each one lands, and rests, and lifts again."
+ember,sleep,15.8,ember/sleep/gtdld9c04w.mp3,"You unfold the blanket. It is heavy and soft. You draw it up over your knees, and the warmth gathers there and stays."
+ember,sleep,15.9,ember/sleep/1u5gmvlsak1.mp3,"When you wake, it will be morning, and you will be somewhere new. Until then, the night belongs to the train, and the snow, and your long, easy sleep."
+ember,sleep,16.0,ember/sleep/1mguyt21xwy.mp3,"At the bottom, a few smooth stones rest in the sand. A strand of seaweed sways, very slowly, though you cannot feel any current at all."
+ember,sleep,16.0,ember/sleep/21gy0zopvb7.mp3,"Your compartment is small and warm. There is a folded blanket at the foot of the bed, a little lamp with a cloth shade, and a window with the blind half drawn."
+ember,sleep,16.2,ember/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+ember,sleep,16.4,ember/sleep/1oi7297hlo7.mp3,You let the book rest open on your lap. You let your head rest against the wing of the chair. The library keeps its quiet around you.
+ember,sleep,17.1,ember/sleep/6v7bspzxcc.mp3,You walk out slowly across the rock. It is still warm from the afternoon sun. The warmth comes up through your feet and into your legs.
+ember,sleep,17.2,ember/sleep/2b8887lpxrm.mp3,"The shelves rise up into the shadows, full of books with faded spines. No one else is here. The whole library is yours tonight."
+ember,sleep,17.3,ember/sleep/12o4i837f1k.mp3,"Out past the harbour, the sea is wide and quiet. A long way off, a boat rests at anchor, its own lamp glowing like a low star."
+ember,sleep,17.3,ember/sleep/1g57a0f7f7o.mp3,"Far out, the sea breathes in and out against the edge of the rock. The sound is soft and long, and it comes again, and again, without ever needing anything from you."
+ember,sleep,17.3,ember/sleep/ong0qisj8w.mp3,"Near the end of the wall there is a bench, worn smooth by many evenings. You sit. Behind you, the whole line of lanterns glows, steady and warm."
+ember,sleep,17.5,ember/sleep/1okmy2aleq5.mp3,"In a while, the tide will turn and come gently back, filling the pools one by one, smoothing the sand. It knows the way. It always has."
+ember,sleep,17.5,ember/sleep/r7xo8d62i3.mp3,"You run your fingers along a row of books. Leather, cloth, paper. You choose one without reading its title, because tonight the title does not matter."
+ember,sleep,18.3,ember/sleep/1ditskkgapw.mp3,"The air is cool and still. The water beside the wall barely moves. It rises a little, and falls a little, the way a sleeper breathes."
+ember,sleep,18.3,ember/sleep/27bad6up8iw.mp3,"You carry a small taper, its flame steady and gold. There is no hurry. The lanterns have waited all day, and they can wait a moment longer."
+ember,sleep,18.3,ember/sleep/rxzjop6ipp.mp3,"The night train leaves the city slowly. The lights of the platform slide past the window, one after another, and then there is only the dark and the soft rocking of the carriage."
+ember,sleep,18.7,ember/sleep/23ykpdmqzi0.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper."
+ember,sleep,18.9,ember/sleep/252yf9ddq8b.mp3,"The fire will burn low on its own. The rain will ease on its own. And the books will keep their stories safe on the shelves, while you sleep in the warm cedar dark."
+ember,sleep,19.2,ember/sleep/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+ember,sleep,19.2,ember/sleep/21wp9ryubwe.mp3,There is nothing you need to do on this journey. The driver knows the way. The rails know the way. You only have to lie here and be carried.
+ember,sleep,19.3,ember/sleep/1pmd0gszqe0.mp3,"You open the book on your lap. The pages are thick and cream coloured. You read a line, and then another, and the words are calm and slow and ask nothing of you."
+ember,sleep,19.8,ember/sleep/1wwuoufv7wf.mp3,"At the first lantern you open the little glass door. It swings on its hinge without a sound. You touch the flame to the wick, and a soft light settles into the glass."
+ember,sleep,20.0,ember/sleep/14yt9dzq4d2.mp3,"At the top of a quiet hill there is an old library, built of cedar wood. On rainy nights it smells of cedar and paper, and the rain on the roof makes a sound like a hundred soft fingers drumming."
+ember,sleep,20.2,ember/sleep/1k75zhdc5u4.mp3,"You come in from the rain and close the door behind you. Inside it is warm, and dim, and very still. A small fire glows in the hearth at the far end of the room."
+ember,sleep,20.3,ember/sleep/222ak9smp7.mp3,"The lights will keep their watch all night. You do not have to. You can let your eyes close, and let the harbour hold everything, the boats and the water and the quiet, until morning."
+ember,sleep,20.7,ember/sleep/1adhmdrvyq4.mp3,"The tide has gone out a long way. Where the sea was this morning, there is now a wide shelf of dark rock, scattered with small pools, each one holding a little piece of the evening sky."
+ember,sleep,21.4,ember/sleep/13depexkrvj.mp3,"The fourth lantern. The fifth. You have done this so many times that your hands know the way. There is nothing to think about. Only the small door, the flame, the glow."
+ember,sleep,22.0,ember/sleep/3ueepqclbb.mp3,A small shell lies at the edge of the pool. You pick it up and hold it in your palm. It is cool and light and perfectly shaped. You set it back exactly where it was.
+ember,sleep,22.5,ember/sleep/1ma5jlq4twg.mp3,"At the end of the harbour there is a long stone wall, and along the wall there are lanterns. Every evening, someone walks the length of it and lights them, one at a time. Tonight, that someone is you."
+ember,sleep,26.6,ember/sleep/1ny0wv9jp6y.mp3,"The train passes a small village. A few windows glow yellow in the snow. Smoke rises from a chimney and leans away into the dark. And then the village is gone, and the fields return, wide and white and still."
+ember,sleep,30.2,ember/sleep/28699v5yklg.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,1.7,moon/calm/eefu41706c.mp3,Rest a moment.
+moon,calm,1.8,moon/calm/1a0bk7v2zqf.mp3,Wide and warm.
+moon,calm,1.9,moon/calm/1woenu3caqu.mp3,Soft and wide.
+moon,calm,2.1,moon/calm/2bg2igpssk0.mp3,Both sides at once.
+moon,calm,2.2,moon/calm/m1l6rcjr37.mp3,"Allow, rather than try."
+moon,calm,2.9,moon/calm/2b29a7uart4.mp3,Stillness lets the rhythms show.
+moon,calm,2.9,moon/calm/t2b45a212d.mp3,Keep counting. Breathe naturally.
+moon,calm,3.1,moon/calm/pi5pm1uhb8.mp3,Simply rest with your eyes closed.
+moon,calm,3.4,moon/calm/1f61xg36pcl.mp3,Soft jaw. Smooth brow.
+moon,calm,3.6,moon/calm/w6bg1h6j74.mp3,Let the eyes be still between blinks.
+moon,calm,3.7,moon/calm/1fq2hcw9o6e.mp3,"Gently engaged, still body."
+moon,calm,4.3,moon/calm/1cenuzsv74d.mp3,Let the eyes rest still behind the lids.
+moon,calm,5.0,moon/calm/13nz7h4jjil.mp3,A short breath out. Stay with it.
+moon,calm,5.1,moon/calm/22z6d7n2iu4.mp3,Slow and steady. Nothing to chase.
+moon,calm,5.6,moon/calm/eu2ejth2ye.mp3,Let the jaw hang. Let the light spread.
+moon,calm,5.8,moon/calm/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+moon,calm,6.6,moon/calm/mj7nautgr5.mp3,"Let the head rest still, like a heavy ball balanced on the neck."
+moon,calm,7.1,moon/calm/27218kz7j4b.mp3,"Listen evenly to both ears at once, balanced in the middle of the head."
+moon,calm,7.3,moon/calm/1ms8vxgsgyr.mp3,Sit upright and still. Breathe naturally. Nothing is measured yet.
+moon,calm,7.5,moon/calm/5wpq9wyq6n.mp3,"Take a deeper breath, open your eyes, and notice how you feel."
+moon,calm,7.5,moon/calm/f1dhburz94.mp3,"Rest once more. When you are ready, open your eyes."
+moon,calm,7.6,moon/calm/24v995acih2.mp3,Eyes closed. Just rest for half a minute while the app learns your calm.
+moon,calm,7.8,moon/calm/1o6zevkp2ac.mp3,"Let your eyes close. Breathe out slowly, and let the sound find you."
+moon,calm,8.1,moon/calm/29ohil3154f.mp3,Sit still with your eyes closed and breathe naturally while the pulse sensor finds your heartbeat.
+moon,calm,8.3,moon/calm/132tijt1yx0.mp3,Rest quietly with natural breathing. This is your heart's brake at rest.
+moon,calm,8.5,moon/calm/203an2tps56.mp3,Sit as you normally would and rest. This sets today's reference for muscle tension.
+moon,calm,8.6,moon/calm/5namueorz8.mp3,"Eyes closed, face soft. Let your attention rest without holding on to anything."
+moon,calm,8.9,moon/calm/1om59mgnoz0.mp3,Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.
+moon,calm,8.9,moon/calm/1q247s59dhw.mp3,"Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort."
+moon,calm,8.9,moon/calm/1vrb0rziabc.mp3,"Close your eyes. Let the band settle, and let your breath slow on its own."
+moon,calm,9.0,moon/calm/20cqfuiuf70.mp3,Stop counting. Rest and let your body come back to calm. Breathe naturally.
+moon,calm,9.0,moon/calm/j93dptb7yh.mp3,The sound now holds still. Keep the same calm on your own for one minute.
+moon,calm,9.1,moon/calm/2emds0erkd5.mp3,"Breathe naturally, as you normally would. Stay still. This is your heart rhythm for today."
+moon,calm,9.6,moon/calm/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+moon,calm,9.7,moon/calm/1bfsw1xzbs.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives."
+moon,calm,9.8,moon/calm/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+moon,calm,9.9,moon/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
+moon,calm,10.0,moon/calm/oc3a6yx165.mp3,"Follow the guidance for this technique, gently and without straining. The sound stays the same whatever happens."
+moon,calm,10.3,moon/calm/zbdivjl4at.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears."
+moon,calm,10.7,moon/calm/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+moon,calm,11.0,moon/calm/e47fgpiftz.mp3,"Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase."
+moon,calm,11.5,moon/calm/21rcj517c9i.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+moon,calm,11.8,moon/calm/17p0220r14t.mp3,Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat.
+moon,calm,11.9,moon/calm/upxoupahy4.mp3,"Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
+moon,calm,13.3,moon/calm/2cncmlqfz28.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens."
+moon,calm,13.6,moon/calm/1e1iheayxnv.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on."
+moon,calm,13.9,moon/calm/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+moon,calm,14.1,moon/calm/1nf1l4800sc.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+moon,calm,14.2,moon/calm/1zrn3ycroe.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you."
+moon,calm,14.7,moon/calm/1ibf6ene6er.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
+moon,calm,15.1,moon/calm/1awfm9a1cwl.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit."
+moon,calm,16.2,moon/calm/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+moon,calm,18.7,moon/calm/1ddl87xt97.mp3,"Count backwards silently from 1000 in steps of 7, as quickly and accurately as you can. If you lose your place, start again from any number. Keep breathing naturally."
+moon,calm,19.6,moon/calm/1knl4pcivt0.mp3,"Eyes closed. Without touching your pulse, silently count each heartbeat you feel, wherever you feel it. Count only beats you actually sense; do not guess from time. Stop when the sound softens."
+moon,calm,19.9,moon/calm/2648z1zncwp.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,20.4,moon/calm/1zflndyqm21.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,21.6,moon/calm/1v52fealljy.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,23.4,moon/calm/1rataf3olkd.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,23.7,moon/calm/2jh4zbpiq2.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,24.2,moon/calm/1jtdn9bdbgb.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,24.3,moon/calm/1xzpdvtlfne.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,24.8,moon/calm/1jtr080hnsp.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,calm,25.2,moon/calm/3rk21agcxf.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,drift,1.3,moon/drift/jorwzfedsp.mp3,Floating down.
+moon,drift,1.7,moon/drift/py48nejs0b.mp3,"Drifting, still aware."
+moon,drift,2.8,moon/drift/22mwme0j7ed.mp3,Stay just on the edge.
+moon,drift,2.9,moon/drift/1vl0nsj8w2j.mp3,Let images come and go.
+moon,drift,6.4,moon/drift/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+moon,drift,9.1,moon/drift/6o8xpdvzgl.mp3,"Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware."
+moon,drift,9.5,moon/drift/39zl2tegtg.mp3,"Lean back and close your eyes. Follow the slow breath, in and out, with no effort."
+moon,drift,9.7,moon/drift/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+moon,drift,10.0,moon/drift/19oqbscwg4x.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go."
+moon,drift,10.0,moon/drift/1uit9zb5py1.mp3,"You may be drifting toward sleep. If you want to stay on the edge, take one slightly deeper breath."
+moon,drift,10.0,moon/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+moon,drift,10.5,moon/drift/26v05htyxau.mp3,Let your breathing go its own way now. Just rest; this sets your own starting point for today.
+moon,drift,11.9,moon/drift/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+moon,drift,12.7,moon/drift/lq12dr51kq.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware."
+moon,drift,16.3,moon/drift/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+moon,drift,18.9,moon/drift/dw0e19ko9j.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,drift,21.6,moon/drift/1snjr4qcuf5.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,focus,1.2,moon/focus/1x5cl9mimh8.mp3,Swallow once.
+moon,focus,1.5,moon/focus/u415q7p216.mp3,Still and ready.
+moon,focus,1.6,moon/focus/1wq46nsfd7l.mp3,Clear and soft.
+moon,focus,2.3,moon/focus/1vrkpyy2kjk.mp3,"Soft face, alert mind."
+moon,focus,2.4,moon/focus/2eqyrbo1mw5.mp3,"Make a small, slow nod."
+moon,focus,2.5,moon/focus/12egooqcgya.mp3,Blink normally a few times.
+moon,focus,2.9,moon/focus/1ig39m87m2d.mp3,Close your eyes and simply rest.
+moon,focus,3.3,moon/focus/nilmlbj4hq.mp3,Close your eyes once more and rest.
+moon,focus,3.6,moon/focus/12qltr809bg.mp3,"Raise your eyebrows, then relax them."
+moon,focus,3.8,moon/focus/s0kuuv8p5.mp3,"Look up, then back to the front."
+moon,focus,4.2,moon/focus/1f3hjtarvff.mp3,"If you lose count, pick a new shape and begin again."
+moon,focus,4.4,moon/focus/1qfxocu17e6.mp3,"Carry on, and let the sound look after itself."
+moon,focus,4.7,moon/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
+moon,focus,5.0,moon/focus/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+moon,focus,5.1,moon/focus/cirk7n1xev.mp3,"Open your eyes again, gaze soft on the same point."
+moon,focus,5.8,moon/focus/1byw0zvk9d5.mp3,"Keeping your head still, look left, then right, a few times."
+moon,focus,6.0,moon/focus/6399rpktel.mp3,"Rest with your eyes open, gaze resting softly on one plain point."
+moon,focus,6.6,moon/focus/fpyzrtvtt1.mp3,"Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
+moon,focus,7.1,moon/focus/1k28goeusxc.mp3,Sit upright and comfortable. Adjust the headband until every sensor shows good contact.
+moon,focus,7.8,moon/focus/15wfeevgewa.mp3,"Begin now, at an easy pace. This first stretch sets your own starting point."
+moon,focus,7.8,moon/focus/18w0m55xxyo.mp3,Get your things ready and put the screen to one side. You will not need to look at it.
+moon,focus,8.1,moon/focus/2euaxzul2g4.mp3,"Eyes open on one point. Count something in silence, face and jaw soft, body still."
+moon,focus,9.1,moon/focus/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+moon,focus,9.9,moon/focus/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+moon,focus,11.5,moon/focus/1lwan61ja56.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
+moon,focus,12.0,moon/focus/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+moon,focus,14.1,moon/focus/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+moon,focus,15.0,moon/focus/2804x9vm86c.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose."
+moon,focus,20.5,moon/focus/mfmxyqsjmo.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,focus,23.9,moon/focus/uvbs6dsjk7.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,1.7,moon/heart/hp556y3h0v.mp3,Rest naturally.
+moon,heart,1.9,moon/heart/2zohwgt8f.mp3,Slow and warm.
+moon,heart,2.0,moon/heart/r0muxxr0fo.mp3,Warm and unhurried.
+moon,heart,2.1,moon/heart/1ldsis61vzs.mp3,Rest neutrally.
+moon,heart,2.7,moon/heart/1p4cgx2b6lw.mp3,Breathe naturally for a moment.
+moon,heart,2.9,moon/heart/1les4900w1e.mp3,Moving toward what you value.
+moon,heart,3.0,moon/heart/2bkthwgjkd.mp3,"Slow breath, easy mind."
+moon,heart,3.4,moon/heart/1cg756r4qgs.mp3,"Easy and slow, not too deep."
+moon,heart,3.4,moon/heart/1g8zghoqxv3.mp3,Let the feeling fill the body.
+moon,heart,3.7,moon/heart/1phvve5jfsl.mp3,Let the warmth rest quietly without effort.
+moon,heart,3.7,moon/heart/1scr5l4tqug.mp3,Sit comfortably. Breathe naturally.
+moon,heart,3.7,moon/heart/1tiij9sf2e1.mp3,Let the feeling go and rest neutrally.
+moon,heart,3.7,moon/heart/26m7oqaa1py.mp3,"Stay with the feeling, not the story."
+moon,heart,3.8,moon/heart/78w6e8vy4o.mp3,Offer yourself the same gentle kindness.
+moon,heart,4.4,moon/heart/a187dnr2a0.mp3,Breathe naturally. Notice how you feel.
+moon,heart,4.8,moon/heart/22pszd4c362.mp3,Let the same wish reach out in every direction.
+moon,heart,5.2,moon/heart/246ghfdpgfb.mp3,Sit upright and comfortable. Breathe naturally.
+moon,heart,5.4,moon/heart/2b80mm5uzhs.mp3,Breathe naturally. This is your resting heart rhythm for today.
+moon,heart,5.5,moon/heart/stwetpri36.mp3,Rest neutrally. This sets where your signature score sits today.
+moon,heart,6.2,moon/heart/1dgie8hxtfy.mp3,"Wide and warm. Soft face, loose jaw."
+moon,heart,6.2,moon/heart/r9yl52oxcp.mp3,"May I be at ease. Soft brow, loose jaw."
+moon,heart,6.3,moon/heart/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+moon,heart,6.4,moon/heart/1nl95z2s2wc.mp3,"Rest. If you hear a sound, simply let it be."
+moon,heart,7.1,moon/heart/2bg8pkzjp73.mp3,Rest for a moment. Breathe easily and keep the face soft.
+moon,heart,7.2,moon/heart/koozu1vtcc.mp3,"Soft face, loose jaw. May you be at ease."
+moon,heart,7.5,moon/heart/zr48wnf3io.mp3,The sound stays neutral now. Bring on your feeling just as before.
+moon,heart,7.9,moon/heart/1o1aa021ezr.mp3,"Rest neutrally, or if you chose everyday thinking, quietly plan the rest of your day."
+moon,heart,7.9,moon/heart/1tnq0zo2pn6.mp3,Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.
+moon,heart,8.1,moon/heart/29umsaaedpz.mp3,Rest for a moment. Keep your eyes closed and let your jaw stay loose.
+moon,heart,8.1,moon/heart/rwudqpive6.mp3,Rest neutrally with your eyes closed. There is nothing to do in this session.
+moon,heart,8.2,moon/heart/1dubyzmqqk0.mp3,Sit upright and comfortable. Breathe naturally while the heart rhythm settles in.
+moon,heart,8.8,moon/heart/282u4uv5njb.mp3,Let the feeling go and rest neutrally. You may hear a neutral sound; just let it be.
+moon,heart,9.6,moon/heart/wf7kwxrgxf.mp3,The feedback is off. Keep the same easy breath and warm feeling on your own.
+moon,heart,9.7,moon/heart/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+moon,heart,10.0,moon/heart/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+moon,heart,10.5,moon/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
+moon,heart,11.0,moon/heart/192xnqfshdv.mp3,"Let the feeling go. Rest neutrally, or quietly plan the rest of your day if you chose everyday thinking."
+moon,heart,11.7,moon/heart/1w8hz3a1bfc.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature.
+moon,heart,11.7,moon/heart/1zdxvamjlf3.mp3,"The sound stays neutral now. Carry on with the same quiet wishes, face soft and jaw loose, on your own."
+moon,heart,11.8,moon/heart/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+moon,heart,12.0,moon/heart/goz12hfjkd.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens."
+moon,heart,12.0,moon/heart/ns8h6dkshi.mp3,"Follow the pacer at 5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+moon,heart,12.2,moon/heart/1k4isex3jbm.mp3,"Rest with your eyes closed, face soft and jaw loose. Just be here; this sets your personal reference for today."
+moon,heart,12.3,moon/heart/1wlcbewlcdr.mp3,"Follow the pacer at 4.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+moon,heart,12.5,moon/heart/1kb3uy0z4h0.mp3,"Follow the pacer at 6.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+moon,heart,12.5,moon/heart/6w4mp8eee5.mp3,"Follow the pacer at 6 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+moon,heart,12.9,moon/heart/1kur5nqf49a.mp3,"Follow the pacer at 5.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+moon,heart,13.1,moon/heart/xpcpa8eqtm.mp3,"Bring on the feeling: recall a specific moment, its light and sounds, and notice where the feeling lives in your body. Let it grow a little."
+moon,heart,13.1,moon/heart/yo602p4bm9.mp3,"The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there."
+moon,heart,13.5,moon/heart/nxnveucgyl.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.
+moon,heart,13.7,moon/heart/fn5vfnnumo.mp3,Get comfortable and close your eyes. Let your face go soft and your jaw hang loose. Nothing is being scored yet.
+moon,heart,14.0,moon/heart/2441vszdap9.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow."
+moon,heart,14.3,moon/heart/adnsha8qtm.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers."
+moon,heart,15.0,moon/heart/1mnhv17v19x.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together.
+moon,heart,15.4,moon/heart/nffpdzle7t.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well."
+moon,heart,15.7,moon/heart/k900bd1cjc.mp3,"Face soft, jaw loose. Widen the circle to friends, neighbours, and everyone everywhere: may all beings be safe, may all beings be at ease, may all beings be well."
+moon,heart,16.9,moon/heart/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+moon,heart,18.7,moon/heart/23bjjfxrzuj.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave."
+moon,heart,19.1,moon/heart/1h0wx0t4ahe.mp3,"Eyes closed, face soft and jaw loose. Picture someone who is easy to love. Silently offer them simple wishes: may you be safe, may you be at ease, may you be well."
+moon,heart,21.1,moon/heart/6o6ws486xt.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,22.4,moon/heart/1ofxm2jklij.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature. The sound stays neutral for this block. Carry on as if it were still with you.
+moon,heart,22.6,moon/heart/25mz9jycrfe.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,24.2,moon/heart/2akhc24ngy7.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle. The sound stays neutral for this block. Carry on as if it were still with you.
+moon,heart,24.6,moon/heart/srz1zrca1r.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,24.9,moon/heart/22jcdv3u77o.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,25.6,moon/heart/zfsz2prpcs.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together. The sound stays neutral for this block. Carry on as if it were still with you.
+moon,heart,26.0,moon/heart/1afha4qdgn0.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,heart,29.3,moon/heart/m7oncm7lqp.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave. The sound stays neutral for this block. Carry on as if it were still with you."
+moon,sleep,2.2,moon/sleep/1zy08u1pumo.mp3,Heavy and still.
+moon,sleep,3.0,moon/sleep/1rmugf2u7mh.mp3,Heavier with each breath out.
+moon,sleep,5.0,moon/sleep/1xfr8c5k2ug.mp3,"Let the eyes rest, like stones under water."
+moon,sleep,6.9,moon/sleep/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+moon,sleep,8.9,moon/sleep/2ons0l9qxq.mp3,Rest with your eyes closed. This is your awake reference for tonight.
+moon,sleep,10.4,moon/sleep/246txoatbw7.mp3,"Mile after mile, the snow keeps falling, softening every sound, smoothing every edge of the country outside."
+moon,sleep,10.4,moon/sleep/xgiobgx41u.mp3,"You notice how heavy the taper feels now, pleasantly heavy, the way your arms feel at the end of a long, good day."
+moon,sleep,10.8,moon/sleep/urwpxysvbx.mp3,"Lie down or recline, eyes closed, head resting. Be still and let today's reference settle."
+moon,sleep,10.9,moon/sleep/18hao21402m.mp3,"Let go into the evening. As you settle deeper, the sound will fade away by itself."
+moon,sleep,11.0,moon/sleep/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+moon,sleep,11.1,moon/sleep/1pzi3xpl050.mp3,Lie down comfortably. Let the headband settle against the pillow. Nothing to do.
+moon,sleep,11.4,moon/sleep/xb0fhnu60g.mp3,"Lie back, eyes closed, head heavy and still. Sink a little further with every breath out."
+moon,sleep,12.1,moon/sleep/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+moon,sleep,12.8,moon/sleep/cv7o7xnuhu.mp3,"You can rest here as long as you like, under the deepening sky, while the stars gather in the water and the sea goes on breathing for you."
+moon,sleep,12.9,moon/sleep/2ayduzo50us.mp3,"The rose fades to lilac. The first star appears, and then a second, and both of them appear again in the water below."
+moon,sleep,12.9,moon/sleep/8k54iy6fqq.mp3,"The wheels find their rhythm on the rails. A low, even sound, over and over, steady as a heartbeat."
+moon,sleep,13.2,moon/sleep/1e0hil60ka1.mp3,"Somewhere a few carriages away, a door closes gently. Then there is only the rocking, and the rails, and the quiet."
+moon,sleep,14.1,moon/sleep/t8gqe8qm5v.mp3,You find a flat place beside a pool and sit down. The water in the pool is perfectly clear and perfectly still.
+moon,sleep,14.2,moon/sleep/1acs86xlfdc.mp3,The rock is still warm beneath you. The pool is still clear. There is nowhere else to be.
+moon,sleep,14.7,moon/sleep/44zijbnwpq.mp3,"Somewhere, a rope creaks gently against a post, and then is still. The water laps once against the stone, and then is still."
+moon,sleep,14.7,moon/sleep/7fewv02pbd.mp3,"You turn off the lamp. Now the window is a soft grey square, and the snow drifts across it, and the train carries you on."
+moon,sleep,14.8,moon/sleep/17m4chqszxa.mp3,"Your eyes move more slowly across the page. The lines begin to blur together, soft and grey, like the rain on the windows."
+moon,sleep,14.9,moon/sleep/1wsvril096l.mp3,"You walk slowly between the shelves. The floorboards give a little under your feet, a soft, familiar creak, like an old house settling."
+moon,sleep,15.0,moon/sleep/qt8ipjxei4.mp3,"The sky turns from gold to rose, and the pool turns with it. You watch the colours change without trying to name them."
+moon,sleep,15.2,moon/sleep/14i5g3k9aez.mp3,"By the fire there is a deep armchair with a wool blanket over one arm. You sit, and the chair takes your weight completely."
+moon,sleep,15.7,moon/sleep/1z0zmb0vx2u.mp3,"The fire settles. A log shifts and glows a deeper orange. The warmth reaches your hands, your face, your feet."
+moon,sleep,15.8,moon/sleep/1j9dtgha39c.mp3,"You close the door and walk on. Your footsteps are slow on the stones. Each one lands, and rests, and lifts again."
+moon,sleep,15.8,moon/sleep/21gy0zopvb7.mp3,"Your compartment is small and warm. There is a folded blanket at the foot of the bed, a little lamp with a cloth shade, and a window with the blind half drawn."
+moon,sleep,16.0,moon/sleep/1mguyt21xwy.mp3,"At the bottom, a few smooth stones rest in the sand. A strand of seaweed sways, very slowly, though you cannot feel any current at all."
+moon,sleep,16.4,moon/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+moon,sleep,16.5,moon/sleep/i5aa23rr5e.mp3,"Outside, snow has begun to fall. In the glow from the window you can see the flakes drifting past, unhurried, each one finding its own way down."
+moon,sleep,16.7,moon/sleep/gtdld9c04w.mp3,"You unfold the blanket. It is heavy and soft. You draw it up over your knees, and the warmth gathers there and stays."
+moon,sleep,17.1,moon/sleep/2b8887lpxrm.mp3,"The shelves rise up into the shadows, full of books with faded spines. No one else is here. The whole library is yours tonight."
+moon,sleep,17.5,moon/sleep/1t92yg1netl.mp3,"The rocking deepens, slow and wide. Your body moves with it, a little to one side, a little to the other, like a boat on a calm sea."
+moon,sleep,17.5,moon/sleep/1u5gmvlsak1.mp3,"When you wake, it will be morning, and you will be somewhere new. Until then, the night belongs to the train, and the snow, and your long, easy sleep."
+moon,sleep,17.8,moon/sleep/1okmy2aleq5.mp3,"In a while, the tide will turn and come gently back, filling the pools one by one, smoothing the sand. It knows the way. It always has."
+moon,sleep,17.8,moon/sleep/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+moon,sleep,17.8,moon/sleep/rjiqmor4wg.mp3,"The second lantern. The third. Each small light joins the others, and the wall behind you becomes a line of warm points, reflected in the dark water."
+moon,sleep,17.9,moon/sleep/1oi7297hlo7.mp3,You let the book rest open on your lap. You let your head rest against the wing of the chair. The library keeps its quiet around you.
+moon,sleep,18.5,moon/sleep/ong0qisj8w.mp3,"Near the end of the wall there is a bench, worn smooth by many evenings. You sit. Behind you, the whole line of lanterns glows, steady and warm."
+moon,sleep,18.7,moon/sleep/12o4i837f1k.mp3,"Out past the harbour, the sea is wide and quiet. A long way off, a boat rests at anchor, its own lamp glowing like a low star."
+moon,sleep,19.0,moon/sleep/1ditskkgapw.mp3,"The air is cool and still. The water beside the wall barely moves. It rises a little, and falls a little, the way a sleeper breathes."
+moon,sleep,19.1,moon/sleep/r7xo8d62i3.mp3,"You run your fingers along a row of books. Leather, cloth, paper. You choose one without reading its title, because tonight the title does not matter."
+moon,sleep,19.4,moon/sleep/1g57a0f7f7o.mp3,"Far out, the sea breathes in and out against the edge of the rock. The sound is soft and long, and it comes again, and again, without ever needing anything from you."
+moon,sleep,19.4,moon/sleep/6v7bspzxcc.mp3,You walk out slowly across the rock. It is still warm from the afternoon sun. The warmth comes up through your feet and into your legs.
+moon,sleep,19.5,moon/sleep/1pmd0gszqe0.mp3,"You open the book on your lap. The pages are thick and cream coloured. You read a line, and then another, and the words are calm and slow and ask nothing of you."
+moon,sleep,19.6,moon/sleep/120eccfzey1.mp3,"Above you, the rain keeps up its gentle drumming on the cedar roof. It is steady, and it is far away, and it has nothing to do with you."
+moon,sleep,19.6,moon/sleep/21wp9ryubwe.mp3,There is nothing you need to do on this journey. The driver knows the way. The rails know the way. You only have to lie here and be carried.
+moon,sleep,19.6,moon/sleep/27bad6up8iw.mp3,"You carry a small taper, its flame steady and gold. There is no hurry. The lanterns have waited all day, and they can wait a moment longer."
+moon,sleep,19.9,moon/sleep/252yf9ddq8b.mp3,"The fire will burn low on its own. The rain will ease on its own. And the books will keep their stories safe on the shelves, while you sleep in the warm cedar dark."
+moon,sleep,20.0,moon/sleep/23ykpdmqzi0.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper."
+moon,sleep,20.2,moon/sleep/rxzjop6ipp.mp3,"The night train leaves the city slowly. The lights of the platform slide past the window, one after another, and then there is only the dark and the soft rocking of the carriage."
+moon,sleep,20.6,moon/sleep/14yt9dzq4d2.mp3,"At the top of a quiet hill there is an old library, built of cedar wood. On rainy nights it smells of cedar and paper, and the rain on the roof makes a sound like a hundred soft fingers drumming."
+moon,sleep,21.1,moon/sleep/1k75zhdc5u4.mp3,"You come in from the rain and close the door behind you. Inside it is warm, and dim, and very still. A small fire glows in the hearth at the far end of the room."
+moon,sleep,21.4,moon/sleep/1wwuoufv7wf.mp3,"At the first lantern you open the little glass door. It swings on its hinge without a sound. You touch the flame to the wick, and a soft light settles into the glass."
+moon,sleep,22.0,moon/sleep/1adhmdrvyq4.mp3,"The tide has gone out a long way. Where the sea was this morning, there is now a wide shelf of dark rock, scattered with small pools, each one holding a little piece of the evening sky."
+moon,sleep,23.2,moon/sleep/222ak9smp7.mp3,"The lights will keep their watch all night. You do not have to. You can let your eyes close, and let the harbour hold everything, the boats and the water and the quiet, until morning."
+moon,sleep,23.8,moon/sleep/13depexkrvj.mp3,"The fourth lantern. The fifth. You have done this so many times that your hands know the way. There is nothing to think about. Only the small door, the flame, the glow."
+moon,sleep,23.8,moon/sleep/1ma5jlq4twg.mp3,"At the end of the harbour there is a long stone wall, and along the wall there are lanterns. Every evening, someone walks the length of it and lights them, one at a time. Tonight, that someone is you."
+moon,sleep,24.3,moon/sleep/3ueepqclbb.mp3,A small shell lies at the edge of the pool. You pick it up and hold it in your palm. It is cool and light and perfectly shaped. You set it back exactly where it was.
+moon,sleep,28.6,moon/sleep/1ny0wv9jp6y.mp3,"The train passes a small village. A few windows glow yellow in the snow. Smoke rises from a chimney and leans away into the dark. And then the village is gone, and the fields return, wide and white and still."
+moon,sleep,32.6,moon/sleep/28699v5yklg.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,1.6,mountain/calm/1a0bk7v2zqf.mp3,Wide and warm.
+mountain,calm,1.9,mountain/calm/1woenu3caqu.mp3,Soft and wide.
+mountain,calm,2.0,mountain/calm/eefu41706c.mp3,Rest a moment.
+mountain,calm,2.1,mountain/calm/2bg2igpssk0.mp3,Both sides at once.
+mountain,calm,2.5,mountain/calm/m1l6rcjr37.mp3,"Allow, rather than try."
+mountain,calm,2.9,mountain/calm/2b29a7uart4.mp3,Stillness lets the rhythms show.
+mountain,calm,3.2,mountain/calm/1f61xg36pcl.mp3,Soft jaw. Smooth brow.
+mountain,calm,3.2,mountain/calm/pi5pm1uhb8.mp3,Simply rest with your eyes closed.
+mountain,calm,3.3,mountain/calm/t2b45a212d.mp3,Keep counting. Breathe naturally.
+mountain,calm,3.4,mountain/calm/1fq2hcw9o6e.mp3,"Gently engaged, still body."
+mountain,calm,3.7,mountain/calm/w6bg1h6j74.mp3,Let the eyes be still between blinks.
+mountain,calm,4.3,mountain/calm/1cenuzsv74d.mp3,Let the eyes rest still behind the lids.
+mountain,calm,4.8,mountain/calm/13nz7h4jjil.mp3,A short breath out. Stay with it.
+mountain,calm,5.1,mountain/calm/22z6d7n2iu4.mp3,Slow and steady. Nothing to chase.
+mountain,calm,5.5,mountain/calm/eu2ejth2ye.mp3,Let the jaw hang. Let the light spread.
+mountain,calm,5.8,mountain/calm/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+mountain,calm,6.9,mountain/calm/f1dhburz94.mp3,"Rest once more. When you are ready, open your eyes."
+mountain,calm,7.0,mountain/calm/mj7nautgr5.mp3,"Let the head rest still, like a heavy ball balanced on the neck."
+mountain,calm,7.1,mountain/calm/27218kz7j4b.mp3,"Listen evenly to both ears at once, balanced in the middle of the head."
+mountain,calm,7.2,mountain/calm/5wpq9wyq6n.mp3,"Take a deeper breath, open your eyes, and notice how you feel."
+mountain,calm,7.5,mountain/calm/1ms8vxgsgyr.mp3,Sit upright and still. Breathe naturally. Nothing is measured yet.
+mountain,calm,7.9,mountain/calm/132tijt1yx0.mp3,Rest quietly with natural breathing. This is your heart's brake at rest.
+mountain,calm,8.0,mountain/calm/24v995acih2.mp3,Eyes closed. Just rest for half a minute while the app learns your calm.
+mountain,calm,8.1,mountain/calm/1o6zevkp2ac.mp3,"Let your eyes close. Breathe out slowly, and let the sound find you."
+mountain,calm,8.5,mountain/calm/29ohil3154f.mp3,Sit still with your eyes closed and breathe naturally while the pulse sensor finds your heartbeat.
+mountain,calm,8.6,mountain/calm/1om59mgnoz0.mp3,Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.
+mountain,calm,8.6,mountain/calm/1q247s59dhw.mp3,"Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort."
+mountain,calm,8.8,mountain/calm/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+mountain,calm,8.8,mountain/calm/5namueorz8.mp3,"Eyes closed, face soft. Let your attention rest without holding on to anything."
+mountain,calm,8.9,mountain/calm/1vrb0rziabc.mp3,"Close your eyes. Let the band settle, and let your breath slow on its own."
+mountain,calm,8.9,mountain/calm/203an2tps56.mp3,Sit as you normally would and rest. This sets today's reference for muscle tension.
+mountain,calm,8.9,mountain/calm/j93dptb7yh.mp3,The sound now holds still. Keep the same calm on your own for one minute.
+mountain,calm,9.1,mountain/calm/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+mountain,calm,9.4,mountain/calm/20cqfuiuf70.mp3,Stop counting. Rest and let your body come back to calm. Breathe naturally.
+mountain,calm,10.0,mountain/calm/1bfsw1xzbs.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives."
+mountain,calm,10.0,mountain/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
+mountain,calm,10.1,mountain/calm/zbdivjl4at.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears."
+mountain,calm,10.2,mountain/calm/2emds0erkd5.mp3,"Breathe naturally, as you normally would. Stay still. This is your heart rhythm for today."
+mountain,calm,10.3,mountain/calm/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+mountain,calm,10.3,mountain/calm/oc3a6yx165.mp3,"Follow the guidance for this technique, gently and without straining. The sound stays the same whatever happens."
+mountain,calm,11.7,mountain/calm/e47fgpiftz.mp3,"Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase."
+mountain,calm,11.8,mountain/calm/17p0220r14t.mp3,Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat.
+mountain,calm,11.8,mountain/calm/upxoupahy4.mp3,"Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
+mountain,calm,12.9,mountain/calm/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+mountain,calm,13.2,mountain/calm/21rcj517c9i.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+mountain,calm,13.3,mountain/calm/2cncmlqfz28.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens."
+mountain,calm,13.4,mountain/calm/1nf1l4800sc.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+mountain,calm,13.5,mountain/calm/1e1iheayxnv.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on."
+mountain,calm,14.2,mountain/calm/1zrn3ycroe.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you."
+mountain,calm,15.9,mountain/calm/1awfm9a1cwl.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit."
+mountain,calm,16.0,mountain/calm/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+mountain,calm,16.3,mountain/calm/1ibf6ene6er.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
+mountain,calm,18.9,mountain/calm/1ddl87xt97.mp3,"Count backwards silently from 1000 in steps of 7, as quickly and accurately as you can. If you lose your place, start again from any number. Keep breathing naturally."
+mountain,calm,19.3,mountain/calm/1knl4pcivt0.mp3,"Eyes closed. Without touching your pulse, silently count each heartbeat you feel, wherever you feel it. Count only beats you actually sense; do not guess from time. Stop when the sound softens."
+mountain,calm,20.4,mountain/calm/2648z1zncwp.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,20.5,mountain/calm/1zflndyqm21.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,23.6,mountain/calm/1v52fealljy.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,23.7,mountain/calm/1rataf3olkd.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,23.9,mountain/calm/1jtdn9bdbgb.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,23.9,mountain/calm/2jh4zbpiq2.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,24.6,mountain/calm/1xzpdvtlfne.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,26.3,mountain/calm/3rk21agcxf.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,calm,26.7,mountain/calm/1jtr080hnsp.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,drift,1.6,mountain/drift/jorwzfedsp.mp3,Floating down.
+mountain,drift,2.0,mountain/drift/py48nejs0b.mp3,"Drifting, still aware."
+mountain,drift,2.8,mountain/drift/1vl0nsj8w2j.mp3,Let images come and go.
+mountain,drift,2.8,mountain/drift/22mwme0j7ed.mp3,Stay just on the edge.
+mountain,drift,6.6,mountain/drift/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+mountain,drift,9.9,mountain/drift/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+mountain,drift,10.0,mountain/drift/6o8xpdvzgl.mp3,"Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware."
+mountain,drift,10.4,mountain/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+mountain,drift,10.6,mountain/drift/19oqbscwg4x.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go."
+mountain,drift,11.1,mountain/drift/1uit9zb5py1.mp3,"You may be drifting toward sleep. If you want to stay on the edge, take one slightly deeper breath."
+mountain,drift,11.4,mountain/drift/39zl2tegtg.mp3,"Lean back and close your eyes. Follow the slow breath, in and out, with no effort."
+mountain,drift,12.1,mountain/drift/26v05htyxau.mp3,Let your breathing go its own way now. Just rest; this sets your own starting point for today.
+mountain,drift,13.1,mountain/drift/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+mountain,drift,13.4,mountain/drift/lq12dr51kq.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware."
+mountain,drift,18.5,mountain/drift/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+mountain,drift,22.0,mountain/drift/dw0e19ko9j.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,drift,24.8,mountain/drift/1snjr4qcuf5.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,focus,1.4,mountain/focus/1x5cl9mimh8.mp3,Swallow once.
+mountain,focus,1.5,mountain/focus/u415q7p216.mp3,Still and ready.
+mountain,focus,1.7,mountain/focus/1wq46nsfd7l.mp3,Clear and soft.
+mountain,focus,2.4,mountain/focus/12egooqcgya.mp3,Blink normally a few times.
+mountain,focus,2.6,mountain/focus/1vrkpyy2kjk.mp3,"Soft face, alert mind."
+mountain,focus,2.6,mountain/focus/2eqyrbo1mw5.mp3,"Make a small, slow nod."
+mountain,focus,2.9,mountain/focus/12qltr809bg.mp3,"Raise your eyebrows, then relax them."
+mountain,focus,2.9,mountain/focus/1ig39m87m2d.mp3,Close your eyes and simply rest.
+mountain,focus,3.3,mountain/focus/nilmlbj4hq.mp3,Close your eyes once more and rest.
+mountain,focus,3.3,mountain/focus/s0kuuv8p5.mp3,"Look up, then back to the front."
+mountain,focus,4.2,mountain/focus/1qfxocu17e6.mp3,"Carry on, and let the sound look after itself."
+mountain,focus,4.2,mountain/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
+mountain,focus,4.8,mountain/focus/cirk7n1xev.mp3,"Open your eyes again, gaze soft on the same point."
+mountain,focus,5.1,mountain/focus/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+mountain,focus,5.2,mountain/focus/1byw0zvk9d5.mp3,"Keeping your head still, look left, then right, a few times."
+mountain,focus,5.4,mountain/focus/1f3hjtarvff.mp3,"If you lose count, pick a new shape and begin again."
+mountain,focus,6.0,mountain/focus/6399rpktel.mp3,"Rest with your eyes open, gaze resting softly on one plain point."
+mountain,focus,6.6,mountain/focus/fpyzrtvtt1.mp3,"Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
+mountain,focus,6.9,mountain/focus/1k28goeusxc.mp3,Sit upright and comfortable. Adjust the headband until every sensor shows good contact.
+mountain,focus,7.6,mountain/focus/15wfeevgewa.mp3,"Begin now, at an easy pace. This first stretch sets your own starting point."
+mountain,focus,8.6,mountain/focus/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+mountain,focus,8.8,mountain/focus/2euaxzul2g4.mp3,"Eyes open on one point. Count something in silence, face and jaw soft, body still."
+mountain,focus,8.9,mountain/focus/18w0m55xxyo.mp3,Get your things ready and put the screen to one side. You will not need to look at it.
+mountain,focus,9.9,mountain/focus/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+mountain,focus,11.4,mountain/focus/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+mountain,focus,12.5,mountain/focus/1lwan61ja56.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
+mountain,focus,14.2,mountain/focus/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+mountain,focus,15.7,mountain/focus/2804x9vm86c.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose."
+mountain,focus,21.6,mountain/focus/mfmxyqsjmo.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,focus,24.8,mountain/focus/uvbs6dsjk7.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,1.4,mountain/heart/hp556y3h0v.mp3,Rest naturally.
+mountain,heart,1.5,mountain/heart/1ldsis61vzs.mp3,Rest neutrally.
+mountain,heart,1.6,mountain/heart/2zohwgt8f.mp3,Slow and warm.
+mountain,heart,1.7,mountain/heart/r0muxxr0fo.mp3,Warm and unhurried.
+mountain,heart,2.3,mountain/heart/1les4900w1e.mp3,Moving toward what you value.
+mountain,heart,2.4,mountain/heart/1scr5l4tqug.mp3,Sit comfortably. Breathe naturally.
+mountain,heart,2.4,mountain/heart/2bkthwgjkd.mp3,"Slow breath, easy mind."
+mountain,heart,2.6,mountain/heart/1p4cgx2b6lw.mp3,Breathe naturally for a moment.
+mountain,heart,2.9,mountain/heart/1g8zghoqxv3.mp3,Let the feeling fill the body.
+mountain,heart,3.2,mountain/heart/78w6e8vy4o.mp3,Offer yourself the same gentle kindness.
+mountain,heart,3.3,mountain/heart/1tiij9sf2e1.mp3,Let the feeling go and rest neutrally.
+mountain,heart,3.4,mountain/heart/26m7oqaa1py.mp3,"Stay with the feeling, not the story."
+mountain,heart,3.6,mountain/heart/a187dnr2a0.mp3,Breathe naturally. Notice how you feel.
+mountain,heart,3.7,mountain/heart/1cg756r4qgs.mp3,"Easy and slow, not too deep."
+mountain,heart,3.7,mountain/heart/1phvve5jfsl.mp3,Let the warmth rest quietly without effort.
+mountain,heart,4.0,mountain/heart/22pszd4c362.mp3,Let the same wish reach out in every direction.
+mountain,heart,4.7,mountain/heart/246ghfdpgfb.mp3,Sit upright and comfortable. Breathe naturally.
+mountain,heart,5.2,mountain/heart/1dgie8hxtfy.mp3,"Wide and warm. Soft face, loose jaw."
+mountain,heart,5.3,mountain/heart/1nl95z2s2wc.mp3,"Rest. If you hear a sound, simply let it be."
+mountain,heart,5.3,mountain/heart/r9yl52oxcp.mp3,"May I be at ease. Soft brow, loose jaw."
+mountain,heart,5.5,mountain/heart/koozu1vtcc.mp3,"Soft face, loose jaw. May you be at ease."
+mountain,heart,5.6,mountain/heart/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+mountain,heart,5.6,mountain/heart/2b80mm5uzhs.mp3,Breathe naturally. This is your resting heart rhythm for today.
+mountain,heart,6.1,mountain/heart/stwetpri36.mp3,Rest neutrally. This sets where your signature score sits today.
+mountain,heart,7.0,mountain/heart/2bg8pkzjp73.mp3,Rest for a moment. Breathe easily and keep the face soft.
+mountain,heart,7.0,mountain/heart/zr48wnf3io.mp3,The sound stays neutral now. Bring on your feeling just as before.
+mountain,heart,7.3,mountain/heart/1dubyzmqqk0.mp3,Sit upright and comfortable. Breathe naturally while the heart rhythm settles in.
+mountain,heart,7.3,mountain/heart/1tnq0zo2pn6.mp3,Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.
+mountain,heart,7.5,mountain/heart/rwudqpive6.mp3,Rest neutrally with your eyes closed. There is nothing to do in this session.
+mountain,heart,7.7,mountain/heart/1o1aa021ezr.mp3,"Rest neutrally, or if you chose everyday thinking, quietly plan the rest of your day."
+mountain,heart,7.8,mountain/heart/29umsaaedpz.mp3,Rest for a moment. Keep your eyes closed and let your jaw stay loose.
+mountain,heart,8.2,mountain/heart/wf7kwxrgxf.mp3,The feedback is off. Keep the same easy breath and warm feeling on your own.
+mountain,heart,8.8,mountain/heart/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+mountain,heart,8.9,mountain/heart/282u4uv5njb.mp3,Let the feeling go and rest neutrally. You may hear a neutral sound; just let it be.
+mountain,heart,9.2,mountain/heart/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+mountain,heart,9.9,mountain/heart/1w8hz3a1bfc.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature.
+mountain,heart,10.0,mountain/heart/yo602p4bm9.mp3,"The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there."
+mountain,heart,10.1,mountain/heart/192xnqfshdv.mp3,"Let the feeling go. Rest neutrally, or quietly plan the rest of your day if you chose everyday thinking."
+mountain,heart,10.3,mountain/heart/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+mountain,heart,10.5,mountain/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
+mountain,heart,10.8,mountain/heart/6w4mp8eee5.mp3,"Follow the pacer at 6 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+mountain,heart,10.8,mountain/heart/ns8h6dkshi.mp3,"Follow the pacer at 5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+mountain,heart,11.2,mountain/heart/1wlcbewlcdr.mp3,"Follow the pacer at 4.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+mountain,heart,11.4,mountain/heart/1kur5nqf49a.mp3,"Follow the pacer at 5.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+mountain,heart,11.4,mountain/heart/1zdxvamjlf3.mp3,"The sound stays neutral now. Carry on with the same quiet wishes, face soft and jaw loose, on your own."
+mountain,heart,11.5,mountain/heart/1k4isex3jbm.mp3,"Rest with your eyes closed, face soft and jaw loose. Just be here; this sets your personal reference for today."
+mountain,heart,11.5,mountain/heart/1kb3uy0z4h0.mp3,"Follow the pacer at 6.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+mountain,heart,12.1,mountain/heart/fn5vfnnumo.mp3,Get comfortable and close your eyes. Let your face go soft and your jaw hang loose. Nothing is being scored yet.
+mountain,heart,12.3,mountain/heart/goz12hfjkd.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens."
+mountain,heart,12.9,mountain/heart/2441vszdap9.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow."
+mountain,heart,13.0,mountain/heart/nxnveucgyl.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.
+mountain,heart,13.0,mountain/heart/xpcpa8eqtm.mp3,"Bring on the feeling: recall a specific moment, its light and sounds, and notice where the feeling lives in your body. Let it grow a little."
+mountain,heart,13.5,mountain/heart/adnsha8qtm.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers."
+mountain,heart,14.0,mountain/heart/1mnhv17v19x.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together.
+mountain,heart,14.2,mountain/heart/nffpdzle7t.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well."
+mountain,heart,15.2,mountain/heart/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+mountain,heart,15.5,mountain/heart/k900bd1cjc.mp3,"Face soft, jaw loose. Widen the circle to friends, neighbours, and everyone everywhere: may all beings be safe, may all beings be at ease, may all beings be well."
+mountain,heart,17.1,mountain/heart/23bjjfxrzuj.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave."
+mountain,heart,18.0,mountain/heart/1h0wx0t4ahe.mp3,"Eyes closed, face soft and jaw loose. Picture someone who is easy to love. Silently offer them simple wishes: may you be safe, may you be at ease, may you be well."
+mountain,heart,18.9,mountain/heart/1ofxm2jklij.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature. The sound stays neutral for this block. Carry on as if it were still with you.
+mountain,heart,19.5,mountain/heart/6o6ws486xt.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,21.3,mountain/heart/25mz9jycrfe.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,21.9,mountain/heart/2akhc24ngy7.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle. The sound stays neutral for this block. Carry on as if it were still with you.
+mountain,heart,21.9,mountain/heart/srz1zrca1r.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,22.5,mountain/heart/22jcdv3u77o.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,23.0,mountain/heart/zfsz2prpcs.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together. The sound stays neutral for this block. Carry on as if it were still with you.
+mountain,heart,23.1,mountain/heart/1afha4qdgn0.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,heart,26.1,mountain/heart/m7oncm7lqp.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave. The sound stays neutral for this block. Carry on as if it were still with you."
+mountain,sleep,1.8,mountain/sleep/1zy08u1pumo.mp3,Heavy and still.
+mountain,sleep,2.9,mountain/sleep/1rmugf2u7mh.mp3,Heavier with each breath out.
+mountain,sleep,5.3,mountain/sleep/1xfr8c5k2ug.mp3,"Let the eyes rest, like stones under water."
+mountain,sleep,6.3,mountain/sleep/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+mountain,sleep,8.6,mountain/sleep/2ons0l9qxq.mp3,Rest with your eyes closed. This is your awake reference for tonight.
+mountain,sleep,9.8,mountain/sleep/246txoatbw7.mp3,"Mile after mile, the snow keeps falling, softening every sound, smoothing every edge of the country outside."
+mountain,sleep,10.6,mountain/sleep/18hao21402m.mp3,"Let go into the evening. As you settle deeper, the sound will fade away by itself."
+mountain,sleep,10.7,mountain/sleep/urwpxysvbx.mp3,"Lie down or recline, eyes closed, head resting. Be still and let today's reference settle."
+mountain,sleep,10.8,mountain/sleep/xb0fhnu60g.mp3,"Lie back, eyes closed, head heavy and still. Sink a little further with every breath out."
+mountain,sleep,11.3,mountain/sleep/1pzi3xpl050.mp3,Lie down comfortably. Let the headband settle against the pillow. Nothing to do.
+mountain,sleep,11.3,mountain/sleep/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+mountain,sleep,12.4,mountain/sleep/8k54iy6fqq.mp3,"The wheels find their rhythm on the rails. A low, even sound, over and over, steady as a heartbeat."
+mountain,sleep,12.6,mountain/sleep/xgiobgx41u.mp3,"You notice how heavy the taper feels now, pleasantly heavy, the way your arms feel at the end of a long, good day."
+mountain,sleep,12.8,mountain/sleep/cv7o7xnuhu.mp3,"You can rest here as long as you like, under the deepening sky, while the stars gather in the water and the sea goes on breathing for you."
+mountain,sleep,13.0,mountain/sleep/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+mountain,sleep,13.1,mountain/sleep/1e0hil60ka1.mp3,"Somewhere a few carriages away, a door closes gently. Then there is only the rocking, and the rails, and the quiet."
+mountain,sleep,13.3,mountain/sleep/1acs86xlfdc.mp3,The rock is still warm beneath you. The pool is still clear. There is nowhere else to be.
+mountain,sleep,13.6,mountain/sleep/qt8ipjxei4.mp3,"The sky turns from gold to rose, and the pool turns with it. You watch the colours change without trying to name them."
+mountain,sleep,13.8,mountain/sleep/t8gqe8qm5v.mp3,You find a flat place beside a pool and sit down. The water in the pool is perfectly clear and perfectly still.
+mountain,sleep,13.9,mountain/sleep/14i5g3k9aez.mp3,"By the fire there is a deep armchair with a wool blanket over one arm. You sit, and the chair takes your weight completely."
+mountain,sleep,14.0,mountain/sleep/2ayduzo50us.mp3,"The rose fades to lilac. The first star appears, and then a second, and both of them appear again in the water below."
+mountain,sleep,14.1,mountain/sleep/44zijbnwpq.mp3,"Somewhere, a rope creaks gently against a post, and then is still. The water laps once against the stone, and then is still."
+mountain,sleep,15.1,mountain/sleep/1z0zmb0vx2u.mp3,"The fire settles. A log shifts and glows a deeper orange. The warmth reaches your hands, your face, your feet."
+mountain,sleep,15.2,mountain/sleep/17m4chqszxa.mp3,"Your eyes move more slowly across the page. The lines begin to blur together, soft and grey, like the rain on the windows."
+mountain,sleep,15.2,mountain/sleep/7fewv02pbd.mp3,"You turn off the lamp. Now the window is a soft grey square, and the snow drifts across it, and the train carries you on."
+mountain,sleep,15.5,mountain/sleep/1j9dtgha39c.mp3,"You close the door and walk on. Your footsteps are slow on the stones. Each one lands, and rests, and lifts again."
+mountain,sleep,15.7,mountain/sleep/gtdld9c04w.mp3,"You unfold the blanket. It is heavy and soft. You draw it up over your knees, and the warmth gathers there and stays."
+mountain,sleep,15.8,mountain/sleep/120eccfzey1.mp3,"Above you, the rain keeps up its gentle drumming on the cedar roof. It is steady, and it is far away, and it has nothing to do with you."
+mountain,sleep,16.2,mountain/sleep/1wsvril096l.mp3,"You walk slowly between the shelves. The floorboards give a little under your feet, a soft, familiar creak, like an old house settling."
+mountain,sleep,16.2,mountain/sleep/rjiqmor4wg.mp3,"The second lantern. The third. Each small light joins the others, and the wall behind you becomes a line of warm points, reflected in the dark water."
+mountain,sleep,16.3,mountain/sleep/1mguyt21xwy.mp3,"At the bottom, a few smooth stones rest in the sand. A strand of seaweed sways, very slowly, though you cannot feel any current at all."
+mountain,sleep,16.4,mountain/sleep/1u5gmvlsak1.mp3,"When you wake, it will be morning, and you will be somewhere new. Until then, the night belongs to the train, and the snow, and your long, easy sleep."
+mountain,sleep,16.4,mountain/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+mountain,sleep,16.5,mountain/sleep/1oi7297hlo7.mp3,You let the book rest open on your lap. You let your head rest against the wing of the chair. The library keeps its quiet around you.
+mountain,sleep,16.9,mountain/sleep/2b8887lpxrm.mp3,"The shelves rise up into the shadows, full of books with faded spines. No one else is here. The whole library is yours tonight."
+mountain,sleep,17.2,mountain/sleep/6v7bspzxcc.mp3,You walk out slowly across the rock. It is still warm from the afternoon sun. The warmth comes up through your feet and into your legs.
+mountain,sleep,17.2,mountain/sleep/i5aa23rr5e.mp3,"Outside, snow has begun to fall. In the glow from the window you can see the flakes drifting past, unhurried, each one finding its own way down."
+mountain,sleep,17.3,mountain/sleep/12o4i837f1k.mp3,"Out past the harbour, the sea is wide and quiet. A long way off, a boat rests at anchor, its own lamp glowing like a low star."
+mountain,sleep,17.5,mountain/sleep/ong0qisj8w.mp3,"Near the end of the wall there is a bench, worn smooth by many evenings. You sit. Behind you, the whole line of lanterns glows, steady and warm."
+mountain,sleep,17.6,mountain/sleep/21gy0zopvb7.mp3,"Your compartment is small and warm. There is a folded blanket at the foot of the bed, a little lamp with a cloth shade, and a window with the blind half drawn."
+mountain,sleep,18.1,mountain/sleep/1ditskkgapw.mp3,"The air is cool and still. The water beside the wall barely moves. It rises a little, and falls a little, the way a sleeper breathes."
+mountain,sleep,18.2,mountain/sleep/1t92yg1netl.mp3,"The rocking deepens, slow and wide. Your body moves with it, a little to one side, a little to the other, like a boat on a calm sea."
+mountain,sleep,18.2,mountain/sleep/r7xo8d62i3.mp3,"You run your fingers along a row of books. Leather, cloth, paper. You choose one without reading its title, because tonight the title does not matter."
+mountain,sleep,18.4,mountain/sleep/rxzjop6ipp.mp3,"The night train leaves the city slowly. The lights of the platform slide past the window, one after another, and then there is only the dark and the soft rocking of the carriage."
+mountain,sleep,18.5,mountain/sleep/1okmy2aleq5.mp3,"In a while, the tide will turn and come gently back, filling the pools one by one, smoothing the sand. It knows the way. It always has."
+mountain,sleep,18.5,mountain/sleep/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+mountain,sleep,19.0,mountain/sleep/1g57a0f7f7o.mp3,"Far out, the sea breathes in and out against the edge of the rock. The sound is soft and long, and it comes again, and again, without ever needing anything from you."
+mountain,sleep,19.0,mountain/sleep/1pmd0gszqe0.mp3,"You open the book on your lap. The pages are thick and cream coloured. You read a line, and then another, and the words are calm and slow and ask nothing of you."
+mountain,sleep,19.1,mountain/sleep/23ykpdmqzi0.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper."
+mountain,sleep,19.1,mountain/sleep/27bad6up8iw.mp3,"You carry a small taper, its flame steady and gold. There is no hurry. The lanterns have waited all day, and they can wait a moment longer."
+mountain,sleep,19.3,mountain/sleep/21wp9ryubwe.mp3,There is nothing you need to do on this journey. The driver knows the way. The rails know the way. You only have to lie here and be carried.
+mountain,sleep,19.6,mountain/sleep/1adhmdrvyq4.mp3,"The tide has gone out a long way. Where the sea was this morning, there is now a wide shelf of dark rock, scattered with small pools, each one holding a little piece of the evening sky."
+mountain,sleep,19.7,mountain/sleep/1wwuoufv7wf.mp3,"At the first lantern you open the little glass door. It swings on its hinge without a sound. You touch the flame to the wick, and a soft light settles into the glass."
+mountain,sleep,20.3,mountain/sleep/1k75zhdc5u4.mp3,"You come in from the rain and close the door behind you. Inside it is warm, and dim, and very still. A small fire glows in the hearth at the far end of the room."
+mountain,sleep,20.7,mountain/sleep/252yf9ddq8b.mp3,"The fire will burn low on its own. The rain will ease on its own. And the books will keep their stories safe on the shelves, while you sleep in the warm cedar dark."
+mountain,sleep,20.9,mountain/sleep/14yt9dzq4d2.mp3,"At the top of a quiet hill there is an old library, built of cedar wood. On rainy nights it smells of cedar and paper, and the rain on the roof makes a sound like a hundred soft fingers drumming."
+mountain,sleep,21.6,mountain/sleep/222ak9smp7.mp3,"The lights will keep their watch all night. You do not have to. You can let your eyes close, and let the harbour hold everything, the boats and the water and the quiet, until morning."
+mountain,sleep,21.9,mountain/sleep/13depexkrvj.mp3,"The fourth lantern. The fifth. You have done this so many times that your hands know the way. There is nothing to think about. Only the small door, the flame, the glow."
+mountain,sleep,22.3,mountain/sleep/3ueepqclbb.mp3,A small shell lies at the edge of the pool. You pick it up and hold it in your palm. It is cool and light and perfectly shaped. You set it back exactly where it was.
+mountain,sleep,23.2,mountain/sleep/1ma5jlq4twg.mp3,"At the end of the harbour there is a long stone wall, and along the wall there are lanterns. Every evening, someone walks the length of it and lights them, one at a time. Tonight, that someone is you."
+mountain,sleep,27.1,mountain/sleep/1ny0wv9jp6y.mp3,"The train passes a small village. A few windows glow yellow in the snow. Smoke rises from a chimney and leans away into the dark. And then the village is gone, and the fields return, wide and white and still."
+mountain,sleep,30.3,mountain/sleep/28699v5yklg.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,1.6,pine/calm/eefu41706c.mp3,Rest a moment.
+pine,calm,1.9,pine/calm/1a0bk7v2zqf.mp3,Wide and warm.
+pine,calm,1.9,pine/calm/1woenu3caqu.mp3,Soft and wide.
+pine,calm,2.1,pine/calm/2bg2igpssk0.mp3,Both sides at once.
+pine,calm,2.3,pine/calm/m1l6rcjr37.mp3,"Allow, rather than try."
+pine,calm,2.7,pine/calm/2b29a7uart4.mp3,Stillness lets the rhythms show.
+pine,calm,2.9,pine/calm/t2b45a212d.mp3,Keep counting. Breathe naturally.
+pine,calm,3.2,pine/calm/1fq2hcw9o6e.mp3,"Gently engaged, still body."
+pine,calm,3.2,pine/calm/pi5pm1uhb8.mp3,Simply rest with your eyes closed.
+pine,calm,3.6,pine/calm/1f61xg36pcl.mp3,Soft jaw. Smooth brow.
+pine,calm,3.6,pine/calm/w6bg1h6j74.mp3,Let the eyes be still between blinks.
+pine,calm,4.1,pine/calm/1cenuzsv74d.mp3,Let the eyes rest still behind the lids.
+pine,calm,4.7,pine/calm/22z6d7n2iu4.mp3,Slow and steady. Nothing to chase.
+pine,calm,4.8,pine/calm/13nz7h4jjil.mp3,A short breath out. Stay with it.
+pine,calm,5.3,pine/calm/eu2ejth2ye.mp3,Let the jaw hang. Let the light spread.
+pine,calm,5.8,pine/calm/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+pine,calm,6.3,pine/calm/1ms8vxgsgyr.mp3,Sit upright and still. Breathe naturally. Nothing is measured yet.
+pine,calm,6.7,pine/calm/f1dhburz94.mp3,"Rest once more. When you are ready, open your eyes."
+pine,calm,7.0,pine/calm/5wpq9wyq6n.mp3,"Take a deeper breath, open your eyes, and notice how you feel."
+pine,calm,7.1,pine/calm/27218kz7j4b.mp3,"Listen evenly to both ears at once, balanced in the middle of the head."
+pine,calm,7.1,pine/calm/mj7nautgr5.mp3,"Let the head rest still, like a heavy ball balanced on the neck."
+pine,calm,7.3,pine/calm/24v995acih2.mp3,Eyes closed. Just rest for half a minute while the app learns your calm.
+pine,calm,7.5,pine/calm/132tijt1yx0.mp3,Rest quietly with natural breathing. This is your heart's brake at rest.
+pine,calm,8.1,pine/calm/29ohil3154f.mp3,Sit still with your eyes closed and breathe naturally while the pulse sensor finds your heartbeat.
+pine,calm,8.2,pine/calm/1o6zevkp2ac.mp3,"Let your eyes close. Breathe out slowly, and let the sound find you."
+pine,calm,8.2,pine/calm/5namueorz8.mp3,"Eyes closed, face soft. Let your attention rest without holding on to anything."
+pine,calm,8.5,pine/calm/203an2tps56.mp3,Sit as you normally would and rest. This sets today's reference for muscle tension.
+pine,calm,8.6,pine/calm/1om59mgnoz0.mp3,Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.
+pine,calm,8.6,pine/calm/1vrb0rziabc.mp3,"Close your eyes. Let the band settle, and let your breath slow on its own."
+pine,calm,8.6,pine/calm/j93dptb7yh.mp3,The sound now holds still. Keep the same calm on your own for one minute.
+pine,calm,8.8,pine/calm/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+pine,calm,8.9,pine/calm/1q247s59dhw.mp3,"Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort."
+pine,calm,9.0,pine/calm/20cqfuiuf70.mp3,Stop counting. Rest and let your body come back to calm. Breathe naturally.
+pine,calm,9.0,pine/calm/2emds0erkd5.mp3,"Breathe naturally, as you normally would. Stay still. This is your heart rhythm for today."
+pine,calm,9.6,pine/calm/1bfsw1xzbs.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives."
+pine,calm,10.3,pine/calm/oc3a6yx165.mp3,"Follow the guidance for this technique, gently and without straining. The sound stays the same whatever happens."
+pine,calm,10.3,pine/calm/zbdivjl4at.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears."
+pine,calm,10.4,pine/calm/e47fgpiftz.mp3,"Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase."
+pine,calm,10.6,pine/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
+pine,calm,10.6,pine/calm/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+pine,calm,10.7,pine/calm/upxoupahy4.mp3,"Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
+pine,calm,11.1,pine/calm/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+pine,calm,12.1,pine/calm/17p0220r14t.mp3,Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat.
+pine,calm,12.3,pine/calm/21rcj517c9i.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+pine,calm,12.9,pine/calm/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+pine,calm,13.0,pine/calm/1e1iheayxnv.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on."
+pine,calm,13.2,pine/calm/1nf1l4800sc.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+pine,calm,13.7,pine/calm/2cncmlqfz28.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens."
+pine,calm,13.8,pine/calm/1zrn3ycroe.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you."
+pine,calm,14.3,pine/calm/1ibf6ene6er.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
+pine,calm,16.1,pine/calm/1awfm9a1cwl.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit."
+pine,calm,16.5,pine/calm/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+pine,calm,18.5,pine/calm/1ddl87xt97.mp3,"Count backwards silently from 1000 in steps of 7, as quickly and accurately as you can. If you lose your place, start again from any number. Keep breathing naturally."
+pine,calm,19.7,pine/calm/2648z1zncwp.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,20.5,pine/calm/1zflndyqm21.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,20.9,pine/calm/1knl4pcivt0.mp3,"Eyes closed. Without touching your pulse, silently count each heartbeat you feel, wherever you feel it. Count only beats you actually sense; do not guess from time. Stop when the sound softens."
+pine,calm,22.5,pine/calm/1v52fealljy.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,23.2,pine/calm/2jh4zbpiq2.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,23.3,pine/calm/1jtdn9bdbgb.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,23.8,pine/calm/1rataf3olkd.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,24.0,pine/calm/1xzpdvtlfne.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,24.5,pine/calm/1jtr080hnsp.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,calm,26.2,pine/calm/3rk21agcxf.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,drift,1.3,pine/drift/jorwzfedsp.mp3,Floating down.
+pine,drift,2.0,pine/drift/py48nejs0b.mp3,"Drifting, still aware."
+pine,drift,2.8,pine/drift/1vl0nsj8w2j.mp3,Let images come and go.
+pine,drift,2.8,pine/drift/22mwme0j7ed.mp3,Stay just on the edge.
+pine,drift,6.3,pine/drift/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+pine,drift,10.4,pine/drift/19oqbscwg4x.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go."
+pine,drift,10.4,pine/drift/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+pine,drift,10.4,pine/drift/39zl2tegtg.mp3,"Lean back and close your eyes. Follow the slow breath, in and out, with no effort."
+pine,drift,10.5,pine/drift/6o8xpdvzgl.mp3,"Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware."
+pine,drift,11.0,pine/drift/1uit9zb5py1.mp3,"You may be drifting toward sleep. If you want to stay on the edge, take one slightly deeper breath."
+pine,drift,11.2,pine/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+pine,drift,11.9,pine/drift/26v05htyxau.mp3,Let your breathing go its own way now. Just rest; this sets your own starting point for today.
+pine,drift,12.5,pine/drift/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+pine,drift,12.8,pine/drift/lq12dr51kq.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware."
+pine,drift,17.6,pine/drift/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+pine,drift,21.8,pine/drift/dw0e19ko9j.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,drift,24.2,pine/drift/1snjr4qcuf5.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,focus,1.4,pine/focus/1x5cl9mimh8.mp3,Swallow once.
+pine,focus,1.6,pine/focus/1wq46nsfd7l.mp3,Clear and soft.
+pine,focus,1.7,pine/focus/u415q7p216.mp3,Still and ready.
+pine,focus,2.4,pine/focus/12egooqcgya.mp3,Blink normally a few times.
+pine,focus,2.5,pine/focus/2eqyrbo1mw5.mp3,"Make a small, slow nod."
+pine,focus,3.0,pine/focus/1ig39m87m2d.mp3,Close your eyes and simply rest.
+pine,focus,3.2,pine/focus/1vrkpyy2kjk.mp3,"Soft face, alert mind."
+pine,focus,3.3,pine/focus/nilmlbj4hq.mp3,Close your eyes once more and rest.
+pine,focus,3.6,pine/focus/12qltr809bg.mp3,"Raise your eyebrows, then relax them."
+pine,focus,3.9,pine/focus/s0kuuv8p5.mp3,"Look up, then back to the front."
+pine,focus,4.7,pine/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
+pine,focus,5.0,pine/focus/1qfxocu17e6.mp3,"Carry on, and let the sound look after itself."
+pine,focus,5.1,pine/focus/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+pine,focus,5.4,pine/focus/1byw0zvk9d5.mp3,"Keeping your head still, look left, then right, a few times."
+pine,focus,5.6,pine/focus/cirk7n1xev.mp3,"Open your eyes again, gaze soft on the same point."
+pine,focus,6.3,pine/focus/1f3hjtarvff.mp3,"If you lose count, pick a new shape and begin again."
+pine,focus,6.5,pine/focus/6399rpktel.mp3,"Rest with your eyes open, gaze resting softly on one plain point."
+pine,focus,6.9,pine/focus/fpyzrtvtt1.mp3,"Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
+pine,focus,7.5,pine/focus/1k28goeusxc.mp3,Sit upright and comfortable. Adjust the headband until every sensor shows good contact.
+pine,focus,8.1,pine/focus/15wfeevgewa.mp3,"Begin now, at an easy pace. This first stretch sets your own starting point."
+pine,focus,8.6,pine/focus/18w0m55xxyo.mp3,Get your things ready and put the screen to one side. You will not need to look at it.
+pine,focus,9.1,pine/focus/2euaxzul2g4.mp3,"Eyes open on one point. Count something in silence, face and jaw soft, body still."
+pine,focus,9.9,pine/focus/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+pine,focus,11.2,pine/focus/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+pine,focus,12.4,pine/focus/1lwan61ja56.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
+pine,focus,12.9,pine/focus/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+pine,focus,14.1,pine/focus/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+pine,focus,16.4,pine/focus/2804x9vm86c.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose."
+pine,focus,20.9,pine/focus/mfmxyqsjmo.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,focus,24.8,pine/focus/uvbs6dsjk7.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,1.5,pine/heart/1ldsis61vzs.mp3,Rest neutrally.
+pine,heart,1.6,pine/heart/hp556y3h0v.mp3,Rest naturally.
+pine,heart,1.7,pine/heart/2zohwgt8f.mp3,Slow and warm.
+pine,heart,1.9,pine/heart/r0muxxr0fo.mp3,Warm and unhurried.
+pine,heart,2.7,pine/heart/1les4900w1e.mp3,Moving toward what you value.
+pine,heart,2.7,pine/heart/1p4cgx2b6lw.mp3,Breathe naturally for a moment.
+pine,heart,2.8,pine/heart/2bkthwgjkd.mp3,"Slow breath, easy mind."
+pine,heart,3.1,pine/heart/1g8zghoqxv3.mp3,Let the feeling fill the body.
+pine,heart,3.4,pine/heart/78w6e8vy4o.mp3,Offer yourself the same gentle kindness.
+pine,heart,3.5,pine/heart/1cg756r4qgs.mp3,"Easy and slow, not too deep."
+pine,heart,3.7,pine/heart/1tiij9sf2e1.mp3,Let the feeling go and rest neutrally.
+pine,heart,3.7,pine/heart/26m7oqaa1py.mp3,"Stay with the feeling, not the story."
+pine,heart,3.8,pine/heart/a187dnr2a0.mp3,Breathe naturally. Notice how you feel.
+pine,heart,3.9,pine/heart/1phvve5jfsl.mp3,Let the warmth rest quietly without effort.
+pine,heart,4.1,pine/heart/1scr5l4tqug.mp3,Sit comfortably. Breathe naturally.
+pine,heart,4.7,pine/heart/22pszd4c362.mp3,Let the same wish reach out in every direction.
+pine,heart,4.9,pine/heart/246ghfdpgfb.mp3,Sit upright and comfortable. Breathe naturally.
+pine,heart,5.2,pine/heart/1dgie8hxtfy.mp3,"Wide and warm. Soft face, loose jaw."
+pine,heart,5.7,pine/heart/stwetpri36.mp3,Rest neutrally. This sets where your signature score sits today.
+pine,heart,5.8,pine/heart/1nl95z2s2wc.mp3,"Rest. If you hear a sound, simply let it be."
+pine,heart,5.9,pine/heart/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+pine,heart,5.9,pine/heart/2b80mm5uzhs.mp3,Breathe naturally. This is your resting heart rhythm for today.
+pine,heart,5.9,pine/heart/koozu1vtcc.mp3,"Soft face, loose jaw. May you be at ease."
+pine,heart,6.0,pine/heart/r9yl52oxcp.mp3,"May I be at ease. Soft brow, loose jaw."
+pine,heart,7.0,pine/heart/2bg8pkzjp73.mp3,Rest for a moment. Breathe easily and keep the face soft.
+pine,heart,7.6,pine/heart/zr48wnf3io.mp3,The sound stays neutral now. Bring on your feeling just as before.
+pine,heart,7.8,pine/heart/1dubyzmqqk0.mp3,Sit upright and comfortable. Breathe naturally while the heart rhythm settles in.
+pine,heart,7.9,pine/heart/1o1aa021ezr.mp3,"Rest neutrally, or if you chose everyday thinking, quietly plan the rest of your day."
+pine,heart,7.9,pine/heart/1tnq0zo2pn6.mp3,Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.
+pine,heart,8.0,pine/heart/rwudqpive6.mp3,Rest neutrally with your eyes closed. There is nothing to do in this session.
+pine,heart,8.5,pine/heart/29umsaaedpz.mp3,Rest for a moment. Keep your eyes closed and let your jaw stay loose.
+pine,heart,9.1,pine/heart/wf7kwxrgxf.mp3,The feedback is off. Keep the same easy breath and warm feeling on your own.
+pine,heart,9.6,pine/heart/282u4uv5njb.mp3,Let the feeling go and rest neutrally. You may hear a neutral sound; just let it be.
+pine,heart,9.7,pine/heart/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+pine,heart,10.4,pine/heart/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+pine,heart,10.7,pine/heart/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+pine,heart,10.7,pine/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
+pine,heart,11.1,pine/heart/192xnqfshdv.mp3,"Let the feeling go. Rest neutrally, or quietly plan the rest of your day if you chose everyday thinking."
+pine,heart,11.8,pine/heart/1w8hz3a1bfc.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature.
+pine,heart,11.8,pine/heart/yo602p4bm9.mp3,"The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there."
+pine,heart,12.4,pine/heart/1zdxvamjlf3.mp3,"The sound stays neutral now. Carry on with the same quiet wishes, face soft and jaw loose, on your own."
+pine,heart,12.5,pine/heart/ns8h6dkshi.mp3,"Follow the pacer at 5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+pine,heart,12.6,pine/heart/6w4mp8eee5.mp3,"Follow the pacer at 6 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+pine,heart,12.9,pine/heart/1k4isex3jbm.mp3,"Rest with your eyes closed, face soft and jaw loose. Just be here; this sets your personal reference for today."
+pine,heart,12.9,pine/heart/1kb3uy0z4h0.mp3,"Follow the pacer at 6.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+pine,heart,13.1,pine/heart/fn5vfnnumo.mp3,Get comfortable and close your eyes. Let your face go soft and your jaw hang loose. Nothing is being scored yet.
+pine,heart,13.2,pine/heart/goz12hfjkd.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens."
+pine,heart,13.3,pine/heart/1wlcbewlcdr.mp3,"Follow the pacer at 4.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+pine,heart,13.7,pine/heart/1kur5nqf49a.mp3,"Follow the pacer at 5.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+pine,heart,13.9,pine/heart/nxnveucgyl.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.
+pine,heart,14.3,pine/heart/xpcpa8eqtm.mp3,"Bring on the feeling: recall a specific moment, its light and sounds, and notice where the feeling lives in your body. Let it grow a little."
+pine,heart,14.4,pine/heart/2441vszdap9.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow."
+pine,heart,14.6,pine/heart/1mnhv17v19x.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together.
+pine,heart,14.6,pine/heart/adnsha8qtm.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers."
+pine,heart,15.7,pine/heart/nffpdzle7t.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well."
+pine,heart,16.8,pine/heart/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+pine,heart,17.5,pine/heart/k900bd1cjc.mp3,"Face soft, jaw loose. Widen the circle to friends, neighbours, and everyone everywhere: may all beings be safe, may all beings be at ease, may all beings be well."
+pine,heart,18.8,pine/heart/23bjjfxrzuj.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave."
+pine,heart,20.7,pine/heart/6o6ws486xt.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,21.6,pine/heart/1h0wx0t4ahe.mp3,"Eyes closed, face soft and jaw loose. Picture someone who is easy to love. Silently offer them simple wishes: may you be safe, may you be at ease, may you be well."
+pine,heart,21.9,pine/heart/1ofxm2jklij.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature. The sound stays neutral for this block. Carry on as if it were still with you.
+pine,heart,23.2,pine/heart/25mz9jycrfe.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,24.0,pine/heart/2akhc24ngy7.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle. The sound stays neutral for this block. Carry on as if it were still with you.
+pine,heart,24.4,pine/heart/srz1zrca1r.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,24.6,pine/heart/22jcdv3u77o.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,24.6,pine/heart/zfsz2prpcs.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together. The sound stays neutral for this block. Carry on as if it were still with you.
+pine,heart,25.7,pine/heart/1afha4qdgn0.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,heart,28.9,pine/heart/m7oncm7lqp.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave. The sound stays neutral for this block. Carry on as if it were still with you."
+pine,sleep,1.8,pine/sleep/1zy08u1pumo.mp3,Heavy and still.
+pine,sleep,2.9,pine/sleep/1rmugf2u7mh.mp3,Heavier with each breath out.
+pine,sleep,5.0,pine/sleep/1xfr8c5k2ug.mp3,"Let the eyes rest, like stones under water."
+pine,sleep,6.3,pine/sleep/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+pine,sleep,8.3,pine/sleep/2ons0l9qxq.mp3,Rest with your eyes closed. This is your awake reference for tonight.
+pine,sleep,10.0,pine/sleep/18hao21402m.mp3,"Let go into the evening. As you settle deeper, the sound will fade away by itself."
+pine,sleep,10.0,pine/sleep/246txoatbw7.mp3,"Mile after mile, the snow keeps falling, softening every sound, smoothing every edge of the country outside."
+pine,sleep,10.3,pine/sleep/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+pine,sleep,10.7,pine/sleep/1pzi3xpl050.mp3,Lie down comfortably. Let the headband settle against the pillow. Nothing to do.
+pine,sleep,10.9,pine/sleep/urwpxysvbx.mp3,"Lie down or recline, eyes closed, head resting. Be still and let today's reference settle."
+pine,sleep,11.1,pine/sleep/xb0fhnu60g.mp3,"Lie back, eyes closed, head heavy and still. Sink a little further with every breath out."
+pine,sleep,11.4,pine/sleep/8k54iy6fqq.mp3,"The wheels find their rhythm on the rails. A low, even sound, over and over, steady as a heartbeat."
+pine,sleep,11.8,pine/sleep/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+pine,sleep,11.8,pine/sleep/xgiobgx41u.mp3,"You notice how heavy the taper feels now, pleasantly heavy, the way your arms feel at the end of a long, good day."
+pine,sleep,12.6,pine/sleep/1acs86xlfdc.mp3,The rock is still warm beneath you. The pool is still clear. There is nowhere else to be.
+pine,sleep,12.7,pine/sleep/cv7o7xnuhu.mp3,"You can rest here as long as you like, under the deepening sky, while the stars gather in the water and the sea goes on breathing for you."
+pine,sleep,12.8,pine/sleep/14i5g3k9aez.mp3,"By the fire there is a deep armchair with a wool blanket over one arm. You sit, and the chair takes your weight completely."
+pine,sleep,13.1,pine/sleep/t8gqe8qm5v.mp3,You find a flat place beside a pool and sit down. The water in the pool is perfectly clear and perfectly still.
+pine,sleep,13.3,pine/sleep/2ayduzo50us.mp3,"The rose fades to lilac. The first star appears, and then a second, and both of them appear again in the water below."
+pine,sleep,13.4,pine/sleep/qt8ipjxei4.mp3,"The sky turns from gold to rose, and the pool turns with it. You watch the colours change without trying to name them."
+pine,sleep,13.7,pine/sleep/17m4chqszxa.mp3,"Your eyes move more slowly across the page. The lines begin to blur together, soft and grey, like the rain on the windows."
+pine,sleep,14.0,pine/sleep/1e0hil60ka1.mp3,"Somewhere a few carriages away, a door closes gently. Then there is only the rocking, and the rails, and the quiet."
+pine,sleep,14.2,pine/sleep/44zijbnwpq.mp3,"Somewhere, a rope creaks gently against a post, and then is still. The water laps once against the stone, and then is still."
+pine,sleep,14.2,pine/sleep/7fewv02pbd.mp3,"You turn off the lamp. Now the window is a soft grey square, and the snow drifts across it, and the train carries you on."
+pine,sleep,15.1,pine/sleep/1z0zmb0vx2u.mp3,"The fire settles. A log shifts and glows a deeper orange. The warmth reaches your hands, your face, your feet."
+pine,sleep,15.3,pine/sleep/1oi7297hlo7.mp3,You let the book rest open on your lap. You let your head rest against the wing of the chair. The library keeps its quiet around you.
+pine,sleep,15.3,pine/sleep/1wsvril096l.mp3,"You walk slowly between the shelves. The floorboards give a little under your feet, a soft, familiar creak, like an old house settling."
+pine,sleep,15.6,pine/sleep/120eccfzey1.mp3,"Above you, the rain keeps up its gentle drumming on the cedar roof. It is steady, and it is far away, and it has nothing to do with you."
+pine,sleep,15.6,pine/sleep/gtdld9c04w.mp3,"You unfold the blanket. It is heavy and soft. You draw it up over your knees, and the warmth gathers there and stays."
+pine,sleep,15.8,pine/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+pine,sleep,16.1,pine/sleep/1mguyt21xwy.mp3,"At the bottom, a few smooth stones rest in the sand. A strand of seaweed sways, very slowly, though you cannot feel any current at all."
+pine,sleep,16.1,pine/sleep/i5aa23rr5e.mp3,"Outside, snow has begun to fall. In the glow from the window you can see the flakes drifting past, unhurried, each one finding its own way down."
+pine,sleep,16.2,pine/sleep/1j9dtgha39c.mp3,"You close the door and walk on. Your footsteps are slow on the stones. Each one lands, and rests, and lifts again."
+pine,sleep,16.2,pine/sleep/rjiqmor4wg.mp3,"The second lantern. The third. Each small light joins the others, and the wall behind you becomes a line of warm points, reflected in the dark water."
+pine,sleep,16.4,pine/sleep/1t92yg1netl.mp3,"The rocking deepens, slow and wide. Your body moves with it, a little to one side, a little to the other, like a boat on a calm sea."
+pine,sleep,16.5,pine/sleep/2b8887lpxrm.mp3,"The shelves rise up into the shadows, full of books with faded spines. No one else is here. The whole library is yours tonight."
+pine,sleep,16.7,pine/sleep/12o4i837f1k.mp3,"Out past the harbour, the sea is wide and quiet. A long way off, a boat rests at anchor, its own lamp glowing like a low star."
+pine,sleep,16.8,pine/sleep/1u5gmvlsak1.mp3,"When you wake, it will be morning, and you will be somewhere new. Until then, the night belongs to the train, and the snow, and your long, easy sleep."
+pine,sleep,16.9,pine/sleep/21gy0zopvb7.mp3,"Your compartment is small and warm. There is a folded blanket at the foot of the bed, a little lamp with a cloth shade, and a window with the blind half drawn."
+pine,sleep,17.0,pine/sleep/6v7bspzxcc.mp3,You walk out slowly across the rock. It is still warm from the afternoon sun. The warmth comes up through your feet and into your legs.
+pine,sleep,17.0,pine/sleep/rxzjop6ipp.mp3,"The night train leaves the city slowly. The lights of the platform slide past the window, one after another, and then there is only the dark and the soft rocking of the carriage."
+pine,sleep,17.1,pine/sleep/27bad6up8iw.mp3,"You carry a small taper, its flame steady and gold. There is no hurry. The lanterns have waited all day, and they can wait a moment longer."
+pine,sleep,17.3,pine/sleep/ong0qisj8w.mp3,"Near the end of the wall there is a bench, worn smooth by many evenings. You sit. Behind you, the whole line of lanterns glows, steady and warm."
+pine,sleep,17.6,pine/sleep/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+pine,sleep,17.8,pine/sleep/1ditskkgapw.mp3,"The air is cool and still. The water beside the wall barely moves. It rises a little, and falls a little, the way a sleeper breathes."
+pine,sleep,17.8,pine/sleep/r7xo8d62i3.mp3,"You run your fingers along a row of books. Leather, cloth, paper. You choose one without reading its title, because tonight the title does not matter."
+pine,sleep,17.9,pine/sleep/1okmy2aleq5.mp3,"In a while, the tide will turn and come gently back, filling the pools one by one, smoothing the sand. It knows the way. It always has."
+pine,sleep,18.0,pine/sleep/1g57a0f7f7o.mp3,"Far out, the sea breathes in and out against the edge of the rock. The sound is soft and long, and it comes again, and again, without ever needing anything from you."
+pine,sleep,18.1,pine/sleep/21wp9ryubwe.mp3,There is nothing you need to do on this journey. The driver knows the way. The rails know the way. You only have to lie here and be carried.
+pine,sleep,18.5,pine/sleep/1adhmdrvyq4.mp3,"The tide has gone out a long way. Where the sea was this morning, there is now a wide shelf of dark rock, scattered with small pools, each one holding a little piece of the evening sky."
+pine,sleep,18.6,pine/sleep/252yf9ddq8b.mp3,"The fire will burn low on its own. The rain will ease on its own. And the books will keep their stories safe on the shelves, while you sleep in the warm cedar dark."
+pine,sleep,18.7,pine/sleep/23ykpdmqzi0.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper."
+pine,sleep,19.2,pine/sleep/1k75zhdc5u4.mp3,"You come in from the rain and close the door behind you. Inside it is warm, and dim, and very still. A small fire glows in the hearth at the far end of the room."
+pine,sleep,19.2,pine/sleep/1pmd0gszqe0.mp3,"You open the book on your lap. The pages are thick and cream coloured. You read a line, and then another, and the words are calm and slow and ask nothing of you."
+pine,sleep,19.2,pine/sleep/1wwuoufv7wf.mp3,"At the first lantern you open the little glass door. It swings on its hinge without a sound. You touch the flame to the wick, and a soft light settles into the glass."
+pine,sleep,19.7,pine/sleep/222ak9smp7.mp3,"The lights will keep their watch all night. You do not have to. You can let your eyes close, and let the harbour hold everything, the boats and the water and the quiet, until morning."
+pine,sleep,20.0,pine/sleep/14yt9dzq4d2.mp3,"At the top of a quiet hill there is an old library, built of cedar wood. On rainy nights it smells of cedar and paper, and the rain on the roof makes a sound like a hundred soft fingers drumming."
+pine,sleep,20.4,pine/sleep/13depexkrvj.mp3,"The fourth lantern. The fifth. You have done this so many times that your hands know the way. There is nothing to think about. Only the small door, the flame, the glow."
+pine,sleep,21.7,pine/sleep/3ueepqclbb.mp3,A small shell lies at the edge of the pool. You pick it up and hold it in your palm. It is cool and light and perfectly shaped. You set it back exactly where it was.
+pine,sleep,22.4,pine/sleep/1ma5jlq4twg.mp3,"At the end of the harbour there is a long stone wall, and along the wall there are lanterns. Every evening, someone walks the length of it and lights them, one at a time. Tonight, that someone is you."
+pine,sleep,26.3,pine/sleep/1ny0wv9jp6y.mp3,"The train passes a small village. A few windows glow yellow in the snow. Smoke rises from a chimney and leans away into the dark. And then the village is gone, and the fields return, wide and white and still."
+pine,sleep,29.2,pine/sleep/28699v5yklg.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,1.6,river/calm/eefu41706c.mp3,Rest a moment.
+river,calm,1.8,river/calm/1woenu3caqu.mp3,Soft and wide.
+river,calm,1.9,river/calm/1a0bk7v2zqf.mp3,Wide and warm.
+river,calm,2.1,river/calm/2bg2igpssk0.mp3,Both sides at once.
+river,calm,2.7,river/calm/m1l6rcjr37.mp3,"Allow, rather than try."
+river,calm,3.1,river/calm/2b29a7uart4.mp3,Stillness lets the rhythms show.
+river,calm,3.1,river/calm/pi5pm1uhb8.mp3,Simply rest with your eyes closed.
+river,calm,3.4,river/calm/1fq2hcw9o6e.mp3,"Gently engaged, still body."
+river,calm,3.4,river/calm/t2b45a212d.mp3,Keep counting. Breathe naturally.
+river,calm,3.6,river/calm/w6bg1h6j74.mp3,Let the eyes be still between blinks.
+river,calm,3.8,river/calm/1f61xg36pcl.mp3,Soft jaw. Smooth brow.
+river,calm,4.1,river/calm/1cenuzsv74d.mp3,Let the eyes rest still behind the lids.
+river,calm,5.0,river/calm/13nz7h4jjil.mp3,A short breath out. Stay with it.
+river,calm,5.0,river/calm/22z6d7n2iu4.mp3,Slow and steady. Nothing to chase.
+river,calm,5.4,river/calm/eu2ejth2ye.mp3,Let the jaw hang. Let the light spread.
+river,calm,5.8,river/calm/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+river,calm,6.6,river/calm/5wpq9wyq6n.mp3,"Take a deeper breath, open your eyes, and notice how you feel."
+river,calm,6.6,river/calm/mj7nautgr5.mp3,"Let the head rest still, like a heavy ball balanced on the neck."
+river,calm,6.7,river/calm/f1dhburz94.mp3,"Rest once more. When you are ready, open your eyes."
+river,calm,7.1,river/calm/24v995acih2.mp3,Eyes closed. Just rest for half a minute while the app learns your calm.
+river,calm,7.3,river/calm/27218kz7j4b.mp3,"Listen evenly to both ears at once, balanced in the middle of the head."
+river,calm,7.8,river/calm/1ms8vxgsgyr.mp3,Sit upright and still. Breathe naturally. Nothing is measured yet.
+river,calm,8.1,river/calm/29ohil3154f.mp3,Sit still with your eyes closed and breathe naturally while the pulse sensor finds your heartbeat.
+river,calm,8.2,river/calm/132tijt1yx0.mp3,Rest quietly with natural breathing. This is your heart's brake at rest.
+river,calm,8.3,river/calm/1o6zevkp2ac.mp3,"Let your eyes close. Breathe out slowly, and let the sound find you."
+river,calm,8.3,river/calm/203an2tps56.mp3,Sit as you normally would and rest. This sets today's reference for muscle tension.
+river,calm,8.7,river/calm/5namueorz8.mp3,"Eyes closed, face soft. Let your attention rest without holding on to anything."
+river,calm,8.9,river/calm/j93dptb7yh.mp3,The sound now holds still. Keep the same calm on your own for one minute.
+river,calm,9.1,river/calm/1om59mgnoz0.mp3,Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.
+river,calm,9.3,river/calm/1q247s59dhw.mp3,"Eyes closed, jaw hanging. Let a warm, wide awareness fill the room without effort."
+river,calm,9.3,river/calm/1vrb0rziabc.mp3,"Close your eyes. Let the band settle, and let your breath slow on its own."
+river,calm,9.3,river/calm/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+river,calm,9.6,river/calm/20cqfuiuf70.mp3,Stop counting. Rest and let your body come back to calm. Breathe naturally.
+river,calm,9.8,river/calm/1g13pttpdcr.mp3,Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.
+river,calm,9.9,river/calm/2emds0erkd5.mp3,"Breathe naturally, as you normally would. Stay still. This is your heart rhythm for today."
+river,calm,10.2,river/calm/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+river,calm,10.3,river/calm/1bfsw1xzbs.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives."
+river,calm,10.5,river/calm/oc3a6yx165.mp3,"Follow the guidance for this technique, gently and without straining. The sound stays the same whatever happens."
+river,calm,10.9,river/calm/zbdivjl4at.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears."
+river,calm,11.0,river/calm/upxoupahy4.mp3,"Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own."
+river,calm,11.1,river/calm/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+river,calm,11.8,river/calm/e47fgpiftz.mp3,"Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase."
+river,calm,12.1,river/calm/17p0220r14t.mp3,Sit or lie the way you do every morning. Stay still and breathe naturally while the pulse sensor finds your heartbeat.
+river,calm,12.1,river/calm/1e1iheayxnv.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on."
+river,calm,12.3,river/calm/21rcj517c9i.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly."
+river,calm,13.2,river/calm/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+river,calm,13.4,river/calm/1nf1l4800sc.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time."
+river,calm,13.8,river/calm/1zrn3ycroe.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you."
+river,calm,13.9,river/calm/2cncmlqfz28.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens."
+river,calm,14.6,river/calm/1awfm9a1cwl.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit."
+river,calm,15.8,river/calm/1ibf6ene6er.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it."
+river,calm,16.7,river/calm/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+river,calm,18.7,river/calm/1ddl87xt97.mp3,"Count backwards silently from 1000 in steps of 7, as quickly and accurately as you can. If you lose your place, start again from any number. Keep breathing naturally."
+river,calm,20.0,river/calm/1knl4pcivt0.mp3,"Eyes closed. Without touching your pulse, silently count each heartbeat you feel, wherever you feel it. Count only beats you actually sense; do not guess from time. Stop when the sound softens."
+river,calm,20.7,river/calm/2648z1zncwp.mp3,"Eyes closed. Soften the face, let the shoulders drop, and let the sound tell you when calm arrives. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,21.4,river/calm/1zflndyqm21.mp3,"Eyes closed. Let attention rest evenly on both sides of the body at once, both hands, both feet, both ears. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,22.5,river/calm/2jh4zbpiq2.mp3,"Eyes closed. Use your approach, gently. Let the sound show you when you are there, and let it stay without holding on. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,22.7,river/calm/1v52fealljy.mp3,"Eyes closed. Try a gently engaged mind: counting breaths, or a silent word. Notice how the sound responds, slowly. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,23.9,river/calm/1jtdn9bdbgb.mp3,"Eyes closed and very still. Let your practice deepen gently. The rhythms fall into step slowly, in their own time. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,24.2,river/calm/1xzpdvtlfne.mp3,"Eyes open, resting on the point. Let the focus soften and the gaze widen to the edges. Let the sound find you. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,24.3,river/calm/1rataf3olkd.mp3,"Let the forehead widen, the eyes rest heavy, the jaw hang and the tongue lie soft. As the face softens, the sound opens. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,25.1,river/calm/3rk21agcxf.mp3,"Eyes closed, face completely soft, jaw hanging. Let a warm, wide awareness fill the room, without effort, as if the whole space were gently lit. The sound stays neutral for this block. Carry on as if it were still with you."
+river,calm,26.2,river/calm/1jtr080hnsp.mp3,"Eyes closed, settled and still. Use your deepest approach, lightly. The sound will change slowly; there is no need to chase it. The sound stays neutral for this block. Carry on as if it were still with you."
+river,drift,1.4,river/drift/jorwzfedsp.mp3,Floating down.
+river,drift,1.9,river/drift/py48nejs0b.mp3,"Drifting, still aware."
+river,drift,2.8,river/drift/1vl0nsj8w2j.mp3,Let images come and go.
+river,drift,2.8,river/drift/22mwme0j7ed.mp3,Stay just on the edge.
+river,drift,6.6,river/drift/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+river,drift,10.2,river/drift/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+river,drift,10.2,river/drift/6o8xpdvzgl.mp3,"Eyes closed. Let images come and go as you drift toward the edge of sleep, staying just aware."
+river,drift,10.3,river/drift/19oqbscwg4x.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go."
+river,drift,10.3,river/drift/1uit9zb5py1.mp3,"You may be drifting toward sleep. If you want to stay on the edge, take one slightly deeper breath."
+river,drift,10.8,river/drift/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+river,drift,10.8,river/drift/39zl2tegtg.mp3,"Lean back and close your eyes. Follow the slow breath, in and out, with no effort."
+river,drift,11.8,river/drift/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+river,drift,12.4,river/drift/26v05htyxau.mp3,Let your breathing go its own way now. Just rest; this sets your own starting point for today.
+river,drift,13.7,river/drift/lq12dr51kq.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware."
+river,drift,17.7,river/drift/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+river,drift,21.1,river/drift/dw0e19ko9j.mp3,"Eyes closed, reclined and heavy. Let yourself float down, and let images come and go. The sound stays neutral for this block. Carry on as if it were still with you."
+river,drift,24.5,river/drift/1snjr4qcuf5.mp3,"Eyes closed, body heavy. Let yourself drift, as if just before sleep, while a small part of you stays aware. The sound stays neutral for this block. Carry on as if it were still with you."
+river,focus,1.4,river/focus/1x5cl9mimh8.mp3,Swallow once.
+river,focus,1.6,river/focus/1wq46nsfd7l.mp3,Clear and soft.
+river,focus,1.8,river/focus/u415q7p216.mp3,Still and ready.
+river,focus,2.4,river/focus/12egooqcgya.mp3,Blink normally a few times.
+river,focus,2.6,river/focus/2eqyrbo1mw5.mp3,"Make a small, slow nod."
+river,focus,2.8,river/focus/1ig39m87m2d.mp3,Close your eyes and simply rest.
+river,focus,3.0,river/focus/12qltr809bg.mp3,"Raise your eyebrows, then relax them."
+river,focus,3.1,river/focus/1vrkpyy2kjk.mp3,"Soft face, alert mind."
+river,focus,3.3,river/focus/nilmlbj4hq.mp3,Close your eyes once more and rest.
+river,focus,3.8,river/focus/s0kuuv8p5.mp3,"Look up, then back to the front."
+river,focus,4.8,river/focus/1qfxocu17e6.mp3,"Carry on, and let the sound look after itself."
+river,focus,4.9,river/focus/2ay63i39p2p.mp3,"Gently clench your jaw for two seconds, then release."
+river,focus,5.0,river/focus/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+river,focus,5.0,river/focus/cirk7n1xev.mp3,"Open your eyes again, gaze soft on the same point."
+river,focus,5.1,river/focus/1f3hjtarvff.mp3,"If you lose count, pick a new shape and begin again."
+river,focus,5.4,river/focus/1byw0zvk9d5.mp3,"Keeping your head still, look left, then right, a few times."
+river,focus,6.0,river/focus/6399rpktel.mp3,"Rest with your eyes open, gaze resting softly on one plain point."
+river,focus,7.1,river/focus/fpyzrtvtt1.mp3,"Hold steady, unhurried concentration on one mental task while keeping face and jaw still."
+river,focus,7.2,river/focus/1k28goeusxc.mp3,Sit upright and comfortable. Adjust the headband until every sensor shows good contact.
+river,focus,7.3,river/focus/15wfeevgewa.mp3,"Begin now, at an easy pace. This first stretch sets your own starting point."
+river,focus,8.2,river/focus/18w0m55xxyo.mp3,Get your things ready and put the screen to one side. You will not need to look at it.
+river,focus,9.3,river/focus/2euaxzul2g4.mp3,"Eyes open on one point. Count something in silence, face and jaw soft, body still."
+river,focus,10.2,river/focus/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+river,focus,10.5,river/focus/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+river,focus,12.4,river/focus/1lwan61ja56.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming."
+river,focus,12.5,river/focus/2c190pqauo1.mp3,"Rest with your eyes open, gaze resting softly on one plain point. Just be here; this sets your personal reference for today."
+river,focus,14.6,river/focus/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+river,focus,16.6,river/focus/2804x9vm86c.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose."
+river,focus,20.7,river/focus/mfmxyqsjmo.mp3,"Eyes open, resting on one point. Body completely still, mind quietly ready, as if waiting for a sound you know is coming. The sound stays neutral for this block. Carry on as if it were still with you."
+river,focus,24.9,river/focus/uvbs6dsjk7.mp3,"Eyes open. Pick a shape in the room and count its corners in silence, again and again, with no lip movement at all. Keep the brow smooth and the jaw loose. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,1.6,river/heart/hp556y3h0v.mp3,Rest naturally.
+river,heart,1.8,river/heart/1ldsis61vzs.mp3,Rest neutrally.
+river,heart,1.9,river/heart/2zohwgt8f.mp3,Slow and warm.
+river,heart,1.9,river/heart/r0muxxr0fo.mp3,Warm and unhurried.
+river,heart,2.7,river/heart/1les4900w1e.mp3,Moving toward what you value.
+river,heart,2.7,river/heart/1p4cgx2b6lw.mp3,Breathe naturally for a moment.
+river,heart,2.7,river/heart/2bkthwgjkd.mp3,"Slow breath, easy mind."
+river,heart,2.9,river/heart/1scr5l4tqug.mp3,Sit comfortably. Breathe naturally.
+river,heart,3.2,river/heart/a187dnr2a0.mp3,Breathe naturally. Notice how you feel.
+river,heart,3.3,river/heart/1cg756r4qgs.mp3,"Easy and slow, not too deep."
+river,heart,3.5,river/heart/1tiij9sf2e1.mp3,Let the feeling go and rest neutrally.
+river,heart,3.7,river/heart/1g8zghoqxv3.mp3,Let the feeling fill the body.
+river,heart,3.7,river/heart/1phvve5jfsl.mp3,Let the warmth rest quietly without effort.
+river,heart,3.7,river/heart/78w6e8vy4o.mp3,Offer yourself the same gentle kindness.
+river,heart,4.0,river/heart/26m7oqaa1py.mp3,"Stay with the feeling, not the story."
+river,heart,5.0,river/heart/22pszd4c362.mp3,Let the same wish reach out in every direction.
+river,heart,5.1,river/heart/246ghfdpgfb.mp3,Sit upright and comfortable. Breathe naturally.
+river,heart,5.2,river/heart/1dgie8hxtfy.mp3,"Wide and warm. Soft face, loose jaw."
+river,heart,5.3,river/heart/2b80mm5uzhs.mp3,Breathe naturally. This is your resting heart rhythm for today.
+river,heart,5.3,river/heart/stwetpri36.mp3,Rest neutrally. This sets where your signature score sits today.
+river,heart,5.4,river/heart/1nl95z2s2wc.mp3,"Rest. If you hear a sound, simply let it be."
+river,heart,5.8,river/heart/r9yl52oxcp.mp3,"May I be at ease. Soft brow, loose jaw."
+river,heart,5.9,river/heart/koozu1vtcc.mp3,"Soft face, loose jaw. May you be at ease."
+river,heart,6.2,river/heart/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+river,heart,7.5,river/heart/2bg8pkzjp73.mp3,Rest for a moment. Breathe easily and keep the face soft.
+river,heart,7.5,river/heart/zr48wnf3io.mp3,The sound stays neutral now. Bring on your feeling just as before.
+river,heart,7.7,river/heart/1dubyzmqqk0.mp3,Sit upright and comfortable. Breathe naturally while the heart rhythm settles in.
+river,heart,7.9,river/heart/1tnq0zo2pn6.mp3,Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.
+river,heart,8.0,river/heart/1o1aa021ezr.mp3,"Rest neutrally, or if you chose everyday thinking, quietly plan the rest of your day."
+river,heart,8.1,river/heart/rwudqpive6.mp3,Rest neutrally with your eyes closed. There is nothing to do in this session.
+river,heart,8.5,river/heart/29umsaaedpz.mp3,Rest for a moment. Keep your eyes closed and let your jaw stay loose.
+river,heart,8.7,river/heart/wf7kwxrgxf.mp3,The feedback is off. Keep the same easy breath and warm feeling on your own.
+river,heart,8.8,river/heart/282u4uv5njb.mp3,Let the feeling go and rest neutrally. You may hear a neutral sound; just let it be.
+river,heart,8.9,river/heart/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+river,heart,9.5,river/heart/2np60nbtft.mp3,Rest with your eyes closed. Just be here; this sets your personal reference for today.
+river,heart,10.7,river/heart/fvmyt7bnll.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers."
+river,heart,10.9,river/heart/1w8hz3a1bfc.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature.
+river,heart,11.0,river/heart/192xnqfshdv.mp3,"Let the feeling go. Rest neutrally, or quietly plan the rest of your day if you chose everyday thinking."
+river,heart,11.1,river/heart/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+river,heart,11.3,river/heart/ns8h6dkshi.mp3,"Follow the pacer at 5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+river,heart,11.5,river/heart/yo602p4bm9.mp3,"The pacer and the feedback are off. Keep breathing slowly at your own rate, as if the pacer were still there."
+river,heart,11.7,river/heart/6w4mp8eee5.mp3,"Follow the pacer at 6 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+river,heart,11.8,river/heart/1kur5nqf49a.mp3,"Follow the pacer at 5.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+river,heart,11.8,river/heart/1zdxvamjlf3.mp3,"The sound stays neutral now. Carry on with the same quiet wishes, face soft and jaw loose, on your own."
+river,heart,12.0,river/heart/1kb3uy0z4h0.mp3,"Follow the pacer at 6.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+river,heart,12.3,river/heart/1k4isex3jbm.mp3,"Rest with your eyes closed, face soft and jaw loose. Just be here; this sets your personal reference for today."
+river,heart,12.3,river/heart/1wlcbewlcdr.mp3,"Follow the pacer at 4.5 breaths a minute: in as it rises, out as it falls. Easy, not too deep."
+river,heart,12.5,river/heart/goz12hfjkd.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens."
+river,heart,13.2,river/heart/fn5vfnnumo.mp3,Get comfortable and close your eyes. Let your face go soft and your jaw hang loose. Nothing is being scored yet.
+river,heart,13.3,river/heart/nxnveucgyl.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle.
+river,heart,14.1,river/heart/nffpdzle7t.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well."
+river,heart,14.5,river/heart/adnsha8qtm.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers."
+river,heart,14.6,river/heart/1mnhv17v19x.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together.
+river,heart,14.6,river/heart/xpcpa8eqtm.mp3,"Bring on the feeling: recall a specific moment, its light and sounds, and notice where the feeling lives in your body. Let it grow a little."
+river,heart,15.0,river/heart/k900bd1cjc.mp3,"Face soft, jaw loose. Widen the circle to friends, neighbours, and everyone everywhere: may all beings be safe, may all beings be at ease, may all beings be well."
+river,heart,15.1,river/heart/2441vszdap9.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow."
+river,heart,15.8,river/heart/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+river,heart,18.1,river/heart/23bjjfxrzuj.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave."
+river,heart,20.3,river/heart/6o6ws486xt.mp3,"Follow the pacer, gently. Easy, low breaths. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,20.6,river/heart/1ofxm2jklij.mp3,Bring on your feeling the way that works for you. The sound warms as your measurements move toward your personal signature. The sound stays neutral for this block. Carry on as if it were still with you.
+river,heart,20.8,river/heart/1h0wx0t4ahe.mp3,"Eyes closed, face soft and jaw loose. Picture someone who is easy to love. Silently offer them simple wishes: may you be safe, may you be at ease, may you be well."
+river,heart,22.1,river/heart/25mz9jycrfe.mp3,"Use your approach, gently: slow breath, a warm memory, softening the body. The sound warms as your heart rhythm opens. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,22.9,river/heart/2akhc24ngy7.mp3,Eyes closed. Breathe with the pacer at your rate and let the mind rest. Both layers of sound warm as brain and heart settle. The sound stays neutral for this block. Carry on as if it were still with you.
+river,heart,23.8,river/heart/1afha4qdgn0.mp3,"Keep your face soft and your jaw loose. Turn the same quiet wishes toward yourself: may I be safe, may I be at ease, may I be well. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,24.1,river/heart/22jcdv3u77o.mp3,"Follow the pacer at your rate. Easy, low breaths, a little longer out than in. The sound warms as your heart rhythm gathers. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,24.2,river/heart/zfsz2prpcs.mp3,Eyes closed. Breathe slowly through the heart area and let the mind go soft and wide. The sound warms when heart and brain settle together. The sound stays neutral for this block. Carry on as if it were still with you.
+river,heart,24.7,river/heart/srz1zrca1r.mp3,"Eyes closed and still. Bring to mind something you look forward to, or someone you feel warmly toward, and let the feeling of moving toward it grow. The sound stays neutral for this block. Carry on as if it were still with you."
+river,heart,27.7,river/heart/m7oncm7lqp.mp3,"Breathe slowly and easily, as if through the area of your heart. Bring to mind someone or something you appreciate. The sound warms as your heart rhythm smooths into one wave. The sound stays neutral for this block. Carry on as if it were still with you."
+river,sleep,1.8,river/sleep/1zy08u1pumo.mp3,Heavy and still.
+river,sleep,3.0,river/sleep/1rmugf2u7mh.mp3,Heavier with each breath out.
+river,sleep,5.5,river/sleep/1xfr8c5k2ug.mp3,"Let the eyes rest, like stones under water."
+river,sleep,6.1,river/sleep/19om5bge6st.mp3,Rest for a moment. Let go of the practice.
+river,sleep,7.8,river/sleep/2ons0l9qxq.mp3,Rest with your eyes closed. This is your awake reference for tonight.
+river,sleep,9.3,river/sleep/263nbj803pe.mp3,"Rest quietly. When you are ready, take a deeper breath, open your eyes, and notice how you feel."
+river,sleep,10.1,river/sleep/246txoatbw7.mp3,"Mile after mile, the snow keeps falling, softening every sound, smoothing every edge of the country outside."
+river,sleep,10.4,river/sleep/urwpxysvbx.mp3,"Lie down or recline, eyes closed, head resting. Be still and let today's reference settle."
+river,sleep,10.7,river/sleep/xb0fhnu60g.mp3,"Lie back, eyes closed, head heavy and still. Sink a little further with every breath out."
+river,sleep,10.9,river/sleep/1pzi3xpl050.mp3,Lie down comfortably. Let the headband settle against the pillow. Nothing to do.
+river,sleep,11.2,river/sleep/xgiobgx41u.mp3,"You notice how heavy the taper feels now, pleasantly heavy, the way your arms feel at the end of a long, good day."
+river,sleep,11.4,river/sleep/18hao21402m.mp3,"Let go into the evening. As you settle deeper, the sound will fade away by itself."
+river,sleep,11.7,river/sleep/cv7o7xnuhu.mp3,"You can rest here as long as you like, under the deepening sky, while the stars gather in the water and the sea goes on breathing for you."
+river,sleep,12.1,river/sleep/1acs86xlfdc.mp3,The rock is still warm beneath you. The pool is still clear. There is nowhere else to be.
+river,sleep,12.3,river/sleep/8k54iy6fqq.mp3,"The wheels find their rhythm on the rails. A low, even sound, over and over, steady as a heartbeat."
+river,sleep,12.7,river/sleep/1hgfz5fxfkf.mp3,Get comfortable. Let the headband settle and your breathing find its own pace. Nothing is being scored yet.
+river,sleep,12.8,river/sleep/qt8ipjxei4.mp3,"The sky turns from gold to rose, and the pool turns with it. You watch the colours change without trying to name them."
+river,sleep,12.9,river/sleep/2ayduzo50us.mp3,"The rose fades to lilac. The first star appears, and then a second, and both of them appear again in the water below."
+river,sleep,12.9,river/sleep/t8gqe8qm5v.mp3,You find a flat place beside a pool and sit down. The water in the pool is perfectly clear and perfectly still.
+river,sleep,13.0,river/sleep/7fewv02pbd.mp3,"You turn off the lamp. Now the window is a soft grey square, and the snow drifts across it, and the train carries you on."
+river,sleep,13.2,river/sleep/1e0hil60ka1.mp3,"Somewhere a few carriages away, a door closes gently. Then there is only the rocking, and the rails, and the quiet."
+river,sleep,14.5,river/sleep/14i5g3k9aez.mp3,"By the fire there is a deep armchair with a wool blanket over one arm. You sit, and the chair takes your weight completely."
+river,sleep,14.5,river/sleep/17m4chqszxa.mp3,"Your eyes move more slowly across the page. The lines begin to blur together, soft and grey, like the rain on the windows."
+river,sleep,14.8,river/sleep/1z0zmb0vx2u.mp3,"The fire settles. A log shifts and glows a deeper orange. The warmth reaches your hands, your face, your feet."
+river,sleep,14.8,river/sleep/44zijbnwpq.mp3,"Somewhere, a rope creaks gently against a post, and then is still. The water laps once against the stone, and then is still."
+river,sleep,14.9,river/sleep/1mguyt21xwy.mp3,"At the bottom, a few smooth stones rest in the sand. A strand of seaweed sways, very slowly, though you cannot feel any current at all."
+river,sleep,15.1,river/sleep/1t92yg1netl.mp3,"The rocking deepens, slow and wide. Your body moves with it, a little to one side, a little to the other, like a boat on a calm sea."
+river,sleep,15.2,river/sleep/120eccfzey1.mp3,"Above you, the rain keeps up its gentle drumming on the cedar roof. It is steady, and it is far away, and it has nothing to do with you."
+river,sleep,15.2,river/sleep/rjiqmor4wg.mp3,"The second lantern. The third. Each small light joins the others, and the wall behind you becomes a line of warm points, reflected in the dark water."
+river,sleep,15.4,river/sleep/12o4i837f1k.mp3,"Out past the harbour, the sea is wide and quiet. A long way off, a boat rests at anchor, its own lamp glowing like a low star."
+river,sleep,15.4,river/sleep/1j9dtgha39c.mp3,"You close the door and walk on. Your footsteps are slow on the stones. Each one lands, and rests, and lifts again."
+river,sleep,15.7,river/sleep/1oi7297hlo7.mp3,You let the book rest open on your lap. You let your head rest against the wing of the chair. The library keeps its quiet around you.
+river,sleep,15.7,river/sleep/gtdld9c04w.mp3,"You unfold the blanket. It is heavy and soft. You draw it up over your knees, and the warmth gathers there and stays."
+river,sleep,15.8,river/sleep/2b8887lpxrm.mp3,"The shelves rise up into the shadows, full of books with faded spines. No one else is here. The whole library is yours tonight."
+river,sleep,15.8,river/sleep/zncwe7qpna.mp3,Your shoulders have dropped without your noticing. Your hands rest loose in your lap. Your breathing has slowed to match the slow sea.
+river,sleep,15.9,river/sleep/i5aa23rr5e.mp3,"Outside, snow has begun to fall. In the glow from the window you can see the flakes drifting past, unhurried, each one finding its own way down."
+river,sleep,16.4,river/sleep/21gy0zopvb7.mp3,"Your compartment is small and warm. There is a folded blanket at the foot of the bed, a little lamp with a cloth shade, and a window with the blind half drawn."
+river,sleep,16.4,river/sleep/ong0qisj8w.mp3,"Near the end of the wall there is a bench, worn smooth by many evenings. You sit. Behind you, the whole line of lanterns glows, steady and warm."
+river,sleep,16.8,river/sleep/6v7bspzxcc.mp3,You walk out slowly across the rock. It is still warm from the afternoon sun. The warmth comes up through your feet and into your legs.
+river,sleep,16.9,river/sleep/1wsvril096l.mp3,"You walk slowly between the shelves. The floorboards give a little under your feet, a soft, familiar creak, like an old house settling."
+river,sleep,17.1,river/sleep/27bad6up8iw.mp3,"You carry a small taper, its flame steady and gold. There is no hurry. The lanterns have waited all day, and they can wait a moment longer."
+river,sleep,17.2,river/sleep/rxzjop6ipp.mp3,"The night train leaves the city slowly. The lights of the platform slide past the window, one after another, and then there is only the dark and the soft rocking of the carriage."
+river,sleep,17.5,river/sleep/1u5gmvlsak1.mp3,"When you wake, it will be morning, and you will be somewhere new. Until then, the night belongs to the train, and the snow, and your long, easy sleep."
+river,sleep,17.7,river/sleep/1okmy2aleq5.mp3,"In a while, the tide will turn and come gently back, filling the pools one by one, smoothing the sand. It knows the way. It always has."
+river,sleep,17.8,river/sleep/1g57a0f7f7o.mp3,"Far out, the sea breathes in and out against the edge of the rock. The sound is soft and long, and it comes again, and again, without ever needing anything from you."
+river,sleep,18.0,river/sleep/1ditskkgapw.mp3,"The air is cool and still. The water beside the wall barely moves. It rises a little, and falls a little, the way a sleeper breathes."
+river,sleep,18.0,river/sleep/r7xo8d62i3.mp3,"You run your fingers along a row of books. Leather, cloth, paper. You choose one without reading its title, because tonight the title does not matter."
+river,sleep,18.2,river/sleep/20ajqjyloz0.mp3,"The sound now stays neutral. Carry on exactly as before, as if the feedback were still there. This shows whether the skill is yours without the sound."
+river,sleep,18.4,river/sleep/21wp9ryubwe.mp3,There is nothing you need to do on this journey. The driver knows the way. The rails know the way. You only have to lie here and be carried.
+river,sleep,18.6,river/sleep/1pmd0gszqe0.mp3,"You open the book on your lap. The pages are thick and cream coloured. You read a line, and then another, and the words are calm and slow and ask nothing of you."
+river,sleep,19.1,river/sleep/1adhmdrvyq4.mp3,"The tide has gone out a long way. Where the sea was this morning, there is now a wide shelf of dark rock, scattered with small pools, each one holding a little piece of the evening sky."
+river,sleep,19.1,river/sleep/252yf9ddq8b.mp3,"The fire will burn low on its own. The rain will ease on its own. And the books will keep their stories safe on the shelves, while you sleep in the warm cedar dark."
+river,sleep,19.2,river/sleep/23ykpdmqzi0.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper."
+river,sleep,19.4,river/sleep/14yt9dzq4d2.mp3,"At the top of a quiet hill there is an old library, built of cedar wood. On rainy nights it smells of cedar and paper, and the rain on the roof makes a sound like a hundred soft fingers drumming."
+river,sleep,19.7,river/sleep/1wwuoufv7wf.mp3,"At the first lantern you open the little glass door. It swings on its hinge without a sound. You touch the flame to the wick, and a soft light settles into the glass."
+river,sleep,20.2,river/sleep/1k75zhdc5u4.mp3,"You come in from the rain and close the door behind you. Inside it is warm, and dim, and very still. A small fire glows in the hearth at the far end of the room."
+river,sleep,21.1,river/sleep/222ak9smp7.mp3,"The lights will keep their watch all night. You do not have to. You can let your eyes close, and let the harbour hold everything, the boats and the water and the quiet, until morning."
+river,sleep,21.2,river/sleep/13depexkrvj.mp3,"The fourth lantern. The fifth. You have done this so many times that your hands know the way. There is nothing to think about. Only the small door, the flame, the glow."
+river,sleep,21.3,river/sleep/3ueepqclbb.mp3,A small shell lies at the edge of the pool. You pick it up and hold it in your palm. It is cool and light and perfectly shaped. You set it back exactly where it was.
+river,sleep,23.3,river/sleep/1ma5jlq4twg.mp3,"At the end of the harbour there is a long stone wall, and along the wall there are lanterns. Every evening, someone walks the length of it and lights them, one at a time. Tonight, that someone is you."
+river,sleep,27.2,river/sleep/1ny0wv9jp6y.mp3,"The train passes a small village. A few windows glow yellow in the snow. Smoke rises from a chimney and leans away into the dark. And then the village is gone, and the fields return, wide and white and still."
+river,sleep,30.6,river/sleep/28699v5yklg.mp3,"Eyes closed, head heavy on the pillow. Let the eyes rest still behind the lids. Sink a little further with each breath out, and let the sound grow deeper. The sound stays neutral for this block. Carry on as if it were still with you."
