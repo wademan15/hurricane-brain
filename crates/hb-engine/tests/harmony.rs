@@ -290,6 +290,55 @@ fn tally(frames: &[Frame], name: &str, from_t: f64) -> Tally {
     t
 }
 
+/// A coupled triplet whose spacing is `r` instead of golden: alpha on top (alpha / r and the
+/// rest of alpha) or in the middle (alpha (r - 1), alpha, alpha r), as `coupled` otherwise.
+fn coupled_at(secs: f64, seed: u64, middle: bool, r: f64, share: f64, scale: f64) -> Vec<Vec<f64>> {
+    let n = (secs * RATE) as usize;
+    let mut out = four(n, 1.5, &[], 8.0, seed);
+    let mut rng = Rng::new(seed ^ 0x5bac);
+    let f = if middle { [ALPHA * (r - 1.0), ALPHA, ALPHA * r] } else { [ALPHA - ALPHA / r, ALPHA / r, ALPHA] };
+    let mut a = amps(middle);
+    for (k, v) in a.iter_mut().enumerate() {
+        if (f[k] - ALPHA).abs() > 1e-9 {
+            *v *= scale;
+        }
+    }
+    let (p1, p2, own) = (wander(n, f[0], 0.02, &mut rng), wander(n, f[1], 0.02, &mut rng), wander(n, f[2], 0.02, &mut rng));
+    let w: Vec<Vec<f64>> = (0..4).map(|_| waxing(n, false, &mut rng)).collect();
+    let psi = rng.uniform(0.0, m::TAU);
+    for i in 0..n {
+        let v = a[0] * w[0][i] * m::sin(p1[i]) + a[1] * w[1][i] * m::sin(p2[i]) + a[2] * (share * w[2][i] * m::sin(p1[i] + p2[i] + psi) + (1.0 - share) * w[3][i] * m::sin(own[i]));
+        add_all(&mut out, i, v);
+    }
+    out
+}
+
+/// How well the spacing of a lock is read, and what each spacing is called:
+/// `cargo test -p hb-engine --release --test harmony spacing_table -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn spacing_table() {
+    println!("row     ratio share scale | phase lock  golden  other  broad | spacing read: mean  sd  (of frames after 110 s, 4 recordings of 200 s)");
+    for middle in [false, true] {
+        let name = if middle { "middle" } else { "lower" };
+        for &(share, scale) in &[(1.0, 1.0), (0.5, 1.0), (1.0, 0.4)] {
+            for &r in &[1.5, phi(), 1.68] {
+                let res = par(0..4, move |seed| {
+                    let fr = run_default(&coupled_at(200.0, 4000 + seed, middle, r, share, scale), seed + 1);
+                    slow(&fr).iter().filter(|f| f.t > 110.0).map(|f| (row(f, name).state, row(f, name).spacing.v)).collect::<Vec<_>>()
+                });
+                let all: Vec<_> = res.into_iter().flatten().collect();
+                let c = |s: HarmonyState| all.iter().filter(|x| x.0 == s).count() as f64 / all.len() as f64;
+                let sp: Vec<f64> = all.iter().filter_map(|x| x.1).collect();
+                let mean = sp.iter().sum::<f64>() / sp.len().max(1) as f64;
+                let sd = (sp.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / sp.len().max(1) as f64).sqrt();
+                let (l, o, b) = (c(HarmonyState::Locked), c(HarmonyState::OtherSpacing), c(HarmonyState::Broadband));
+                println!("{name:6}  {r:.3}  {share:.1}   {scale:.1}  |  {:.2}      {l:.2}    {o:.2}   {b:.2}  |  {mean:.3}  {sd:.3}  n {}", l + o + b, sp.len());
+            }
+        }
+    }
+}
+
 /// Records every row of every refresh, for setting the thresholds:
 /// `HB_HARMONY_CSV=path cargo test --release --test harmony collect -- --ignored`.
 #[test]
@@ -405,6 +454,27 @@ fn a_coupled_triplet_is_locked_and_its_level_is_graded() {
         println!("half coupled lower, seed {seed}: lock {:.3}, level {:.3}, locked {} of {}", h.last_lock.unwrap(), h.last_level.unwrap(), h.locked, h.frames);
         let lv = h.last_level.unwrap();
         assert!(lv > 0.2 && lv < 0.75, "half coupled, seed {seed}: level {lv}");
+    }
+}
+
+/// Golden is told from its neighbours: a lock planted at 1.5 is in step and is not golden, one at
+/// golden is, and the spacing is read back. `spacing_table` has more spacings and weaker locks.
+#[test]
+fn a_lock_at_another_spacing_is_not_called_golden() {
+    for (middle, name) in [(false, "lower"), (true, "middle")] {
+        for (r, golden) in [(1.5, false), (phi(), true)] {
+            let res = par(0..2, move |seed| {
+                let fr = run_default(&coupled_at(140.0, 5000 + seed, middle, r, 1.0, 1.0), seed + 1);
+                slow(&fr).iter().filter(|f| f.t > 105.0).map(|f| (row(f, name).locked, row(f, name).spacing.v)).collect::<Vec<_>>()
+            });
+            for (seed, v) in res.iter().enumerate() {
+                let lit = v.iter().filter(|x| x.0).count();
+                assert_eq!(lit, if golden { v.len() } else { 0 }, "{name} at {r:.3}, seed {seed}: golden in {lit} of {}", v.len());
+                for s in v.iter().filter_map(|x| x.1) {
+                    assert!((s - r).abs() < 0.02, "{name} at {r:.3}, seed {seed}: spacing read as {s:.3}");
+                }
+            }
+        }
     }
 }
 

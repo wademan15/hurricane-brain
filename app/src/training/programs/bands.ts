@@ -137,7 +137,7 @@ export const GAMMA_CLARITY: Program = program({
   family: 'gamma',
   state: 'gamma',
   summary: 'Eyes closed, open-hearted awareness. Let fast gamma rise while the whole face rests.',
-  description: 'The sound shimmers while a clear 30 to 45 Hz gamma rhythm stands up out of the background. Gamma blooms in open, warm, boundless awareness, the signature of the deepest meditators. Let the face go completely soft and the awareness go wide.',
+  description: 'The sound shimmers while a clear 30 to 45 Hz gamma rhythm stands up out of the background. A tight jaw makes a wide blur at the same speed, so only a clear, narrow rhythm in a soft face counts. That is why it is rare, and why it means something when it comes. Let the face go completely soft and the awareness go wide.',
   evidence: { grade: 'C-D', summary: 'Long-term meditators show raised gamma during open, compassionate awareness. At ear and forehead sensors gamma is dominated by muscle, so only gamma with muscle held at baseline is rewarded.', sources: ['Lutz et al. 2004', 'Whitham et al. 2007'] },
   experimental: true,
   requires: { eeg: true, heart: 'optional', signature: false, anchor: false },

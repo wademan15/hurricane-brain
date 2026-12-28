@@ -131,6 +131,12 @@ struct HarmonyTri {
     dirty: bool,
     /// Golden rows only: a locked control locks about as well (with hysteresis).
     broadband: bool,
+    /// Golden rows only: the slots' products along the family of spacings, and the spacing the
+    /// locked part was strongest at when last refreshed.
+    places: [VecDeque<harmony::PlaceSlot>; 2],
+    spacing: Option<f64>,
+    /// Golden rows only: locked, at a spacing that is not golden.
+    elsewhere: bool,
 }
 
 /// Harmony's running data: where the clocks were set, and the triplets in the fixed order
@@ -148,6 +154,19 @@ struct HarmonyDef {
     kind: HarmonyKind,
     ratio: f64,
     parents: [f64; 2],
+}
+
+/// A spacing `rho` (free lower rhythm over alpha) as the ratio of the row's two upper rhythms.
+fn harmony_ratio(kind: HarmonyKind, rho: Option<f64>) -> Option<f64> {
+    rho.map(|r| if kind == HarmonyKind::GoldenLower { 1.0 / r } else { 1.0 + r })
+}
+
+/// The spacings a golden row's lock is looked for at: the free lower rhythm as a share of alpha,
+/// evenly each side of golden, never low enough for the two parents of the lower row to swap.
+fn harmony_place_grid(p: &Params) -> Vec<f64> {
+    let gold = (m::sqrt(5.0) - 1.0) / 2.0;
+    let n = m::round(p.harmony_place_half / p.harmony_place_step.max(1e-6)) as i64;
+    (-n..=n).map(|k| gold + k as f64 * p.harmony_place_step).filter(|r| *r > 0.0 && *r < 1.0).collect()
 }
 
 fn harmony_defs(p: &Params) -> Vec<HarmonyDef> {
@@ -660,6 +679,13 @@ impl Engine {
         let iaf = self.iaf;
         if let Some(c) = self.cascade.as_mut() {
             c.set_profile_iaf(iaf);
+        }
+    }
+
+    /// A session begins at `t0`: the quiet forehead reading takes its reference minute from there.
+    pub fn begin_rest(&mut self, t0: f64) {
+        if let Some(c) = self.cascade.as_mut() {
+            c.begin_rest(t0);
         }
     }
 
@@ -1585,7 +1611,8 @@ impl Engine {
         if any & flag::POP != 0 {
             arts.push(ArtifactKind::Pop);
         }
-        if any & (flag::INVALID | flag::REPAIRED | flag::SETTLE) != 0 {
+        // The filters settling after a start is not lost data; a real gap still has its own samples here.
+        if any & (flag::INVALID | flag::REPAIRED) != 0 {
             arts.push(ArtifactKind::Gap);
         }
         let cf = clean as f64 / w as f64;
@@ -2705,6 +2732,7 @@ impl Engine {
     /// Harmony (spec 8.7): phase lock of alpha-anchored triplets whose clocks sum.
     fn harmony_update(&mut self, t: f64, end: u64, u: u64, p: &Params) -> Harmony {
         let defs = harmony_defs(p);
+        let place_grid = harmony_place_grid(p);
         if self.harmony.tri.len() != defs.len() {
             self.harmony.tri = vec![HarmonyTri::default(); defs.len()];
         }
@@ -2758,12 +2786,17 @@ impl Engine {
                 let x: Vec<f64> = (ctr - half..=ctr + half).map(|i| self.chans[c].x.get(i) as f64).collect();
                 // Each band is read once, however many triplets share it.
                 let mut cache: Vec<(f64, f64, C)> = Vec::new();
+                let mut wins: Vec<(f64, Vec<f64>)> = Vec::new();
                 let mut band = |f: f64, bsd: f64| -> C {
                     if let Some(hit) = cache.iter().find(|e| e.0 == f && e.1 == bsd) {
                         return hit.2;
                     }
-                    let h = (harmony::gabor_half(bsd, p.harmony_window_sds, self.rate) as u64).min(half) as usize;
-                    let v = harmony::gabor(&x, half as usize, h, f, bsd, self.rate);
+                    if !wins.iter().any(|w| w.0 == bsd) {
+                        let h = (harmony::gabor_half(bsd, p.harmony_window_sds, self.rate) as u64).min(half) as usize;
+                        wins.push((bsd, harmony::gabor_window(h, bsd, self.rate)));
+                    }
+                    let win = &wins.iter().find(|w| w.0 == bsd).expect("just made").1;
+                    let v = harmony::gabor_with(&x, half as usize, win, f, self.rate);
                     cache.push((f, bsd, v));
                     v
                 };
@@ -2779,6 +2812,24 @@ impl Engine {
                         if tri.slots[ci].back().is_none_or(|b| b.key < key) {
                             tri.slots[ci].push_back(sl);
                             tri.dirty = true;
+                            // Where along the spacings this lock sits: the same product at each.
+                            let lower = d.kind == HarmonyKind::GoldenLower;
+                            if lower || d.kind == HarmonyKind::GoldenMiddle {
+                                let t: Vec<C> = place_grid
+                                    .iter()
+                                    .map(|&r| {
+                                        let g = r * fa;
+                                        if lower {
+                                            a3 * band(g, sd).conj() * band(fa - g, sd).conj()
+                                        } else {
+                                            band(fa + g, top_sd) * band(g, sd).conj() * a2.conj()
+                                        }
+                                    })
+                                    .collect();
+                                if let Some(pl) = harmony::place_slot(key, t) {
+                                    tri.places[ci].push_back(pl);
+                                }
+                            }
                         }
                     }
                 }
@@ -2804,10 +2855,23 @@ impl Engine {
                     tri.dirty = true;
                 }
             }
+            for sl in tri.places.iter_mut() {
+                while sl.front().is_some_and(|s| s.key + keep <= key_now) {
+                    sl.pop_front();
+                }
+            }
             if tri.dirty && u % refresh == 0 {
                 let a: Vec<harmony::Slot> = tri.slots[0].iter().copied().collect();
                 let b: Vec<harmony::Slot> = tri.slots[1].iter().copied().collect();
                 tri.stat = harmony::evaluate([&a, &b], slot_s, shift_min, shift_step);
+                // Read from the channels the lock was read from.
+                let use_ch = tri.stat.map(|st| st.used).unwrap_or([false; 2]);
+                let [pa, pb] = &tri.places;
+                let at = harmony::place(
+                    [&mut pa.iter().filter(|_| use_ch[0]), &mut pb.iter().filter(|_| use_ch[1])],
+                    place_grid.len(),
+                );
+                tri.spacing = at.map(|k| place_grid[0] + k * p.harmony_place_step);
                 tri.dirty = false;
             }
             // The marked state runs on the lock in multiples of chance when it can be judged:
@@ -2834,6 +2898,12 @@ impl Engine {
             tri.broadband = match (golden && tri.sm.active, control_lock, tri.stat) {
                 (true, Some(c), Some(st)) => c >= st.lock * if tri.broadband { p.harmony_broadband_exit } else { p.harmony_broadband_enter },
                 _ => false,
+            };
+            // The free rhythm's share of alpha, as the ratio of the row's two upper rhythms.
+            let gold = d.ratio;
+            tri.elsewhere = golden && tri.sm.active && {
+                let lim = if tri.elsewhere { p.harmony_place_enter } else { p.harmony_place_exit };
+                harmony_ratio(d.kind, tri.spacing).is_none_or(|r| (r - gold).abs() > lim)
             };
         }
         let marked_harmonic = |lo: u32, hi: u32| self.harmonics.iter().any(|((l, _), h)| *l == lo && h.marked && h.his.contains_key(&hi));
@@ -2884,10 +2954,18 @@ impl Engine {
                 (_, Some(st)) if st.span_s < p.harmony_min_span_s => (HarmonyState::Building, Reason::WarmingUp),
                 (_, Some(st)) if st.steadiness >= p.harmony_steady => (HarmonyState::Steady, Reason::Ok),
                 (_, Some(_)) if tri.sm.active && broadband => (HarmonyState::Broadband, Reason::Ok),
+                (_, Some(_)) if tri.sm.active && tri.elsewhere => (HarmonyState::OtherSpacing, Reason::Ok),
                 (_, Some(_)) if tri.sm.active => (HarmonyState::Locked, Reason::Ok),
                 (_, Some(_)) => (HarmonyState::NotLocked, Reason::Ok),
             };
-            let locked = tri.sm.active && !broadband;
+            let locked = tri.sm.active && !broadband && !tri.elsewhere;
+            let spacing = match (d.kind, state) {
+                (HarmonyKind::GoldenLower | HarmonyKind::GoldenMiddle, HarmonyState::Locked | HarmonyState::Broadband | HarmonyState::OtherSpacing) => {
+                    harmony_ratio(d.kind, tri.spacing).map(Measured::ok).unwrap_or(nw(Reason::Unresolved))
+                }
+                (HarmonyKind::GoldenLower | HarmonyKind::GoldenMiddle, _) => nw(Reason::NotConfirmed),
+                _ => nw(Reason::NotAvailable),
+            };
             // The numbers: null when nothing can be measured now; the level only over the minimum span.
             let (level, lock, lock_shifted, excess, chance, times_chance, percentile) = match (state, tri.stat) {
                 (HarmonyState::Null, _) => (nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy), nw(twhy)),
@@ -2916,6 +2994,7 @@ impl Engine {
                 locked,
                 locked_since: if locked { tri.sm.since_t } else { None },
                 level,
+                spacing,
                 lock,
                 lock_shifted,
                 excess,

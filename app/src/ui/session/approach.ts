@@ -8,7 +8,7 @@
  * numbers stay where octave and chance sit beside them (CLAUDE.md rule 3).
  */
 import type { CascadeFrame, HeartFrame, LinkFrame, Measured, SlowFrame } from '../../engine/frames';
-import { bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
+import { beatsChance, bloodStrength, flowStrength, linkStrength, syncStrength } from '../../audio/bio-states';
 import { LIBRARY_PARAMS } from '../../audio/library/catalog';
 import type { SoundStateKey } from '../../audio/settings';
 import { MIN_CASCADE_PEAKS, alignedStatus } from '../stateStatus';
@@ -85,12 +85,12 @@ export function slowApproach(f: SlowFrame, target: SoundStateKey): Approach | nu
 export function flowApproach(c: CascadeFrame): Approach {
   const of = 2;
   const v = flowStrength(c);
-  if (v === null) return { rung: 0, of, line: c.blink ? 'Blink: reading again in a moment' : BLIND };
-  const db = val(c.in_the_flow?.size_ratio_db) ?? 0;
-  if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: `Back brain ${db.toFixed(0)} dB brighter than forehead` };
-  return db <= 0
-    ? { rung: 0, of, line: `Forehead ${Math.abs(db).toFixed(0)} dB brighter than back brain` }
-    : { rung: 1, of, line: 'Back brain leads, rhythms still gathering' };
+  if (v === null) return { rung: 0, of, line: c.blink ? 'Blink: reading again in a moment' : c.in_the_flow?.quiet_db?.why === 'warming_up' ? 'Learning your first minute' : BLIND };
+  const db = val(c.in_the_flow?.quiet_db) ?? 0;
+  if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: `${db.toFixed(1)} dB quieter than you began` };
+  return db > 0
+    ? { rung: 1, of, line: 'Just quieter than you began' }
+    : { rung: 0, of, line: 'Not yet quieter than you began' };
 }
 
 export function syncApproach(c: CascadeFrame): Approach {
@@ -110,9 +110,8 @@ export function linkApproach(l: LinkFrame): Approach {
   if (l.heart_source === 'none') return { rung: 0, of, line: 'Waiting for your pulse' };
   if (v === null) return { rung: 0, of, line: 'Gathering slow heart and brain waves' };
   if (v >= LIBRARY_PARAMS.onAt) return { rung: of, of, line: 'Heart and brain in step, above chance' };
-  const above = (a: Measured, b: Measured) => { const x = val(a); const y = val(b); return x !== null && y !== null && x > y; };
-  const plv = above(l.plv, l.plv_chance);
-  const coh = above(l.coherence, l.coherence_chance);
+  const plv = beatsChance(l.plv, l.plv_p);
+  const coh = beatsChance(l.coherence, l.coherence_p);
   if (plv && coh) return { rung: 2, of, line: 'In step, still faint' };
   if (plv) return { rung: 1, of, line: 'Timing in step, strength not yet' };
   if (coh) return { rung: 1, of, line: 'Strength in step, timing not yet' };

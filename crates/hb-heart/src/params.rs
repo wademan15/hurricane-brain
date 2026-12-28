@@ -490,6 +490,8 @@ heart_params! {
     link_edge_s: 8.0,
     /// Phase-randomised brain series for the coupling chance level.
     link_phase_surrogates: 50.0,
+    /// Share of the chance draws that may do as well before heart and brain count as in step.
+    link_p_max: 0.05,
     /// Heart-minus-brain phase counted as in step for the power factor, rad.
     link_phase_opt_rad: 0.0,
     /// Smoothing of the outputs, s: sea surface heat (index), power factor, bridge, movement gate.

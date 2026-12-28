@@ -78,19 +78,20 @@ describe('target hold, measured or null', () => {
     expect(syncStrength(null)).toBeNull();
     expect(bloodStrength(null)).toBeNull();
 
-    const flowFrame = (t: number, db: number, summary: number) =>
+    const flowFrame = (t: number, quiet: number | null) =>
       ({
         kind: 'cascade',
         t,
         why: 'ok',
         blink: false,
         in_the_flow: {
-          size_ratio_db: { v: db, why: 'ok' },
+          size_ratio_db: { v: 6, why: 'ok' }, // the back reads stronger than the forehead on nearly everyone
+          quiet_db: { v: quiet, why: quiet === null ? 'warming_up' : 'ok' },
           size_bar: { v: 0.7, why: 'ok' },
           alpha_hz: { v: 10, why: 'ok' },
           theta_hz: { v: 6, why: 'ok' },
           cascade: { v: 0.5, why: 'ok' },
-          summary: { v: summary, why: 'ok' },
+          summary: { v: 0.9, why: 'ok' },
         },
         hemispheres: {
           alpha_left_hz: { v: 10.1, why: 'ok' },
@@ -101,12 +102,13 @@ describe('target hold, measured or null', () => {
         },
       }) as unknown as CascadeFrame;
 
-    expect(flowStrength(flowFrame(1, -2, 0.7))).toBe(0); // Forehead stronger -> not in flow
-    expect(flowStrength(flowFrame(1, 3.5, 0.72))).toBeGreaterThan(0.5);
-    expect(syncStrength(flowFrame(1, 3.5, 0.72))).toBeGreaterThan(0.5);
+    expect(flowStrength(flowFrame(1, null))).toBeNull(); // the first minute is the reference: nothing to say yet
+    expect(flowStrength(flowFrame(1, 0))).toBe(0); // no quieter than then
+    expect(flowStrength(flowFrame(1, 3.5))).toBeGreaterThan(0.5);
+    expect(syncStrength(flowFrame(1, 3.5))).toBeGreaterThan(0.5);
 
     const tr = new TargetTracker('flow', 0);
-    for (let t = 0; t <= 5; t++) tr.pushCascade(flowFrame(t, 3.0, 0.75));
+    for (let t = 0; t <= 5; t++) tr.pushCascade(flowFrame(t, 3));
     expect(tr.heldS).toBe(5);
     expect(tr.longestS).toBe(5);
 
@@ -117,12 +119,15 @@ describe('target hold, measured or null', () => {
       index: { v: 0.32, why: 'ok' },
       plv: { v: 0.68, why: 'ok' },
       plv_chance: { v: 0.35, why: 'ok' },
+      plv_p: { v: 0, why: 'ok' },
+      coherence_p: { v: 0, why: 'ok' },
       coherence: { v: 0.61, why: 'ok' },
       coherence_chance: { v: 0.30, why: 'ok' },
     } as unknown as LinkFrame;
     const linkBelowChance = {
       ...linkGood,
-      plv: { v: 0.25, why: 'ok' },
+      plv: { v: 0.4, why: 'ok' }, // over the average chance draw, but a third of the draws do as well
+      plv_p: { v: 0.33, why: 'ok' },
     } as unknown as LinkFrame;
     expect(linkStrength(linkBelowChance)).toBe(0);
     expect(linkStrength(linkGood)).toBeGreaterThan(0.4);

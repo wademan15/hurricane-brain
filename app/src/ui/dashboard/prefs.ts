@@ -23,10 +23,10 @@ export interface DashboardWidgetMeta {
 
 export const DASHBOARD_WIDGETS: readonly DashboardWidgetMeta[] = [
   { id: 'storm', title: 'Live storm', desc: 'Fluid vortex driven by golden ratio, octave, shear, drag, and warmth', wide: true },
-  { id: 'flow', title: 'In the flow', desc: 'Back-of-head over forehead spectrum balance, alpha/theta, and cascade' },
+  { id: 'flow', title: 'Quiet forehead', desc: 'How much quieter your forehead is than in your first minute' },
   { id: 'link', title: 'Brain-heart 0.1 Hz link', desc: 'Heart Mayer wave against inverted slow brain waves with surrogate chance' },
-  { id: 'blood', title: 'Prefrontal blood flow', desc: 'Forehead HbO, HbR, deep cortex, left-right balance, and SpO₂' },
-  { id: 'hemispheres', title: 'Hemisphere symmetry', desc: 'Left vs right ear alpha sync, dominance, and 2nd-order symmetry' },
+  { id: 'blood', title: 'Prefrontal blood flow', desc: 'Oxygen behind the forehead, left and right' },
+  { id: 'hemispheres', title: 'Left and right', desc: 'The alpha at each ear, which side is stronger, and how alike the two are' },
   { id: 'spectrum', title: 'Spectrum & cascades', desc: 'Power spectrum with confirmed peaks and golden/octave chains vs chance', wide: true },
   { id: 'heart', title: 'Heart & vagal tone', desc: 'Heart rate, RMSSD, vagal index, heart coherence, and breath rate' },
   { id: 'waves', title: 'Conditioned EEG waves', desc: 'Live 4-sensor microvolt traces with blink and muscle gating', wide: true },

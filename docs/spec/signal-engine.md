@@ -506,7 +506,13 @@ What the controls can do: a transient reaches every band at once and locks every
 
 What they do only by comparison: their lower bands are 1.2 and 1.8 Hz from the golden middle's. That is more than a band is wide, but a rhythm is 0.5 to 2 Hz wide itself, and a coupling that holds across a rhythm's width reaches the neighbouring control whenever the rhythm passes through its band. Measured with a truly coupled golden middle triplet: the 1.5 control read a lock of 0.21 to 0.26 beside a golden lock of 0.83 to 0.92 (lowest rhythm wandering by 0.5 Hz), and 0.22 to 0.34 beside 0.71 to 0.74 (the simulator's harmony scene, rhythms 0.8 Hz wide), and was itself over the mark in a good share of frames. So a control is read against the golden row, not alone (the broadband rule, item 5).
 
-What the controls cannot do, stated plainly: **harmony cannot tell φ from 1.5 or 1.8.** With alpha on top, the sum triplets at 1.5 and 1.8 are (3.33, 6.67, 10) and (4.44, 5.56, 10). They sit 0.5 and 0.6 Hz from the golden lower triplet's bands, and the bands are about 1 Hz wide. They would read the same signal, so they are not scored. Harmony says "these three bands lock". Which ratio the peaks sit at is the cascade score's question, on confirmed peaks, with its uncertainties.
+What the controls cannot do: with alpha on top, the sum triplets at 1.5 and 1.8 are (3.33, 6.67, 10) and (4.44, 5.56, 10). They sit 0.5 and 0.6 Hz from the golden lower triplet's bands, and the bands are about 1 Hz wide, so their lock would read the same signal. They are not scored. Until 27 December 2026 this meant that Harmony could call a 1.5 spacing golden. Item 9 closes that.
+
+**9. Which spacing the lock sits at** (added 27 December 2026). The phase lock of one triplet is flat across its band, so it cannot place the rhythms inside it. The strength of the locked part is not flat: it falls off on both sides of where they are. With alpha as one member the triplet is fixed by one number, ρ, the free lower rhythm as a share of alpha: (α(1 − ρ), αρ, α) for the lower row, (αρ, α, α(1 + ρ)) for the middle one. For every slot the product C₃ conj(C₁) conj(C₂) is taken at 21 values of ρ around golden (`harmony_place_half`, `harmony_place_step`), and the slot is divided by its largest value, so a loud moment counts no more than a quiet one. Over the clean slots the products are summed; what is not locked cancels. The ρ with the largest sum, squared per channel and added over the channels, is where the lock is, with a parabola through the logarithms of the top three points. The frame gives it as `spacing`, the ratio of the two upper rhythms.
+
+A lock becomes golden within `harmony_place_enter` of 1.618 and stops being golden beyond `harmony_place_exit`. Otherwise the row reads `other_spacing`, `locked` is false, and the spacing is still given. This only takes golden locks away: every earlier condition stands as it was.
+
+Measured on planted triplets (4 recordings of 200 s each, frames after 110 s; `spacing_table` in `tests/harmony.rs`): alpha on top, planted at 1.500, 1.618 and 1.680, fully coupled, half coupled, and with the two lower rhythms at 0.4 of their usual strength. Read as 1.499 to 1.500, 1.618 and 1.679 to 1.680, with a standard deviation of 0.002 to 0.004. Called golden in 0 %, 100 % and 0 % of frames. Alpha in the middle: a 1.5 triplet does not lock the golden row at all, 1.618 is read as 1.616 and always golden, 1.680 as 1.678 and never. These rhythms are narrower than a real one may be. The network model of Kramer 2022 was not run again.
 
 **2. The estimator.** It is the co-movement machinery of 6.6 with two different parents in place of one parent taken twice.
 
@@ -931,7 +937,8 @@ A `link` frame comes four times a second while raw EEG arrives and a heart senso
 - **phi^9 bridge.** Distance of log_phi(alpha peak / f_LF) from 9 golden steps (carrier from the cascade
   frame's alpha peak), with chance from a uniform f_LF in the LF band.
 - **Index and sea surface heat.** Geometric mean of PLV above chance, coherence above chance and Mayer
-  concentration; sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
+  concentration, and zero unless both beat all but `link_p_max` (5 %) of the chance draws (beating only
+  the average draw lit the link 43 % of the time on noise beside an unrelated pulse); sea surface heat is that index smoothed with 15 s. Smoothed outputs for the storm and
   the sound: `sst` (15 s), `power_factor_smooth` (4 s), `bridge_smooth` (6 s), `imu_gate_smooth`
   (0.5 s), and `mayer_cos`, the heart's Mayer phase now (causal resonator). Null means fade, never hold.
 
@@ -1051,7 +1058,8 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Cascade spectrum channels, `cascade_spectrum` | "all" (option "ears": TP9 and TP10 only, as FlameInMind's help describes) | 9.2 |
 | Cascade 1/f background model, `cascade_aperiodic`; knee full regrid every `cascade_knee_regrid` frames | "linear" (option "knee": Lorentzian, log10 P = a - log10(fk^chi + f^chi)); 16 | 9.2 |
 | FlameInMind alpha-anchored series (your alpha peak first); fixed 7.29 / 7.83 Hz ladders, `cascade_landmark_ladders` | always on; off (landmarks optional) | 9.2 |
-| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 1 s, 2.0, 0.25 Hz | 9.2 |
+| Left/right alpha peak: per-side smoothing `cascade_side_smooth_s`, peak ratio `cascade_side_peak_ratio`, same-frequency tolerance `cascade_sync_tol_hz` | 4 s, 3.0, 0.25 Hz (at 1 s and 2.0, noise with no alpha in it matched itself) | 9.2 |
+| Quiet forehead: the wearer's own reference from the session's start `cascade_quiet_rest_s`, averaging `cascade_quiet_smooth_s`; dB past it that counts as full `QUIET_FULL_DB` (`app/src/audio/bio-states.ts`) | 60 s, 8 s; 4 dB | 9.2 |
 | IN THE FLOW: theta peak band `cascade_theta_lo_hz`..`cascade_theta_hi_hz`; back-over-front bar scale `cascade_flow_size_scale_db` | 4-8 Hz; 3 dB | 9.2 |
 | Contact noise %: band from `cascade_noise_lo_hz` (mains excluded); good below `cascade_noise_ok_pct` | 55 Hz; 10 % (FlameInMind's figure; formula ours) | 9.2 |
 | Cascade uniforms' time constants, `cascade_tau_eye_s`, `cascade_tau_octave_s`, `cascade_tau_shear_s`, `cascade_tau_drag_s`, `cascade_tau_thermal_s`; restart after, `cascade_ema_reset_s` | 1.2, 1.5, 0.8, 0.25, 10 s; 2 s | 9.2 |
@@ -1059,7 +1067,7 @@ Every number here is a starting value. Each lives in one parameter file, is reco
 | Link brain streams: direct low-pass `link_direct_lp_hz`, envelope band `link_env_lo_hz`..`link_env_hi_hz`, settle after a gap `link_settle_s` | 1 Hz; 4 to 12 Hz; 2 s | 13.1 |
 | Link movement gate: `link_imu_acc_weight`, `link_imu_window_s`, `link_imu_kappa`, `link_imu_theta` | 50 deg/s per g, 4 s, 2, 2 deg/s | 13.1 |
 | Link widths: Mayer `link_mayer_half_hz`, coupling band `link_band_half_hz`, golden `link_sigma_phi`, bridge `link_sigma_bridge` | 0.015 Hz, 0.02 Hz, 0.1 and 0.25 golden steps | 13.1 |
-| Link chance: `link_surrogates`, `link_phase_surrogates`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 8 s; 0.8 | 13.1 |
+| Link chance: `link_surrogates`, `link_phase_surrogates`; most draws that may do as well `link_p_max`; edge trim `link_edge_s`; brain cover `link_min_brain_cover` | 200, 50; 0.05; 8 s; 0.8 | 13.1 |
 | Link smoothing: `link_tau_sst_s`, `link_tau_pf_s`, `link_tau_bridge_s`, `link_tau_imu_s`; restart `link_ema_reset_s` | 15, 4, 6, 0.5 s; 2 s | 13.1 |
 | Link brain stream from the back channels only, `link_back_only` | 1 (TP9, TP10 when present) | 13.1 |
 | FlameInMind display: band `link_display_lo_hz`..`link_display_hi_hz`, sent every `link_display_every` frames | 0.02-0.167 Hz; 4 (once a second) | 13.1 |
@@ -1091,6 +1099,7 @@ Team review, 1 December 2026: decided before the first Muse 2 recording is opene
 | Harmony "steady": lock of the shifted copies at or above which nothing is moving, `harmony_steady` | 0.5 | 8.7 | engine |
 | Harmony reclock: how far alpha may move from where the clocks were set, `harmony_reclock_hz` | 0.5 Hz | 8.7 | engine |
 | Harmony muscle gate: top clock above which it applies, and the most the muscle band may stand over rest, `harmony_muscle_above_hz`, `harmony_muscle_db` | 13 Hz, 2 dB | 8.7 | engine |
+| Harmony spacing: how far each side of golden and how finely it is looked for, as a share of alpha, `harmony_place_half`, `harmony_place_step`; distance from 1.618 to become and to stay golden, `harmony_place_enter`, `harmony_place_exit` | 0.15, 0.015; 0.03, 0.045 | 8.7 | engine |
 | Harmony broadband: share of a golden row's lock that a locked control must reach, to enter and to leave, `harmony_broadband_enter`, `harmony_broadband_exit` | 0.75, 0.6 | 8.7 | engine |
 | Harmony frontal watchdog, `harmony_watchdog` | on (off is a test switch) | 8.7 | engine |
 | Hero spectrum site, `display_site` | temporal | 9.1 | display |

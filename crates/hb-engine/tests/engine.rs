@@ -579,8 +579,8 @@ fn selfcheck_digests_are_pinned_and_match_wasm() {
     let d45 = hb_engine::selfcheck::digest(7, 45);
     let d150 = hb_engine::selfcheck::digest(7, 150);
     println!("native digest(7, 45) = {d45:#018x}, digest(7, 150) = {d150:#018x}");
-    assert_eq!(d45, 0x9d81_67ee_8a72_9d3f, "digest(7, 45) changed: regenerate natively and in wasm");
-    assert_eq!(d150, 0x205b_c388_f2ea_8025, "digest(7, 150) changed: regenerate natively and in wasm");
+    assert_eq!(d45, 0xb62d_5d39_4d73_754b, "digest(7, 45) changed: regenerate natively and in wasm");
+    assert_eq!(d150, 0x33a4_35a8_0160_93c5, "digest(7, 150) changed: regenerate natively and in wasm");
 }
 
 /// Real Muse recordings carry steady lines from the headset's own electronics (21.33, 42.67,

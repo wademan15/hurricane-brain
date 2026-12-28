@@ -28,7 +28,7 @@ const R = 'readiness_check';
 
 export const COURSES: Course[] = [
   {
-    id: 'vagal_tone_10wk', name: 'Ten Weeks to a Stronger Vagal Brake', audience: 'adult', evidence: 'A',
+    id: 'vagal_tone_10wk', name: 'Ten Weeks with Your Vagal Brake', audience: 'adult', evidence: 'A',
     summary: 'Find your resonance breathing rate, practise it most days, and watch your morning vagal tone and your vagal brake change over ten weeks.',
     weeks: [
       { title: 'Measure where you start', goal: 'Morning readings every day, one vagal brake test and one heartbeat sense round.', daily: R, sessions: [{ programId: 'vagal_brake_test', times: 1 }, { programId: 'interoception_check', times: 1 }] },

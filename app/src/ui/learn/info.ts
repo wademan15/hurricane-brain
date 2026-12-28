@@ -49,7 +49,7 @@ export const LEARN_HEADSET_INFO: string[] = [
   'Focus (Muse S Athena) uses near-infrared light to follow oxygenated blood behind the forehead, relative to your calibration minute. The values are relative and compare within one session only.',
   'Blood oxygen comes from the ratio of red and infrared light pulses. It uses a textbook formula that has not been calibrated against a reference oximeter for this sensor, so it is an uncalibrated estimate, not a medical reading.',
   'Respiratory sinus arrhythmia, tremor and the pulse-leak check are exploratory measures with no validation against physiology yet.',
-  'Nothing here has yet been tuned on a real headset; every threshold is a first choice.',
+  'The brainwave readings have been checked against public Muse recordings. The body, breath and light readings have not, so their thresholds are first choices.',
 ];
 
 export const LEARN_SOUND_INFO: string[] = [

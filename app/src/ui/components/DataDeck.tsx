@@ -353,14 +353,14 @@ export function HarmonyLine({ h }: { h: Harm | null }) {
   const clocks = h?.clocks ? `${h.clocks.map((f) => f.toFixed(1)).join(' + ').replace(/ \+ ([^+]*)$/, ' = $1')} Hz` : '';
   const wait = h ? harmonyWait(h) : `not measured (${reasonPlain('no_frame')})`;
   return (
-    <div className={`chain-line harm ${h?.locked ? 'locked' : ''}`} data-testid="harmony-line" data-info="Harmony: whether three of your rhythms in golden ratio, where the two lower ones add up to the third, move their phases as one. Anchored on your alpha. It builds over a minute of clean signal. Beside it, the octave triplet and the chance level by the same measure.">
+    <div className={`chain-line harm ${h?.locked ? 'locked' : ''}`} data-testid="harmony-line" data-info="Harmony: whether three of your rhythms in golden ratio, where the two lower ones add up to the third, move their phases as one. Anchored on your alpha. It builds over a minute of clean signal. Once they do, it measures the spacing they move at: 1.62 is golden. Beside it, the octave triplet and the chance level by the same measure.">
       <span className="chain-name">Harmony φ</span>
       <span className="chain-rungs harm-rungs" aria-hidden="true">
         {[0, 1, 2].map((i) => <i key={i} style={{ opacity: h?.level != null ? 0.35 + 0.65 * h.level : 0.35 }} />)}
       </span>
       <span className="chain-text">
         {clocks ? `${clocks}  ·  ` : ''}
-        {h && h.level !== null ? `level ${h.level.toFixed(2)}${h.locked && h.heldS !== null ? `  ·  locked ${hold(h.heldS)}` : ''}` : wait}
+        {h && h.level !== null ? `level ${h.level.toFixed(2)}${h.spacing !== null ? `  ·  spacing ${h.spacing.toFixed(2)}` : ''}${h.locked && h.heldS !== null ? `  ·  locked ${hold(h.heldS)}` : h.state === 'other_spacing' ? '  ·  in step, not golden' : ''}` : wait}
         {h && h.chance !== null ? `  ·  chance ${h.chance.toFixed(2)}` : ''}
         {h && (h.octLevel !== null || h.octLocked) ? `  ·  octave ${h.octLocked ? 'locked' : h.octLevel!.toFixed(2)}` : ''}
       </span>

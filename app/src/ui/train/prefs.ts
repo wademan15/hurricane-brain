@@ -3,6 +3,7 @@ import type { SoundStateKey } from '../../audio/settings';
 import { TRAIN_DEFAULT_MIN, TRAIN_LENGTHS_MIN, TRAIN_STATE_BY_KEY } from './states';
 
 const LEN = 'cohereah.train.minutes';
+const OPEN = 'cohereah.train.open.';
 const LAST = 'cohereah.train.last';
 
 export function trainMinutes(): number | null {
@@ -28,4 +29,11 @@ export function lastTrained(): SoundStateKey | null {
 }
 export function setLastTrained(k: SoundStateKey): void {
   try { localStorage.setItem(LAST, k); } catch { /* storage off */ }
+}
+/** Whether a fold on the Train page was left open. */
+export function movementOpen(id: string): boolean {
+  try { return localStorage.getItem(OPEN + id) === '1'; } catch { return false; }
+}
+export function setMovementOpen(id: string, open: boolean): void {
+  try { localStorage.setItem(OPEN + id, open ? '1' : '0'); } catch { /* storage off: it starts closed */ }
 }

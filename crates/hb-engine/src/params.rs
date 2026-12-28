@@ -400,6 +400,15 @@ params! {
     /// golden lock; a transient or a combination tone shows in all of them alike.
     harmony_broadband_enter: f64 = 0.75,
     harmony_broadband_exit: f64 = 0.6,
+    /// Harmony: where a golden lock sits along the family of spacings is read on a grid this
+    /// wide each side of golden and this fine, both as a share of alpha.
+    harmony_place_half: f64 = 0.15,
+    harmony_place_step: f64 = 0.015,
+    /// Harmony: a lock becomes golden when its measured spacing is within `harmony_place_enter` of
+    /// 1.618, and stays golden until it is further than `harmony_place_exit`. The midpoint to a
+    /// 1.5 spacing is 0.059 away.
+    harmony_place_enter: f64 = 0.03,
+    harmony_place_exit: f64 = 0.045,
     /// Harmony: the frontal channels gate the slots (blink, eye movement, muscle, movement).
     /// Off only in tests that measure what the gate is worth.
     harmony_watchdog: bool = true,
@@ -547,17 +556,21 @@ params! {
     /// Left and right dominant alpha peaks count as in sync within this, Hz.
     cascade_sync_tol_hz: f64 = 0.25,
     /// A side's dominant alpha peak must stand this far over the background (power ratio).
-    cascade_side_peak_ratio: f64 = 2.0,
+    cascade_side_peak_ratio: f64 = 3.0,
     /// IN THE FLOW theta peak range, Hz, and the back/front size (dB) that gives a half bar.
     cascade_theta_lo_hz: f64 = 4.0,
     cascade_theta_hi_hz: f64 = 8.0,
     cascade_flow_size_scale_db: f64 = 3.0,
+    /// Quiet forehead: the wearer's own reference is this long, from the session's start, and
+    /// readings are averaged over this much, s.
+    cascade_quiet_rest_s: f64 = 60.0,
+    cascade_quiet_smooth_s: f64 = 8.0,
     /// Contact noise below this shows as good (FlameInMind's 10 %).
     cascade_noise_ok_pct: f64 = 10.0,
     /// Contact noise %: power from this frequency to `cascade_emg_hi_hz` over 1 Hz to it (mains out).
     cascade_noise_lo_hz: f64 = 55.0,
     /// Smoothing of the per-channel spectra behind the left/right and IN THE FLOW readouts, s.
-    cascade_side_smooth_s: f64 = 1.0,
+    cascade_side_smooth_s: f64 = 4.0,
     /// Stage 2 spectrum: "all" usable channels averaged, or "ears" (TP9, TP10 only, as FlameInMind's
     /// help describes its analysis).
     cascade_spectrum: String = "all".to_string(),
@@ -717,6 +730,10 @@ impl Params {
             ("harmony_span_s", self.harmony_span_s),
             ("harmony_band_sd_hz", self.harmony_band_sd_hz),
             ("harmony_window_sds", self.harmony_window_sds),
+            ("harmony_place_half", self.harmony_place_half),
+            ("harmony_place_step", self.harmony_place_step),
+            ("harmony_place_enter", self.harmony_place_enter),
+            ("harmony_place_exit", self.harmony_place_exit),
             ("harmony_shift_min_s", self.harmony_shift_min_s),
             ("harmony_shift_step_s", self.harmony_shift_step_s),
             ("harmony_refresh_s", self.harmony_refresh_s),

@@ -47,22 +47,16 @@ export function firstStep(p: Program, profile: UserProfile | null): { programId:
   return null;
 }
 
-function ProgramCard({ p, profile, ageGroup, strap }: { p: Program; profile: UserProfile | null; ageGroup: AgeGroup | null; strap: boolean }) {
+function ProgramRow({ p, profile, ageGroup, strap }: { p: Program; profile: UserProfile | null; ageGroup: AgeGroup | null; strap: boolean }) {
   const locked = lockedReason(p, profile, ageGroup);
+  const tag = locked ? <Badge tone="warn">{locked}</Badge>
+    : strap && p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge>
+    : firstStep(p, profile) ? <Badge>Starts by recording your feeling</Badge> : null;
   return (
-    <section className="card prog-card">
-      <div className="row split">
-        <h3 style={{ margin: 0 }}>
-          <a href={`#/programs/${p.id}`} className="stretch">{p.name}</a>
-        </h3>
-      </div>
-      <p className="dim" style={{ margin: '6px 0' }}>{p.summary}</p>
-      <div className="tag-row">
-        {p.requires.eeg ? <Badge>Headset</Badge> : null}
-        {strap && p.requires.heart === 'required' ? <Badge>Chest strap needed</Badge> : null}
-        {locked ? <Badge tone="warn">{locked}</Badge> : firstStep(p, profile) ? <Badge>Starts by recording your feeling</Badge> : null}
-      </div>
-    </section>
+    <a href={`#/programs/${p.id}`} className="train-row prog-row">
+      <span><strong>{p.name}</strong><small>{p.summary}</small>{tag}</span>
+      <span className="chev" aria-hidden="true">›</span>
+    </a>
   );
 }
 
@@ -79,9 +73,11 @@ export function ProgramList(_props: { navigate: (to: string) => void }) {
         return (
           <div key={g.title}>
             <h2 data-info={g.blurb}>{g.title}</h2>
-            {items.map((p) => (
-              <ProgramCard key={p.id} p={p} profile={profile} ageGroup={info.ageGroup} strap={strap} />
-            ))}
+            <div className="train-list">
+              {items.map((p) => (
+                <ProgramRow key={p.id} p={p} profile={profile} ageGroup={info.ageGroup} strap={strap} />
+              ))}
+            </div>
           </div>
         );
       })}

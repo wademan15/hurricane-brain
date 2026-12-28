@@ -1,6 +1,6 @@
 /**
- * The eight state tiles. One tap starts a session that trains that state, with the storm on screen
- * and the person's sound for that state. Each tile names the sound it will play.
+ * The state tiles. One tap starts a session that trains that state, with the storm on screen
+ * and the person's sound for that state. Each tile names its sound, unless one weather journey plays for them all.
  */
 import type { SoundStateKey } from '../../audio/settings';
 import { STATE_SOUND_NAMES } from '../../audio/settings';
@@ -53,7 +53,7 @@ export function TrainTiles({ onStart, disabled, busy, group, groups, compact }: 
             <span className="train-glyph" aria-hidden="true">{GLYPH[s.key]}</span>
             <strong>{s.name}</strong>
             <span className="train-feel">{s.feel}</span>
-            {compact ? null : <span className="train-sound"><span aria-hidden="true">♪ </span>{sound}</span>}
+            {compact || pkg.journey ? null : <span className="train-sound"><span aria-hidden="true">♪ </span>{sound}</span>}
           </button>
         );
       })}

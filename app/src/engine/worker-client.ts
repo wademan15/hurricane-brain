@@ -124,6 +124,10 @@ export class WorkerEngineClient implements EngineClient {
     this.send({ op: 'calibration', t0, t1 });
   }
 
+  beginRest(t0: number): void {
+    this.send({ op: 'rest', t0 });
+  }
+
   setOpticsEffort(effort: boolean | null): void {
     this.send({ op: 'optics_effort', effort });
   }

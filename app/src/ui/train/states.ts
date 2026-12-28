@@ -27,9 +27,9 @@ export const TRAIN_STATES: readonly TrainState[] = [
   { key: 'octave', name: 'Octave', feel: 'Rhythms in step', how: 'Eyes closed and still. A gently engaged mind: count breaths or rest on a silent word.', tint: signalVar('octave'), group: 'align' },
   { key: 'phi', name: 'Golden ratio', feel: 'Rhythms in golden steps', how: 'Eyes closed, settled and still. Use your deepest way in, lightly. Nothing to chase.', tint: signalVar('phi'), group: 'align' },
   { key: 'both', name: 'Harmony', feel: 'Golden and octave at once', how: 'Eyes closed, very still. Let everything settle. If alignment comes, it comes on its own.', tint: signalVar('both'), group: 'align' },
-  { key: 'flow', name: 'In the flow', feel: 'Quiet forehead, bright back brain', how: 'Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.', tint: signalVar('flow'), group: 'bridge' },
+  { key: 'flow', name: 'Quiet forehead', feel: 'Quieter than when you began', how: 'Soften your forehead and eyes. Let effort drop behind your ears into effortless awareness.', tint: signalVar('flow'), group: 'bridge' },
   { key: 'link', name: 'Brain-heart link', feel: 'Slow brain waves in step with heart', how: 'Breathe slowly and evenly around six breaths a minute with warm appreciation in the chest.', tint: signalVar('link'), group: 'bridge' },
-  { key: 'sync', name: 'Hemisphere sync', feel: 'Left and right ears in step', how: 'Listen evenly to both ears at once, balanced in the middle of the head.', tint: signalVar('sync'), group: 'bridge' },
+  { key: 'sync', name: 'Left and right', feel: 'The same alpha at both ears', how: 'Listen evenly to both ears at once, balanced in the middle of the head.', tint: signalVar('sync'), group: 'bridge' },
   { key: 'blood', name: 'Blood flow', feel: 'Rising prefrontal oxygenation', how: 'Hold steady, unhurried concentration on one mental task while keeping face and jaw still.', tint: signalVar('blood'), group: 'bridge' },
 ];
 

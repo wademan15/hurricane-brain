@@ -244,6 +244,13 @@ impl Core {
         self.heart.mark_calibration(t0, t1);
     }
 
+    /// A session begins at `t0`: the quiet forehead reading takes the wearer's reference minute from there.
+    pub fn begin_rest(&mut self, t0: f64) {
+        if let Some(e) = self.eeg.as_mut() {
+            e.begin_rest(t0);
+        }
+    }
+
     /// Every frame since the last call, merged in time order, as a JSON array.
     pub fn drain_json(&mut self) -> String {
         let mut frames = std::mem::take(&mut self.pending);
@@ -419,6 +426,12 @@ impl Session {
     #[wasm_bindgen(js_name = markCalibration)]
     pub fn mark_calibration(&mut self, t0: f64, t1: f64) {
         self.0.mark_calibration(t0, t1);
+    }
+
+    /// A session begins at `t0` (session seconds): the quiet forehead reference starts again.
+    #[wasm_bindgen(js_name = beginRest)]
+    pub fn begin_rest(&mut self, t0: f64) {
+        self.0.begin_rest(t0);
     }
 
     /// All frames since the last call, in time order, as a JSON array string.

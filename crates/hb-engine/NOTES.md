@@ -213,8 +213,12 @@ Native = wasm32 (`cargo build -p hb-engine --example wasm_probe --target wasm32-
 --release`, then call `hb_selfcheck(7, secs)` from Node). Pinned in
 `tests/engine.rs` `selfcheck_digests_are_pinned_and_match_wasm`:
 
-- digest(7, 45) = 0x9d8167ee8a729d3f
-- digest(7, 150) = 0x205bc388f2ea8025
+- digest(7, 45) = 0xb62d5d394d73754b
+- digest(7, 150) = 0x33a435a8016093c5
+
+Regenerated 27 December 2026 for Harmony's measured spacing and the quiet forehead reading (new frame fields). Before: 0x5648da62ecf72bbb / 0x871552b02d025b8b.
+
+Regenerated 27 December 2026 for the stricter left and right alpha test (`cascade_side_peak_ratio` 3, `cascade_side_smooth_s` 4) and for no longer reporting filter settling as a gap. Before: 0x9d8167ee8a729d3f / 0x205bc388f2ea8025.
 
 Regenerated 27 December 2026 for the second look for a golden cascade (spec 8.8). Before: 0x8653bdfabecb8465 / 0xd54e0d5425c39997.
 

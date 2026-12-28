@@ -14,17 +14,18 @@ export function Card({ children, className = '', tight }: { children: ReactNode;
 }
 
 /** A card that opens on a tap: its title and one line of what is inside stay on screen. */
-export function FoldCard({ title, sub, badge, defaultOpen, info, children }: {
+export function FoldCard({ title, sub, badge, defaultOpen, info, onToggle, children }: {
   title: string;
   sub?: string;
   badge?: string;
   defaultOpen?: boolean;
   info?: string;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
   return (
     <Card className="settings-fold-card">
-      <details className="settings-fold" open={defaultOpen}>
+      <details className="settings-fold" open={defaultOpen} onToggle={onToggle ? (e) => { if (e.target === e.currentTarget) onToggle(e.currentTarget.open); } : undefined}>
         <summary data-info={info}>
           <span className="settings-fold-text">
             <strong>{title}</strong>
