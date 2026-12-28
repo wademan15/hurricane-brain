@@ -1,5 +1,5 @@
 /**
- * Sleep stories: original, slow, nearly plotless passages read aloud by the device's own voice.
+ * Sleep stories: original, slow, nearly plotless passages read aloud in the person's guidance voice.
  * Each passage is short, so the reader pauses often. Nothing happens suddenly; every image is
  * warm, low and settling. Written for this app.
  */

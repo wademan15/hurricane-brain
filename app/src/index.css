@@ -397,6 +397,7 @@ textarea { resize: vertical; }
 .night-tile { min-height: var(--tap, 48px); padding: 10px 12px; border-radius: var(--radius-sm); border: var(--border-w, 1px) solid var(--control-border, var(--border)); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--transition, 0.4s), background var(--transition, 0.4s); }
 .night-tile[aria-pressed='true'], .night-story[aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); }
 .night-stories { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.voice-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 12px 0; }
 .night-story { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--radius-sm); border: var(--border-w, 1px) solid var(--control-border, var(--border)); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .night-passage { margin: 14px 0 6px; font-family: var(--font-display); font-size: 1.1rem; line-height: 1.6; color: var(--text); }
 

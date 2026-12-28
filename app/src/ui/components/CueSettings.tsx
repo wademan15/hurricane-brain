@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CUE_CONTOURS, CUE_EVENT_IDS, CUE_LIMITS, CUE_VOICES, DEFAULT_CUE_SETTINGS, DEFAULT_REMINDER_LABEL, ReminderService, newReminder, nextReminder, remindersToIcs,
-  VoiceBridge, sanitizeHandsFree, type HandsFreeAction, type HandsFreeSettings, clearMediaFile, pickVoice, sanitizeMediaFeedback, sanitizeVoiceGuide, saveMediaFile, type VoiceGuideSettings, type MediaFeedbackSettings,
+  GUIDE_VOICES, VOICE_SAMPLE, speaker, sanitizeHandsFree, type HandsFreeAction, type HandsFreeSettings, clearMediaFile, sanitizeMediaFeedback, sanitizeVoiceGuide, saveMediaFile, type VoiceGuideSettings, type MediaFeedbackSettings,
   sanitizeCueSettings, sanitizeReminders, type CueContour, type CueEventId, type CueEventSettings, type CueSettingsPatch, type CueVoice, type Reminder,
 } from '../../cues';
 import { useServices, useSettings } from '../state/app';
@@ -171,39 +171,25 @@ export function VoiceGuideSettingsView() {
   const cfg = useSettings();
   const v = sanitizeVoiceGuide(cfg.voiceGuide);
   const set = (p: Partial<VoiceGuideSettings>) => settings.update({ voiceGuide: { ...v, ...p } });
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => (VoiceBridge.supported() ? speechSynthesis.getVoices() : []));
-  useEffect(() => {
-    if (!VoiceBridge.supported()) return;
-    const on = () => setVoices(speechSynthesis.getVoices());
-    speechSynthesis.addEventListener('voiceschanged', on);
-    return () => speechSynthesis.removeEventListener('voiceschanged', on);
-  }, []);
-  if (!VoiceBridge.supported()) return <p className="dim small">This browser has no speech voices.</p>;
-  const lang = navigator.language || 'en-US';
-  const auto = pickVoice(voices, lang, null);
-  const local = voices.filter((x) => x.lang.toLowerCase().startsWith(lang.split('-')[0].toLowerCase()));
+  useEffect(() => () => speaker.hush(), []);
   return (
     <div>
       <label className="check">
         <input type="checkbox" checked={v.on} onChange={(e) => set({ on: e.target.checked })} />
-        <span><strong>Speak the guidance</strong><div className="small dim">A slow, warm voice reads each step, so your eyes can stay closed.</div></span>
+        <span><strong>Speak the guidance</strong><div className="small dim">Each step is read to you, so your eyes can stay closed.</div></span>
       </label>
-      <Field label="Voice">
-        <select value={v.voiceURI ?? ''} onChange={(e) => set({ voiceURI: e.target.value || null })}>
-          <option value="">{auto ? `Warmest available (${auto.name})` : 'Warmest available'}</option>
-          {local.map((x) => <option key={x.voiceURI} value={x.voiceURI}>{x.name}</option>)}
-        </select>
-      </Field>
-      <Field label={`Pace: ${Math.round(v.rate * 100)}%`}>
-        <input type="range" min={0.6} max={1.1} step={0.02} value={v.rate} onChange={(e) => set({ rate: Number(e.target.value) })} />
-      </Field>
-      <Field label={`Pitch: ${Math.round(v.pitch * 100)}%`}>
-        <input type="range" min={0.7} max={1.1} step={0.02} value={v.pitch} onChange={(e) => set({ pitch: Number(e.target.value) })} />
-      </Field>
+      <div className="voice-list" role="group" aria-label="Voice">
+        {GUIDE_VOICES.map((g) => (
+          <button key={g.id} type="button" className="night-story" aria-pressed={v.voice === g.id} onClick={() => { set({ voice: g.id }); void speaker.say(VOICE_SAMPLE, 'calm', { ...v, voice: g.id, on: true }); }}>
+            <strong>{g.name}</strong>
+            <span className="small dim">{g.feel}</span>
+          </button>
+        ))}
+      </div>
+      <p className="small dim">Tap a voice to hear it. Each one changes with the session: sleepier at night, clearer for focus, warmer for the heart.</p>
       <Field label={`Volume: ${Math.round(v.volume * 100)}%`}>
         <input type="range" min={0} max={1} step={0.05} value={v.volume} onChange={(e) => set({ volume: Number(e.target.value) })} />
       </Field>
-      <Button onClick={() => VoiceBridge.say('Let your eyes close. Breathe out slowly, and let the sound find you.', { ...v, on: true })}>Listen</Button>
     </div>
   );
 }

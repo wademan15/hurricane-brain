@@ -98,6 +98,17 @@ self.addEventListener('fetch', (event) => {
   else event.respondWith(refreshed(event));
 });
 
+/* The app names a folder of sounds to keep (the chosen guidance voice), so it plays with no connection. */
+self.addEventListener('message', (event) => {
+  const m = event.data;
+  if (!FILES || !m || m.type !== 'keep-sounds' || typeof m.prefix !== 'string') return;
+  event.waitUntil(
+    (async () => {
+      for (const p of Object.keys(FILES.sounds)) if (p.startsWith(m.prefix)) await once(new Request(at(p)), SOUNDS);
+    })(),
+  );
+});
+
 /* Tapping a reminder opens (or focuses) the app, at the session it invites to when it names one. */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

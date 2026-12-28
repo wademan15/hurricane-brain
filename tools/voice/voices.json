@@ -1,0 +1,41 @@
+{
+  "voices": {
+    "mountain": "An elderly man in his late seventies, a lifelong meditation master. Very deep, resonant chest voice with a dry, gravelly softness at the edges. Utterly still and unhurried. He speaks few words and gives each one its full weight, then lets it rest. Neutral, gentle English accent. Close to the microphone, quiet room, natural human breath.",
+    "river": "A woman in her sixties, a lifelong meditation teacher. Warm, rounded, low alto voice, smooth and flowing, with a quiet smile in it. Kind, patient and completely at ease, as if she has all the time in the world. Neutral, gentle English accent. Close to the microphone, quiet room, natural human breath.",
+    "pine": "A man in his early forties, a zen monk. Clear, clean, light baritone voice, plain and simple with nothing extra in it. Awake, precise and kind, like fresh morning air. Calm and even. Neutral, gentle American accent. Close to the microphone, quiet room, natural human breath.",
+    "moon": "A woman in her early thirties, a meditation teacher. Hushed, airy, intimate voice, almost a whisper but always voiced, soft as a quiet room at night. Tender and very slow. Neutral, gentle American accent. Very close to the microphone, quiet room, natural human breath.",
+    "ember": "A grandfather in his seventies, a retired zen teacher sitting by a low fire. A light, high tenor voice, thin and weathered with age, very husky and breathy, with a soft crackling rasp on every word. Tender, twinkling, full of gentle humour. Never deep, never smooth. Neutral, gentle English accent. Close to the microphone, quiet room, natural human breath."
+  },
+  "moods": {
+    "calm": {
+      "instruct": "Mood: serene and present. Slow, spacious pace, soft falling endings, long restful pauses between sentences. Never performs, never sells, never sounds like an announcer.",
+      "ref": "You have arrived. There is nothing to fix, and nowhere else to be. Let the breath come, and let it go.",
+      "gapS": 1.2,
+      "wpm": 120
+    },
+    "drift": {
+      "instruct": "Mood: dreamy and floating, on the edge of sleep yet softly aware. Very slow pace, words drifting down one after another, long pauses.",
+      "ref": "Let yourself float now, light as a leaf on still water. Images may come. Let them pass, and drift a little further.",
+      "gapS": 1.6,
+      "wpm": 110
+    },
+    "sleep": {
+      "instruct": "Mood: sleepy, heavy and soothing, a bedtime story told in the dark. Very slow, low and quiet, each sentence settling lower than the last, long pauses.",
+      "ref": "The day is over now. The lamp is low, and the house is quiet. You can put everything down, and rest.",
+      "gapS": 1.7,
+      "wpm": 105
+    },
+    "focus": {
+      "instruct": "Mood: clear, light and gently alert, like morning light in an empty hall. Calm, crisp and steady, a natural unhurried pace, short pauses. Encouraging without excitement.",
+      "ref": "Sit tall, and let the face be soft. One point, one breath. When the mind wanders, simply begin again.",
+      "gapS": 0.8,
+      "wpm": 130
+    },
+    "heart": {
+      "instruct": "Mood: loving and tender, full of warmth and quiet gratitude, as if speaking to someone dear. Slow, smiling, open-hearted pace, soft pauses.",
+      "ref": "Think of someone you love. Feel how the chest softens, and the breath grows warm. Let that kindness stay with you.",
+      "gapS": 1.2,
+      "wpm": 115
+    }
+  }
+}

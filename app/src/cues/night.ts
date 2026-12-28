@@ -1,26 +1,25 @@
 /**
  * Night sounds: real recorded nature loops and sleep stories for nights without the headband.
- * A timer fades everything out slowly; stories are read by the device's own voice, slower and
- * lower than speech, with long pauses between passages.
+ * A timer fades everything out slowly; stories are read in the person's guidance voice, in its
+ * sleepiest mood, with long pauses between passages.
  *
  * Rule 1 (measured or null) does not apply here, by design. Night sounds is a listening player
  * the person chose for nights WITHOUT the headband, not feedback: nothing here stands for a
  * measurement. It uses only real recorded audio from the sound library (no synthesized drones or
- * noise beds), gentle slow fades under the shared master volume and ceiling, and browser TTS.
+ * noise beds), gentle slow fades under the shared master volume and ceiling, and voice files made ahead of time.
  */
 
 import { libraryByCategory, librarySound, type LibraryId, type NatureSound } from '../audio/library/catalog';
 import { resumeSideBus, sideBus } from '../audio/side-bus';
 import { STORIES, type Story } from './stories';
-import { DEFAULT_VOICE_GUIDE, pickVoice, type VoiceGuideSettings } from './voice';
+import { DEFAULT_VOICE_GUIDE, speaker, type VoiceGuideSettings } from './voice';
 
 export const NIGHT_PARAMS = {
   fadeInS: 8,
   /** The closing fade when the timer ends, s. */
   fadeOutS: 90,
-  /** Story voice relative to the person's guidance voice. */
-  storyRateScale: 0.9,
-  storyPitchScale: 0.95,
+  /** A story cut short fades over this, s. */
+  storyHushS: 2,
   /** Pause between story passages, s. */
   passagePauseS: 3.5,
   /** Sound level while a story is being read, relative to the chosen level. */
@@ -189,15 +188,16 @@ export class NightPlayer {
 
   private async tell(story: Story | null, voice: VoiceGuideSettings): Promise<void> {
     const token = ++this.storyToken;
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    speaker.hush(NIGHT_PARAMS.storyHushS);
     this.set({ storyId: story?.id ?? null, passage: null });
-    if (!story || typeof speechSynthesis === 'undefined') return;
+    if (!story) return;
     await new Promise((r) => setTimeout(r, NIGHT_PARAMS.fadeInS * 1000));
     for (let i = 0; i < story.passages.length; i++) {
       if (token !== this.storyToken || !this.state.playing) return;
       this.set({ passage: i });
       this.rampGain(this.level(), 4);
-      await speak(story.passages[i], voice);
+      // Choosing a story is asking to hear it, whether or not sessions speak.
+      await speaker.say(story.passages[i], 'sleep', { ...voice, on: true });
       await new Promise((r) => setTimeout(r, NIGHT_PARAMS.passagePauseS * 1000));
     }
     if (token !== this.storyToken) return;
@@ -209,7 +209,7 @@ export class NightPlayer {
   async stop(overS = 6): Promise<void> {
     this.playToken++;
     this.storyToken++;
-    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    speaker.hush(NIGHT_PARAMS.storyHushS);
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.set({ playing: false, loading: false, passage: null, endsAt: null, storyId: null });
@@ -229,21 +229,4 @@ export class NightPlayer {
       }
     }, overS * 1000 + 300);
   }
-}
-
-function speak(text: string, v: VoiceGuideSettings): Promise<void> {
-  return new Promise((resolve) => {
-    const u = new SpeechSynthesisUtterance(text);
-    const lang = navigator.language || 'en-US';
-    const voice = pickVoice(speechSynthesis.getVoices(), lang, v.voiceURI);
-    if (voice) u.voice = voice;
-    u.lang = voice?.lang ?? lang;
-    u.rate = Math.max(0.5, v.rate * NIGHT_PARAMS.storyRateScale);
-    u.pitch = Math.max(0.6, v.pitch * NIGHT_PARAMS.storyPitchScale);
-    u.volume = v.volume;
-    const done = () => resolve();
-    u.onend = done;
-    u.onerror = done;
-    speechSynthesis.speak(u);
-  });
 }
