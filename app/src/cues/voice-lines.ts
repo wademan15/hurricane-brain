@@ -31,7 +31,8 @@ function programLines(p: Program): string[] {
   return out;
 }
 
-const NUMBERS: [RegExp, string][] = [
+/** Digits as words, and a homophone the word check can only write the common way. */
+const READ_AS: [RegExp, string][] = [
   [/\b1000\b/g, 'one thousand'],
   [/\b7\b/g, 'seven'],
   [/\b6\.5\b/g, 'six and a half'],
@@ -39,8 +40,9 @@ const NUMBERS: [RegExp, string][] = [
   [/\b4\.5\b/g, 'four and a half'],
   [/\b6\b/g, 'six'],
   [/\b5\b/g, 'five'],
+  [/\bbrake\b/g, 'break'],
 ];
-export const asRead = (text: string): string => NUMBERS.reduce((s, [re, w]) => s.replace(re, w), text);
+export const asRead = (text: string): string => READ_AS.reduce((s, [re, w]) => s.replace(re, w), text);
 
 export function voiceLines(): VoiceLine[] {
   const seen = new Map<string, VoiceLine>();
